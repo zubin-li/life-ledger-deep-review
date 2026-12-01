@@ -640,7 +640,7 @@
         title2: "你的记录，只留在手机里",
         lead2: "个人日记、习惯与账目仅保存于本机，断网照常记录；可按需开启实时天气，随时导出备份带回 Mac。",
         p1t: "直接进入你自己的干净首页",
-        p1s: "绝不混入虚拟示例数据；想先逛逛可随时点下方「看看示例」",
+        p1s: "绝不混入任何示例数据，从空白开始",
         p2t: "按需联网天气，无云端账号与 AI 上传",
         p2s: "实时天气自由设城市，断网自动展示缓存，隐私完全由你掌控",
         p3t: "一键导出 JSON 与媒体包 (.llmedia)",
@@ -1054,7 +1054,7 @@
         title2: "Your records stay on this phone",
         lead2: "Journal, habits and expenses live locally and work offline. Turn on weather if you like, and export backups for Mac anytime.",
         p1t: "Start in your own clean home",
-        p1s: "Sample data is never mixed in; explore safely via See sample anytime",
+        p1s: "No sample data is ever mixed in; you start blank",
         p2t: "On-demand weather, no cloud or AI uploads",
         p2s: "Pick any city with offline cache fallback; your data stays private",
         p3t: "One-tap JSON & media backup (.llmedia)",
@@ -1468,7 +1468,7 @@
         title2: "Deine Daten bleiben auf dem Handy",
         lead2: "Einträge, Routinen und Ausgaben liegen lokal und funktionieren offline; Wetter bei Bedarf, Backup jederzeit für den Mac.",
         p1t: "Start in dein leeres Tagebuch",
-        p1s: "Keine Beispieldaten im Speicher; Vorschau jederzeit über „Beispiel“",
+        p1s: "Keine Beispieldaten im Speicher; du startest leer",
         p2t: "Wetter bei Bedarf, ohne Cloud & KI",
         p2s: "Stadt frei wählbar, offline aus dem Cache, volle Kontrolle",
         p3t: "Export als JSON & Medienpaket (.llmedia)",
@@ -2384,7 +2384,7 @@
       <p class="a-empty-desc" id="androidEmptyTodayDesc"></p>
       <div class="a-empty-actions">
         <button type="button" class="a-btn-primary" id="androidEmptyTodayCta"></button>
-        <button type="button" class="a-empty-link" id="androidEmptyTodaySample">${ICONS.eye}<span></span></button>
+        <button type="button" class="a-empty-link" id="androidEmptyTodaySample" hidden>${ICONS.eye}<span></span></button>
       </div>
     `;
 
@@ -3461,7 +3461,6 @@
           <div class="a-dots" aria-hidden="true"><span class="a-dot"></span><span class="a-dot is-active"></span></div>
           <button type="button" class="a-btn-primary" data-w-action="start">${escapeHtml(w.start)} <span aria-hidden="true">→</span></button>
           <div class="a-btn-row">
-            <button type="button" class="a-btn-secondary is-demo" data-w-action="sample">${ICONS.eye}<span>${escapeHtml(w.sample)}</span></button>
             <button type="button" class="a-btn-secondary" data-w-action="import">${ICONS.upload}<span>${escapeHtml(w.importBackup)}</span></button>
           </div>
         </div>
@@ -6443,7 +6442,7 @@
           </section>
 
           <section class="a-card a-set-list-card">
-            <button type="button" class="a-set-row" id="androidSetDemoBtn">
+            <button type="button" class="a-set-row" id="androidSetDemoBtn"${demoActive ? "" : " hidden"}>
               <span class="a-set-left">
                 <span class="a-set-ic is-sage">${ICONS.eye}</span>
                 <span class="a-set-title">${escapeHtml(demoActive ? s.exitDemo : s.enterDemo)}</span>

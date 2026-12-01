@@ -2898,32 +2898,23 @@ function maybeApplyDemoWorkspace() {
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     state = loadState();
   }
-  // The Mac app (?desktop=tauri-local) opens exactly like the local web edition (user 10/27): the three-month
-  // sample is there on first launch; anything recorded before moves into the restorable backup, never deleted.
   const macLocal = desktopMode === "tauri-local";
-  const eligible = macLocal
-    || api.isPreviewShowcaseEligible?.(previewName)
-    || api.isLocalOnlyEligible({ deploymentMode, cloudBaseConfigured });
-  // One-time reset of the local web edition (user 10/22): drop every older local record so the
-  // three-month sample shows; afterwards "清除本机数据" in Settings lets anyone start blank.
-  if (eligible && localStorage.getItem(LOCAL_EDITION_KEY) === "wipe") {
+  const showcase = Boolean(api.isPreviewShowcaseEligible?.(previewName));
+  const localEdition = macLocal || api.isLocalOnlyEligible({ deploymentMode, cloudBaseConfigured });
+  if ((localEdition || showcase) && localStorage.getItem(LOCAL_EDITION_KEY) === "wipe") {
     wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
     localStorage.setItem(demoDismissedStorageKey(), "1"); // the user chose a blank start
     localStorage.setItem(LOCAL_EDITION_KEY, LOCAL_EDITION);
     state = loadState();
-  } else if (eligible && localStorage.getItem(LOCAL_EDITION_KEY) !== LOCAL_EDITION) {
-    // Every visitor of the local edition sees the three-month sample (user 10/22, 10/24). Earlier records of
-    // their own are not lost: they move into one backup key that Settings can restore.
-    if (!api.isDemoActive(state) && api.hasMeaningfulUserData(state) && !localStorage.getItem(LOCAL_BACKUP_KEY)) {
-      const saved = Object.fromEntries(Object.keys(localStorage)
-        .filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).map(key => [key, localStorage.getItem(key)]));
-      try { localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), keys: saved })); }
-      catch { return; } // storage full: keep the visitor's records rather than risk losing them
-    }
-    wipeLocalRecords();
-    localStorage.setItem(LOCAL_EDITION_KEY, LOCAL_EDITION);
-    state = loadState();
   }
+  // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
+  // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
+  // A device that still holds the sample drops it once at boot; the pre-sample backup in Settings stays.
+  if (!showcase) {
+    if (localEdition && api.isDemoActive(state)) dropSampleWorkspace(api);
+    return;
+  }
+  const eligible = true;
   const dismissed = localStorage.getItem(demoDismissedStorageKey()) === "1";
   const storedRaw = localStorage.getItem(STORAGE_KEY);
   if (!api.shouldSeedDemo({ eligible, dismissed, storedRaw, state })) return;
@@ -2997,18 +2988,24 @@ function renderDemoNotice() {
   }
 }
 
-async function clearDemoWorkspace() {
-  const api = demoWorkspaceApi();
-  if (!api?.isDemoActive(state)) return;
-  const copy = api.demoNoticeCopy(currentLang);
-  if (!(await appConfirm(copy.confirm))) return;
+// Replaces the sample with a blank workspace: records, plans, money, focus and the sample photos on the walls.
+function dropSampleWorkspace(api) {
   state = api.buildClearedWorkspace({
     seedHabits: cloneData(seed.habits),
     starterPackVersion: STARTER_PACK_VERSION,
   });
   localStorage.setItem(demoDismissedStorageKey(), "1");
   stripDemoCalendarPhotos();
+  void removeDemoWallPhotos().then(() => window.LifeLedgerTodayWidgets?.render?.());
   saveState();
+}
+
+async function clearDemoWorkspace() {
+  const api = demoWorkspaceApi();
+  if (!api?.isDemoActive(state)) return;
+  const copy = api.demoNoticeCopy(currentLang);
+  if (!(await appConfirm(copy.confirm))) return;
+  dropSampleWorkspace(api);
   renderDemoNotice();
   renderAll();
   showToast(copy.cleared);
@@ -11673,11 +11670,7 @@ function initSettingsDialog() {
     label();
     $("#settingsClearLocal").hidden = !localOnly;
     $("#settingsRestoreLocal").hidden = !localOnly || !localStorage.getItem(LOCAL_BACKUP_KEY);
-    $("#settingsLoadDemo").hidden = isAndroidAppFace()
-      ? androidDemoActive
-      : macLocal
-        ? Boolean(demoWorkspaceApi()?.isDemoActive(state)) || Boolean(demoWorkspaceApi()?.hasMeaningfulUserData(state))
-        : !localOnly || Boolean(demoWorkspaceApi()?.isDemoActive(state));
+    $("#settingsLoadDemo").hidden = true; // sample entry parked (user 12/01); loadMacSample + showcase URL kept for a future "try it" button
     $("#settingsRestoreLocal").hidden = !(localOnly || macLocal) || !localStorage.getItem(LOCAL_BACKUP_KEY);
     $("#settingsClearLocal").hidden = !(localOnly || macLocal);
     pulseModalDialog(dialog);
