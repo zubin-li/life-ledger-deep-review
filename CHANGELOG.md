@@ -4,6 +4,12 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-01
+
+Web 2.1.1 and Life Ledger for Mac 3.1.1.
+
+- No edition shows fictional sample data by itself any more: the local web app, the Mac app and Android open blank, and a device that still holds the old sample drops it (records, plans, money, focus and the sample wall photos) once at start. Settings no longer offers *Load sample data*; the sample stays only behind the `?local-preview=demo-showcase-v1` showcase link. The restorable backup of pre-sample records is untouched.
+
 - Android offline test build: backup export and import use Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`) with `ContentResolver` streaming through a dedicated in-app plugin. Media `.llmedia` backups no longer cap at 160 MiB or assemble the full payload in memory during export; import preview and restore stream one photo entry at a time on Android. Desktop and browser backup behavior is unchanged.
 
 - Browser tests for sync-conflict recovery, the all-habits celebration, and the review jump spy wait for the page state they assert, so a slow CI runner no longer races the check animation, the deferred cloud push, or scatter hydration.
