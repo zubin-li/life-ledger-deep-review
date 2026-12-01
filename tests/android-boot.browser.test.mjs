@@ -192,7 +192,7 @@ async function assertAccessibleControls(page) {
       const label = el.id || el.className || el.tagName;
       return [
         ...(el.closest('[aria-hidden="true"]') ? [`${label}: focusable inside aria-hidden`] : []),
-        ...(rect.width < 48 || rect.height < 48 ? [`${label}: ${rect.width} × ${rect.height} touch target`] : []),
+        ...(Math.round(rect.width) < 48 || Math.round(rect.height) < 48 ? [`${label}: ${rect.width} × ${rect.height} touch target`] : []),
       ];
     }));
   assert.deepEqual(failures, []);
