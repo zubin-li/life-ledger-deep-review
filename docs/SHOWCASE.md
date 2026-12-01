@@ -2,7 +2,7 @@
 
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Back to README](../README.md)
 
-Life Ledger 2.1 adds **Money** (bookkeeping) alongside the 2.0 card workspace. All screenshots use the fictional three-month sample workspace that the local edition opens with.
+Life Ledger 2.1 adds **Money** (bookkeeping) alongside the 2.0 card workspace. All screenshots use a fictional three-month sample workspace (the showcase link `?local-preview=demo-showcase-v1`); the app itself always opens blank.
 
 ## Desktop
 
