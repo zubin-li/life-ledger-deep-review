@@ -29,6 +29,7 @@ test(
     const browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
       await page.addInitScript(() => {
         localStorage.removeItem("life-ledger-preview-demo-showcase-v1");
         localStorage.setItem("life-ledger-language", "zh");
