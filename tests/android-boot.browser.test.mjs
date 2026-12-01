@@ -142,9 +142,11 @@ test("Android launch follows phone language, splash precedes welcome, screens ar
     assert.deepEqual(errors, [], "boot must not throw");
     assert.equal(await page.evaluate(() => window.LifeLedgerAndroidCore.getTodayIso()), "2026-11-16");
 
-    // Sample from the welcome screen renders real content (no empty "quiet day" card) and throws nothing.
+    // No sample entry anywhere (user 12/01); the parked preview still renders real content and throws nothing.
     await page.locator('#androidWelcome [data-w-action="next"]').dispatchEvent("click");
-    await page.locator('#androidWelcome [data-w-action="sample"]').dispatchEvent("click");
+    assert.equal(await page.locator('#androidWelcome [data-w-action="sample"]').count(), 0);
+    assert.equal(await page.locator("#androidEmptyTodaySample").evaluate(el => el.hidden), true);
+    await page.evaluate(() => window.LifeLedgerAndroidCore.enterIsolatedDemo());
     await ctx.clock.runFor(3000);
     assert.deepEqual(errors, [], "entering the sample must not throw");
     assert.equal(await page.evaluate(() => window.LifeLedgerAndroidCore.isIsolatedDemoActive()), true);
