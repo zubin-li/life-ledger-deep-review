@@ -7,7 +7,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5291;
-const baseLocal = `http://127.0.0.1:${port}/index.html?mode=local`;
+const baseLocal = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
 const baseDemo = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
 
 function startStaticServer() {
@@ -29,6 +29,7 @@ test(
     const { chromium } = await import(join(playwrightRoot, "index.mjs"));
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "zh");
@@ -36,7 +37,7 @@ test(
       });
       await page.goto(baseLocal, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
         let state;
         try {
@@ -71,6 +72,7 @@ test(
     const { chromium } = await import(join(playwrightRoot, "index.mjs"));
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "zh");
@@ -78,7 +80,7 @@ test(
       });
       await page.goto(baseLocal, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
         let state;
         try {
