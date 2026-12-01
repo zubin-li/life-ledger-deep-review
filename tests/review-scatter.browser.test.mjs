@@ -7,7 +7,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5287;
-const base = `http://127.0.0.1:${port}/index.html?mode=local`;
+const base = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
 
 function startStaticServer() {
   return spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], {
@@ -34,7 +34,7 @@ async function waitForHttp(url) {
 async function waitForAppReady(page) {
   await page.waitForFunction(() => {
     const ledgerReady = Boolean(window.LifeLedgerLedger?.buildDemoSample);
-    const stored = Object.keys(localStorage).some(key => key === "life-ledger-v1" || key.startsWith("life-ledger-v1"));
+    const stored = Object.keys(localStorage).some(key => key === "life-ledger-v1" || key === "life-ledger-preview-demo-showcase-v1");
     const habits = document.querySelector("#todayHabits .habit-card");
     return ledgerReady && stored && Boolean(habits);
   }, null, { timeout: 30_000 });
@@ -42,7 +42,7 @@ async function waitForAppReady(page) {
 
 async function seedDemoLedger(page) {
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key || !window.LifeLedgerLedger) return;
     let state;
     try {
@@ -89,6 +89,7 @@ test(
       browser = await chromium.launch({ headless: true });
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
+      await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
       await page.goto(base, { waitUntil: "domcontentloaded", timeout: 60_000 });
       await waitForAppReady(page);
       await page.evaluate(() => {
@@ -169,6 +170,14 @@ test(
       const rollValue = await page.locator(".review-ledger-stat-btn").first().getAttribute("data-roll-value");
       assert.equal(rollValue, spendAfter, "rolled stat should persist data-roll-value after animation");
 
+      // The month change re-renders the scatter grid and hydrates it lazily (one chart per frame, tips
+      // bound at the end). Focusing a dot before that finished raced the binding and flaked in CI.
+      await page.waitForFunction(() => {
+        const host = document.querySelector("#reviewLedgerSummary");
+        const grid = host?.querySelector(".review-scatter-grid");
+        return grid && !grid.classList.contains("is-scatter-pending") && !grid.hasAttribute("aria-busy")
+          && !host._reviewScatterHydrateGen && grid.querySelector(".review-scatter-dot-hit[tabindex='0']");
+      }, null, { timeout: 15_000 });
       const firstDot = page.locator("#reviewLedgerSummary .review-scatter-dot-hit[tabindex='0']").first();
       await firstDot.focus();
       await page.waitForSelector("#reviewLedgerSummary .review-scatter-tip:not([hidden])", { timeout: 15_000 });

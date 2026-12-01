@@ -7,7 +7,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
-const base = `http://127.0.0.1:${port}/index.html?mode=local`;
+const base = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
 
 function startStaticServer() {
   return new Promise((resolve, reject) => {
@@ -22,7 +22,7 @@ function startStaticServer() {
 
 async function seedScatterEmptyLedger(page) {
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key || !window.LifeLedgerLedger) return;
     let state;
     try {
@@ -65,6 +65,7 @@ test(
     try {
       const browser = await webkit.launch({ headless: true });
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
       try {
         await page.addInitScript(() => {
           localStorage.setItem("life-ledger-language", "de");
