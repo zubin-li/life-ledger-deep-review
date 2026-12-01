@@ -8,7 +8,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5276;
-const base = `http://127.0.0.1:${port}/index.html?mode=local`;
+const base = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
 const demoBase = `${base}&local-preview=demo-showcase-v1`;
 const SHELL_JS = readFileSync(join(repoRoot, "desktop/mac/shell.js"), "utf8");
 const SHELL_CSS = readFileSync(join(repoRoot, "desktop/mac/shell.css"), "utf8");
@@ -51,7 +51,7 @@ async function seedSmallBaselineIncrease(page) {
   await page.evaluate(() => {
     const L = window.LifeLedgerLedger;
     if (!L) return;
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key) return;
     let state;
     try {
@@ -98,6 +98,7 @@ test(
     const { chromium } = await import(join(playwrightRoot, "index.mjs"));
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "zh");
@@ -136,6 +137,7 @@ test(
       localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
     });
     const page = await context.newPage();
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.goto(demoBase, { waitUntil: "domcontentloaded" });
       await page.locator('.nav-item[data-view="week"]').click();
@@ -178,6 +180,7 @@ test(
     const { chromium } = await import(join(playwrightRoot, "index.mjs"));
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "zh");

@@ -28,6 +28,7 @@ test(
     const { webkit } = await import(join(playwrightRoot, "index.mjs"));
     const browser = await webkit.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "zh");
