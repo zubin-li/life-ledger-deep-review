@@ -444,10 +444,11 @@
 
   function barAxis(days) {
     const n = days.length;
-    const ticks = [0, 6, 13, 20, 27, n - 1];
+    // last label sits at month end; drop a weekly tick closer than 3 days to it ("28 31" overlapped)
+    const ticks = [0, 6, 13, 20, 27, n - 1].filter(i => i === n - 1 || n - 1 - i >= 3);
     return {
       xAxis: { type: "category", data: days.map(d => String(Number(d.slice(8, 10)))), axisLine: { lineStyle: { color: css("--desk-border") } }, axisTick: { show: false }, axisLabel: { color: css("--desk-muted"), fontSize: 11, interval: i => ticks.includes(i) } },
-      yAxis: { type: "value", splitNumber: 3, axisLabel: { color: css("--desk-muted"), fontSize: 11, formatter: v => money(v * 100, null, 0) }, splitLine: { lineStyle: { color: css("--desk-border"), type: [3, 4] } } },
+      yAxis: { type: "value", splitNumber: 3, minInterval: 1, axisLabel: { color: css("--desk-muted"), fontSize: 11, formatter: v => money(v * 100, null, 0) }, splitLine: { lineStyle: { color: css("--desk-border"), type: [3, 4] } } },
     };
   }
 
@@ -460,14 +461,15 @@
     if (donutEl) {
       charts.donut = ec.init(donutEl);
       const total = mm.expenseMinor;
+      const slices = spendRollup(ledger, mm.categories);
       charts.donut.setOption({
         ...chartBase(),
         tooltip: { ...chartBase().tooltip, trigger: "item", formatter: p => `<b>${esc(p.name)}</b><br>${esc(money(p.value * 100))} · ${Math.round(p.percent)}%` },
         series: [{
-          type: "pie", radius: ["58%", "86%"], padAngle: 2, itemStyle: { borderRadius: 6 },
+          type: "pie", radius: ["58%", "86%"], padAngle: slices.length > 1 ? 2 : 0, itemStyle: { borderRadius: 6 },
           label: { show: true, position: "center", formatter: () => `{a|${t("总支出", "Spending", "Ausgaben")}}\n{b|${money(total, null, 0)}}`, rich: { a: { color: css("--desk-muted"), fontSize: 12, lineHeight: 20 }, b: { color: css("--desk-text"), fontSize: 22, fontWeight: 650, lineHeight: 30 } } },
           emphasis: { scale: true, scaleSize: 6, label: { show: true } }, labelLine: { show: false },
-          data: spendRollup(ledger, mm.categories).map(c => ({ name: catName(ledger, c.categoryId), value: c.amountMinor / 100, itemStyle: { color: resolveColor(catColor(ledger, c.categoryId)) }, categoryId: c.categoryId })),
+          data: slices.map(c => ({ name: catName(ledger, c.categoryId), value: c.amountMinor / 100, itemStyle: { color: resolveColor(catColor(ledger, c.categoryId)) }, categoryId: c.categoryId })),
         }],
       });
       charts.donut.on("click", p => { ui.drill = p.data.categoryId; ui.chartDrill = ""; ui.scrollList = window.matchMedia("(max-width: 650px)").matches; render(); });

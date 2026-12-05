@@ -442,3 +442,6 @@ html[data-theme="dark"] #moneyPickerPanel {
 .money-cand > span:first-child { display: grid; gap: 2px; min-width: 0; }
 .money-cand > span:first-child strong { overflow-wrap: anywhere; }
 .money-cand > span:first-child small { color: var(--desk-muted); }
+
+/* One subscription alone on a phone filled half the row. */
+@media (max-width: 650px) { .money-subs > :only-child { grid-column: 1 / -1; } }

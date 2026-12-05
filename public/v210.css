@@ -6019,3 +6019,17 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
     transition: none !important;
   }
 }
+
+/* ========== 2026-12-05 daily polish ========== */
+/* Semantic label tokens existed only under html[data-workspace] (wide screens): on phones every
+   var(--label, inherit) fell back to the parent colour — white headline on a white card in 长期. */
+:root { --label: var(--ink); --secondaryLabel: var(--muted); }
+#longrangeView .horizon-phase-card--intro { color: var(--ink); }
+/* Desktop sidebar marks (active bar, group divider) leaked into the phone bottom bar. */
+@media (max-width: 760px) {
+  .nav-item::before, .main-nav .nav-item::after { display: none; }
+}
+/* Closed drawer kept its 70px shadow at the right window edge (sliver of colour at x≈1278). */
+.day-drawer:not(.open) { visibility: hidden; box-shadow: none; transition: transform 300ms var(--ease-move), visibility 0s 300ms, box-shadow 0s 300ms; }
+/* Hidden inspector rows (目标值 in 简单打卡 mode) were re-shown by html[data-workspace] .habit-form-row { display: grid }. */
+#habitsView .habit-form-row[hidden], #habitsView .habit-form-row:has(> [hidden]:only-child) { display: none; }
