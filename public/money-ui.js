@@ -160,7 +160,7 @@
   /* ---------- rows ---------- */
   function txRow(ledger, tx) {
     const cname = catName(ledger, tx.categoryId);
-    const title = (tx.note || "").trim() || cname;
+    const title = core().cleanNote(tx.note) || cname;
     const sub = title !== cname ? `<span class="money-tx-sub">${esc(cname)}</span>` : "";
     const isIn = tx.amountMinor > 0;
     const cur = tx.originalCurrency || tx.currency;
@@ -706,7 +706,7 @@
   function txLabel(ledger, txId) {
     const tx = ledger.transactions.find(t => t.id === txId);
     if (!tx) return "";
-    return `${dayLabel(tx.date, false)} · ${tx.note || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}`;
+    return `${dayLabel(tx.date, false)} · ${core().cleanNote(tx.note) || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}`;
   }
   /* ---------- one category picker ---------- */
   const pickerBinds = [];
@@ -1575,8 +1575,13 @@
     if (!rec) return;
     ui.sheetHost = "recurring";
     const today = ctx.iso(new Date());
+    const recKey = core().recurringMerchantGroupKey(rec.label || rec.note || "");
     const posted = ledger.transactions
-      .filter(tx => tx.recurringId === rec.id || (tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor))
+      // Its own payments, plus unlinked ones from the same merchant at about the same amount. Never another
+      // template's payments: three AI subscriptions in one category at ~18 € must not show each other's charges.
+      .filter(tx => tx.recurringId === rec.id || (!tx.recurringId && tx.amountMinor < 0 && (
+        (recKey && core().recurringMerchantGroupKey(tx.note || "") === recKey && Math.abs(tx.amountMinor - rec.amountMinor) <= Math.abs(rec.amountMinor) * 0.1)
+        || (tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor))))
       .sort((x, y) => y.date.localeCompare(x.date));
     const weekly = rec.cadence === "weekly";
     const perYear = weekly ? -rec.amountMinor * 52 : -rec.amountMinor * 12;
@@ -1603,7 +1608,7 @@
               ? t(`实际扣款 · ${posted.length} 次 · 共 ${money(paidTotal, rec.currency)}`, `Payments · ${posted.length} · ${money(paidTotal, rec.currency)} in total`, `Zahlungen · ${posted.length} · insgesamt ${money(paidTotal, rec.currency)}`)
               : t("实际扣款", "Payments", "Zahlungen"))}</p>
             <div class="money-ios-card">${posted.length
-              ? `<ul class="money-rows money-rec-posted">${posted.map(tx => `<li class="money-ios-row"><span class="money-ios-label">${esc(dayLabel(tx.date, false))}<small>${esc((tx.note || "").trim())}</small></span><span class="money-ios-control money-num">${esc(money(-tx.amountMinor, tx.currency))}</span></li>`).join("")}</ul>`
+              ? `<ul class="money-rows money-rec-posted">${posted.map(tx => `<li class="money-ios-row"><span class="money-ios-label">${esc(dayLabel(tx.date, false))}<small>${esc(core().cleanNote(tx.note))}</small></span><span class="money-ios-control money-num">${esc(money(-tx.amountMinor, tx.currency))}</span></li>`).join("")}</ul>`
               : `<p class="money-ios-empty">${t("账单里还没有这笔扣款。", "No payment on your statements yet.", "Noch keine Zahlung in deinen Auszügen.")}</p>`}</div>
           </div>
           <button type="button" class="money-link money-rec-remove" data-rec-delete>${t("这不是固定开销", "Not a fixed cost", "Keine Fixkosten")}</button>

@@ -438,3 +438,7 @@ html[data-theme="dark"] #moneyPickerPanel {
 .money-rec-amount small { font-size: 13px; font-weight: 500; color: var(--desk-muted); }
 .money-sheet--rec .money-ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .money-rec-remove { justify-self: center; color: var(--desk-muted); font-size: 13px; }
+/* Candidate row: name and amount ran together ("PAYPAL *JOYBUY€2.99"). Stack them; long bank names wrap instead of pushing the buttons. */
+.money-cand > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.money-cand > span:first-child strong { overflow-wrap: anywhere; }
+.money-cand > span:first-child small { color: var(--desk-muted); }
