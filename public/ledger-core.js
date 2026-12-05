@@ -2697,10 +2697,22 @@
     return new Set([categoryId]);
   }
 
+  // Payment processors put the real merchant after them ("PAYPAL *GOOGLE", "SUMUP *CAFE"): skip them, or every
+  // PayPal purchase lands in one group and a real subscription is buried among unrelated shopping.
+  const PAYMENT_PROCESSORS = new Set(["paypal", "klarna", "sumup", "stripe", "zettle", "izettle", "payone", "adyen", "mollie", "sq"]);
+
   function recurringMerchantGroupKey(note) {
-    const key = merchantKey(note);
-    const word = key.split(/\s+/).find(w => w.length >= 4);
-    return word || key;
+    const key = merchantKey(String(note || "").split(" — ")[0]);
+    const words = key.split(/\s+/).filter(Boolean);
+    const rest = PAYMENT_PROCESSORS.has(words[0]) && words.length > 1 ? words.slice(1) : words;
+    return rest.find(w => w.length >= 4) || rest.join(" ") || key;
+  }
+
+  /** "X — X" (bank statements repeat payee as purpose) → "X"; "Payee — purpose" stays. */
+  function cleanNote(note) {
+    const parts = String(note || "").split(" — ").map(p => p.trim()).filter(Boolean);
+    const out = parts.filter((p, i) => !parts.slice(0, i).some(q => q.toLowerCase().startsWith(p.toLowerCase()) || p.toLowerCase().startsWith(q.toLowerCase())));
+    return out.join(" — ");
   }
 
   /** Expenses with the same merchant key, monthly-ish spacing, not already recurring. */
@@ -2708,17 +2720,29 @@
     const months = Math.max(1, Number(options.months) || 3);
     const base = normalize(ledger);
     const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(new Date());
+    // Window ends at the newest booked expense, not today: statements arrive weeks late, and counting back
+    // from today left one payment per merchant in the window, so nothing ever qualified.
+    // Only rows that could become a candidate count: an auto-posted subscription dated today must not move the window.
+    const lastBooked = base.transactions.reduce((m, tx) => (tx && tx.amountMinor < 0 && !tx.transfer && !tx.recurringId
+      && typeof tx.date === "string" && tx.date <= today && tx.date > m ? tx.date : m), "");
+    const anchor = lastBooked || today;
     const dismissed = new Set(Array.isArray(base.meta.dismissedRecurringKeys) ? base.meta.dismissedRecurringKeys : []);
     const yms = [];
-    let ym = today.slice(0, 7);
+    let ym = anchor.slice(0, 7);
     for (let i = 0; i < months; i += 1) {
       yms.push(ym);
       ym = shiftYm(ym, -1);
     }
+    const txKeys = new Set();
+    base.transactions.forEach(tx => { if (tx && tx.amountMinor < 0) txKeys.add(recurringMerchantGroupKey(tx.note || "")); });
     const existingMerchants = new Set();
+    // Templates named after a merchant that appears on statements cover only that merchant; the
+    // "same category, similar amount" shortcut below is for templates under another name ("每月房租" vs "房租").
+    const namedElsewhere = [];
     (base.recurring || []).forEach(rec => {
       const k = recurringMerchantGroupKey(rec.label || rec.note || "");
       if (k) existingMerchants.add(k);
+      if (!k || !txKeys.has(k)) namedElsewhere.push(rec);
     });
     const byKey = new Map();
     base.transactions.forEach(tx => {
@@ -2735,33 +2759,35 @@
       const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
       const monthSet = new Set(sorted.map(tx => tx.date.slice(0, 7)));
       if (monthSet.size < 2) return;
-      let matched = false;
-      for (let i = 1; i < sorted.length && !matched; i += 1) {
-        const d0 = new Date(`${sorted[i - 1].date}T12:00:00`);
-        const d1 = new Date(`${sorted[i].date}T12:00:00`);
-        const days = Math.round((d1 - d0) / 86400000);
-        if (days < 25 || days > 35) continue;
-        const a0 = Math.abs(sorted[i - 1].amountMinor);
-        const a1 = Math.abs(sorted[i].amountMinor);
-        if (!a0) continue;
-        const ratio = a1 / a0;
-        if (ratio >= 0.9 && ratio <= 1.1) matched = true;
+      // Any two payments ~a month apart with about the same amount (not only neighbours: a one-off
+      // purchase from the same merchant between them must not hide the pattern).
+      let pair = null;
+      for (let i = 0; i < sorted.length && !pair; i += 1) {
+        for (let j = i + 1; j < sorted.length && !pair; j += 1) {
+          const days = Math.round((new Date(`${sorted[j].date}T12:00:00`) - new Date(`${sorted[i].date}T12:00:00`)) / 86400000);
+          if (days < 25 || days > 35) continue;
+          const a0 = Math.abs(sorted[i].amountMinor);
+          const ratio = a0 ? Math.abs(sorted[j].amountMinor) / a0 : 0;
+          if (ratio >= 0.9 && ratio <= 1.1) pair = sorted[i];
+        }
       }
-      if (!matched) return;
-      const last = sorted[sorted.length - 1];
-      // Already covered by a template under another name ("每月房租" vs "房租"): same category, amount within 10 %.
-      const avg = Math.abs(sorted.reduce((s, tx) => s + tx.amountMinor, 0) / sorted.length);
-      if ((base.recurring || []).some(rec => rec.categoryId === last.categoryId
+      if (!pair) return;
+      const matching = sorted.filter(tx => Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
+      // A shop visited several times a month (supermarket) is not a subscription even if two visits cost the same.
+      if (matching.length > new Set(matching.map(tx => tx.date.slice(0, 7))).size + 1) return;
+      const last = matching[matching.length - 1];
+      const avg = Math.abs(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
+      if (namedElsewhere.some(rec => rec.categoryId === last.categoryId
         && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) return;
-      const amountMinor = Math.round(sorted.reduce((s, tx) => s + tx.amountMinor, 0) / sorted.length);
+      const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
       out.push({
         merchantKey: merchantKeyValue,
-        label: last.note || merchantKeyValue,
+        label: cleanNote(last.note).replace(/\s*\b\d{5,}\b/g, "").trim() || merchantKeyValue,
         amountMinor,
         categoryId: last.categoryId,
         accountId: last.accountId,
         currency: last.currency || base.settings.defaultCurrency,
-        transactionIds: sorted.map(tx => tx.id),
+        transactionIds: matching.map(tx => tx.id),
       });
     });
     return out;
@@ -2882,6 +2908,8 @@
     budgetHint,
     categoryFilterIds,
     detectRecurringCandidates,
+    recurringMerchantGroupKey,
+    cleanNote,
     filterMoneyRows,
     LEDGER_VERSION,
     emptyLedger,

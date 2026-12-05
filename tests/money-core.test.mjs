@@ -222,3 +222,31 @@ test("housing is flagged fixed by default until the owner edits the list", () =>
   const cleared = L.normalize({ ...ledger, settings: { ...ledger.settings, fixedCategoryIds: [] } }, { lang: "zh" });
   assert.deepEqual(cleared.settings.fixedCategoryIds, []);
 });
+
+test("detectRecurringCandidates: similar-priced subscriptions, PayPal merchants, late statements, supermarket", () => {
+  const { ledger, cat, acc } = base();
+  const subs = cat("dining");
+  const row = (date, amountMinor, note, extra = {}) => tx({ accountId: acc, categoryId: subs, amountMinor, date, note, ...extra });
+  ledger.recurring = [{ id: "cur", label: "CURSOR, AI POWERED IDE  SAN FRANCISCO", amountMinor: -1790, categoryId: subs, dayOfMonth: 3, cadence: "monthly" }];
+  ledger.transactions = [
+    row("2026-10-03", -1790, "CURSOR, AI POWERED IDE  SAN FRANCISCO — CURSOR, AI POWERED IDE  SAN FRANCISCO", { recurringId: "cur" }),
+    row("2026-11-03", -1790, "CURSOR, AI POWERED IDE  SAN FRANCISCO — CURSOR, AI POWERED IDE  SAN FRANCISCO", { recurringId: "cur" }),
+    row("2026-09-27", -1800, "ANTHROPIC* CLAUDE SUB SAN FRANCISCO — ANTHROPIC* CLAUDE SUB SAN FRANCISCO"),
+    row("2026-10-28", -1800, "ANTHROPIC* CLAUDE SUB SAN FRANCISCO — ANTHROPIC* CLAUDE SUB SAN FRANCISCO"),
+    row("2026-09-25", -1933, "OPENAI *CHATGPT SUBSCR DUBLIN"),
+    row("2026-10-25", -1933, "OPENAI *CHATGPT SUBSCR DUBLIN"),
+    row("2026-09-17", -188, "PAYPAL *GOOGLE GOOGLE O 8558363987"),
+    row("2026-10-17", -192, "PAYPAL *GOOGLE GOOGLE O 8558363987"),
+    row("2026-09-20", -1433, "PAYPAL *JOYBUY 10627029 13295270207"),
+    row("2026-10-07", -1881, "PAYPAL *JOYBUY 10644029 13295270207"),
+    row("2026-12-03", -1790, "CURSOR, AI POWERED IDE  SAN FRANCISCO", { recurringId: "cur" }), // auto-posted, must not move the window
+    ...["2026-09-01", "2026-09-09", "2026-09-23", "2026-10-06", "2026-10-12", "2026-10-24", "2026-11-13"].map((d, i) => row(d, -1300 - i * 10, "LIDL 1216 KARLSRUHE")),
+  ];
+  // statements end 2026-11-13; "today" is weeks later — the window must follow the data, not the clock
+  const keys = L.detectRecurringCandidates(ledger, { months: 3, today: "2026-12-05" }).map(c => c.merchantKey).sort();
+  assert.deepEqual(keys, ["anthropic", "google", "openai"]);
+  const google = L.detectRecurringCandidates(ledger, { months: 3, today: "2026-12-05" }).find(c => c.merchantKey === "google");
+  assert.equal(google.label, "PAYPAL *GOOGLE GOOGLE O");
+  assert.equal(L.cleanNote("A B — A B"), "A B");
+  assert.equal(L.cleanNote("Miete — Oktober"), "Miete — Oktober");
+});
