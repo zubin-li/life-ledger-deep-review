@@ -796,3 +796,6 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-2col > .tc-card[data-size="S"] .ll-head { gap: 6px; flex-shrink: 0; max-width: 100%; }
 .tc-2col > .tc-card[data-size="S"] .tw-side { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tc-2col > .tc-card[data-size="S"] .tc-card-chevron { display: none; }
+
+/* 0% ring: round line cap still drew a dot at 12 o'clock. */
+.tw-ring circle.on { opacity: clamp(0, calc(var(--p, 0) * 100), 1); }
