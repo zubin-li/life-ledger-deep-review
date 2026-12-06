@@ -751,7 +751,7 @@
         addGoalBtn: "添加",
         goalDeletedUndo: "已移除本周目标",
         weekReviewTitle: "本周复盘",
-        weekReviewAction: "继续写",
+        weekReviewAction: hasContent => hasContent ? "继续写" : "去撰写",
         weekReviewPlaceholder: "这周什么节奏最顺手？下周想微调什么？",
         savedLocal: "已保存至本机",
         monthUnwrittenTitle: m => `${m}月月度复盘 · 尚未撰写`,
@@ -766,13 +766,13 @@
         monthReviewEmpty: m => `${m}月复盘尚未开始，留白等你亲手写下`,
         monthReviewPlaceholder: "这个月哪些变化值得保留？下个月最想调整什么？",
         horizonPhaseKicker: "当前阶段",
-        horizonNoPhase: "暂未设定长期阶段，复杂规划可在 Mac 端整理。",
+        horizonNoPhase: "暂未设定长期阶段，计划在这台手机上制定并保存。",
         horizonPlansTitle: "长期方向与步骤",
-        horizonEmpty: "还没有长期计划，在 Mac 端建立阶段与方向后会同步呈现在这里。",
+        horizonEmpty: "还没有长期计划，计划在这台手机上制定并保存。",
       },
       habits: {
         addBtn: "+ 新增习惯",
-        filterAll: n => `全部 ${n}`,
+        filterAll: n => `进行中 ${n}`,
         filterDaily: n => `每日 ${n}`,
         filterPeriodic: n => `周期 ${n}`,
         filterPaused: n => `已暂停 ${n}`,
@@ -1167,7 +1167,7 @@
         addGoalBtn: "Add",
         goalDeletedUndo: "Weekly goal removed",
         weekReviewTitle: "Weekly review",
-        weekReviewAction: "Edit",
+        weekReviewAction: hasContent => hasContent ? "Edit" : "Write",
         weekReviewPlaceholder: "What worked well this week? What deserves adjustment next week?",
         savedLocal: "Saved locally",
         monthUnwrittenTitle: m => `${m} review · unwritten`,
@@ -1182,13 +1182,13 @@
         monthReviewEmpty: m => `${m} review has not started yet — blank space waiting for you`,
         monthReviewPlaceholder: "What changed this month? What stays and what shifts next month?",
         horizonPhaseKicker: "CURRENT PHASE",
-        horizonNoPhase: "No active phase yet — organize long-term phases on Mac.",
+        horizonNoPhase: "No active phase yet. Make and keep your plans on this phone.",
         horizonPlansTitle: "Plans & steps",
-        horizonEmpty: "No long-term plans yet.",
+        horizonEmpty: "No long-term plans yet. Make and keep your plans on this phone.",
       },
       habits: {
         addBtn: "+ Add habit",
-        filterAll: n => `All ${n}`,
+        filterAll: n => `Active ${n}`,
         filterDaily: n => `Daily ${n}`,
         filterPeriodic: n => `Periodic ${n}`,
         filterPaused: n => `Paused ${n}`,
@@ -1532,7 +1532,7 @@
         deleteLabel: "Löschen",
         deletedUndo: "Buchung gelöscht",
         emptyTitle: "Noch keine Buchungen",
-        emptyDesc: "In 5 Sek. über die Rechner-Tastatur erfassen oder Bank-CSV importieren.",
+        emptyDesc: "In 5 Sek. über die Rechner-Tastatur erfassen oder Bankauszug (CSV / PDF) importieren.",
         emptyCta: "Erste Buchung",
         moreTitle: "Finanz-Werkzeuge",
         bankImport: "Bankauszug importieren (CSV / PDF)",
@@ -1583,7 +1583,7 @@
         addGoalBtn: "Hinzufügen",
         goalDeletedUndo: "Wochenziel entfernt",
         weekReviewTitle: "Wochenrückblick",
-        weekReviewAction: "Schreiben",
+        weekReviewAction: hasContent => hasContent ? "Weiterschreiben" : "Schreiben",
         weekReviewPlaceholder: "Was lief diese Woche rund? Was soll nächste Woche anders sein?",
         savedLocal: "Lokal gespeichert",
         monthUnwrittenTitle: m => `Monatsrückblick · noch leer`,
@@ -1598,13 +1598,13 @@
         monthReviewEmpty: m => `Monatsrückblick noch leer — Platz für deine eigenen Worte`,
         monthReviewPlaceholder: "Was hat sich diesen Monat verändert? Was bleibt?",
         horizonPhaseKicker: "AKTUELLE PHASE",
-        horizonNoPhase: "Noch keine aktive Phase — langfristige Planung am Mac.",
+        horizonNoPhase: "Noch keine aktive Phase. Pläne werden auf diesem Handy erstellt und gespeichert.",
         horizonPlansTitle: "Pläne & Schritte",
-        horizonEmpty: "Noch keine langfristigen Pläne.",
+        horizonEmpty: "Noch keine langfristigen Pläne. Pläne werden auf diesem Handy erstellt und gespeichert.",
       },
       habits: {
         addBtn: "+ Neu",
-        filterAll: n => `Alle ${n}`,
+        filterAll: n => `Aktiv ${n}`,
         filterDaily: n => `Täglich ${n}`,
         filterPeriodic: n => `Zyklus ${n}`,
         filterPaused: n => `Pausiert ${n}`,
@@ -1837,12 +1837,18 @@
       .replace(/"/g, "&quot;");
   }
 
+  const labelSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  function truncateLabel(value, limit) {
+    const parts = Array.from(labelSegmenter.segment(String(value || "")), part => part.segment);
+    return parts.length > limit ? `${parts.slice(0, limit).join("")}…` : parts.join("");
+  }
+
   function shortHabitLabel(name) {
     const raw = String(name || "").trim();
     if (!raw) return "";
     if (lang() === "zh") {
       if (raw.includes("23:30")) return "23:30睡";
-      return raw.length > 5 ? raw.slice(0, 5) : raw;
+      return truncateLabel(raw, 5);
     }
     if (lang() === "de") {
       if (/schlaf|23:30/i.test(raw)) return "Schlaf";
@@ -1851,13 +1857,13 @@
       if (/sprache/i.test(raw)) return "Sprache";
       if (/kraft/i.test(raw)) return "Kraft";
       if (/deep work/i.test(raw)) return "Fokus";
-      return raw.split(/\s+/)[0].slice(0, 10);
+    } else {
+      if (/sleep|23:30/i.test(raw)) return "Sleep";
+      if (/water/i.test(raw)) return "Water";
+      if (/language/i.test(raw)) return "Language";
+      if (/strength/i.test(raw)) return "Strength";
     }
-    if (/sleep|23:30/i.test(raw)) return "Sleep";
-    if (/water/i.test(raw)) return "Water";
-    if (/language/i.test(raw)) return "Language";
-    if (/strength/i.test(raw)) return "Strength";
-    return raw.length > 10 ? raw.split(/\s+/)[0] : raw;
+    return truncateLabel(raw, 10);
   }
 
   function habitIconTone(key) {
@@ -2815,12 +2821,12 @@
 
     return `
       <button type="button" class="a-weather-card${hasLive ? "" : " is-placeholder"}${isOffline ? " is-offline" : ""}" data-a-card="weather" id="androidWeatherCard" aria-label="${escapeHtml(`${copy.cardLib.names.weather} · ${city}`)}">
-        <div class="a-w-left">
-          <div class="a-w-city-row">
+        <div class="a-w-city-row">
             <span class="a-chip-ic a-chip-sky">${weatherIcon}</span>
             <span class="a-w-city">${escapeHtml(city)}</span>
             ${timeStr ? `<span class="a-w-time">${escapeHtml(timeStr)}</span>` : ""}
-          </div>
+        </div>
+        <div class="a-w-left">
           <div class="a-w-temp-row">
             <span class="a-w-temp">${escapeHtml(tempStr)}</span>
             <span class="a-w-cond">${escapeHtml(condStr)}</span>
@@ -2916,7 +2922,7 @@
     const quote = resolvedQuote.quote || { text: "", source: "" };
     const cleanQuote = String(quote.text || "").replace(/\s+/g, " ").trim();
     const cleanSource = String(quote.source || "").trim();
-    const shortSource = cleanSource.length > 18 ? cleanSource.split(",")[0].trim() : cleanSource;
+    const shortSource = truncateLabel(cleanSource, 18);
     cardHtmlMap.quote = cleanQuote
       ? `
       <button type="button" class="a-quote-strip" data-a-card="quote" id="androidQuoteStrip">
@@ -3053,7 +3059,7 @@
             <div class="a-big-val is-coral">${escapeHtml(spendSum.formatted)}</div>
             <div class="a-spark7" aria-hidden="true">
               ${sparkBars
-                .map(b => `<span class="a-sp-b${b.isSelected ? " is-today" : ""}" style="height:${b.heightPct}%"></span>`)
+                .map(b => `<span class="a-sp-b${b.isSelected && b.minor > 0 ? " is-today" : ""}" style="height:${b.heightPct}%"></span>`)
                 .join("")}
             </div>
           </div>
@@ -4221,6 +4227,11 @@
     return new Intl.DateTimeFormat(localeTag(), { month: "short", year: "numeric" }).format(new Date(y, m - 1, 1, 12));
   }
 
+  function formatShortMonth(date) {
+    const month = new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(date);
+    return lang() === "de" && !month.endsWith(".") && !/^(Mai|Juni|Juli)$/.test(month) ? `${month}.` : month;
+  }
+
   function formatWeekRangeLabel(startIso, endIso) {
     const s = parseIsoDate(startIso);
     const e = parseIsoDate(endIso);
@@ -4691,7 +4702,7 @@
               <span>${escapeHtml(mCopy.budgetLabel(L.formatMoney(budgetTotal, cur, loc)))}</span>
               <span>${escapeHtml(budgetPct > 100 ? mCopy.budgetOver(budgetPct) : mCopy.budgetUsed(budgetPct, L.formatMoney(budgetLeft, cur, loc)))}</span>
             </div>
-            <div class="a-bal-budget-track"><span style="width:${Math.min(100, Math.max(4, budgetPct))}%"></span></div>
+            <div class="a-bal-budget-track"><span style="width:${Math.min(100, Math.max(0, budgetPct))}%"></span></div>
           </div>
         `
             : ""
@@ -4868,7 +4879,9 @@
     els.timelineRoot.hidden = false;
 
     const raw = core()?.getState?.() || {};
-    if (!panelChanged(els.timelineRoot, [raw.logs, raw.habits, raw.focusSessions, raw.ledger, timelineYm])) return;
+    void ensureUserWallLoaded();
+    const photos = activeWallList();
+    if (!panelChanged(els.timelineRoot, [raw.logs, raw.habits, raw.focusSessions, raw.ledger, timelineYm, photos.map(p => [p.id, p.url, p.date, p.created, p.x, p.y])])) return;
     const c = core();
     const copy = t();
     const hCopy = copy.history;
@@ -4878,7 +4891,7 @@
     if (!data) return;
 
     const mNum = Number(data.ym.slice(5, 7));
-    const monthShort = lang() === "zh" ? `${mNum}` : new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
+    const monthShort = lang() === "zh" ? `${mNum}` : formatShortMonth(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
 
     const moodMeta = mood => {
       if (mood === "很好") return { cls: "good", icon: ICONS.moodGood, label: copy.today.moods["很好"] };
@@ -4933,7 +4946,8 @@
                 entry.focusMinutes > 0 ? hCopy.statFocus(entry.focusMinutes) : "",
                 entry.spendFormatted ? hCopy.statSpend(entry.spendFormatted) : "",
               ].filter(Boolean);
-              const showThumb = idx === 0 && demoThumb;
+              const photo = photos.find(p => (p.date || (p.created ? toIsoDate(new Date(p.created)) : "")) === entry.date);
+              const thumb = photo?.url || (idx === 0 ? demoThumb : "");
               return `
                 <article class="a-tl-item" data-tl-date="${entry.date}">
                   <div class="a-tl-rail">
@@ -4946,7 +4960,7 @@
                       ${mm.label ? `<span class="a-tl-mood-pill is-${mm.cls}">${mm.icon}<span>${escapeHtml(mm.label)}</span></span>` : ""}
                     </div>
                     <div class="a-tl-body">
-                      ${showThumb ? `<img class="a-tl-thumb" src="${demoThumb}" alt="">` : ""}
+                      ${thumb ? `<img class="a-tl-thumb" src="${escapeHtml(thumb)}" style="object-position:${photo?.x ?? 50}% ${photo?.y ?? 50}%" alt="">` : ""}
                       <p class="a-tl-excerpt">${escapeHtml(entry.text)}</p>
                     </div>
                     <div class="a-tl-stats">${stats.map(s => `<span>${escapeHtml(s)}</span>`).join("")}</div>
@@ -4971,6 +4985,12 @@
     });
   }
 
+  function fitReviewTextarea(input) {
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }
+
   function renderTimelineWeek() {
     if (!els.weekRoot) return;
     if (getActiveView() !== "week") {
@@ -4991,7 +5011,7 @@
     const focusHoursText = `${(data.focusMinutes / 60).toFixed(1).replace(".", localeDecimalSeparator(lang()))} h`;
     const goalsDone = data.goals.filter(g => g.done).length;
     const mNum = Number(data.monthYm.slice(5, 7));
-    const monthShort = lang() === "zh" ? `${mNum}` : new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(new Date(Number(data.monthYm.slice(0, 4)), mNum - 1, 1, 12));
+    const monthShort = lang() === "zh" ? `${mNum}` : formatShortMonth(new Date(Number(data.monthYm.slice(0, 4)), mNum - 1, 1, 12));
 
     els.weekRoot.innerHTML = `
       <section class="a-card a-wk-rhythm-card">
@@ -5068,7 +5088,7 @@
       <section class="a-card a-wk-review-card">
         <div class="a-card-head">
           <h2 class="a-card-title">${escapeHtml(h.weekReviewTitle)}</h2>
-          <span class="a-wk-badge">${escapeHtml(h.weekReviewAction)}</span>
+          <span class="a-wk-badge">${escapeHtml(h.weekReviewAction(Boolean(data.output.trim())))}</span>
         </div>
         <textarea class="a-review-textarea" id="androidWkReviewInput" rows="4" placeholder="${escapeHtml(h.weekReviewPlaceholder)}">${escapeHtml(data.output)}</textarea>
         <div class="a-review-foot">
@@ -5113,8 +5133,11 @@
       }
     });
     const wkText = els.weekRoot.querySelector("#androidWkReviewInput");
+    fitReviewTextarea(wkText);
     wkText?.addEventListener("input", () => {
+      fitReviewTextarea(wkText);
       c?.setWeeklyOutput?.(data.weekKey, wkText.value);
+      els.weekRoot.querySelector(".a-wk-badge").textContent = h.weekReviewAction(Boolean(wkText.value.trim()));
       const cnt = els.weekRoot.querySelector("#androidWkReviewCount");
       if (cnt) cnt.textContent = copy.sheet.chars(wkText.value.length);
     });
@@ -5144,8 +5167,7 @@
     if (!data) return;
 
     const mNum = Number(data.ym.slice(5, 7));
-    const monthShort = lang() === "zh" ? `${mNum}` : new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
-    const isUnwritten = !data.reviewText.trim();
+    const monthShort = lang() === "zh" ? `${mNum}` : formatShortMonth(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
 
     els.monthRoot.innerHTML = `
       <section class="a-card">
@@ -5181,7 +5203,7 @@
                   <span class="a-mo-habit-name">${escapeHtml(row.name)}</span>
                   <span class="a-mo-habit-stat">${row.done} / ${row.total} · ${row.pct}%</span>
                 </div>
-                <div class="a-mo-habit-bar"><span style="width:${Math.max(3, row.pct)}%"></span></div>
+                <div class="a-mo-habit-bar"><span style="width:${Math.min(100, Math.max(0, row.pct))}%"></span></div>
               </div>
             `)
             .join("")}
@@ -5192,7 +5214,6 @@
         <div class="a-card-head">
           <h2 class="a-card-title">${escapeHtml(h.monthReviewTitle(monthShort))}</h2>
         </div>
-        ${isUnwritten ? `<p class="a-mo-blank-hint" id="androidMonthBlankHint">${escapeHtml(h.monthReviewEmpty(monthShort))}</p>` : ""}
         <textarea class="a-review-textarea" id="androidMonthReviewInput" rows="5" placeholder="${escapeHtml(h.monthReviewPlaceholder)}">${escapeHtml(data.reviewText)}</textarea>
         <div class="a-review-foot">
           <span>${escapeHtml(h.savedLocal)}</span>
@@ -5202,10 +5223,10 @@
     `;
 
     const inp = els.monthRoot.querySelector("#androidMonthReviewInput");
+    fitReviewTextarea(inp);
     inp?.addEventListener("input", () => {
+      fitReviewTextarea(inp);
       c?.setMonthlyReview?.(data.ym, inp.value);
-      const hint = els.monthRoot.querySelector("#androidMonthBlankHint");
-      if (hint) hint.hidden = Boolean(inp.value.trim());
       const cnt = els.monthRoot.querySelector("#androidMonthReviewCount");
       if (cnt) cnt.textContent = copy.sheet.chars(inp.value.length);
     });
@@ -5225,6 +5246,10 @@
     const h = t().history;
     const data = c?.getHorizonData?.() || { phases: [], currentPhase: null, goals: [] };
     const phase = data.currentPhase;
+    if (!phase && !data.goals.length) {
+      els.horizonRoot.innerHTML = `<section class="a-card a-empty-card">${ICONS.firstRunArt}<p>${escapeHtml(h.horizonEmpty)}</p></section>`;
+      return;
+    }
 
     els.horizonRoot.innerHTML = `
       ${
@@ -5256,7 +5281,7 @@
                     <h3 class="a-card-title">${escapeHtml(g.name)}</h3>
                     <span class="a-card-meta">${steps.length ? `${done}/${steps.length}` : `${pct}%`}</span>
                   </div>
-                  <div class="a-mo-habit-bar" style="margin-bottom:8px;"><span style="width:${Math.max(4, pct)}%"></span></div>
+                  <div class="a-mo-habit-bar" style="margin-bottom:8px;"><span style="width:${Math.min(100, Math.max(0, pct))}%"></span></div>
                   ${g.nextAction ? `<p class="a-hz-next">${escapeHtml(g.nextAction)}</p>` : ""}
                   ${
                     steps.length
@@ -5320,7 +5345,7 @@
             : activeItems;
 
     const mNum = Number(data.ym.slice(5, 7));
-    const monthShort = lang() === "zh" ? `${mNum}` : new Intl.DateTimeFormat(localeTag(), { month: "short" }).format(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
+    const monthShort = lang() === "zh" ? `${mNum}` : formatShortMonth(new Date(Number(data.ym.slice(0, 4)), mNum - 1, 1, 12));
 
     els.habitsRoot.innerHTML = `
       <div class="a-hb-filters" role="tablist">
@@ -7077,7 +7102,7 @@
     const todayIso = core()?.getTodayIso?.() || toIsoDate(new Date());
     const selectedDate = core()?.getSelectedDate?.() || todayIso;
 
-    const shellChanged = regionChanged(els.topbar, [lang(), isDark(), view, demoActive, hasUserData, todayIso, selectedDate, moneyYm, weekKeySel, monthReviewYm]);
+    const shellChanged = regionChanged(els.topbar, [lang(), isDark(), view, demoActive, hasUserData, todayIso, selectedDate, moneyYm, timelineYm, weekKeySel, monthReviewYm]);
     if (shellChanged) {
       // Demo ribbon
       document.documentElement.classList.toggle("a-demo-on", demoActive);
@@ -7087,7 +7112,7 @@
       els.ribbon.querySelector("#androidDemoExit").textContent = copy.demoExit;
 
       // Top bar
-      const titleText = view === "week" ? copy.history.weekTitle : (copy.titles[view] || copy.titles.today);
+      const titleText = copy.titles[view] || copy.titles.today;
       els.topbar.querySelector("#androidPageTitle").textContent = titleText;
       const dateSub = els.topbar.querySelector("#androidDateSub");
       dateSub.textContent = view === "today" ? formatTopDate(selectedDate) : "";
@@ -7106,6 +7131,9 @@
       if (view === "ledger") {
         showPeriod = true;
         periodLabel.textContent = formatYmLabel(moneyYm || todayIso.slice(0, 7));
+      } else if (view === "timeline") {
+        showPeriod = true;
+        periodLabel.textContent = formatYmLabel(timelineYm || todayIso.slice(0, 7));
       } else if (view === "week") {
         const wd = core()?.getWeekData?.(weekKeySel);
         if (wd) {
@@ -7132,7 +7160,7 @@
       cardLibBtn.setAttribute("aria-label", copy.cardLibAria);
 
       const settingsBtn = els.topbar.querySelector("#androidSettingsBtn");
-      settingsBtn.hidden = view === "ledger" || view === "habits" || view === "week" || view === "review";
+      settingsBtn.hidden = view === "ledger" || view === "habits";
       settingsBtn.setAttribute("aria-label", copy.settingsAria);
 
       // History subtabs

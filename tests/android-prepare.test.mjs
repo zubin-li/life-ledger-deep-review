@@ -122,6 +122,13 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   assert.match(LOCAL_MODE_SOURCE, /window\.LIFE_LEDGER_DEPLOYMENT_MODE = "local";/);
   assert.doesNotMatch(await readFile(resolve(dist, "index.html"), "utf8"), /cloudbase-sync|_init_tcb-env|voice-checkin\.js/);
 
+  await t.test("B6 offline styles omit Google Fonts and retain system fallback", async () => {
+    const styles = await readFile(resolve(dist, "styles.css"), "utf8");
+    assert.doesNotMatch(styles, /@import[^;]*fonts\.googleapis\.com/i);
+    const face = await readFile(resolve(dist, "android-face.css"), "utf8");
+    assert.match(face, /--a-font-sans:[^;]*sans-serif/);
+  });
+
   const androidWidgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
   assert.match(androidWidgets, /api\.open-meteo\.com\/v1\/forecast/);
   assert.match(androidWidgets, /geocoding-api\.open-meteo\.com\/v1\/search/);

@@ -188,7 +188,11 @@ async function assertAccessibleControls(page) {
   const failures = await page.evaluate(() => [...document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [tabindex="0"], [role="button"]')]
     .filter(el => !el.disabled && el.getClientRects().length && !el.closest('[hidden], [inert]'))
     .flatMap(el => {
-      const rect = el.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      // Touch target = the box or its invisible ::after hit area (compact icons, Material 48 dp rule).
+      const hit = getComputedStyle(el, '::after');
+      const hitOn = hit.content !== 'none' && hit.position === 'absolute';
+      const rect = { width: Math.max(box.width, hitOn ? parseFloat(hit.width) || 0 : 0), height: Math.max(box.height, hitOn ? parseFloat(hit.height) || 0 : 0) };
       const label = el.id || el.className || el.tagName;
       return [
         ...(el.closest('[aria-hidden="true"]') ? [`${label}: focusable inside aria-hidden`] : []),
