@@ -19,7 +19,7 @@ page.on("dialog", d => d.dismiss().catch(() => {}));
 page.on("filechooser", () => {});
 await page.addInitScript(() => addEventListener("unhandledrejection", e => console.error("unhandledrejection: " + (e.reason?.message || e.reason))));
 await page.goto(url); await page.waitForTimeout(4000);
-for (const a of ["next", "sample"]) { const x = page.locator(`[data-w-action="${a}"]`).first(); if (await x.isVisible().catch(() => false)) { await x.tap({ force: true }); await page.waitForTimeout(900); } }
+for (const a of ["next", "start"]) { const x = page.locator(`[data-w-action="${a}"]:visible`).first(); if (await x.isVisible().catch(() => false)) { await x.tap({ force: true }); await page.waitForTimeout(900); } }
 await page.waitForTimeout(1500);
 const findings = []; const seen = new Set();
 const SEL = "button:not([disabled]), [role=button], [role=tab], [role=switch], input[type=checkbox], select, a[href]";

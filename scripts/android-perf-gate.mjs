@@ -49,9 +49,9 @@ async function run(browser, locale) {
     lang: document.documentElement.lang || "",
     text: document.body.innerText.slice(0, 2000),
   }));
-  // enter the app the way a user does: dismiss splash, open the sample
-  for (const action of ["next", "sample"]) {
-    const b = page.locator(`[data-w-action="${action}"]`).first();
+  // enter the app the way a user does: dismiss splash, start blank (the sample was removed in 2.1.1)
+  for (const action of ["next", "start"]) {
+    const b = page.locator(`[data-w-action="${action}"]:visible`).first();
     if (await b.isVisible().catch(() => false)) { await b.tap({ force: true }).catch(() => {}); await page.waitForTimeout(900); }
   }
   await page.waitForTimeout(2500);
