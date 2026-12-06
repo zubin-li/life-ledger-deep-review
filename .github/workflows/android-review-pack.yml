@@ -141,7 +141,11 @@ jobs:
       - name: Install Maestro CLI
         run: |
           set -euo pipefail
+          # Pinned: 2.13.0 (2026-11-27) fails installing its driver on the CI emulator and takes adb down;
+          # the last green run (45906546295, 11-26) used 2.12.1. Bump only after a green run on the new version.
+          export MAESTRO_VERSION=2.12.1
           curl -Ls "https://get.maestro.mobile.dev" | bash
+          "$HOME/.maestro/bin/maestro" --version
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Compute Berlin today labels for Maestro
