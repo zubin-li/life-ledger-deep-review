@@ -152,6 +152,11 @@ export async function prepare(targetDist = dist) {
   await mkdir(out, { recursive: true });
   await cp(publicDir, out, { recursive: true });
 
+  // Android is offline-only: use system fonts without contacting Google Fonts.
+  const stylesPath = resolve(out, "styles.css");
+  const styles = await readFile(stylesPath, "utf8");
+  await writeFile(stylesPath, styles.replace(/@import\s+url\(["']?https:\/\/fonts\.googleapis\.com\/[^;]+;\s*/gi, ""));
+
   let html = await readFile(resolve(out, "index.html"), "utf8");
   html = replaceExact(html, '<html lang="en">', '<html lang="en" data-android-app="true">', "index android flag");
   // The flag is static here, so load the Android stylesheet as a parser-inserted <link>: script-inserted

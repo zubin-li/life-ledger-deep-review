@@ -73,7 +73,7 @@ html[data-android-app="true"] {
   --a-fab-bg: linear-gradient(145deg, #F6B41E, #E39500);
   --a-fab-fg: #1C1506;
   --a-fab-shadow: 0 8px 20px rgba(227, 149, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  --a-nav-bg: rgba(255, 255, 255, 0.95);
+  --a-nav-bg: #FFFFFF;
 
   /* Fixed Mood 3-Color Semantic Tokens (shared brain rule) */
   --a-good: #F4A900;
@@ -144,7 +144,7 @@ html[data-android-app="true"][data-theme="dark"] {
   --a-surface-container: #22262C;
   --a-surface-container-high: #2C313A;
   --a-outline: rgba(240, 246, 244, 0.10);
-  --a-outline-strong: rgba(240, 246, 244, 0.16);
+  --a-outline-strong: rgba(240, 246, 244, 0.28);
   --a-on-surface: #F2F4F7;
   --a-on-surface-variant: #9CA3AF;
   --a-brand-ink: #E8F0EC;
@@ -157,7 +157,7 @@ html[data-android-app="true"][data-theme="dark"] {
   --a-fab-bg: linear-gradient(145deg, #F8BE3D, #E69E14);
   --a-fab-fg: #1A1200;
   --a-fab-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  --a-nav-bg: rgba(20, 23, 27, 0.94);
+  --a-nav-bg: #14171B;
 
   --a-good: #FFD166;
   --a-good-soft: #332914;
@@ -171,7 +171,7 @@ html[data-android-app="true"][data-theme="dark"] {
 
   --a-habit: #74D6A3;
   --a-habit-soft: #182E23;
-  --a-focus: #A799F5;
+  --a-focus: #B6AAFA;
   --a-focus-soft: #241F3B;
   --a-photo: #F2B25E;
   --a-photo-soft: #332615;
@@ -314,7 +314,7 @@ html[data-android-app="true"] .tc-bar {
 
 html[data-android-app="true"] .main-content {
   margin: 0 !important;
-  padding: 0 14px calc(var(--a-bottom-bar-h) + env(safe-area-inset-bottom, 0px) + 18px) !important;
+  padding: 0 14px calc(var(--a-bottom-bar-h) + env(safe-area-inset-bottom, 0px) + 40px) !important;
   max-width: 100% !important;
   min-width: 0;
   overflow-x: clip;
@@ -364,7 +364,7 @@ html[data-android-app="true"] .a-demo-copy {
   min-width: 0;
 }
 html[data-android-app="true"] .a-demo-title {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: #FFFFFF;
@@ -373,7 +373,7 @@ html[data-android-app="true"] .a-demo-title {
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-demo-sub {
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   color: rgba(232, 240, 236, 0.8);
   white-space: nowrap;
   overflow: hidden;
@@ -389,7 +389,7 @@ html[data-android-app="true"] .a-demo-exit {
   background: #F6B41E;
   color: #1C1506;
   font-family: var(--a-font-sans);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -428,7 +428,7 @@ html[data-android-app="true"] .a-title-wrap {
 }
 html[data-android-app="true"] .a-page-title {
   margin: 0;
-  font-size: 23px;
+  font-size: 1.4375rem;
   line-height: 1.22;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -438,7 +438,7 @@ html[data-android-app="true"] .a-page-title {
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-date-sub {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   white-space: nowrap;
@@ -483,10 +483,10 @@ html[data-android-app="true"] .a-subtab {
   appearance: none;
   border: 0;
   background: transparent;
-  height: 36px;
+  min-height: 36px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -533,7 +533,7 @@ html[data-android-app="true"] .a-nav-item {
   gap: 3px;
   color: var(--a-on-surface-variant);
   font-family: var(--a-font-sans);
-  font-size: 11px;
+  font-size: 0.7200rem;
   line-height: 14px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -661,7 +661,7 @@ html[data-android-app="true"] .a-brand-pill {
   background: var(--a-surface-card);
   border: 1px solid var(--a-outline);
   box-shadow: var(--a-shadow-bubble);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--a-on-surface);
@@ -671,18 +671,18 @@ html[data-android-app="true"] .a-skip-btn {
   border: 0;
   background: transparent;
   min-width: 48px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 10px;
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
 }
 html[data-android-app="true"] .a-back-btn {
   appearance: none;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--a-surface-card);
   border: 1px solid var(--a-outline);
@@ -735,7 +735,7 @@ html[data-android-app="true"] .a-float-pill {
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--a-outline);
   box-shadow: 0 4px 14px rgba(20, 30, 26, 0.06);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface);
   z-index: 2;
@@ -780,14 +780,14 @@ html[data-android-app="true"] .a-lock-badge {
   border-radius: var(--a-radius-pill);
   background: var(--a-primary-soft);
   color: var(--a-nav-pill-fg);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   max-width: calc(100% - 24px);
 }
 
 html[data-android-app="true"] .a-w-kicker {
   margin-top: 22px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--a-primary);
@@ -795,7 +795,7 @@ html[data-android-app="true"] .a-w-kicker {
 }
 html[data-android-app="true"] .a-w-title {
   margin: 6px 0 0;
-  font-size: 27px;
+  font-size: 1.6875rem;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -803,7 +803,7 @@ html[data-android-app="true"] .a-w-title {
 }
 html[data-android-app="true"] .a-w-tagline {
   margin-top: 7px;
-  font-size: 14px;
+  font-size: 0.8750rem;
   line-height: 1.48;
   color: var(--a-on-surface-variant);
   font-weight: 500;
@@ -837,13 +837,13 @@ html[data-android-app="true"] .a-feat-ic {
 }
 html[data-android-app="true"] .a-feat-copy { min-width: 0; }
 html[data-android-app="true"] .a-feat-title {
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-feat-sub {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 0.7500rem;
   color: var(--a-on-surface-variant);
   line-height: 1.38;
 }
@@ -882,13 +882,13 @@ html[data-android-app="true"] .a-p-ic.sky {
   color: var(--a-sky);
 }
 html[data-android-app="true"] .a-p-title {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-p-desc {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 0.7500rem;
   color: var(--a-on-surface-variant);
   line-height: 1.4;
 }
@@ -928,7 +928,7 @@ html[data-android-app="true"] .a-btn-primary {
   background: var(--a-brand-ink);
   color: var(--a-brand-ink-fg);
   font-family: var(--a-font-sans);
-  font-size: 15.5px;
+  font-size: 0.9688rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   display: inline-flex;
@@ -954,7 +954,7 @@ html[data-android-app="true"] .a-btn-secondary {
   border: 1px solid var(--a-outline);
   box-shadow: var(--a-shadow-bubble);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -1008,7 +1008,7 @@ html[data-android-app="true"] .a-empty-art svg {
 }
 html[data-android-app="true"] .a-empty-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 1.2500rem;
   line-height: 1.28;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1016,7 +1016,7 @@ html[data-android-app="true"] .a-empty-title {
 }
 html[data-android-app="true"] .a-empty-desc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   line-height: 1.52;
   color: var(--a-on-surface-variant);
   max-width: 290px;
@@ -1037,7 +1037,7 @@ html[data-android-app="true"] .a-empty-link {
   padding: 6px 14px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--a-primary);
   display: inline-flex;
@@ -1074,7 +1074,7 @@ html[data-android-app="true"] .a-back-today-pill {
   min-height: 26px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1129,12 +1129,12 @@ html[data-android-app="true"] .a-day-pill {
   transition: background var(--a-dur-effects) var(--a-effects-fast), transform var(--a-dur-fast) var(--a-spring-fast);
 }
 html[data-android-app="true"] .a-day-pill .a-dow {
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
 html[data-android-app="true"] .a-day-pill .a-num {
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--a-on-surface);
@@ -1192,12 +1192,12 @@ html[data-android-app="true"] .a-future-banner {
   border-radius: 14px;
   background: var(--a-surface-container);
   border: 1px solid var(--a-outline);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
 
-/* Single-Line Daily Quote Strip */
+/* Two-line Daily Quote Strip */
 html[data-android-app="true"] .a-quote-strip {
   appearance: none;
   width: 100%;
@@ -1225,16 +1225,19 @@ html[data-android-app="true"] .a-quote-left {
   flex: 1;
 }
 html[data-android-app="true"] .a-quote-text {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 500;
   line-height: 1.3;
   color: var(--a-on-surface);
-  white-space: nowrap;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-quote-src {
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 500;
   color: var(--a-on-surface-variant);
   flex-shrink: 0;
@@ -1268,7 +1271,7 @@ html[data-android-app="true"] .a-card-title-row {
 }
 html[data-android-app="true"] .a-card-title {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 0.9062rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--a-on-surface);
@@ -1277,7 +1280,7 @@ html[data-android-app="true"] .a-card-title {
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-card-meta {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -1286,7 +1289,7 @@ html[data-android-app="true"] .a-card-meta {
 }
 html[data-android-app="true"] .a-card-empty {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   color: var(--a-on-surface-variant);
 }
 html[data-android-app="true"] .a-chip-ic {
@@ -1330,7 +1333,7 @@ html[data-android-app="true"] .a-w-offline-pill {
   border-radius: var(--a-radius-pill);
   background: var(--a-sky-soft);
   color: var(--a-sky);
-  font-size: 9.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1350,21 +1353,22 @@ html[data-android-app="true"] .a-w-city-row {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  grid-column: 1 / -1;
 }
 html[data-android-app="true"] .a-w-city {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   color: var(--a-on-surface);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 html[data-android-app="true"] .a-w-time {
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-sky);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+  margin-left: auto;
 }
 html[data-android-app="true"] .a-w-temp-row {
   display: flex;
@@ -1373,7 +1377,7 @@ html[data-android-app="true"] .a-w-temp-row {
   min-width: 0;
 }
 html[data-android-app="true"] .a-w-temp {
-  font-size: 27px;
+  font-size: 1.6875rem;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -1381,7 +1385,7 @@ html[data-android-app="true"] .a-w-temp {
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-w-cond {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   white-space: nowrap;
@@ -1392,7 +1396,7 @@ html[data-android-app="true"] .a-w-range {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -1418,7 +1422,7 @@ html[data-android-app="true"] .a-mood-grid {
 }
 html[data-android-app="true"] .a-mood-btn {
   appearance: none;
-  height: 44px;
+  min-height: 48px;
   border-radius: 14px;
   background: var(--a-surface);
   border: 1.5px solid transparent;
@@ -1427,7 +1431,7 @@ html[data-android-app="true"] .a-mood-btn {
   justify-content: center;
   gap: 6px;
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -1476,7 +1480,7 @@ html[data-android-app="true"] .a-mood-note {
   border-radius: 11px;
   background: var(--a-surface);
   font-family: var(--a-font-sans);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.35;
   white-space: nowrap;
@@ -1512,7 +1516,7 @@ html[data-android-app="true"] .a-habit-rail-wrap::after {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 28px;
+  width: 38px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.96) 100%);
   pointer-events: none;
 }
@@ -1521,8 +1525,8 @@ html[data-android-app="true"][data-theme="dark"] .a-habit-rail-wrap::after {
 }
 html[data-android-app="true"] .a-h-tile {
   appearance: none;
-  width: 78px;
-  height: 68px;
+  width: 84px;
+  min-height: 68px;
   border-radius: 15px;
   flex-shrink: 0;
   background: var(--a-surface);
@@ -1554,11 +1558,16 @@ html[data-android-app="true"] .a-h-ic {
   justify-content: center;
 }
 html[data-android-app="true"] .a-h-name {
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface);
   max-width: 100%;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1647,7 +1656,7 @@ html[data-android-app="true"] .a-mini-title {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   min-width: 0;
 }
@@ -1663,7 +1672,7 @@ html[data-android-app="true"] .a-mini-chev {
   flex-shrink: 0;
 }
 html[data-android-app="true"] .a-mini-meta {
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   white-space: nowrap;
@@ -1675,7 +1684,7 @@ html[data-android-app="true"] .a-mini-body {
 }
 html[data-android-app="true"] .a-big-val {
   margin-top: 6px;
-  font-size: 24px;
+  font-size: 1.5000rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
@@ -1689,14 +1698,14 @@ html[data-android-app="true"] .a-big-val.is-coral {
   color: var(--a-expense);
 }
 html[data-android-app="true"] .a-big-val small {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   margin-left: 2px;
 }
 html[data-android-app="true"] .a-mini-sub {
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -1765,11 +1774,11 @@ html[data-android-app="true"] .a-photo-empty-frame {
   border: 1px dashed var(--a-outline-strong);
 }
 html[data-android-app="true"] .a-photo-empty-frame strong {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-photo-empty-frame span {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
 }
 
 /* Optional Rhythm Card (Card Library only, l029) */
@@ -1804,7 +1813,7 @@ html[data-android-app="true"] .a-rhythm-col.is-sel .a-rhythm-track span {
   background: var(--a-primary);
 }
 html[data-android-app="true"] .a-rhythm-col small {
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
@@ -1846,7 +1855,7 @@ html[data-android-app="true"] .a-photo-pill-btn {
   background: var(--a-surface);
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1857,7 +1866,7 @@ html[data-android-app="true"][data-theme="dark"] .a-photo-pill-btn {
 /* Card Library & Photo Focus Sheet Styles */
 html[data-android-app="true"] .a-lib-sub {
   margin: -6px 0 12px;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   line-height: 1.45;
   color: var(--a-on-surface-variant);
 }
@@ -1883,11 +1892,11 @@ html[data-android-app="true"] .a-lib-copy {
   min-width: 0;
 }
 html[data-android-app="true"] .a-lib-copy strong {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-lib-copy span {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.35;
 }
@@ -1905,7 +1914,7 @@ html[data-android-app="true"] .a-lib-move {
   border: 1px solid var(--a-outline);
   background: var(--a-surface);
   color: var(--a-on-surface);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1920,7 +1929,7 @@ html[data-android-app="true"] .a-lib-toggle {
   padding: 6px 11px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -2018,7 +2027,7 @@ html[data-android-app="true"] .a-lb-btn {
   padding: 0 14px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -2101,9 +2110,11 @@ html[data-android-app="true"] .a-sheet-handle-zone {
   justify-content: center;
   cursor: grab;
   touch-action: none;
+  min-height: 48px;
+  align-items: center;
 }
 html[data-android-app="true"] .a-sheet-handle {
-  width: 38px;
+  width: 32px;
   height: 4px;
   border-radius: var(--a-radius-pill);
   background: var(--a-outline-strong);
@@ -2117,7 +2128,7 @@ html[data-android-app="true"] .a-sheet-head {
 }
 html[data-android-app="true"] .a-sheet-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 1.2500rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--a-on-surface);
@@ -2130,7 +2141,7 @@ html[data-android-app="true"] .a-time-pill {
   border-radius: var(--a-radius-pill);
   background: var(--a-surface-card);
   border: 1px solid var(--a-outline);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -2154,7 +2165,7 @@ html[data-android-app="true"] .a-seg-btn {
   padding: 0 6px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -2177,12 +2188,12 @@ html[data-android-app="true"] .a-sec-head {
   margin-bottom: 10px;
 }
 html[data-android-app="true"] .a-sec-label {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-sec-hint {
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-primary);
   font-variant-numeric: tabular-nums;
@@ -2207,7 +2218,7 @@ html[data-android-app="true"] .a-m-card {
   justify-content: center;
   gap: 7px;
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -2255,7 +2266,7 @@ html[data-android-app="true"] .a-h-chip {
   align-items: center;
   gap: 7px;
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--a-on-surface);
   cursor: pointer;
@@ -2294,7 +2305,7 @@ html[data-android-app="true"] .a-note-input {
   background: transparent;
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   line-height: 1.55;
 }
 html[data-android-app="true"] .a-note-input::placeholder {
@@ -2307,7 +2318,7 @@ html[data-android-app="true"] .a-note-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -2327,7 +2338,7 @@ html[data-android-app="true"] .a-sheet-bridge {
 }
 html[data-android-app="true"] .a-sheet-bridge p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   line-height: 1.5;
   color: var(--a-on-surface-variant);
 }
@@ -2403,7 +2414,7 @@ html[data-android-app="true"] .a-settings-row-copy {
   min-width: 0;
 }
 html[data-android-app="true"] .a-settings-row-copy strong {
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   color: var(--a-on-surface);
   white-space: nowrap;
@@ -2411,7 +2422,7 @@ html[data-android-app="true"] .a-settings-row-copy strong {
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-settings-row-copy small {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.3;
 }
@@ -2423,7 +2434,7 @@ html[data-android-app="true"] .a-settings-row-right {
   max-width: 46%;
 }
 html[data-android-app="true"] .a-settings-row-val {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   white-space: nowrap;
@@ -2452,7 +2463,7 @@ html[data-android-app="true"] .a-weather-search-input {
   background: var(--a-surface-card);
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
 }
 html[data-android-app="true"] .a-weather-search-btn {
   appearance: none;
@@ -2463,7 +2474,7 @@ html[data-android-app="true"] .a-weather-search-btn {
   background: var(--a-brand-ink);
   color: var(--a-brand-ink-fg);
   font-family: var(--a-font-sans);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
@@ -2484,13 +2495,13 @@ html[data-android-app="true"] .a-weather-result-btn {
   background: var(--a-surface-card);
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   cursor: pointer;
 }
 html[data-android-app="true"] .a-weather-hint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 0.7500rem;
   color: var(--a-on-surface-variant);
   line-height: 1.45;
 }
@@ -2502,7 +2513,7 @@ html[data-android-app="true"] .a-weather-credit-row {
   gap: 8px;
 }
 html[data-android-app="true"] .a-weather-credit {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   text-decoration: none;
 }
@@ -2514,7 +2525,7 @@ html[data-android-app="true"] .a-weather-refresh-btn {
   padding: 5px 11px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -2565,7 +2576,7 @@ html[data-android-app="true"] .a-focus-capsule {
   align-items: center;
   gap: 6px;
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2607,7 +2618,7 @@ html[data-android-app="true"] .a-period-nav {
   height: 28px;
   border-radius: 50%;
   color: var(--a-on-surface-variant);
-  font-size: 16px;
+  font-size: 1.0000rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -2615,7 +2626,7 @@ html[data-android-app="true"] .a-period-nav {
   justify-content: center;
 }
 html[data-android-app="true"] .a-period-label {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   color: var(--a-on-surface);
   font-variant-numeric: tabular-nums;
@@ -2631,7 +2642,7 @@ html[data-android-app="true"] .a-topbar-cta {
   background: var(--a-brand-ink);
   color: var(--a-brand-ink-fg);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -2662,13 +2673,13 @@ html[data-android-app="true"] .a-bal-top {
 html[data-android-app="true"] .a-bal-copy { min-width: 0; }
 html[data-android-app="true"] .a-bal-kicker {
   display: block;
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: rgba(232, 240, 236, 0.74);
 }
 html[data-android-app="true"] .a-bal-val {
   margin-top: 4px;
-  font-size: 32px;
+  font-size: 2.0000rem;
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -2684,7 +2695,7 @@ html[data-android-app="true"] .a-bal-add {
   background: #E4F2EB;
   color: #164933;
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -2706,13 +2717,13 @@ html[data-android-app="true"] .a-bal-side {
 html[data-android-app="true"] .a-bal-side > div { min-width: 0; }
 html[data-android-app="true"] .a-bal-side small {
   display: block;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: rgba(232, 240, 236, 0.68);
 }
 html[data-android-app="true"] .a-bal-side strong {
   display: block;
   margin-top: 2px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2736,7 +2747,7 @@ html[data-android-app="true"] .a-bal-budget-head {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: rgba(232, 240, 236, 0.78);
   font-variant-numeric: tabular-nums;
   margin-bottom: 6px;
@@ -2755,7 +2766,7 @@ html[data-android-app="true"] .a-bal-budget-track span {
 }
 
 html[data-android-app="true"] .a-drill-hint {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-primary);
   white-space: nowrap;
@@ -2768,7 +2779,7 @@ html[data-android-app="true"] .a-drill-clear {
   padding: 4px 9px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -2813,7 +2824,7 @@ html[data-android-app="true"] .a-cat-tile-top {
   align-items: center;
   gap: 4px;
   max-width: 100%;
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
@@ -2829,7 +2840,7 @@ html[data-android-app="true"] .a-cat-tile-top span {
   text-overflow: ellipsis;
 }
 html[data-android-app="true"] .a-cat-tile strong {
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 700;
   color: var(--a-on-surface);
   font-variant-numeric: tabular-nums;
@@ -2840,7 +2851,7 @@ html[data-android-app="true"] .a-tx-day-head {
   justify-content: space-between;
   align-items: center;
   padding: 4px 4px 0;
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -2872,7 +2883,7 @@ html[data-android-app="true"] .a-tx-copy {
   min-width: 0;
 }
 html[data-android-app="true"] .a-tx-title {
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   color: var(--a-on-surface);
   white-space: nowrap;
@@ -2884,7 +2895,7 @@ html[data-android-app="true"] .a-tx-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   flex-wrap: wrap;
 }
@@ -2893,7 +2904,7 @@ html[data-android-app="true"] .a-tx-cat-pill {
   border-radius: 8px;
   background: var(--a-surface-container);
   font-weight: 600;
-  font-size: 10.5px;
+  font-size: 0.7200rem;
 }
 html[data-android-app="true"] .a-sub-pill,
 html[data-android-app="true"] .a-sub-badge {
@@ -2904,7 +2915,7 @@ html[data-android-app="true"] .a-sub-badge {
   border-radius: 8px;
   background: var(--a-focus-soft);
   color: var(--a-focus);
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2915,7 +2926,7 @@ html[data-android-app="true"] .a-tx-right {
   flex-shrink: 0;
 }
 html[data-android-app="true"] .a-tx-amt {
-  font-size: 14.5px;
+  font-size: 0.9062rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2962,8 +2973,8 @@ html[data-android-app="true"] .a-menu-sheet-ic {
   flex-shrink: 0;
 }
 html[data-android-app="true"] .a-menu-sheet-copy { flex: 1; min-width: 0; }
-html[data-android-app="true"] .a-menu-sheet-copy strong { display: block; font-size: 14px; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-menu-sheet-copy small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-menu-sheet-copy strong { display: block; font-size: 0.8750rem; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-menu-sheet-copy small { display: block; margin-top: 2px; font-size: 0.7200rem; color: var(--a-on-surface-variant); }
 
 html[data-android-app="true"] .a-sub-detail-card {
   background: var(--a-surface-card);
@@ -2971,12 +2982,12 @@ html[data-android-app="true"] .a-sub-detail-card {
   border-radius: 20px;
   padding: 16px;
 }
-html[data-android-app="true"] .a-sub-detail-title { font-size: 16px; font-weight: 700; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-sub-detail-amt { margin-top: 4px; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+html[data-android-app="true"] .a-sub-detail-title { font-size: 1.0000rem; font-weight: 700; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-sub-detail-amt { margin-top: 4px; font-size: 1.6250rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 html[data-android-app="true"] .a-sub-detail-rows { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; padding-top: 12px; border-top: 1px solid var(--a-outline); }
-html[data-android-app="true"] .a-sub-detail-rows > div { display: flex; justify-content: space-between; font-size: 13px; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-sub-detail-rows > div { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--a-on-surface-variant); }
 html[data-android-app="true"] .a-sub-detail-rows strong { color: var(--a-on-surface); }
-html[data-android-app="true"] .a-sub-detail-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-sub-detail-note { margin: 12px 0 0; font-size: 0.7500rem; line-height: 1.5; color: var(--a-on-surface-variant); }
 
 /* 4×4 Calculator Keypad Sheet (06-money-keypad) */
 html[data-android-app="true"] .a-kp-top {
@@ -3000,7 +3011,7 @@ html[data-android-app="true"] .a-kp-kind-btn {
   padding: 6px 14px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -3014,7 +3025,7 @@ html[data-android-app="true"] .a-kp-meta-pill {
   border-radius: var(--a-radius-pill);
   background: var(--a-surface-card);
   border: 1px solid var(--a-outline);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface);
   white-space: nowrap;
@@ -3030,7 +3041,7 @@ html[data-android-app="true"] .a-kp-expr {
   padding: 3px 11px;
   border-radius: var(--a-radius-pill);
   background: var(--a-surface-container);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -3041,11 +3052,11 @@ html[data-android-app="true"] .a-kp-amount-row {
   align-items: baseline;
   gap: 5px;
 }
-html[data-android-app="true"] .a-kp-cur { font-size: 24px; font-weight: 700; }
+html[data-android-app="true"] .a-kp-cur { font-size: 1.5000rem; font-weight: 700; }
 html[data-android-app="true"] .a-kp-cur.is-expense { color: var(--a-expense); }
 html[data-android-app="true"] .a-kp-cur.is-income { color: var(--a-income); }
 html[data-android-app="true"] .a-kp-num {
-  font-size: 40px;
+  font-size: 2.5000rem;
   line-height: 1.08;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -3067,14 +3078,14 @@ html[data-android-app="true"] .a-kp-cat-badge {
   border-radius: var(--a-radius-pill);
   background: var(--a-good-soft);
   color: var(--a-good-fg);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 700;
 }
 html[data-android-app="true"] .a-kp-cat-tag {
   padding: 2px 6px;
   border-radius: 7px;
   background: rgba(244, 169, 0, 0.22);
-  font-size: 10.5px;
+  font-size: 0.7200rem;
 }
 html[data-android-app="true"] .a-kp-cat-rail {
   display: flex;
@@ -3093,7 +3104,7 @@ html[data-android-app="true"] .a-kp-cat-chip {
   padding: 0 12px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -3123,10 +3134,10 @@ html[data-android-app="true"] .a-kp-note-input {
   background: transparent;
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 html[data-android-app="true"] .a-kp-note-tag {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   flex-shrink: 0;
@@ -3145,7 +3156,7 @@ html[data-android-app="true"] .a-kp-key {
   border-radius: 16px;
   box-shadow: var(--a-shadow-bubble);
   font-family: var(--a-font-sans);
-  font-size: 21px;
+  font-size: 1.3125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   display: flex;
@@ -3156,7 +3167,7 @@ html[data-android-app="true"] .a-kp-key {
 }
 html[data-android-app="true"] .a-kp-key.is-op {
   background: var(--a-surface-container-high);
-  font-size: 22px;
+  font-size: 1.3750rem;
 }
 html[data-android-app="true"] .a-kp-key.is-submit {
   background: var(--a-brand-ink);
@@ -3164,14 +3175,14 @@ html[data-android-app="true"] .a-kp-key.is-submit {
   border-color: var(--a-brand-ink);
   flex-direction: column;
   gap: 1px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
 }
 html[data-android-app="true"] .a-kp-key.is-submit:disabled { opacity: 0.45; }
 html[data-android-app="true"] .a-kp-hint {
   margin: 8px 0 0;
   text-align: center;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
 }
 
@@ -3183,12 +3194,12 @@ html[data-android-app="true"] .a-cal-head {
   gap: 8px;
   margin-bottom: 10px;
 }
-html[data-android-app="true"] .a-cal-month { font-size: 15px; font-weight: 700; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-cal-month { font-size: 0.9375rem; font-weight: 700; color: var(--a-on-surface); }
 html[data-android-app="true"] .a-cal-legend {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
@@ -3204,18 +3215,20 @@ html[data-android-app="true"] .a-cal-grid {
 html[data-android-app="true"] .a-cal-dow {
   margin-bottom: 6px;
   text-align: center;
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
 html[data-android-app="true"] .a-cal-cell {
   appearance: none;
   border: 1px solid transparent;
-  height: 36px;
+  min-height: 48px;
+  min-width: 0;
+  width: 100%;
   border-radius: 11px;
   background: transparent;
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--a-on-surface);
@@ -3236,7 +3249,7 @@ html[data-android-app="true"] .a-tl-sec-head {
   justify-content: space-between;
   gap: 8px;
   padding: 2px 2px 0;
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
@@ -3258,7 +3271,7 @@ html[data-android-app="true"] .a-tl-node.is-calm { background: var(--a-calm-soft
 html[data-android-app="true"] .a-tl-node.is-low { background: var(--a-low-soft); color: var(--a-low); }
 html[data-android-app="true"] .a-tl-node.is-none { background: var(--a-surface-container); color: var(--a-on-surface-variant); }
 html[data-android-app="true"] .a-tl-line { flex: 1; width: 1.5px; background: var(--a-outline); margin-top: 6px; }
-html[data-android-app="true"] .a-tl-item:last-child .a-tl-line { display: none; }
+html[data-android-app="true"] .a-tl-item:last-child .a-tl-line { flex: none; height: 18px; background: linear-gradient(to bottom, var(--a-outline), transparent); }
 html[data-android-app="true"] .a-tl-card {
   appearance: none;
   flex: 1;
@@ -3274,14 +3287,14 @@ html[data-android-app="true"] .a-tl-card-head {
   gap: 8px;
   margin-bottom: 8px;
 }
-html[data-android-app="true"] .a-tl-card-head strong { font-size: 14.5px; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-tl-card-head strong { font-size: 0.9062rem; color: var(--a-on-surface); }
 html[data-android-app="true"] .a-tl-mood-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 3px 9px;
   border-radius: var(--a-radius-pill);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -3292,7 +3305,7 @@ html[data-android-app="true"] .a-tl-body { display: flex; gap: 10px; align-items
 html[data-android-app="true"] .a-tl-thumb { width: 64px; height: 52px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
 html[data-android-app="true"] .a-tl-excerpt {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   line-height: 1.5;
   color: var(--a-on-surface);
   display: -webkit-box;
@@ -3305,12 +3318,12 @@ html[data-android-app="true"] .a-tl-stats {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
-html[data-android-app="true"] .a-tl-empty-card p { margin: 0; font-size: 13.5px; color: var(--a-on-surface-variant); line-height: 1.5; }
+html[data-android-app="true"] .a-tl-empty-card p { margin: 0; font-size: 0.8438rem; color: var(--a-on-surface-variant); line-height: 1.5; }
 
 /* Week & Month Views */
 html[data-android-app="true"] .a-wk-bars {
@@ -3322,7 +3335,7 @@ html[data-android-app="true"] .a-wk-bars {
 html[data-android-app="true"] .a-wk-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 html[data-android-app="true"] .a-wk-track {
   width: 14px;
-  height: 62px;
+  height: 52px;
   border-radius: var(--a-radius-pill);
   background: var(--a-surface-container);
   display: flex;
@@ -3330,7 +3343,7 @@ html[data-android-app="true"] .a-wk-track {
   overflow: hidden;
 }
 html[data-android-app="true"] .a-wk-track span { width: 100%; border-radius: var(--a-radius-pill); background: var(--a-primary); }
-html[data-android-app="true"] .a-wk-col small { font-size: 11px; font-weight: 600; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-wk-col small { font-size: 0.7200rem; font-weight: 600; color: var(--a-on-surface-variant); }
 html[data-android-app="true"] .a-wk-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3347,10 +3360,10 @@ html[data-android-app="true"] .a-wk-kpi {
   min-width: 0;
 }
 html[data-android-app="true"][data-theme="dark"] .a-wk-kpi { background: var(--a-surface-container); }
-html[data-android-app="true"] .a-wk-kpi small { font-size: 11px; color: var(--a-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-android-app="true"] .a-wk-kpi strong { font-size: 19px; font-weight: 700; color: var(--a-on-surface); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-android-app="true"] .a-wk-kpi small { font-size: 0.7200rem; color: var(--a-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-android-app="true"] .a-wk-kpi strong { font-size: 1.1875rem; font-weight: 700; color: var(--a-on-surface); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-android-app="true"] .a-wk-kpi strong.is-focus { color: var(--a-focus); }
-html[data-android-app="true"] .a-wk-kpi strong.is-sm { font-size: 15px; }
+html[data-android-app="true"] .a-wk-kpi strong.is-sm { font-size: 0.9375rem; }
 html[data-android-app="true"] .a-wk-mood-dots {
   display: inline-flex;
   align-items: center;
@@ -3360,7 +3373,7 @@ html[data-android-app="true"] .a-wk-mood-dots span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--a-on-surface);
 }
@@ -3370,7 +3383,7 @@ html[data-android-app="true"] .a-wk-mood-dots i {
   border-radius: 50%;
   flex-shrink: 0;
 }
-html[data-android-app="true"] .a-wk-kpi span { font-size: 10.5px; color: var(--a-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-android-app="true"] .a-wk-kpi span { font-size: 0.7200rem; color: var(--a-on-surface-variant); white-space: normal; overflow-wrap: anywhere; }
 
 html[data-android-app="true"] .a-wk-goal-list { display: flex; flex-direction: column; gap: 8px; }
 html[data-android-app="true"] .a-wk-goal-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -3404,7 +3417,7 @@ html[data-android-app="true"] .a-wk-goal-toggle.is-done .a-wk-chk {
   background: var(--a-primary);
   border-color: var(--a-primary);
 }
-html[data-android-app="true"] .a-wk-goal-text { font-size: 13.5px; color: var(--a-on-surface); line-height: 1.4; }
+html[data-android-app="true"] .a-wk-goal-text { font-size: 0.8438rem; color: var(--a-on-surface); line-height: 1.4; }
 html[data-android-app="true"] .a-wk-goal-row.is-done .a-wk-goal-text,
 html[data-android-app="true"] .a-wk-goal-toggle.is-done .a-wk-goal-text {
   text-decoration: line-through;
@@ -3425,7 +3438,7 @@ html[data-android-app="true"] .a-wk-goal-add input {
   background: var(--a-surface);
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 html[data-android-app="true"] .a-wk-goal-add button {
   appearance: none;
@@ -3436,7 +3449,7 @@ html[data-android-app="true"] .a-wk-goal-add button {
   background: var(--a-primary-soft);
   color: var(--a-nav-pill-fg);
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -3445,18 +3458,18 @@ html[data-android-app="true"] .a-wk-badge {
   border-radius: var(--a-radius-pill);
   background: var(--a-primary-soft);
   color: var(--a-nav-pill-fg);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
 }
 html[data-android-app="true"] .a-review-textarea {
   width: 100%;
   border: 0;
   outline: 0;
-  resize: vertical;
+  resize: none;
   background: transparent;
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 14.5px;
+  font-size: 0.9062rem;
   line-height: 1.65;
   padding: 0;
 }
@@ -3466,7 +3479,7 @@ html[data-android-app="true"] .a-review-foot {
   border-top: 1px solid var(--a-outline);
   display: flex;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
 }
 html[data-android-app="true"] .a-month-blank-banner {
@@ -3484,23 +3497,23 @@ html[data-android-app="true"] .a-month-blank-banner {
   font-family: var(--a-font-sans);
   cursor: pointer;
 }
-html[data-android-app="true"] .a-month-blank-copy strong { display: block; font-size: 13.5px; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-month-blank-copy span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--a-on-surface-variant); }
-html[data-android-app="true"] .a-month-blank-cta { font-size: 12.5px; font-weight: 700; color: var(--a-primary); white-space: nowrap; flex-shrink: 0; }
+html[data-android-app="true"] .a-month-blank-copy strong { display: block; font-size: 0.8438rem; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-month-blank-copy span { display: block; margin-top: 2px; font-size: 0.7200rem; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-month-blank-cta { font-size: 0.7812rem; font-weight: 700; color: var(--a-primary); white-space: nowrap; flex-shrink: 0; }
 
 html[data-android-app="true"] .a-mo-habit-list { display: flex; flex-direction: column; gap: 10px; }
-html[data-android-app="true"] .a-mo-habit-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+html[data-android-app="true"] .a-mo-habit-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8125rem; margin-bottom: 4px; }
 html[data-android-app="true"] .a-mo-habit-name { font-weight: 600; color: var(--a-on-surface); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html[data-android-app="true"] .a-mo-habit-stat { font-size: 12px; font-weight: 600; color: var(--a-on-surface-variant); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+html[data-android-app="true"] .a-mo-habit-stat { font-size: 0.7500rem; font-weight: 600; color: var(--a-on-surface-variant); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 html[data-android-app="true"] .a-mo-habit-bar { height: 6px; border-radius: var(--a-radius-pill); background: var(--a-surface-container); overflow: hidden; }
 html[data-android-app="true"] .a-mo-habit-bar span { display: block; height: 100%; border-radius: var(--a-radius-pill); background: var(--a-primary); }
-html[data-android-app="true"] .a-mo-blank-hint { margin: 0 0 8px; padding: 9px 11px; border-radius: 12px; border: 1px dashed var(--a-outline-strong); font-size: 12.5px; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-mo-blank-hint { margin: 0 0 8px; padding: 9px 11px; border-radius: 12px; border: 1px dashed var(--a-outline-strong); font-size: 0.7812rem; color: var(--a-on-surface-variant); }
 
-html[data-android-app="true"] .a-hz-phase-title { margin: 4px 0 2px; font-size: 18px; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-hz-dates { font-size: 12px; font-weight: 600; color: var(--a-on-surface-variant); font-variant-numeric: tabular-nums; }
-html[data-android-app="true"] .a-hz-focus { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-hz-phase-title { margin: 4px 0 2px; font-size: 1.1250rem; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-hz-dates { font-size: 0.7500rem; font-weight: 600; color: var(--a-on-surface-variant); font-variant-numeric: tabular-nums; }
+html[data-android-app="true"] .a-hz-focus { margin: 8px 0 0; font-size: 0.8438rem; line-height: 1.5; color: var(--a-on-surface); }
 html[data-android-app="true"] .a-hz-list { display: flex; flex-direction: column; gap: 10px; }
-html[data-android-app="true"] .a-hz-next { margin: 0 0 8px; font-size: 12.5px; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-hz-next { margin: 0 0 8px; font-size: 0.7812rem; color: var(--a-on-surface-variant); }
 
 /* Habits Page (09-habits: 14-day grid + periodic dots, zero 30-day stats) */
 html[data-android-app="true"] .a-hb-filters {
@@ -3520,7 +3533,7 @@ html[data-android-app="true"] .a-hb-pill {
   padding: 0 13px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -3546,8 +3559,8 @@ html[data-android-app="true"] .a-hb-reminder {
   font-family: var(--a-font-sans);
   cursor: pointer;
 }
-html[data-android-app="true"] .a-hb-rem-left { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-hb-rem-right { font-size: 12.5px; font-weight: 700; color: var(--a-primary); white-space: nowrap; }
+html[data-android-app="true"] .a-hb-rem-left { display: flex; align-items: center; gap: 8px; font-size: 0.8438rem; font-weight: 600; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-hb-rem-right { font-size: 0.7812rem; font-weight: 700; color: var(--a-primary); white-space: nowrap; }
 html[data-android-app="true"] .a-hb-card.is-paused { opacity: 0.72; }
 html[data-android-app="true"] .a-hb-top {
   display: flex;
@@ -3580,8 +3593,8 @@ html[data-android-app="true"] .a-hb-ic {
   flex-shrink: 0;
 }
 html[data-android-app="true"] .a-hb-copy { min-width: 0; }
-html[data-android-app="true"] .a-hb-copy strong { display: block; font-size: 15px; font-weight: 700; color: var(--a-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-android-app="true"] .a-hb-copy small { display: block; margin-top: 2px; font-size: 12px; color: var(--a-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-android-app="true"] .a-hb-copy strong { display: block; font-size: 0.9375rem; font-weight: 700; color: var(--a-on-surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-android-app="true"] .a-hb-copy small { display: block; margin-top: 2px; font-size: 0.7500rem; color: var(--a-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-android-app="true"] .a-hb-check {
   appearance: none;
   width: 40px;
@@ -3632,7 +3645,7 @@ html[data-android-app="true"] .a-hb-foot {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
 }
 html[data-android-app="true"] .a-hb-foot-right { display: flex; align-items: center; gap: 8px; }
@@ -3646,14 +3659,14 @@ html[data-android-app="true"] .a-hb-pause-btn {
   padding: 2px 8px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   cursor: pointer;
 }
 html[data-android-app="true"] .a-hb-hint {
   margin: 2px 0 6px;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
 }
 
@@ -3668,7 +3681,7 @@ html[data-android-app="true"] .a-focus-overlay {
   color: var(--a-on-surface);
   overflow-y: auto;
   overflow-x: clip;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px calc(env(safe-area-inset-bottom, 0px) + 40px);
 }
 html[data-android-app="true"] .a-focus-overlay[hidden] { display: none !important; }
 html[data-android-app="true"] .a-focus-shell {
@@ -3696,7 +3709,7 @@ html[data-android-app="true"] .a-focus-topic-pill {
   align-items: center;
   gap: 7px;
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -3721,7 +3734,7 @@ html[data-android-app="true"] .a-focus-status-pill {
   background: var(--a-surface-card);
   border: 1px solid var(--a-outline);
   box-shadow: var(--a-shadow-bubble);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   color: var(--a-focus);
 }
@@ -3761,7 +3774,7 @@ html[data-android-app="true"] .a-focus-ring-inner {
   gap: 4px;
 }
 html[data-android-app="true"] .a-focus-clock {
-  font-size: 46px;
+  font-size: 2.8750rem;
   line-height: 1.05;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -3769,7 +3782,7 @@ html[data-android-app="true"] .a-focus-clock {
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-focus-sub {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
 }
@@ -3792,7 +3805,7 @@ html[data-android-app="true"] .a-focus-btn-primary {
   background: #6D5ACF;
   color: #FFFFFF;
   font-family: var(--a-font-sans);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -3814,7 +3827,7 @@ html[data-android-app="true"] .a-focus-btn-end {
   border: 1px solid var(--a-outline);
   box-shadow: var(--a-shadow-bubble);
   font-family: var(--a-font-sans);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 700;
   color: var(--a-on-surface);
   cursor: pointer;
@@ -3831,17 +3844,17 @@ html[data-android-app="true"] .a-focus-sum-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-focus-sum-val {
-  font-size: 26px;
+  font-size: 1.6250rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--a-on-surface);
 }
-html[data-android-app="true"] .a-focus-sum-val small { font-size: 12.5px; font-weight: 600; color: var(--a-on-surface-variant); margin-left: 3px; }
+html[data-android-app="true"] .a-focus-sum-val small { font-size: 0.7812rem; font-weight: 600; color: var(--a-on-surface-variant); margin-left: 3px; }
 html[data-android-app="true"] .a-focus-topic-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 html[data-android-app="true"] .a-focus-t-chip {
   display: inline-flex;
@@ -3851,7 +3864,7 @@ html[data-android-app="true"] .a-focus-t-chip {
   border-radius: var(--a-radius-pill);
   background: var(--a-surface);
   border: 1px solid var(--a-outline);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface);
 }
@@ -3861,7 +3874,7 @@ html[data-android-app="true"] .a-focus-sum-foot {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
 }
 
@@ -3870,7 +3883,7 @@ html[data-android-app="true"] .a-snackbar {
   position: fixed;
   left: 14px;
   right: 14px;
-  bottom: calc(var(--a-bottom-bar-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  bottom: calc(var(--a-bottom-bar-h) + env(safe-area-inset-bottom, 0px) + 40px);
   z-index: 85;
   background: #1E2723;
   color: #F4F8F6;
@@ -3887,7 +3900,7 @@ html[data-android-app="true"] .a-snackbar {
 }
 html[data-android-app="true"] .a-snackbar[hidden] { display: none !important; }
 html[data-android-app="true"] .a-snackbar.is-open { transform: translateY(0); opacity: 1; }
-html[data-android-app="true"] .a-snackbar-msg { font-size: 13px; font-weight: 600; min-width: 0; }
+html[data-android-app="true"] .a-snackbar-msg { font-size: 0.8125rem; font-weight: 600; min-width: 0; }
 html[data-android-app="true"] .a-snackbar-undo {
   appearance: none;
   border: 0;
@@ -3896,7 +3909,7 @@ html[data-android-app="true"] .a-snackbar-undo {
   padding: 6px 12px;
   border-radius: var(--a-radius-pill);
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -3909,56 +3922,57 @@ html[data-android-app="true"] .a-snackbar-undo {
   html[data-android-app="true"] .a-w-footer { padding: 10px 16px 14px; gap: 8px; }
   html[data-android-app="true"] .a-hero-art { height: 162px; border-radius: 22px; }
   html[data-android-app="true"] .a-art-card { height: 146px; border-radius: 22px; }
-  html[data-android-app="true"] .a-w-kicker { margin-top: 14px; font-size: 11px; }
-  html[data-android-app="true"] .a-w-title { font-size: 22px; }
-  html[data-android-app="true"] .a-w-tagline { font-size: 13px; margin-top: 5px; }
+  html[data-android-app="true"] .a-w-kicker { margin-top: 14px; font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-w-title { font-size: 1.3750rem; }
+  html[data-android-app="true"] .a-w-tagline { font-size: 0.8125rem; margin-top: 5px; }
   html[data-android-app="true"] .a-features { margin-top: 12px; gap: 8px; }
   html[data-android-app="true"] .a-feat { padding: 10px 12px; border-radius: 16px; gap: 10px; }
   html[data-android-app="true"] .a-feat-ic { width: 36px; height: 36px; border-radius: 12px; }
-  html[data-android-app="true"] .a-feat-title { font-size: 13px; }
-  html[data-android-app="true"] .a-feat-sub { font-size: 11.5px; }
+  html[data-android-app="true"] .a-feat-title { font-size: 0.8125rem; }
+  html[data-android-app="true"] .a-feat-sub { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-promise-card { margin-top: 10px; padding: 11px 12px; gap: 8px; border-radius: 18px; }
-  html[data-android-app="true"] .a-p-title { font-size: 12.5px; }
-  html[data-android-app="true"] .a-p-desc { font-size: 11.5px; }
-  html[data-android-app="true"] .a-btn-primary { min-height: 48px; font-size: 14.5px; }
-  html[data-android-app="true"] .a-btn-secondary { min-height: 44px; font-size: 12px; padding: 0 8px; }
+  html[data-android-app="true"] .a-p-title { font-size: 0.7812rem; }
+  html[data-android-app="true"] .a-p-desc { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-btn-primary { min-height: 48px; font-size: 0.9062rem; }
+  html[data-android-app="true"] .a-btn-secondary { min-height: 48px; font-size: 0.7500rem; padding: 0 8px; }
   html[data-android-app="true"] .a-bottom-nav { padding-left: 4px; padding-right: 4px; }
-  html[data-android-app="true"] .a-page-title { font-size: 21px; }
+  html[data-android-app="true"] .a-page-title { font-size: 1.3125rem; }
   html[data-android-app="true"] .a-topbar { padding: calc(env(safe-area-inset-top, 0px) + 6px) 2px 5px; gap: 6px; }
   html[data-android-app="true"] .a-icon-btn { width: 35px; height: 35px; border-radius: 12px; }
-  html[data-android-app="true"] .a-date-sub { font-size: 11px; }
-  html[data-android-app="true"] .a-back-today-pill { padding: 3px 8px; font-size: 10.5px; min-height: 24px; }
+  html[data-android-app="true"] .a-date-sub { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-back-today-pill { padding: 3px 8px; font-size: 0.7200rem; min-height: 24px; }
   html[data-android-app="true"] .main-content { padding-left: 12px !important; padding-right: 12px !important; }
   html[data-android-app="true"] .a-day-pill { height: 44px; border-radius: 13px; }
-  html[data-android-app="true"] .a-day-pill .a-dow { font-size: 10px; }
-  html[data-android-app="true"] .a-day-pill .a-num { font-size: 13px; }
+  html[data-android-app="true"] .a-day-pill .a-dow { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-day-pill .a-num { font-size: 0.8125rem; }
   html[data-android-app="true"] .a-today-content { gap: 7px; }
   html[data-android-app="true"] .a-quote-strip { padding: 6px 11px; border-radius: 13px; }
-  html[data-android-app="true"] .a-quote-text { font-size: 11px; }
-  html[data-android-app="true"] .a-quote-src { font-size: 10px; }
+  html[data-android-app="true"] .a-quote-text { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-quote-src { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-weather-card { grid-template-columns: 108px minmax(0, 1fr); padding: 8px 11px; border-radius: 18px; gap: 8px; }
-  html[data-android-app="true"] .a-w-temp { font-size: 23px; }
-  html[data-android-app="true"] .a-w-city { font-size: 11.5px; }
-  html[data-android-app="true"] .a-w-time { font-size: 10px; }
-  html[data-android-app="true"] .a-w-cond { font-size: 11px; }
-  html[data-android-app="true"] .a-w-range { font-size: 10px; }
+  html[data-android-app="true"] .a-w-temp { font-size: 1.4375rem; }
+  html[data-android-app="true"] .a-w-city { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-w-time { font-size: 0.7200rem;   margin-left: auto;
+}
+  html[data-android-app="true"] .a-w-cond { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-w-range { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-w-chart-wrap { height: 58px; }
   html[data-android-app="true"] .a-card { border-radius: 18px; padding: 9px 12px 10px; }
-  html[data-android-app="true"] .a-card-title { font-size: 13.5px; }
-  html[data-android-app="true"] .a-card-meta { font-size: 11px; }
+  html[data-android-app="true"] .a-card-title { font-size: 0.8438rem; }
+  html[data-android-app="true"] .a-card-meta { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-mood-grid { gap: 6px; }
-  html[data-android-app="true"] .a-mood-btn { height: 40px; border-radius: 12px; font-size: 12px; gap: 5px; }
-  html[data-android-app="true"] .a-mood-note { font-size: 11px; margin-top: 6px; padding: 5px 9px; }
+  html[data-android-app="true"] .a-mood-btn { min-height: 40px; border-radius: 12px; font-size: 0.7500rem; gap: 5px; }
+  html[data-android-app="true"] .a-mood-note { font-size: 0.7200rem; margin-top: 6px; padding: 5px 9px; }
   html[data-android-app="true"] .a-habit-rail-wrap { margin: 0 -12px; }
   html[data-android-app="true"] .a-habit-rail { padding: 2px 22px 2px 12px; gap: 7px; }
-  html[data-android-app="true"] .a-h-tile { width: 72px; height: 60px; border-radius: 13px; gap: 4px; }
+  html[data-android-app="true"] .a-h-tile { width: 84px; min-height: 60px; border-radius: 13px; gap: 4px; }
   html[data-android-app="true"] .a-h-ic { width: 27px; height: 27px; border-radius: 9px; }
-  html[data-android-app="true"] .a-h-name { font-size: 10px; }
+  html[data-android-app="true"] .a-h-name { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-two-up { gap: 7px; }
   html[data-android-app="true"] .a-mini-card { border-radius: 18px; padding: 9px 11px; min-height: 98px; }
-  html[data-android-app="true"] .a-mini-title { font-size: 12.5px; gap: 5px; }
-  html[data-android-app="true"] .a-big-val { font-size: 21px; }
-  html[data-android-app="true"] .a-mini-sub { font-size: 10px; }
+  html[data-android-app="true"] .a-mini-title { font-size: 0.7812rem; gap: 5px; }
+  html[data-android-app="true"] .a-big-val { font-size: 1.3125rem; }
+  html[data-android-app="true"] .a-mini-sub { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-spark7 { height: 19px; gap: 3px; }
   html[data-android-app="true"] .a-photo-card { padding: 5px; border-radius: 18px; }
   html[data-android-app="true"] .a-photo-frame { height: 92px; border-radius: 13px; }
@@ -3966,27 +3980,27 @@ html[data-android-app="true"] .a-snackbar-undo {
   html[data-android-app="true"] .a-sheet-head { margin-bottom: 10px; }
   html[data-android-app="true"] .a-seg { margin-bottom: 12px; }
   html[data-android-app="true"] .a-mood-row { gap: 8px; margin-bottom: 12px; }
-  html[data-android-app="true"] .a-m-card { height: 68px; font-size: 12px; gap: 5px; }
+  html[data-android-app="true"] .a-m-card { height: 68px; font-size: 0.7500rem; gap: 5px; }
   html[data-android-app="true"] .a-chip-wrap { gap: 6px; margin-bottom: 12px; }
-  html[data-android-app="true"] .a-h-chip { min-height: 34px; padding: 0 11px; font-size: 12px; }
+  html[data-android-app="true"] .a-h-chip { min-height: 34px; padding: 0 11px; font-size: 0.7500rem; }
   html[data-android-app="true"] .a-note-box { padding: 10px 12px; margin-bottom: 6px; }
-  html[data-android-app="true"] .a-note-input { height: 58px; min-height: 58px; font-size: 13px; line-height: 1.48; }
-  html[data-android-app="true"] .a-seg-btn { font-size: 11.5px; }
-  html[data-android-app="true"] .a-bal-val { font-size: 27px; }
-  html[data-android-app="true"] .a-bal-side strong { font-size: 13.5px; }
+  html[data-android-app="true"] .a-note-input { height: 58px; min-height: 58px; font-size: 0.8125rem; line-height: 1.48; }
+  html[data-android-app="true"] .a-seg-btn { font-size: 0.7200rem; }
+  html[data-android-app="true"] .a-bal-val { font-size: 1.6875rem; }
+  html[data-android-app="true"] .a-bal-side strong { font-size: 0.8438rem; }
   html[data-android-app="true"] .a-cat-grid { gap: 5px; }
   html[data-android-app="true"] .a-cat-tile { padding: 7px 4px; border-radius: 12px; }
-  html[data-android-app="true"] .a-kp-num { font-size: 34px; }
-  html[data-android-app="true"] .a-kp-key { height: 48px; font-size: 19px; border-radius: 14px; }
+  html[data-android-app="true"] .a-kp-num { font-size: 2.1250rem; }
+  html[data-android-app="true"] .a-kp-key { height: 48px; font-size: 1.1875rem; border-radius: 14px; }
   html[data-android-app="true"] .a-kp-grid { gap: 6px; }
   html[data-android-app="true"] .a-focus-ring-wrap { width: 204px; height: 204px; }
-  html[data-android-app="true"] .a-focus-clock { font-size: 40px; }
+  html[data-android-app="true"] .a-focus-clock { font-size: 2.5000rem; }
   html[data-android-app="true"] .a-period-pill { height: 34px; }
-  html[data-android-app="true"] .a-period-label { font-size: 11.5px; }
+  html[data-android-app="true"] .a-period-label { font-size: 0.7200rem; }
   html[data-android-app="true"] .a-wk-kpi { padding: 8px 7px; }
-  html[data-android-app="true"] .a-wk-kpi strong { font-size: 16px; }
-  html[data-android-app="true"] .a-wk-kpi strong.is-sm { font-size: 13px; }
-  html[data-android-app="true"] .a-focus-capsule { height: 30px; padding: 0 9px; font-size: 11px; }
+  html[data-android-app="true"] .a-wk-kpi strong { font-size: 1.0000rem; }
+  html[data-android-app="true"] .a-wk-kpi strong.is-sm { font-size: 0.8125rem; }
+  html[data-android-app="true"] .a-focus-capsule { height: 30px; padding: 0 9px; font-size: 0.7200rem; }
 }
 
 /* ==========================================================================
@@ -4005,7 +4019,7 @@ html[data-android-app="true"] .a-splash-overlay {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   font-family: var(--a-font-sans);
-  transition: opacity 320ms var(--a-effects-default), transform 320ms var(--a-effects-default);
+  transition: opacity 320ms var(--a-effects-exit), transform 320ms var(--a-effects-exit);
 }
 html[data-android-app="true"] .a-splash-overlay[hidden] { display: none !important; }
 html[data-android-app="true"] .a-splash-overlay.is-leaving {
@@ -4196,7 +4210,7 @@ html[data-android-app="true"] .a-sp-day-badge {
   background: var(--sp-badge-bg);
   border: 1px solid var(--sp-badge-border);
   /* The existing tinted fill provides contrast without backdrop blur. */
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--sp-badge-fg);
   font-variant-numeric: tabular-nums;
@@ -4209,7 +4223,7 @@ html[data-android-app="true"] .a-sp-badge-dot {
   flex-shrink: 0;
 }
 html[data-android-app="true"] .a-sp-style-name {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   color: var(--sp-style-fg);
   letter-spacing: 0.05em;
@@ -4236,7 +4250,7 @@ html[data-android-app="true"] .a-sp-quote-mark {
   margin-bottom: 22px;
 }
 html[data-android-app="true"] .a-sp-quote-main {
-  font-size: 31px;
+  font-size: 1.9375rem;
   line-height: 1.46;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -4244,7 +4258,7 @@ html[data-android-app="true"] .a-sp-quote-main {
   word-break: break-word;
 }
 html[data-android-app="true"] .a-sp-quote-main.is-long {
-  font-size: 22px;
+  font-size: 1.3750rem;
   line-height: 1.45;
   letter-spacing: -0.01em;
 }
@@ -4254,14 +4268,14 @@ html[data-android-app="true"] .a-splash-overlay.has-custom-bg .a-sp-quote-main {
 }
 html[data-android-app="true"] .a-sp-quote-author {
   margin-top: 20px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   color: var(--sp-ink-2);
   line-height: 1.45;
 }
 html[data-android-app="true"] .a-sp-en-sub {
   margin-top: 10px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   color: var(--sp-ink-2);
   opacity: 0.78;
   letter-spacing: 0.03em;
@@ -4271,7 +4285,7 @@ html[data-android-app="true"] .a-sp-sync-note {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: #8CE0B4;
 }
@@ -4296,13 +4310,13 @@ html[data-android-app="true"] .a-sp-brand-mini {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 700;
   color: var(--sp-ink);
 }
 html[data-android-app="true"] .a-sp-brand-mini svg { width: 20px; height: 20px; }
 html[data-android-app="true"] .a-sp-tap-hint {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 500;
   color: var(--sp-ink-2);
 }
@@ -4373,7 +4387,7 @@ html[data-android-app="true"] .a-subpage-top-left {
 }
 html[data-android-app="true"] .a-subpage-title {
   margin: 0;
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--a-on-surface);
@@ -4396,7 +4410,7 @@ html[data-android-app="true"] .a-sp-preview-pill {
   background: var(--a-brand-ink);
   color: var(--a-brand-ink-fg);
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -4408,7 +4422,7 @@ html[data-android-app="true"] .a-sp-preview-pill svg { width: 12px; height: 12px
 
 html[data-android-app="true"] .a-sp-card { padding: 13px 14px; }
 html[data-android-app="true"] .a-sp-sec-lbl {
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   color: var(--a-on-surface-variant);
   padding: 2px 4px 0;
@@ -4420,8 +4434,8 @@ html[data-android-app="true"] .a-sp-sw-row {
   gap: 12px;
 }
 html[data-android-app="true"] .a-sp-sw-copy { min-width: 0; }
-html[data-android-app="true"] .a-sp-sw-title { font-size: 14px; font-weight: 700; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-sp-sw-desc { margin-top: 3px; font-size: 11.5px; color: var(--a-on-surface-variant); line-height: 1.42; }
+html[data-android-app="true"] .a-sp-sw-title { font-size: 0.8750rem; font-weight: 700; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-sp-sw-desc { margin-top: 3px; font-size: 0.7200rem; color: var(--a-on-surface-variant); line-height: 1.42; }
 
 html[data-android-app="true"] .a-toggle {
   appearance: none;
@@ -4468,7 +4482,7 @@ html[data-android-app="true"] .a-sp-seg-btn {
   border-radius: 10px;
   background: transparent;
   font-family: var(--a-font-sans);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   cursor: pointer;
@@ -4489,8 +4503,8 @@ html[data-android-app="true"] .a-sp-subhead {
   gap: 8px;
   margin-bottom: 10px;
 }
-html[data-android-app="true"] .a-sp-subhead strong { font-size: 13.5px; font-weight: 700; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-sp-subhead span { font-size: 11px; font-weight: 600; color: var(--a-primary); white-space: nowrap; }
+html[data-android-app="true"] .a-sp-subhead strong { font-size: 0.8438rem; font-weight: 700; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-sp-subhead span { font-size: 0.7200rem; font-weight: 600; color: var(--a-primary); white-space: nowrap; }
 
 html[data-android-app="true"] .a-sp-styles-grid {
   display: grid;
@@ -4519,7 +4533,7 @@ html[data-android-app="true"] .a-sp-st-swatch {
   align-items: flex-end;
   justify-content: center;
   padding: 0 2px 5px;
-  font-size: 9.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4529,7 +4543,7 @@ html[data-android-app="true"] .a-sp-st-item.is-active .a-sp-st-swatch {
   border: 2px solid var(--a-primary);
   box-shadow: 0 4px 12px rgba(39, 110, 78, 0.24);
 }
-html[data-android-app="true"] .a-sp-st-dow { font-size: 10.5px; font-weight: 600; color: var(--a-on-surface-variant); }
+html[data-android-app="true"] .a-sp-st-dow { font-size: 0.7200rem; font-weight: 600; color: var(--a-on-surface-variant); }
 html[data-android-app="true"] .a-sp-st-item.is-active .a-sp-st-dow { color: var(--a-primary); font-weight: 700; }
 
 html[data-android-app="true"] .a-sp-today-preview {
@@ -4543,22 +4557,22 @@ html[data-android-app="true"] .a-sp-today-preview {
   gap: 10px;
 }
 html[data-android-app="true"] .a-sp-tp-copy { min-width: 0; }
-html[data-android-app="true"] .a-sp-tp-q { font-size: 13px; font-weight: 600; line-height: 1.38; color: #FFFFFF; }
-html[data-android-app="true"] .a-sp-tp-src { margin-top: 2px; font-size: 10.5px; color: rgba(226, 238, 248, 0.78); }
+html[data-android-app="true"] .a-sp-tp-q { font-size: 0.8125rem; font-weight: 600; line-height: 1.38; color: #FFFFFF; }
+html[data-android-app="true"] .a-sp-tp-src { margin-top: 2px; font-size: 0.7200rem; color: rgba(226, 238, 248, 0.78); }
 html[data-android-app="true"] .a-sp-tp-badge {
   padding: 3px 8px;
   border-radius: 999px;
   flex-shrink: 0;
   background: rgba(140, 224, 180, 0.16);
   color: #8CE0B4;
-  font-size: 10px;
+  font-size: 0.7200rem;
   font-weight: 700;
 }
 
 html[data-android-app="true"] .a-sp-row-btn,
 html[data-android-app="true"] .a-sp-row-static {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4592,9 +4606,9 @@ html[data-android-app="true"] .a-sp-row-ic.is-sage { background: var(--a-primary
 html[data-android-app="true"] .a-sp-row-ic.is-amber { background: var(--a-good-soft); color: var(--a-good-fg); }
 html[data-android-app="true"] .a-sp-row-ic.is-sky { background: var(--a-sky-soft); color: var(--a-sky); }
 html[data-android-app="true"] .a-sp-row-copy { display: flex; flex-direction: column; min-width: 0; }
-html[data-android-app="true"] .a-sp-row-copy strong { font-size: 13px; font-weight: 600; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-sp-row-copy small { font-size: 11px; color: var(--a-on-surface-variant); margin-top: 1px; }
-html[data-android-app="true"] .a-sp-row-val { font-size: 11.5px; font-weight: 600; color: var(--a-on-surface-variant); flex-shrink: 0; white-space: nowrap; }
+html[data-android-app="true"] .a-sp-row-copy strong { font-size: 0.8125rem; font-weight: 600; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-sp-row-copy small { font-size: 0.7200rem; color: var(--a-on-surface-variant); margin-top: 1px; }
+html[data-android-app="true"] .a-sp-row-val { font-size: 0.7200rem; font-weight: 600; color: var(--a-on-surface-variant); flex-shrink: 0; white-space: nowrap; }
 
 html[data-android-app="true"] .a-sp-img-strip {
   display: flex;
@@ -4619,7 +4633,7 @@ html[data-android-app="true"] .a-sp-img-default {
   background: var(--a-surface-container);
   color: var(--a-on-surface-variant);
   font-family: var(--a-font-sans);
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4653,7 +4667,7 @@ html[data-android-app="true"] .a-sp-img-del {
   border: 0;
   background: rgba(16, 20, 22, 0.72);
   color: #FFFFFF;
-  font-size: 12px;
+  font-size: 0.7500rem;
   line-height: 1;
   cursor: pointer;
   display: flex;
@@ -4668,7 +4682,7 @@ html[data-android-app="true"] .a-sp-img-add {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 0.7200rem;
   font-weight: 700;
   gap: 1px;
   cursor: pointer;
@@ -4689,7 +4703,7 @@ html[data-android-app="true"] .a-sp-audio-btn {
   background: var(--a-surface-container);
   color: var(--a-on-surface);
   font-family: var(--a-font-sans);
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -4706,14 +4720,14 @@ html[data-android-app="true"] .a-sp-silent-pill {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.38;
 }
 html[data-android-app="true"] .a-sp-foot-note {
   margin: 4px 0 0;
   text-align: center;
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   padding: 2px 8px;
 }
@@ -4726,12 +4740,12 @@ html[data-android-app="true"] .a-cq-textarea {
   html[data-android-app="true"] .a-sp-top { padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px 0; }
   html[data-android-app="true"] .a-sp-center { padding: 110px 22px 28px; }
   html[data-android-app="true"] .a-sp-style-moss .a-sp-center { padding-top: 190px; }
-  html[data-android-app="true"] .a-sp-quote-main { font-size: 27px; }
-  html[data-android-app="true"] .a-sp-quote-main.is-long { font-size: 19px; }
+  html[data-android-app="true"] .a-sp-quote-main { font-size: 1.6875rem; }
+  html[data-android-app="true"] .a-sp-quote-main.is-long { font-size: 1.1875rem; }
   html[data-android-app="true"] .a-sp-bottom { padding: 0 22px calc(18px + env(safe-area-inset-bottom, 0px)); }
-  html[data-android-app="true"] .a-sp-st-swatch { height: 42px; font-size: 8.5px; }
+  html[data-android-app="true"] .a-sp-st-swatch { height: 42px; font-size: 0.7200rem; }
   html[data-android-app="true"] .a-sp-styles-grid { gap: 4px; }
-  html[data-android-app="true"] .a-subpage-title { font-size: 17px; }
+  html[data-android-app="true"] .a-subpage-title { font-size: 1.0625rem; }
 }
 
 /* ==========================================================================
@@ -4739,7 +4753,7 @@ html[data-android-app="true"] .a-cq-textarea {
    ========================================================================== */
 
 html[data-android-app="true"][data-android-font-scale="large"] {
-  font-size: 112%;
+  font-size: 120%;
 }
 
 html[data-android-app="true"] .a-set-content { gap: 8px; }
@@ -4779,18 +4793,18 @@ html[data-android-app="true"] .a-bk-pill {
   border-radius: 999px;
   background: var(--a-primary-soft);
   color: var(--a-primary);
-  font-size: 10px;
+  font-size: 0.7200rem;
   font-weight: 700;
 }
 html[data-android-app="true"] .a-bk-title {
   margin-top: 2px;
-  font-size: 14.5px;
+  font-size: 0.9062rem;
   font-weight: 700;
   color: var(--a-on-surface);
 }
 html[data-android-app="true"] .a-bk-meta {
   margin-top: 1px;
-  font-size: 11px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -4802,11 +4816,11 @@ html[data-android-app="true"] .a-bk-btns {
 html[data-android-app="true"] .a-bk-btn-exp,
 html[data-android-app="true"] .a-bk-btn-imp {
   appearance: none;
-  height: 41px;
+  min-height: 48px;
   border-radius: 13px;
   padding: 0 10px;
   font-family: var(--a-font-sans);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -4829,7 +4843,7 @@ html[data-android-app="true"] .a-bk-btn-imp {
 }
 html[data-android-app="true"] .a-bk-sync-note {
   margin-top: 8px;
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   text-align: center;
   letter-spacing: 0.01em;
@@ -4843,7 +4857,7 @@ html[data-android-app="true"] .a-set-row {
   appearance: none;
   border: 0;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 6px 0;
   background: transparent;
   display: flex;
@@ -4878,7 +4892,7 @@ html[data-android-app="true"] .a-set-ic {
 html[data-android-app="true"] .a-set-ic.is-sky { background: var(--a-sky-soft); color: var(--a-sky); }
 html[data-android-app="true"] .a-set-ic.is-sage { background: var(--a-primary-soft); color: var(--a-primary); }
 html[data-android-app="true"] .a-set-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -4888,7 +4902,7 @@ html[data-android-app="true"] .a-set-val {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-on-surface-variant);
   flex-shrink: 0;
@@ -4899,7 +4913,7 @@ html[data-android-app="true"] .a-set-chip {
   border-radius: 999px;
   background: var(--a-surface);
   color: var(--a-on-surface);
-  font-size: 11px;
+  font-size: 0.7200rem;
 }
 html[data-android-app="true"] .a-set-chip.is-on {
   background: var(--a-primary-soft);
@@ -4917,7 +4931,7 @@ html[data-android-app="true"] .a-set-ver-foot {
   margin-top: 6px;
   text-align: center;
   padding: 2px 0 4px;
-  font-size: 10.5px;
+  font-size: 0.7200rem;
   color: var(--a-on-surface-variant);
   line-height: 1.48;
   font-variant-numeric: tabular-nums;
@@ -4951,7 +4965,7 @@ html[data-android-app="true"] .a-bk-opt-badge {
   border-radius: 8px;
   background: var(--a-surface-container-high);
   color: var(--a-on-surface);
-  font-size: 10px;
+  font-size: 0.7200rem;
   font-weight: 700;
   flex-shrink: 0;
   margin-top: 2px;
@@ -4966,15 +4980,15 @@ html[data-android-app="true"] .a-bk-opt-copy {
   gap: 3px;
   min-width: 0;
 }
-html[data-android-app="true"] .a-bk-opt-copy strong { font-size: 13.5px; font-weight: 700; color: var(--a-on-surface); }
-html[data-android-app="true"] .a-bk-opt-copy small { font-size: 11.5px; color: var(--a-on-surface-variant); line-height: 1.4; }
+html[data-android-app="true"] .a-bk-opt-copy strong { font-size: 0.8438rem; font-weight: 700; color: var(--a-on-surface); }
+html[data-android-app="true"] .a-bk-opt-copy small { font-size: 0.7200rem; color: var(--a-on-surface-variant); line-height: 1.4; }
 
 html[data-android-app="true"] .a-bk-error {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--a-expense-soft);
   color: var(--a-expense);
-  font-size: 12px;
+  font-size: 0.7500rem;
   font-weight: 600;
   line-height: 1.45;
   margin-bottom: 12px;
@@ -4990,19 +5004,19 @@ html[data-android-app="true"] .a-bk-preview-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--a-on-surface);
   word-break: break-all;
 }
 html[data-android-app="true"] .a-bk-preview-sum {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 0.7500rem;
   color: var(--a-on-surface-variant);
   line-height: 1.45;
 }
 html[data-android-app="true"] .a-bk-preview-media {
   margin: 4px 0 0;
-  font-size: 11.5px;
+  font-size: 0.7200rem;
   font-weight: 600;
   color: var(--a-primary);
 }
@@ -5018,7 +5032,7 @@ html[data-android-app="true"] .a-set-pick-row {
   align-items: center;
   justify-content: space-between;
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -5034,7 +5048,7 @@ html[data-android-app="true"] .a-rem-time-input {
   color: var(--a-on-surface);
   padding: 7px 10px;
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 600;
 }
 html[data-android-app="true"] .a-sheet-title.is-danger { color: var(--a-expense); }
@@ -5053,7 +5067,7 @@ html[data-android-app="true"] .a-btn-danger {
   background: var(--a-expense);
   color: #FFFFFF;
   font-family: var(--a-font-sans);
-  font-size: 14px;
+  font-size: 0.8750rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -5061,9 +5075,9 @@ html[data-android-app="true"] .a-btn-danger {
 @media (max-width: 390px) {
   html[data-android-app="true"] .a-bk-btns { grid-template-columns: 1.15fr 1fr; gap: 6px; }
   html[data-android-app="true"] .a-bk-btn-exp,
-  html[data-android-app="true"] .a-bk-btn-imp { font-size: 11px; padding: 0 7px; gap: 4px; }
-  html[data-android-app="true"] .a-set-title { font-size: 12.5px; }
-  html[data-android-app="true"] .a-set-val { font-size: 11px; }
+  html[data-android-app="true"] .a-bk-btn-imp { font-size: 0.7200rem; padding: 0 7px; gap: 4px; }
+  html[data-android-app="true"] .a-set-title { font-size: 0.7812rem; }
+  html[data-android-app="true"] .a-set-val { font-size: 0.7200rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5104,27 +5118,23 @@ html[data-android-app="true"].motion-reduced :is(button, a[href], [role="button"
 }
 
 
-/* Android accessibility: real 48 dp boxes, never overlapping pseudo hit areas. */
-html[data-android-app="true"] :is(button, a[href], [role="button"], [role="tab"], select, textarea, input:not([type="hidden"])) {
-  min-width: 48px;
-  min-height: 48px;
-  flex-shrink: 0;
+/* Compact icon controls retain their visual size and gain a 48 dp hit area. */
+html[data-android-app="true"] :is(.a-icon-btn, .a-tx-del-btn, .a-hb-pause-btn, .a-period-nav, .a-hb-pill, .a-focus-topic-pill, .a-sp-preview-pill, .a-toggle, .a-sp-seg-btn, .a-sp-st-item, .a-hb-check, .a-drill-clear, .a-subtab, .a-lib-move, .a-lib-toggle, .a-h-chip, .a-photo-pill-btn, .a-seg-btn) {
+  position: relative;
+  overflow: visible;
+}
+html[data-android-app="true"] :is(.a-icon-btn, .a-tx-del-btn, .a-hb-pause-btn, .a-period-nav, .a-hb-pill, .a-focus-topic-pill, .a-sp-preview-pill, .a-toggle, .a-sp-seg-btn, .a-sp-st-item, .a-hb-check, .a-drill-clear, .a-subtab, .a-lib-move, .a-lib-toggle, .a-h-chip, .a-photo-pill-btn, .a-seg-btn)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 48px);
+  height: max(100%, 48px);
+  transform: translate(-50%, -50%);
 }
 html[data-android-app="true"] :is(button, a[href], input, select, textarea):focus-visible {
   outline: 3px solid var(--a-primary);
   outline-offset: 2px;
-}
-html[data-android-app="true"] .a-period-pill { height: auto; min-height: 48px; }
-html[data-android-app="true"] .a-topbar { flex-wrap: wrap; }
-html[data-android-app="true"] .a-top-actions { flex-wrap: wrap; max-width: 100%; }
-html[data-android-app="true"] .a-sp-styles-grid {
-  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
-}
-/* Seven days keep aligned, readable 48 dp cells; small phones can scroll the month. */
-html[data-android-app="true"] .a-cal-scroll { overflow-x: auto; }
-html[data-android-app="true"] :is(.a-cal-dow, .a-cal-grid) {
-  min-width: 348px;
-  gap: 2px;
 }
 html[data-android-app="true"] .a-toggle,
 html[data-android-app="true"] .a-toggle.is-on {
@@ -5210,3 +5220,9 @@ html[data-android-app="true"] .a-money-candidates .a-tx-copy { display: grid; }
 html[data-android-app="true"] .a-candidate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 html[data-android-app="true"] .a-candidate-actions button { min-height: 48px; }
 html[data-android-app="true"] #androidKpDate { min-width: 0; max-width: 150px; }
+
+/* Batch B: keep content clear of the FAB and simplify the empty photo frame. */
+html[data-android-app="true"] .a-week-root { gap: 8px; }
+html[data-android-app="true"][data-theme="dark"] .a-hb-tile:not(.is-today-todo) { background: #2A3038; }
+html[data-android-app="true"] .a-photo-card.is-empty { border: 1px dashed var(--a-outline-strong); padding: 0; }
+html[data-android-app="true"] .a-photo-empty-frame { border: 0; min-height: 114px; height: auto; padding: 12px; }

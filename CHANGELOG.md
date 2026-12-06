@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Android: make habit labels grapheme-safe, restore timeline month navigation and local photo thumbnails, enable scalable type, correct zero-value charts, and improve calendar fit, touch targets, bottom clearance, dark contrast and local-only planning copy. Offline builds no longer request Google Fonts.
+
 - Android: restore requires a durable safety copy, offers Undo, and rolls records back if media restore fails. Backup exports stage and verify bytes before writing the selected document; critical record saves persist immediately.
 - Android money: reuse desktop merchant names/icons, offer bank-detected subscription candidates, edit ordinary imported/manual entries, and keep fixed transactions view-only. Currency settings now change currency rather than opening import.
 - Android: fix midnight entry dates, native back-state handling, first-run onboarding, keyboard resizing and system-bar appearance. Reminders are explicitly shown when the app is open. Android versionCode now follows the app version.
