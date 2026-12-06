@@ -180,24 +180,29 @@ jobs:
           pkill -f GradleDaemon || true
           mkdir -p android-review-pack
           free -m | tee android-review-pack/memory-before-emulator.txt
-      # Boot and flows share ONE step: since the 11-29 runner images, a background emulator started in an
-      # earlier step disappeared ~1 min into the next step (no crash, no OOM, any OS/launch mode) — the
-      # same app code that was green on 11-26 failed identically.
+      # Standard emulator lifecycle (android-emulator-runner keeps it alive for the whole script). Our own
+      # background-launched emulator vanished ~1 min into Maestro on every run since 12-01, even for the
+      # app code that was green on 11-26, on ubuntu 22.04 and 24.04, with or without setsid/same step.
+      # boot-emulator.sh still does the zh-CN restart and the readiness checks the action lacks.
       - name: Emulator quality flows (boot + Maestro + gfxinfo)
         id: flows
         timeout-minutes: 50
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
           ANDROID_PKG: app.zubinli.lifeledger
           ANDROID_ACTIVITY: app.zubinli.lifeledger/.MainActivity
-        # Keep the output in the pack too: a cancelled job loses its step logs.
-        run: |
-          set -o pipefail
-          mkdir -p android-review-pack
-          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          bash scripts/review-pack/boot-emulator.sh
-          # Live logcat: the emulator dies mid-flow and `logcat -d` afterwards finds no device.
-          (adb logcat -v time > android-review-pack/logcat-live.txt 2>&1 &)
-          bash scripts/review-pack/run-flows.sh 2>&1 | tee android-review-pack/run-flows.log
+          EMU_EXTERNAL: "1"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6G
+          force-avd-creation: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: false
+          script: bash scripts/review-pack/ci-flows.sh
       - name: Save logcat
         if: always()
         timeout-minutes: 3
