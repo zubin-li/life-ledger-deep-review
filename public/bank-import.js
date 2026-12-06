@@ -889,7 +889,7 @@
   }
 
   function guessCategory(ledger, row) {
-    const note = [row.payee, row.text].filter(Boolean).join(" — ") || row.payee || row.text || "Import";
+    const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.payee || row.text || "Import";
     if (row.categoryId) return { note, categoryId: row.categoryId };
     const lite = {
       categories: ledger.categories,

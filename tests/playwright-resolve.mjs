@@ -18,3 +18,13 @@ export function resolvePlaywrightRoot() {
 
 export const playwrightRoot = resolvePlaywrightRoot();
 export const hasPlaywright = Boolean(playwrightRoot);
+
+/** Open a view like a user would: tab bar first, phone "More" sheet when the tab lives there. */
+export async function openView(page, view) {
+  const tab = page.locator(`.main-nav > .nav-item[data-view="${view}"]`);
+  if (await tab.isVisible()) await tab.click();
+  else {
+    await page.click(".main-nav > .nav-more");
+    await page.click(`.nav-more-sheet [data-go="${view}"]`);
+  }
+}

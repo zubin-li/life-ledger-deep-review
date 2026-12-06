@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5294;
@@ -37,7 +37,7 @@ test(
       });
       await page.goto(baseDemo, { waitUntil: "networkidle" });
       for (const v of views) {
-        await page.locator(`.nav-item[data-view="${v}"]`).click();
+        await openView(page, v);
         await page.waitForSelector(`#${v}View.active`, { timeout: 10000 });
         await page.waitForTimeout(1400);
         const n = await page.evaluate(view => {
@@ -89,7 +89,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
       await page.goto(baseDemo, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="longrange"]').click();
+      await openView(page, "longrange");
       await page.waitForSelector(".horizon-goal", { timeout: 12000 });
       const state = await page.evaluate(() => [...document.querySelectorAll(".horizon-goal")].map(card => ({
         collapsed: card.classList.contains("horizon-goal--collapsed"),
@@ -114,7 +114,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
       await page.goto(baseDemo, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="timeline"]').click();
+      await openView(page, "timeline");
       await page.waitForSelector(".journal-feed-entry.ll-scroll-reveal", { timeout: 12000 });
       const hasClass = await page.locator(".journal-feed-entry.ll-scroll-reveal").first().isVisible();
       assert.ok(hasClass);

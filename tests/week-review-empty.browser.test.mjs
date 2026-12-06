@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, openView, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5297;
@@ -48,7 +48,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="week"]');
+      await openView(page, "week");
       await page.waitForSelector("#weekEmptyAddFirstGoal", { timeout: 15000 });
       await page.locator("#weekView .weekly-goals-empty .hairline-mount svg").waitFor({ state: "attached", timeout: 10000 });
       await page.locator("#weekEmptyAddFirstGoal").click();
@@ -87,7 +87,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="review"]');
+      await openView(page, "review");
       await page.waitForSelector("#reviewReflectionEmptyWrite", { timeout: 15000 });
       await page.locator("#reviewReflectionEmptyWrite").click();
       await page.waitForFunction(() => document.activeElement?.id === "reviewText", null, { timeout: 5000 });
