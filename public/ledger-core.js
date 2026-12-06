@@ -2708,6 +2708,35 @@
     return rest.find(w => w.length >= 4) || rest.join(" ") || key;
   }
 
+  // Known merchants → brand name + Simple Icons slug (money-ui BRAND_ICONS). Matched on the upper-cased payee.
+  const MERCHANT_BRANDS = [
+    [/\b(OPENAI|CHATGPT)\b/, "ChatGPT", "openai"], [/\b(ANTHROPIC|CLAUDE)\b/, "Claude", "claude"], [/\bCURSOR\b/, "Cursor", "cursor"],
+    [/\bGOOGLE\b/, "Google", "google"], [/\bLIDL\b/, "Lidl", "lidl"], [/\bNETTO\b/, "Netto", "netto"], [/\bKAUFLAND\b/, "Kaufland", "kaufland"],
+    [/\b(EDEKA|E AKTIV MARKT|E CENTER)\b/, "EDEKA", "edeka"], [/\bREWE\b/, "REWE", "rewe"], [/\bALDI\b/, "ALDI", "aldinord"],
+    [/(^|\s)DM[ -](DROGERIE|FIL)/, "dm", "dm"], [/\bROSSMANN\b/, "Rossmann", "rossmann"], [/\b(AMAZON|AMZN)\b/, "Amazon", "amazon"],
+    [/\bSPOTIFY\b/, "Spotify", "spotify"], [/\bNETFLIX\b/, "Netflix", "netflix"], [/\bAPPLE\.COM|\bITUNES\b/, "Apple", "apple"],
+    [/\b(DB VERTRIEB|DEUTSCHE BAHN|DB FERNVERKEHR)\b/, "Deutsche Bahn", "deutschebahn"],
+  ];
+
+  /** Bank payee → readable name: brand table first, else drop processor prefix, store numbers and city tail. */
+  function merchantDisplay(note) {
+    const [payee, ...purpose] = cleanNote(note).split(" — ");
+    const raw = String(payee || "").trim();
+    const up = raw.toUpperCase();
+    const hit = MERCHANT_BRANDS.find(([re]) => re.test(up));
+    let name;
+    if (hit) name = hit[1];
+    else {
+      let words = raw.replace(/\*/g, " ").split(/\s+/).filter(Boolean);
+      if (words.length > 1 && PAYMENT_PROCESSORS.has(words[0].toLowerCase())) words = words.slice(1);
+      const cut = words.findIndex(w => /\d/.test(w));
+      if (cut > 0) words = words.slice(0, cut);
+      name = words.join(" ").replace(/[,.;:]+$/, "");
+      if (name && name === name.toUpperCase()) name = name.toLowerCase().replace(/(^|[\s\-.'&])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+    }
+    return { name: [name || raw, ...purpose].join(" — "), brand: hit ? hit[2] : "" };
+  }
+
   /** "X — X" (bank statements repeat payee as purpose) → "X"; "Payee — purpose" stays. */
   function cleanNote(note) {
     const parts = String(note || "").split(" — ").map(p => p.trim()).filter(Boolean);
@@ -2910,6 +2939,7 @@
     detectRecurringCandidates,
     recurringMerchantGroupKey,
     cleanNote,
+    merchantDisplay,
     filterMoneyRows,
     LEDGER_VERSION,
     emptyLedger,

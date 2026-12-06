@@ -250,3 +250,18 @@ test("detectRecurringCandidates: similar-priced subscriptions, PayPal merchants,
   assert.equal(L.cleanNote("A B — A B"), "A B");
   assert.equal(L.cleanNote("Miete — Oktober"), "Miete — Oktober");
 });
+
+test("merchantDisplay: bank payees become brand or readable names", () => {
+  const d = n => L.merchantDisplay(n);
+  assert.deepEqual(d("LIDL 1216 KARLSRUHE GROET — LIDL 1216 KARLSRUHE GROET"), { name: "Lidl", brand: "lidl" });
+  assert.deepEqual(d("OPENAI *CHATGPT SUBSCR DUBLIN"), { name: "ChatGPT", brand: "openai" });
+  assert.deepEqual(d("ANTHROPIC* CLAUDE SUB SAN FRANCISCO"), { name: "Claude", brand: "claude" });
+  assert.deepEqual(d("PAYPAL *GOOGLE GOOGLE O 8558363987"), { name: "Google", brand: "google" });
+  assert.deepEqual(d("CURSOR, AI POWERED IDE  SAN FRANCISCO"), { name: "Cursor", brand: "cursor" });
+  assert.deepEqual(d("E AKTIV MARKT ROTHFUSS KARLSRUHE-GROET"), { name: "EDEKA", brand: "edeka" });
+  assert.deepEqual(d("PAYPAL *JOYBUY 10677029 13295270207"), { name: "Joybuy", brand: "" });
+  assert.deepEqual(d("PAYPAL *FRESSNAPF 215151911173"), { name: "Fressnapf", brand: "" });
+  assert.deepEqual(d("YUE WEI FRANKFURT"), { name: "Yue Wei Frankfurt", brand: "" });
+  assert.equal(d("MAX MUSTERMANN — Miete Dezember").name, "Max Mustermann — Miete Dezember");
+  assert.equal(d("").name, "");
+});
