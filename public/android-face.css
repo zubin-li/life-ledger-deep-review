@@ -407,7 +407,7 @@ html[data-android-app="true"] .a-topbar {
   min-width: 0;
 }
 html[data-android-app="true"].a-demo-on .a-topbar {
-  padding-top: 7px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 7px);
   padding-bottom: 5px;
 }
 html[data-android-app="true"].a-demo-on .a-day-pill {
@@ -2038,7 +2038,7 @@ html[data-android-app="true"] .card {
 
 html[data-android-app="true"] .a-sheet-backdrop {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--a-keyboard-inset, 0px);
   z-index: 70;
   background: rgba(14, 18, 16, 0.44);
   opacity: 0;
@@ -2055,7 +2055,8 @@ html[data-android-app="true"] .a-sheet-backdrop.is-open {
 }
 html[data-android-app="true"] .a-sheet {
   width: 100%;
-  max-height: 86dvh;
+  max-height: calc(var(--a-visual-viewport-height, 100vh) - env(safe-area-inset-top, 0px));
+  max-height: min(86dvh, calc(var(--a-visual-viewport-height, 100vh) - env(safe-area-inset-top, 0px)));
   background: var(--a-surface);
   color: var(--a-on-surface);
   border-radius: var(--a-radius-sheet) var(--a-radius-sheet) 0 0;
@@ -2073,6 +2074,7 @@ html[data-android-app="true"] #androidSheetBody {
   flex-direction: column;
   min-height: 0;
   flex: 1;
+  overflow-y: auto;
 }
 html[data-android-app="true"] .a-sheet-scroll {
   flex: 1;
@@ -5197,3 +5199,14 @@ html[data-android-app="true"] #moneyImportSheetRoot .money-sheet {
 html[data-android-app="true"] #moneyImportSheetRoot.money-open .money-sheet { transform: none; }
 html[data-android-app="true"] #moneyImportSheetRoot :is(button, select, input:not([type="checkbox"])) { min-height: 48px; }
 html[data-android-app="true"] #habitForm [type="submit"]:disabled { opacity: .38; cursor: default; }
+
+/* Shared merchant glyphs and the detected-candidate actions fit the Android rows. */
+html[data-android-app="true"] .money-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--a-surface-container); color: var(--c, var(--a-on-surface)); }
+html[data-android-app="true"] .money-ico svg { width: 19px; height: 19px; }
+html[data-android-app="true"] .money-ico.is-brand { background: var(--b); color: var(--g); }
+html[data-android-app="true"] .a-money-candidates { padding: 16px; }
+html[data-android-app="true"] .a-money-candidates .a-tx-row { flex-wrap: wrap; }
+html[data-android-app="true"] .a-money-candidates .a-tx-copy { display: grid; }
+html[data-android-app="true"] .a-candidate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+html[data-android-app="true"] .a-candidate-actions button { min-height: 48px; }
+html[data-android-app="true"] #androidKpDate { min-width: 0; max-width: 150px; }

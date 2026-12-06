@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "android_backup_close_read",
     "android_get_ringer_mode",
     "android_set_back_enabled",
+    "android_set_system_bars",
 ];
 
 fn main() {

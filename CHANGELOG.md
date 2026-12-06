@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Android: restore requires a durable safety copy, offers Undo, and rolls records back if media restore fails. Backup exports stage and verify bytes before writing the selected document; critical record saves persist immediately.
+- Android money: reuse desktop merchant names/icons, offer bank-detected subscription candidates, edit ordinary imported/manual entries, and keep fixed transactions view-only. Currency settings now change currency rather than opening import.
+- Android: fix midnight entry dates, native back-state handling, first-run onboarding, keyboard resizing and system-bar appearance. Reminders are explicitly shown when the app is open. Android versionCode now follows the app version.
+
 - Android offline test build preserves hidden calendar DOM targets so startup and the welcome sample can finish rendering. Today advances at local midnight and on resume when the selected date was the previous today; deliberately selected historical dates and the isolated sample stay in place. Web and Mac assets are unchanged.
 
 ## [2.1.2] - 2026-12-06

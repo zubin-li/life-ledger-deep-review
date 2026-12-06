@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -14,6 +15,8 @@ import android.util.Base64
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.ActivityResult
 import app.tauri.Logger
 import app.tauri.annotation.ActivityCallback
@@ -24,6 +27,9 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.BufferedOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -71,16 +77,38 @@ class BackEnabledArgs {
     var enabled: Boolean = false
 }
 
-private class WriteSession(stream: BufferedOutputStream, val pfd: ParcelFileDescriptor?) {
-    val stream: BufferedOutputStream = stream
+@InvokeArg
+class CloseWriteArgs {
+    var handle: Int = 0
+    var expectedLength: Long = -1
+    var checksum: String? = null
+}
+
+private class WriteSession(val stream: BufferedOutputStream, val file: File, val uri: Uri) {
+    val checksum = CRC32()
+    var length: Long = 0
+}
+
+private class ReadSession(val stream: BufferedInputStream) {
     val checksum = CRC32()
 }
 
-private class ReadSession(
-    val stream: BufferedInputStream,
-    val pfd: ParcelFileDescriptor?,
-) {
+private fun verifyBytes(input: InputStream): Pair<Long, String> {
     val checksum = CRC32()
+    val buffer = ByteArray(BUFFER_SIZE)
+    var length = 0L
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        checksum.update(buffer, 0, read)
+        length += read
+    }
+    return length to checksum.value.toString()
+}
+
+@InvokeArg
+class SystemBarsArgs {
+    var dark: Boolean = false
 }
 
 @TauriPlugin
@@ -97,6 +125,7 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
         hostWebView = webView
         val componentActivity = activity as? ComponentActivity ?: return
         activity.runOnUiThread {
+            componentActivity.enableEdgeToEdge()
             if (backCallback != null) return@runOnUiThread
             val callback = object : OnBackPressedCallback(false) {
                 override fun handleOnBackPressed() {
@@ -132,6 +161,29 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(ret)
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: "setBackEnabled failed")
+        }
+    }
+
+    @Command
+    fun setSystemBars(invoke: Invoke) {
+        try {
+            val args = invoke.parseArgs(SystemBarsArgs::class.java)
+            activity.runOnUiThread {
+                try {
+                    activity.window.statusBarColor = Color.TRANSPARENT
+                    activity.window.navigationBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Color.TRANSPARENT else Color.BLACK
+                    val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                    controller.isAppearanceLightStatusBars = !args.dark
+                    controller.isAppearanceLightNavigationBars = !args.dark
+                    val ret = JSObject()
+                    ret.put("dark", args.dark)
+                    invoke.resolve(ret)
+                } catch (ex: Exception) {
+                    invoke.reject(ex.message ?: "setSystemBars failed")
+                }
+            }
+        } catch (ex: Exception) {
+            invoke.reject(ex.message ?: "setSystemBars failed")
         }
     }
 
@@ -258,27 +310,22 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openWrite(invoke: Invoke) {
         ioExecutor.execute {
-            var opened: ParcelFileDescriptor? = null
+            var file: File? = null
             var stream: BufferedOutputStream? = null
             try {
                 val args = invoke.parseArgs(WriteOpenArgs::class.java)
-                val uri = Uri.parse(args.uri)
-                opened = activity.contentResolver.openFileDescriptor(uri, "wt")
-                if (opened == null) {
-                    invoke.reject("Unable to open document for writing")
-                    return@execute
-                }
+                val staging = File.createTempFile("ledger-backup-", ".tmp", activity.cacheDir)
+                file = staging
+                val output = BufferedOutputStream(FileOutputStream(staging), BUFFER_SIZE)
+                stream = output
                 val handle = nextHandle.getAndIncrement()
-                val pfd = opened
-                stream = BufferedOutputStream(ParcelFileDescriptor.AutoCloseOutputStream(pfd), BUFFER_SIZE)
-                opened = null
-                writeSessions[handle] = WriteSession(stream, pfd)
+                writeSessions[handle] = WriteSession(output, staging, Uri.parse(args.uri))
                 val ret = JSObject()
                 ret.put("handle", handle)
                 invoke.resolve(ret)
             } catch (ex: Exception) {
                 try { stream?.close() } catch (_: Throwable) {}
-                try { opened?.close() } catch (_: Throwable) {}
+                file?.delete()
                 invoke.reject(ex.message ?: "openWrite failed")
             }
         }
@@ -289,18 +336,16 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
         ioExecutor.execute {
             try {
                 val args = invoke.parseArgs(WriteChunkArgs::class.java)
-                val session = writeSessions[args.handle]
-                    ?: run {
-                        invoke.reject("invalid-write-handle")
-                        return@execute
-                    }
+                val session = writeSessions[args.handle] ?: throw Exception("invalid-write-handle")
                 val bytes = Base64.decode(args.data, Base64.DEFAULT)
                 session.stream.write(bytes)
                 session.checksum.update(bytes)
+                session.length += bytes.size
                 val ret = JSObject()
                 ret.put("written", bytes.size)
                 invoke.resolve(ret)
             } catch (ex: Exception) {
+                // JS aborts this session; the user's destination has not been opened.
                 invoke.reject(ex.message ?: "writeChunk failed")
             }
         }
@@ -309,37 +354,40 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun closeWrite(invoke: Invoke) {
         ioExecutor.execute {
+            var session: WriteSession? = null
             try {
-                val args = invoke.parseArgs(HandleArgs::class.java)
-                val session = writeSessions.remove(args.handle)
-                    ?: run {
-                        invoke.reject("invalid-write-handle")
-                        return@execute
-                    }
-                var flushError: Throwable? = null
-                try {
-                    session.stream.flush()
-                } catch (t: Throwable) {
-                    flushError = t
-                }
-                var closeError: Throwable? = null
-                try {
-                    session.stream.close()
-                } catch (t: Throwable) {
-                    closeError = t
-                }
-                try {
-                    session.pfd?.close()
-                } catch (_: Throwable) {}
-
-                if (flushError != null) throw (flushError as? Exception ?: Exception(flushError))
-                if (closeError != null) throw (closeError as? Exception ?: Exception(closeError))
-
+                val args = invoke.parseArgs(CloseWriteArgs::class.java)
+                val current = writeSessions.remove(args.handle) ?: throw Exception("invalid-write-handle")
+                session = current
+                current.stream.close()
                 val ret = JSObject()
-                ret.put("checksum", session.checksum.value.toString())
+                if (args.expectedLength < 0 || args.checksum == null) {
+                    ret.put("checksum", "0")
+                    ret.put("length", 0)
+                    invoke.resolve(ret)
+                    return@execute
+                }
+                val expected = args.expectedLength to args.checksum
+                val staged = current.file.inputStream().use { verifyBytes(it) }
+                if (staged != expected || current.length != args.expectedLength || current.checksum.value.toString() != args.checksum) {
+                    throw Exception("backup-verification-failed")
+                }
+                // SAF has no atomic rename/replace. Only open the destination once all new bytes are verified.
+                val pfd = activity.contentResolver.openFileDescriptor(current.uri, "wt")
+                    ?: throw Exception("Unable to open document for writing")
+                ParcelFileDescriptor.AutoCloseOutputStream(pfd).use { output ->
+                    current.file.inputStream().use { input -> input.copyTo(output, BUFFER_SIZE) }
+                }
+                val saved = activity.contentResolver.openInputStream(current.uri)?.use { verifyBytes(it) }
+                    ?: throw Exception("Unable to verify saved backup")
+                if (saved != staged) throw Exception("backup-verification-failed")
+                ret.put("checksum", saved.second)
+                ret.put("length", saved.first)
                 invoke.resolve(ret)
             } catch (ex: Exception) {
                 invoke.reject(ex.message ?: "closeWrite failed")
+            } finally {
+                session?.file?.delete()
             }
         }
     }
@@ -361,7 +409,7 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
                 val pfd = opened
                 stream = BufferedInputStream(ParcelFileDescriptor.AutoCloseInputStream(pfd), BUFFER_SIZE)
                 opened = null
-                readSessions[handle] = ReadSession(stream, pfd)
+                readSessions[handle] = ReadSession(stream)
                 val ret = JSObject()
                 ret.put("handle", handle)
                 invoke.resolve(ret)
@@ -419,9 +467,6 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
                 } catch (t: Throwable) {
                     closeError = t
                 }
-                try {
-                    session.pfd?.close()
-                } catch (_: Throwable) {}
 
                 if (closeError != null) throw (closeError as? Exception ?: Exception(closeError))
 

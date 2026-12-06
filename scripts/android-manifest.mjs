@@ -86,6 +86,8 @@ export function patchManifest(xml) {
     for (const [name, value] of BACKUP_ATTRS) updated = setAttr(updated, name, value);
     return `<application${updated}${slash}>`;
   });
+  next = next.replace(/<activity\b([^>]*?)(\/?)>/g, (_full, attrs, slash) =>
+    `<activity${setAttr(attrs, "android:windowSoftInputMode", "adjustResize")}${slash}>`);
   for (const name of REQUIRED_PERMISSIONS) {
     const entry = `<uses-permission android:name="${name}" />`;
     if (!next.includes(entry)) throw new Error(`required permission missing: ${name}`);

@@ -18,6 +18,7 @@ pub fn run() {
             backup::android_backup_close_read,
             backup::android_get_ringer_mode,
             backup::android_set_back_enabled,
+            backup::android_set_system_bars,
         ])
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {

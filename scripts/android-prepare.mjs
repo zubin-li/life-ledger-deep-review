@@ -8,8 +8,12 @@ const publicDir = resolve(root, "public");
 
 export const BACKUP_PLUGIN_RELATIVE = "app/src/main/java/app/zubinli/lifeledger/backup/BackupPlugin.kt";
 export const BACKUP_PLUGIN_CLASS = "app.zubinli.lifeledger.backup.BackupPlugin";
-export const ANDROID_VERSION_NAME = "1.0";
-export const ANDROID_VERSION_CODE = 1;
+export const ANDROID_VERSION_NAME = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
+const [androidMajor, androidMinor, androidPatch] = ANDROID_VERSION_NAME.split(".").map(Number);
+export const ANDROID_VERSION_CODE = androidMajor * 1_000_000 + androidMinor * 1_000 + androidPatch;
+if (!Number.isSafeInteger(ANDROID_VERSION_CODE) || ANDROID_VERSION_CODE <= 0 || androidMinor >= 1000 || androidPatch >= 1000) {
+  throw new Error("App version cannot be encoded as Android versionCode");
+}
 export const PROGUARD_RULE = [
   "# life-ledger-backup-plugin",
   "-keep class app.zubinli.lifeledger.backup.BackupPlugin { *; }",
@@ -37,7 +41,7 @@ export async function injectAndroidBackupPlugin(projectRoot = join(root, "src-ta
     await writeFile(rulesPath, next);
   }
 
-  // Pin Android 1.0 (versionCode 1) in generated Gradle / tauri.properties
+  // Keep generated Gradle and Tauri properties aligned with the app version.
   const gradlePath = join(resolvedRoot, "app/build.gradle.kts");
   const gradleSrc = await readFile(gradlePath, "utf8").catch(() => "");
   if (gradleSrc) {
@@ -240,8 +244,8 @@ let currentLang = androidLanguage(storedLanguage, explicitLanguagePreference);`,
     return;
   }
   applyLanguage();`, "Android state render without desktop views");
-  // Mutations remain synchronous; durable writes run after pressed feedback has
-  // painted. Flush at lifecycle/demo boundaries so no queued real data is lost.
+  // Coalesce routine saves after paint; critical mutations explicitly flush now.
+  // Lifecycle/demo boundaries flush any remaining routine saves.
   app = replaceExact(app, "function saveState(options = {}) {", `let androidSavePending = null;
 let androidSaveQueued = false;
 function flushAndroidSave() {
@@ -260,6 +264,7 @@ function saveState(options = {}) {
   const priorUpdatedAt = state.meta?.updatedAt || 0;
   state.meta = { ...(state.meta || {}), updatedAt: cloudSyncRuntime.shouldTouchUpdatedAt(options) ? Date.now() : priorUpdatedAt };
   androidSavePending = { ...options, preserveUpdatedAt: true };
+  if (options.immediate) return flushAndroidSave();
   if (androidSaveQueued) return;
   androidSaveQueued = true;
   requestAnimationFrame(() => setTimeout(flushAndroidSave, 0));
