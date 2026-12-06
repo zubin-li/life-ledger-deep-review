@@ -19,7 +19,7 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT=120000
 
 FLOWS=(
   01-cold-start
-  02-welcome-sample
+  02-tabs-tour
   03-welcome-empty
   04-navigation-back
   05-fab-expense

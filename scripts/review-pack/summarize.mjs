@@ -16,7 +16,7 @@ export const DEFAULT_THRESHOLDS = {
 
 export const FLOW_META = [
   { id: "01-cold-start", file: "01-cold-start", nameZh: "冷启动 · 开机名言与欢迎页", junitName: "01-cold-start" },
-  { id: "02-welcome-sample", file: "02-welcome-sample", nameZh: "欢迎页 · 看看示例", junitName: "02-welcome-sample" },
+  { id: "02-tabs-tour", file: "02-tabs-tour", nameZh: "全部页面巡览", junitName: "02-tabs-tour" },
   { id: "03-welcome-empty", file: "03-welcome-empty", nameZh: "欢迎页 · 空白开始", junitName: "03-welcome-empty" },
   { id: "04-navigation-back", file: "04-navigation-back", nameZh: "底栏与系统返回", junitName: "04-navigation-back" },
   { id: "05-fab-expense", file: "05-fab-expense", nameZh: "FAB · 记账 4.80+7.70", junitName: "05-fab-expense" },

@@ -4,13 +4,7 @@ androidWebViewHierarchy: devtools
 - launchApp:
     clearState: true
 - startRecording: recordings/06-habits-mood  # Maestro appends .mp4
-- runFlow: subflows/welcome-step2.yaml
-- tapOn: "看看示例"
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible:
-      id: "androidDemoTitle"
-    timeout: 15000
+- runFlow: subflows/welcome-empty.yaml
 - tapOn:
     id: "androidFab"
 - waitForAnimationToEnd
