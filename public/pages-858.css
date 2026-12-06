@@ -3032,3 +3032,17 @@ html[data-theme="dark"] .topbar .settings-button { border-color: rgba(255,255,25
 
 .main-nav .nav-label-short { display: none; }
 @media (max-width: 760px) { .main-nav .nav-label-short { display: inline; } }
+
+/* ========== 2026-12-05 daily polish ========== */
+/* Long-term note grows with its text (was cut mid-line at rows=7); long-range.js calls autoGrowTextarea. */
+.horizon-writing-grid textarea { field-sizing: content; overflow: hidden; resize: none; }
+@media (max-width: 760px) {
+  /* SVG viewBox 640 wide shrinks to ~0.5x on phones: axis text was ~5px. */
+  .insight-plot-grid text { font-size: 22px; }
+  /* Header "比上月 (百分点)" broke into three pieces; break only at the space. */
+  #reviewView .rv-table thead th { overflow-wrap: normal; word-break: keep-all; hyphens: manual; }
+  /* Five insight cards in two columns: the last one spans the row instead of sitting alone. */
+  .week-insights-grid > .week-insight-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* 1280 two-column review: the nowrap header pushed past the card edge. */
+#reviewView .rv-table thead th { white-space: normal; word-break: keep-all; }

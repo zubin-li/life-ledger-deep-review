@@ -788,14 +788,14 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
   pointer-events: auto;
 }
 /* Phone S cards: 7 columns are ~15px wide, so "周日" wrapped to two lines. Show the one-letter day instead. */
-.tc-2col > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n] { font-size: 0; }
-.tc-2col > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n]::before { content: attr(data-n); font-size: 10px; }
+.tc-grid > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n] { font-size: 0; }
+.tc-grid > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n]::before { content: attr(data-n); font-size: 10px; }
 /* Phone S cards (~142px heading): the title was cut to "近期…" / "天…". The title keeps its width; side info (city, %) shrinks
    with an ellipsis, and the decorative chevron goes (the whole card is still the tap target). */
-.tc-2col > .tc-card[data-size="S"] .daily-goals-heading { gap: 6px; }
-.tc-2col > .tc-card[data-size="S"] .ll-head { gap: 6px; flex-shrink: 0; max-width: 100%; }
-.tc-2col > .tc-card[data-size="S"] .tw-side { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tc-2col > .tc-card[data-size="S"] .tc-card-chevron { display: none; }
+.tc-grid > .tc-card[data-size="S"] .daily-goals-heading { gap: 6px; }
+.tc-grid > .tc-card[data-size="S"] .ll-head { gap: 6px; flex-shrink: 0; max-width: 100%; }
+.tc-grid > .tc-card[data-size="S"] .tw-side { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tc-grid > .tc-card[data-size="S"] .tc-card-chevron { display: none; }
 
 /* 0% ring: round line cap still drew a dot at 12 o'clock. */
 .tw-ring circle.on { opacity: clamp(0, calc(var(--p, 0) * 100), 1); }
