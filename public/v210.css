@@ -5908,14 +5908,14 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
 .ll-scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
 html.motion-reduced .ll-scroll-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
 .journal-feed-entry .feed-paper { transition: transform 160ms ease, box-shadow 160ms ease; }
-.journal-feed-entry:hover .feed-paper { transform: translateY(-2px); box-shadow: 0 14px 36px #314d7014; }
+@media (hover: hover) { .journal-feed-entry:hover .feed-paper { transform: translateY(-2px); box-shadow: 0 14px 36px #314d7014; } }
 .feed-body-clamp:not(.is-expanded) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .feed-body-expand { margin: 4px 0 0; padding: 0; font-size: 12px; }
 .feed-axis-dot.mood-good { --feed-mood: #f4a900; background: var(--feed-mood); box-shadow: 0 0 0 4px color-mix(in srgb, var(--feed-mood) 22%, transparent); }
 .feed-axis-dot.mood-calm { --feed-mood: #1fb76a; background: var(--feed-mood); box-shadow: 0 0 0 4px color-mix(in srgb, var(--feed-mood) 22%, transparent); }
 .feed-axis-dot.mood-low { --feed-mood: #2f80ed; background: var(--feed-mood); box-shadow: 0 0 0 4px color-mix(in srgb, var(--feed-mood) 22%, transparent); }
 .horizon-goal { transition: transform 160ms ease, box-shadow 160ms ease; }
-.horizon-goal:hover { transform: translateY(-2px); box-shadow: 0 12px 32px #314d7012; }
+@media (hover: hover) { .horizon-goal:hover { transform: translateY(-2px); box-shadow: 0 12px 32px #314d7012; } }
 html.motion-reduced .journal-feed-entry:hover .feed-paper,
 html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
 .horizon-goal-head { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
@@ -6034,3 +6034,9 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
 .day-drawer:not(.open) { box-shadow: none; transition: transform 300ms var(--ease-move), box-shadow 0s 300ms; }
 /* Hidden inspector rows (目标值 in 简单打卡 mode) were re-shown by html[data-workspace] .habit-form-row { display: grid }. */
 #habitsView .habit-form-row[hidden], #habitsView .habit-form-row:has(> [hidden]:only-child) { display: none; }
+
+/* Touch screens: a tap left hover lifts stuck (now @media (hover: hover)); give a short press response instead. */
+@media (hover: none) {
+  :is(.tw-rhythm-days button, .tw-freq-tabs button, .tc-controls button, .money-chip-toggle, .money-sub, .money-nav button, .rv-month-step, .habit-carousel-arrow, .journal-icon-button):active { transform: scale(0.94); transition: transform 80ms ease-out; }
+  :is(.money-cat-row, .money-tx, .journal-feed-entry .feed-paper, .horizon-goal):active { transform: scale(0.985); transition: transform 80ms ease-out; }
+}

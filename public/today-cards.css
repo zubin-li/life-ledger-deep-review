@@ -178,7 +178,7 @@ html[data-theme="dark"] .tw-weather .weather-rain-hint { color: #7cc4f5; }
 .tw-heat-weekdays span { color: var(--muted); font-size: 9px; text-align: center; }
 .tw-heat-grid { flex: 1; align-content: center; }
 .tw-heat-cell { aspect-ratio: 1.5; border-radius: 6px; transition: transform 160ms ease; }
-.tw-heat-cell:not(.is-spacer):hover { transform: scale(1.12); }
+@media (hover: hover) { .tw-heat-cell:not(.is-spacer):hover { transform: scale(1.12); } }
 .tw-heat-cell.is-spacer { visibility: hidden; }
 .tw-heat-cell.is-future { opacity: .4; }
 .tw-heat-cell.is-selected { box-shadow: 0 0 0 1.5px var(--sage); }
