@@ -1,6 +1,9 @@
 name: Android review pack
 
 on:
+  push:
+    branches:
+      - ci/ab-5bb4828-newrunner
   workflow_dispatch:
   pull_request:
     # PR #27 targets main; paths below keep it Android-only.
@@ -174,10 +177,18 @@ jobs:
         env:
           ANDROID_PKG: app.zubinli.lifeledger.androidtest
           ANDROID_ACTIVITY: app.zubinli.lifeledger.androidtest/.MainActivity
-        run: bash scripts/review-pack/run-flows.sh
+        run: |
+          set -o pipefail
+          mkdir -p android-review-pack
+          # Live logcat: the emulator dies mid-flow and `logcat -d` afterwards finds no device.
+          (adb logcat -v time > android-review-pack/logcat-live.txt 2>&1 &)
+          bash scripts/review-pack/run-flows.sh 2>&1 | tee android-review-pack/run-flows.log
       - name: Save logcat
         if: always()
-        run: adb logcat -d > android-review-pack/logcat.txt 2>/dev/null || true
+        timeout-minutes: 3
+        run: |
+          adb devices -l | tee android-review-pack/adb-devices.txt || true
+          timeout 60 adb logcat -d > android-review-pack/logcat.txt 2>/dev/null || true
       - name: Upload android-review-pack artifact
         if: always()
         uses: actions/upload-artifact@v4
