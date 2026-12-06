@@ -6834,22 +6834,38 @@ function base64ToBytes(base64) {
   for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
   return out;
 }
+const androidCrcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  return value >>> 0;
+});
 async function androidWriteSink(uri) {
   const { handle } = await window.LifeLedgerAndroidBackup.openWrite(uri);
   const chunkSize = window.LifeLedgerMediaBackup.STREAM_CHUNK_BYTES;
   let closed = false;
+  let length = 0;
+  let crc = 0xffffffff;
   return {
     async write(chunk) {
-      let offset = 0;
-      while (offset < chunk.byteLength) {
+      if (closed) throw new Error("backup-stream-closed");
+      for (let offset = 0; offset < chunk.byteLength; offset += chunkSize) {
         const slice = chunk.subarray(offset, offset + chunkSize);
-        await window.LifeLedgerAndroidBackup.writeChunk(handle, bytesToBase64(slice));
-        offset += slice.byteLength;
+        const result = await window.LifeLedgerAndroidBackup.writeChunk(handle, bytesToBase64(slice));
+        if (result?.written !== slice.byteLength) throw new Error("backup-short-write");
+        for (const byte of slice) crc = androidCrcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+        length += slice.byteLength;
       }
     },
     async close() {
       if (closed) return;
+      const checksum = String((crc ^ 0xffffffff) >>> 0);
+      const result = await window.LifeLedgerAndroidBackup.closeWrite(handle, length, checksum);
       closed = true;
+      if (result?.length !== length || result?.checksum !== checksum) throw new Error("backup-verification-failed");
+    },
+    async abort() {
+      if (closed) return;
+      closed = true;
+      // Missing expected length/checksum means discard the private staging file.
       await window.LifeLedgerAndroidBackup.closeWrite(handle);
     },
   };
@@ -6907,9 +6923,11 @@ async function exportAndroidJsonBackup(backup, filename) {
   const sink = await androidWriteSink(picked.uri);
   try {
     await sink.write(new TextEncoder().encode(JSON.stringify(backup, null, 2)));
+    await sink.close();
     showToast(tr("toast.exported"));
-  } finally {
-    await sink.close().catch(() => {});
+  } catch (error) {
+    await sink.abort().catch(() => {});
+    throw error;
   }
 }
 async function exportAndroidMediaBackup(backup, photos) {
@@ -6919,9 +6937,11 @@ async function exportAndroidMediaBackup(backup, photos) {
   const sink = await androidWriteSink(picked.uri);
   try {
     await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos);
+    await sink.close();
     showToast(tr("toast.exported"));
-  } finally {
-    await sink.close().catch(() => {});
+  } catch (error) {
+    await sink.abort().catch(() => {});
+    throw error;
   }
 }
 function decodeNativeOpenBackupPayload(buffer) {
@@ -7191,7 +7211,7 @@ function syncBackupPreferencesToRuntime() {
   applySidebarState();
   calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
   reminderSettings = loadReminderSettings();
-  if (reminderSettings.enabled && reminderPermission() !== "granted") {
+  if (reminderSettings.enabled && !isAndroidAppFace() && reminderPermission() !== "granted") {
     reminderSettings = { ...reminderSettings, enabled: false };
     try { localStorage.setItem(REMINDER_KEY, JSON.stringify({ enabled: false, time: reminderSettings.time })); } catch { /* quota */ }
   }
@@ -7242,7 +7262,7 @@ async function restorePendingImport() {
   if (isComplete && pendingImport.preferences && applyBackupPreferences(localStorage, pendingImport.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
-  saveState();
+  saveState({ immediate: true });
   if (media?.androidImport && media?.androidUri) {
     restoreButton.textContent = tr("backup.mediaRestoring");
     const source = await androidReadSource(media.androidUri);
@@ -7288,6 +7308,7 @@ async function restorePendingImport() {
   restoreButton.textContent = originalLabel;
 }
 function undoLastRestore() {
+  let validated = false;
   try {
     const safety = JSON.parse(localStorage.getItem(RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
@@ -7297,26 +7318,33 @@ function undoLastRestore() {
     if (hasPreferences && (safety.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(safety.preferences))) {
       throw new Error("invalid-restore-safety-preferences");
     }
-    const previous = importedPayload(legacyRawState ? safety : safety.state).data;
+    const rawPrevious = legacyRawState ? safety : safety.state;
+    importedPayload(rawPrevious); // Validate the safety state without dropping metadata or future additive fields.
+    const previous = cloneData(rawPrevious);
+    validated = true;
     const suffix = window.LifeLedgerStorageSuffix || "";
     const wallMedia = state.wallMedia;
     state = previous;
     keepCloudWallMedia(wallMedia);
-    if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
+    if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix, permission: isAndroidAppFace() ? "granted" : undefined })) {
       syncBackupPreferencesToRuntime();
     }
-    saveState();
+    saveState({ immediate: true, preserveUpdatedAt: true });
     // Undo is single-use: drop the safety copy so no redo toggle is created.
     localStorage.removeItem(RESTORE_SAFETY_KEY);
-    $("#undoRestore").hidden = true;
+    if ($("#undoRestore")) $("#undoRestore").hidden = true;
     selectedAnalyticsHabitIds = [];
     renderAll();
     if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
     showToast(tr("toast.restoreUndone"));
+    return true;
   } catch (error) {
     console.warn("Restore safety copy is unavailable", error);
-    localStorage.removeItem(RESTORE_SAFETY_KEY);
-    $("#undoRestore").hidden = true;
+    if (!validated) {
+      localStorage.removeItem(RESTORE_SAFETY_KEY);
+      if ($("#undoRestore")) $("#undoRestore").hidden = true;
+    }
+    return false;
   }
 }
 
@@ -7394,6 +7422,10 @@ async function requestNotificationPermission() {
 }
 
 async function sendReminderNotification(isTest = false) {
+  if (isAndroidAppFace()) {
+    showToast(tr(isTest ? "reminder.testBody" : "reminder.body"));
+    return true;
+  }
   if (reminderPermission() !== "granted") return false;
   const options = {
     body: tr(isTest ? "reminder.testBody" : "reminder.body"),
@@ -7412,7 +7444,7 @@ async function sendReminderNotification(isTest = false) {
 }
 
 async function maybeSendDailyReminder() {
-  if (!reminderSettings.enabled || reminderPermission() !== "granted") return;
+  if (!reminderSettings.enabled || (!isAndroidAppFace() && reminderPermission() !== "granted")) return;
   const now = new Date();
   const today = isoDate(now);
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -11904,6 +11936,7 @@ function applyCloudPrefs(options = {}) {
 }
 window.LifeLedgerPrefs = { keys: syncedPrefKeys, changed: () => notePrefChange() };
 window.LifeLedgerAndroidCore = {
+  undoLastRestore,
   isIsolatedDemoActive: () => androidDemoActive,
   enterIsolatedDemo: () => enterAndroidIsolatedDemo(),
   exitIsolatedDemo: () => exitAndroidIsolatedDemo(),
@@ -12057,7 +12090,7 @@ window.LifeLedgerAndroidCore = {
     const res = L.addTransaction(base, draft, { lang: currentLang });
     if (!res?.ledger) return null;
     state.ledger = res.ledger;
-    saveState();
+    saveState({ immediate: true });
     renderAll();
     return res.transaction || null;
   },
@@ -12065,10 +12098,12 @@ window.LifeLedgerAndroidCore = {
     const L = window.LifeLedgerLedger;
     if (!L || !id) return null;
     const base = L.normalize(state.ledger || null, { lang: currentLang });
+    const target = base.transactions.find(tx => tx.id === id);
+    if (!target || target.recurringId || L.isFixedTx(base, target)) return null;
     const res = L.removeTransaction(base, id);
     if (!res?.removed) return null;
     state.ledger = res.ledger;
-    saveState();
+    saveState({ immediate: true });
     renderAll();
     return { removed: res.removed, index: res.index };
   },
@@ -12077,7 +12112,7 @@ window.LifeLedgerAndroidCore = {
     if (!L || !removed) return false;
     const base = L.normalize(state.ledger || null, { lang: currentLang });
     state.ledger = L.restoreTransaction(base, removed, index);
-    saveState();
+    saveState({ immediate: true });
     renderAll();
     return true;
   },
@@ -12085,10 +12120,12 @@ window.LifeLedgerAndroidCore = {
     const L = window.LifeLedgerLedger;
     if (!L || !id) return false;
     const base = L.normalize(state.ledger || null, { lang: currentLang });
+    const target = base.transactions.find(tx => tx.id === id);
+    if (!target || target.recurringId || L.isFixedTx(base, target)) return false;
     const res = L.updateTransaction(base, id, patch, { lang: currentLang });
     if (!res?.ledger) return false;
     state.ledger = res.ledger;
-    saveState();
+    saveState({ immediate: true });
     renderAll();
     return true;
   },
@@ -12566,8 +12603,10 @@ window.LifeLedgerAndroidCore = {
         const sink = await androidWriteSink(picked.uri);
         try {
           await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos);
-        } finally {
-          await sink.close().catch(() => {});
+          await sink.close();
+        } catch (error) {
+          await sink.abort().catch(() => {});
+          throw error;
         }
       } else {
         const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos);
@@ -12583,8 +12622,10 @@ window.LifeLedgerAndroidCore = {
       const sink = await androidWriteSink(picked.uri);
       try {
         await sink.write(new TextEncoder().encode(JSON.stringify(backup, null, 2)));
-      } finally {
-        await sink.close().catch(() => {});
+        await sink.close();
+      } catch (error) {
+        await sink.abort().catch(() => {});
+        throw error;
       }
     } else {
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -12654,43 +12695,49 @@ window.LifeLedgerAndroidCore = {
   },
   applyAndroidImport: async preview => {
     if (!preview?.candidate) return false;
-    if (androidDemoActive) exitAndroidIsolatedDemo();
     const candidate = preview.candidate;
     const media = preview.media;
     const isComplete = candidate.scope === "all";
     const suffix = window.LifeLedgerStorageSuffix || "";
-    try { localStorage.setItem(RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(state, localStorage, { suffix }))); } catch {}
-    state = isComplete ? cloneData(candidate.data) : mergeBackupData(state, candidate.data);
-    if (isComplete && candidate.preferences && applyBackupPreferences(localStorage, candidate.preferences, { suffix })) {
-      syncBackupPreferencesToRuntime();
-    }
-    saveState();
+    const previous = androidDemoActive ? (androidDemoSavedUserState || loadState()) : state;
+    localStorage.setItem(RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(previous, localStorage, { suffix })));
+    if (androidDemoActive) exitAndroidIsolatedDemo();
     let restoredMedia = 0;
-    if (media?.androidImport && media?.androidUri) {
-      const source = await androidReadSource(media.androidUri);
-      try {
-        const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
-        for (const entry of parsed.entries) {
-          const blob = await entry.readBlob();
+    try {
+      state = isComplete ? cloneData(candidate.data) : mergeBackupData(state, candidate.data);
+      if (isComplete && candidate.preferences && applyBackupPreferences(localStorage, candidate.preferences, { suffix, permission: isAndroidAppFace() ? "granted" : undefined })) {
+        syncBackupPreferencesToRuntime();
+      }
+      saveState({ immediate: true });
+      if (media?.androidImport && media?.androidUri) {
+        const source = await androidReadSource(media.androidUri);
+        try {
+          const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
+          for (const entry of parsed.entries) {
+            const blob = await entry.readBlob();
+            if (entry.photo?.date === "__splash_image__" || entry.photo?.date === "__splash_audio__") {
+              await window.LifeLedgerSplashMedia?.restoreFromBackup?.(entry.photo, blob);
+            } else {
+              await photoMemories.restorePhoto(entry.photo, blob);
+            }
+            restoredMedia += 1;
+          }
+        } finally {
+          await source.close().catch(() => {});
+        }
+      } else if (media?.entries?.length) {
+        for (const entry of media.entries) {
           if (entry.photo?.date === "__splash_image__" || entry.photo?.date === "__splash_audio__") {
-            await window.LifeLedgerSplashMedia?.restoreFromBackup?.(entry.photo, blob);
+            await window.LifeLedgerSplashMedia?.restoreFromBackup?.(entry.photo, entry.blob);
           } else {
-            await photoMemories.restorePhoto(entry.photo, blob);
+            await photoMemories.restorePhoto(entry.photo, entry.blob);
           }
           restoredMedia += 1;
         }
-      } finally {
-        await source.close().catch(() => {});
       }
-    } else if (media?.entries?.length) {
-      for (const entry of media.entries) {
-        if (entry.photo?.date === "__splash_image__" || entry.photo?.date === "__splash_audio__") {
-          await window.LifeLedgerSplashMedia?.restoreFromBackup?.(entry.photo, entry.blob);
-        } else {
-          await photoMemories.restorePhoto(entry.photo, entry.blob);
-        }
-        restoredMedia += 1;
-      }
+    } catch (error) {
+      const rolledBack = undoLastRestore();
+      throw new Error(rolledBack ? "restore-rolled-back" : "restore-rollback-failed", { cause: error });
     }
     selectedAnalyticsHabitIds = [];
     renderAll();

@@ -895,7 +895,7 @@
         cardLibVal: n => `已启用 ${n} 张`,
         focusTopics: "专注主题分类",
         focusTopicsVal: n => `${n} 个主题`,
-        currencyBill: "记账币种与账单",
+        currencyBill: "记账币种",
         currencyVal: (cur, multi) => `${cur} · ${multi ? "按笔选币开" : "单币种"}`,
         reminder: "每日本地提醒",
         reminderOff: "未开启",
@@ -921,6 +921,8 @@
         restoreDone: "已从备份恢复本机数据",
         restoreUnsupported: "该备份来自更新版本（Schema > 3），请先更新客户端，现有数据未被改动。",
         restoreInvalid: "无法解析该备份文件，现有本机数据保持完好。",
+        restoreRolledBack: "恢复未完成，记录已回退；部分媒体可能已恢复。",
+        restoreFailed: "恢复未完成。请保留备份并检查本机记录与媒体。",
         mediaItemsCount: n => `含 ${n} 项本地媒体附件`,
         displaySheetTitle: "字号与动效",
         fontLabel: "界面字号",
@@ -930,8 +932,8 @@
         topicsPlaceholder: "添加新主题（如 德语 B2）",
         topicsAdd: "添加",
         reminderSheetTitle: "每日本地提醒",
-        reminderEnable: "开启每日复盘提醒",
-        reminderTimeLabel: "提醒时间",
+        reminderEnable: "打开 App 时显示复盘提醒",
+        reminderTimeLabel: "在此时间后打开时提醒",
         reminderSaved: "提醒设置已保存",
         clearTitle: "清空本机数据？",
         clearDesc: "此操作将永久删除这台手机上的全部记录、本地照片以及自定义开机名言媒体（外观与语言设置保留），且无法撤销。建议先导出 .json / .llmedia 备份。",
@@ -1309,7 +1311,7 @@
         cardLibVal: n => `${n} enabled`,
         focusTopics: "Focus topics",
         focusTopicsVal: n => `${n} topics`,
-        currencyBill: "Currency & bank import",
+        currencyBill: "Currency",
         currencyVal: (cur, multi) => `${cur} · ${multi ? "Per-tx on" : "Single"}`,
         reminder: "Daily local reminder",
         reminderOff: "Off",
@@ -1335,6 +1337,8 @@
         restoreDone: "Local data restored from backup",
         restoreUnsupported: "This backup was created by a newer version (Schema > 3). Update the app first; existing data was untouched.",
         restoreInvalid: "Could not read this backup file. Existing data is untouched.",
+        restoreRolledBack: "Restore failed. Records were rolled back; some media may have been restored.",
+        restoreFailed: "Restore did not complete. Keep your backup and check local records and media.",
         mediaItemsCount: n => `Includes ${n} local media item(s)`,
         displaySheetTitle: "Text & motion",
         fontLabel: "Text size",
@@ -1344,8 +1348,8 @@
         topicsPlaceholder: "Add a topic (e.g. German B2)",
         topicsAdd: "Add",
         reminderSheetTitle: "Daily local reminder",
-        reminderEnable: "Enable daily check-in reminder",
-        reminderTimeLabel: "Reminder time",
+        reminderEnable: "Show a check-in reminder when you open the app",
+        reminderTimeLabel: "When opened after",
         reminderSaved: "Reminder saved",
         clearTitle: "Clear all local data?",
         clearDesc: "This permanently removes all records, local photos, and custom launch media on this device (appearance & language stay). Export a backup first if needed.",
@@ -1723,7 +1727,7 @@
         cardLibVal: n => `${n} aktiv`,
         focusTopics: "Fokus-Themen",
         focusTopicsVal: n => `${n} Themen`,
-        currencyBill: "Währung & Kontoauszug",
+        currencyBill: "Währung",
         currencyVal: (cur, multi) => `${cur} · ${multi ? "Pro Buchung" : "Einzeln"}`,
         reminder: "Tägliche Erinnerung",
         reminderOff: "Aus",
@@ -1749,6 +1753,8 @@
         restoreDone: "Lokale Daten wiederhergestellt",
         restoreUnsupported: "Dieses Backup stammt aus einer neueren Version (Schema > 3). Bitte zuerst aktualisieren.",
         restoreInvalid: "Backupdatei ungültig. Bestehende Daten bleiben unverändert.",
+        restoreRolledBack: "Wiederherstellung fehlgeschlagen. Einträge wurden zurückgesetzt; Medien könnten teilweise wiederhergestellt sein.",
+        restoreFailed: "Wiederherstellung unvollständig. Backup behalten und lokale Einträge und Medien prüfen.",
         mediaItemsCount: n => `Enthält ${n} lokale Mediendatei(en)`,
         displaySheetTitle: "Text & Bewegung",
         fontLabel: "Textgröße",
@@ -1758,8 +1764,8 @@
         topicsPlaceholder: "Neues Thema (z. B. Deutsch B2)",
         topicsAdd: "Hinzufügen",
         reminderSheetTitle: "Tägliche Erinnerung",
-        reminderEnable: "Tägliche Erinnerung aktivieren",
-        reminderTimeLabel: "Uhrzeit",
+        reminderEnable: "Erinnerung beim Öffnen der App anzeigen",
+        reminderTimeLabel: "Beim Öffnen nach",
         reminderSaved: "Erinnerung gespeichert",
         clearTitle: "Alle lokalen Daten löschen?",
         clearDesc: "Löscht dauerhaft alle Einträge, lokalen Fotos und eigenen Startmedien auf diesem Gerät (Darstellung & Sprache bleiben). Vorher bei Bedarf sichern.",
@@ -2195,6 +2201,7 @@
   let wallIndex = 0;
   let wallObjectUrls = [];
   let lightboxOpen = false;
+  let splashUsesDarkBars = false;
 
   // Habit FLIP animation state
   let habitAnimInFlight = false;
@@ -2559,7 +2566,7 @@
         if (target && PRIMARY_TABS.has(target)) {
           core()?.switchToView?.(target);
           syncUI();
-          pushBackStateIfNeeded();
+          syncNativeBackState();
         }
         return;
       }
@@ -2573,7 +2580,7 @@
       if (!btn) return;
       core()?.switchToView?.(btn.dataset.aSubview);
       syncUI();
-      pushBackStateIfNeeded();
+      syncNativeBackState();
     });
 
     els.emptyToday.querySelector("#androidEmptyTodayCta").addEventListener("click", () => openSheet("mood", { fromFab: false }));
@@ -2641,17 +2648,30 @@
     els.sheetHandle.addEventListener("pointerup", endDrag);
     els.sheetHandle.addEventListener("pointercancel", endDrag);
 
+    const fitSheetToKeyboard = () => {
+      const viewport = window.visualViewport;
+      const height = viewport?.height || window.innerHeight;
+      const keyboardInset = Math.max(0, window.innerHeight - height - (viewport?.offsetTop || 0));
+      document.documentElement.style.setProperty("--a-visual-viewport-height", `${height}px`);
+      document.documentElement.style.setProperty("--a-keyboard-inset", `${keyboardInset}px`);
+      if (sheetOpen && document.activeElement?.matches("input, textarea, select") && els.sheet.contains(document.activeElement)) {
+        requestAnimationFrame(() => document.activeElement?.scrollIntoView?.({ block: "center" }));
+      }
+    };
+    els.sheet.addEventListener("focusin", fitSheetToKeyboard);
+    window.visualViewport?.addEventListener("resize", fitSheetToKeyboard);
+    window.visualViewport?.addEventListener("scroll", fitSheetToKeyboard);
+    window.addEventListener("resize", fitSheetToKeyboard);
+    fitSheetToKeyboard();
+
     // Predictive Back via keyboard Escape / BrowserBack & popstate
     window.addEventListener("keydown", e => {
       if (e.key === "Escape" || e.key === "BrowserBack") {
-        if (lightboxOpen || sheetOpen || window.LifeLedgerMoneyUI?._ui?.import?.open || welcomeStep === 2) {
-          e.preventDefault();
-          handleBack();
-        }
+        if (handleBack()) e.preventDefault();
       }
     });
     window.addEventListener("popstate", () => {
-      handleBack({ fromPopstate: true });
+      handleBack();
     });
 
     // Re-sync whenever shared core re-renders (language/theme/state/view changes)
@@ -2682,14 +2702,6 @@
         if (clock) clock.dataset.running = String(Boolean(fs?.snapshot));
       });
     });
-  }
-
-  function pushBackStateIfNeeded() {
-    try {
-      if (location.protocol !== "file:") {
-        history.pushState({ androidBackGuard: true }, "", location.href);
-      }
-    } catch {}
   }
 
   /* ============================================================================
@@ -3322,12 +3334,13 @@
     renderLightbox();
     els.lightbox.hidden = false;
     requestAnimationFrame(() => els.lightbox.classList.add("is-open"));
-    pushBackStateIfNeeded();
+    syncNativeBackState();
   }
 
   function closeLightbox() {
     if (!lightboxOpen) return;
     lightboxOpen = false;
+    syncNativeBackState();
     els.lightbox.classList.remove("is-open");
     setTimeout(() => {
       if (!lightboxOpen) els.lightbox.hidden = true;
@@ -3472,7 +3485,7 @@
         if (act === "next") {
           welcomeStep = 2;
           renderWelcome();
-          pushBackStateIfNeeded();
+          syncNativeBackState();
         } else if (act === "prev") {
           welcomeStep = 1;
           renderWelcome();
@@ -3513,7 +3526,7 @@
     els.sheetBackdrop.classList.add("is-open");
     els.sheetBackdrop.inert = false;
     els.sheetBackdrop.setAttribute("aria-hidden", "false");
-    pushBackStateIfNeeded();
+    syncNativeBackState();
   }
 
   function openSheet(segment = "mood", { fromFab = false } = {}) {
@@ -3708,6 +3721,7 @@
   function closeSheet() {
     if (!sheetOpen) return;
     sheetOpen = false;
+    syncNativeBackState();
     document.documentElement.classList.remove("a-sheet-open");
     els.sheetBackdrop.classList.remove("is-open");
     els.sheetBackdrop.inert = true;
@@ -3739,6 +3753,10 @@
     }
     if (sheetMode === "subdetail") {
       renderSubDetailSheetContent();
+      return;
+    }
+    if (sheetMode === "currency") {
+      renderCurrencySheetContent();
       return;
     }
     if (sheetMode === "moneymenu") {
@@ -4251,20 +4269,23 @@
     return MONEY_CAT_PALETTE[index % MONEY_CAT_PALETTE.length];
   }
 
-  function openKeypadSheet({ date = "", kind = "expense" } = {}) {
+  function openKeypadSheet({ date = "", kind = "expense", transaction = null } = {}) {
     const c = core();
     const L = window.LifeLedgerLedger;
     const ledger = c?.getLedger?.();
     const todayIso = c?.getTodayIso?.() || toIsoDate(new Date());
-    const targetDate = date && !isAndroidDateReadOnly(date, todayIso) ? date : todayIso;
+    if (transaction && (transaction.recurringId || L?.isFixedTx(ledger, transaction))) return;
+    const targetDate = transaction?.date || (date && !isAndroidDateReadOnly(date, todayIso) ? date : todayIso);
     const defaultCurrency = ledger?.settings?.defaultCurrency || "EUR";
     keypadState = {
-      kind: kind === "income" ? "income" : "expense",
-      expr: "",
-      note: "",
-      categoryId: "",
+      id: transaction?.id || "",
+      kind: transaction ? (transaction.amountMinor > 0 ? "income" : "expense") : kind === "income" ? "income" : "expense",
+      expr: transaction ? (Math.abs(transaction.amountMinor) / 100).toFixed(2) : "",
+      note: transaction ? L.cleanNote(transaction.note) : "",
+      categoryId: transaction?.categoryId || "",
       date: targetDate,
-      currency: defaultCurrency,
+      followsToday: !transaction && targetDate === todayIso,
+      currency: transaction?.currency || defaultCurrency,
     };
     sheetMode = "keypad";
     renderSheetContent();
@@ -4282,6 +4303,29 @@
     sheetMode = "subdetail";
     renderSheetContent();
     presentSheet({ fromFab: false });
+  }
+
+  function renderCurrencySheetContent() {
+    const settings = core()?.getLedger?.()?.settings;
+    if (!settings) return;
+    const copy = t().settings;
+    els.sheetBody.innerHTML = `
+      <div class="a-sheet-head"><h2 class="a-sheet-title" id="androidSheetTitle">${escapeHtml(copy.currencyBill)}</h2></div>
+      <div class="a-sheet-scroll">
+        <select id="androidCurrencySelect" class="a-rem-time-input" aria-label="${escapeHtml(copy.currencyBill)}">
+          ${["EUR", "CNY", "USD", "GBP", "CHF", "JPY"].map(code => `<option ${code === settings.defaultCurrency ? "selected" : ""}>${code}</option>`).join("")}
+        </select>
+        <label class="a-sp-sw-row"><span>${escapeHtml(copy.multiCurrencyLabel)}</span><input id="androidMultiCurrency" type="checkbox" ${settings.perEntryCurrency ? "checked" : ""}></label>
+      </div>
+      <div class="a-sheet-cta-wrap"><button type="button" class="a-btn-primary" id="androidCurrencySave">${escapeHtml(t().splash.save)}</button></div>`;
+    els.sheetBody.querySelector("#androidCurrencySave").addEventListener("click", () => {
+      const ledger = core()?.getLedger?.();
+      ledger.settings.defaultCurrency = els.sheetBody.querySelector("#androidCurrencySelect").value;
+      ledger.settings.perEntryCurrency = els.sheetBody.querySelector("#androidMultiCurrency").checked;
+      core()?.commitLedger?.(ledger);
+      closeSheet();
+      if (settingsOpen) renderSettingsOverlay();
+    });
   }
 
   function renderMoneyMenuSheetContent() {
@@ -4333,7 +4377,8 @@
       </div>
       <div class="a-sheet-scroll">
         <div class="a-sub-detail-card">
-          <div class="a-sub-detail-title">${escapeHtml(tx.note || catLabel)}</div>
+          ${window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId).icon}
+          <div class="a-sub-detail-title">${escapeHtml(L.merchantDisplay(tx.note).name || catLabel)}</div>
           <div class="a-sub-detail-amt is-coral">−${escapeHtml(amtText)}</div>
           <div class="a-sub-detail-rows">
             <div><span>${escapeHtml(m.subFieldDate)}</span><strong>${escapeHtml(tx.date)}</strong></div>
@@ -4357,7 +4402,7 @@
     const l = lang();
     const sep = localeDecimalSeparator(l);
     const cur = keypadState.currency || ledger?.settings?.defaultCurrency || "EUR";
-    const curSym = cur === "USD" ? "$" : cur === "CNY" ? "¥" : "€";
+    const curSym = new Intl.NumberFormat(localeTag(), { style: "currency", currency: cur, currencyDisplay: "narrowSymbol" }).formatToParts(0).find(part => part.type === "currency")?.value || cur;
     const evalRes = evaluateKeypadExpression(keypadState.expr, l, L?.parseMoneyInput);
 
     // Categories from ledger-core (leafs for selected kind)
@@ -4381,8 +4426,8 @@
           <button type="button" class="a-kp-kind-btn${keypadState.kind === "income" ? " is-active is-income" : ""}" data-kp-kind="income" aria-selected="${keypadState.kind === "income"}">${escapeHtml(k.income)}</button>
         </div>
         <div class="a-kp-pills">
-          <span class="a-kp-meta-pill">${escapeHtml(cur)}</span>
-          <span class="a-kp-meta-pill">${escapeHtml(formatShortDate(keypadState.date))}</span>
+          ${ledger?.settings?.perEntryCurrency ? `<select class="a-kp-meta-pill" id="androidKpCurrency" aria-label="${escapeHtml(t().settings.currencyBill)}">${["EUR", "CNY", "USD", "GBP", "CHF", "JPY"].map(code => `<option ${code === cur ? "selected" : ""}>${code}</option>`).join("")}</select>` : `<span class="a-kp-meta-pill">${escapeHtml(cur)}</span>`}
+          <input class="a-kp-meta-pill" id="androidKpDate" type="date" value="${escapeHtml(keypadState.date)}" max="${escapeHtml(core()?.getTodayIso?.() || toIsoDate(new Date()))}" aria-label="${escapeHtml(t().money.subFieldDate)}">
         </div>
       </div>
 
@@ -4456,6 +4501,15 @@
         renderKeypadSheetContent();
       });
     });
+    els.sheetBody.querySelector("#androidKpDate")?.addEventListener("change", e => {
+      if (!e.target.value) return;
+      keypadState.date = e.target.value;
+      keypadState.followsToday = false;
+    });
+    els.sheetBody.querySelector("#androidKpCurrency")?.addEventListener("change", e => {
+      keypadState.currency = e.target.value;
+      renderKeypadSheetContent();
+    });
     const noteEl = els.sheetBody.querySelector("#androidKpNote");
     noteEl?.addEventListener("input", () => {
       keypadState.note = noteEl.value;
@@ -4505,13 +4559,15 @@
       if (!res.ok || res.amountMinor <= 0) return;
       const signedMinor = keypadState.kind === "income" ? res.amountMinor : -res.amountMinor;
       const finalCatId = keypadState.categoryId || guessedId || allCats[0]?.id || "";
-      core()?.addLedgerTransaction?.({
+      const draft = {
         amountMinor: signedMinor,
-        date: keypadState.date,
+        date: keypadState.followsToday ? (core()?.getTodayIso?.() || toIsoDate(new Date())) : keypadState.date,
         note: keypadState.note.trim() || activeCatName || (keypadState.kind === "income" ? k.income : k.expense),
         categoryId: finalCatId,
         currency: cur,
-      });
+      };
+      if (keypadState.id) core()?.updateLedgerTransaction?.(keypadState.id, draft);
+      else core()?.addLedgerTransaction?.(draft);
       closeSheet();
       syncUI();
     });
@@ -4599,6 +4655,8 @@
       : "";
 
     const hasAnyTx = summary.incomeMinor > 0 || summary.expenseMinor > 0 || dayGroups.length > 0;
+    const candidates = L.detectRecurringCandidates(ledger, { months: 3, today: todayIso });
+    const candidateCopy = l === "zh" ? ["可能的订阅", "添加", "忽略"] : l === "de" ? ["Mögliche Abos", "Hinzufügen", "Ignorieren"] : ["Possible subscriptions", "Add", "Dismiss"];
 
     els.moneyRoot.innerHTML = `
       <section class="a-balance-card">
@@ -4673,6 +4731,17 @@
           : ""
       }
 
+      ${candidates.length ? `<section class="a-card a-money-candidates" id="androidRecurringCandidates">
+        <h2 class="a-card-title">${escapeHtml(candidateCopy[0])}</h2>
+        ${candidates.map(candidate => {
+          const merchant = window.LifeLedgerMoneyMerchant.merchantOf(ledger, candidate.label, candidate.categoryId);
+          return `<div class="a-tx-row">
+            ${merchant.icon}<div class="a-tx-copy"><strong>${escapeHtml(merchant.name)}</strong><small>${escapeHtml(L.formatMoney(-candidate.amountMinor, candidate.currency, loc))}</small></div>
+            <div class="a-candidate-actions"><button type="button" class="a-btn-secondary" data-cand-add="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[1])}</button>
+            <button type="button" class="a-drill-clear" data-cand-dismiss="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[2])}</button></div>
+          </div>`;
+        }).join("")}
+      </section>` : ""}
       ${
         !hasAnyTx
           ? `
@@ -4703,18 +4772,17 @@
                   <section class="a-card a-tx-card">
                     ${group.rows
                       .map((tx, idx) => {
-                        const isReadOnly = L.isFixedTx(ledger, tx) || tx.source === "import" || Boolean(tx.recurringId);
+                        const isReadOnly = L.isFixedTx(ledger, tx) || Boolean(tx.recurringId);
                         const cat = catById.get(tx.categoryId);
                         const catName = cat ? L.localizedCategoryName(cat, l) : "";
                         const txCur = tx.currency || cur;
                         const isIncome = tx.amountMinor > 0;
                         const amtStr = `${isIncome ? "+" : "−"}${L.formatMoney(Math.abs(tx.amountMinor), txCur, loc)}`;
-                        const accent = moneyCatAccent(idx);
                         return `
                           <div class="a-tx-row${isReadOnly ? " is-readonly" : ""}" data-tx-id="${escapeHtml(tx.id)}" data-tx-ro="${isReadOnly ? "1" : "0"}">
-                            <span class="a-tx-ic" style="background:${accent.soft};color:${accent.color};">${ICONS.euroIc}</span>
+                            <span class="a-tx-ic">${window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId).icon}</span>
                             <div class="a-tx-copy">
-                              <div class="a-tx-title">${escapeHtml(tx.note || catName || mCopy.expense)}</div>
+                              <div class="a-tx-title">${escapeHtml(L.merchantDisplay(L.cleanNote(tx.note)).name || catName || mCopy.expense)}</div>
                               <div class="a-tx-meta">
                                 ${
                                   isReadOnly
@@ -4742,6 +4810,18 @@
       }
     `;
 
+    els.moneyRoot.querySelectorAll("[data-cand-add]").forEach(button => button.addEventListener("click", () => {
+      const current = core()?.getLedger?.();
+      const result = L.addRecurringFromCandidate(current, button.dataset.candAdd, { lang: l, today: core()?.getTodayIso?.() || todayIso });
+      if (result) core()?.commitLedger?.(result.ledger);
+    }));
+    els.moneyRoot.querySelectorAll("[data-cand-dismiss]").forEach(button => button.addEventListener("click", () => {
+      const current = core()?.getLedger?.();
+      const dismissed = new Set(current.meta.dismissedRecurringKeys || []);
+      dismissed.add(button.dataset.candDismiss);
+      current.meta.dismissedRecurringKeys = [...dismissed];
+      core()?.commitLedger?.(current);
+    }));
     els.moneyRoot.querySelector("#androidMoneyAddBtn")?.addEventListener("click", () => openKeypadSheet({ date: todayIso }));
     els.moneyRoot.querySelector("#androidMoneyEmptyAdd")?.addEventListener("click", () => openKeypadSheet({ date: todayIso }));
     els.moneyRoot.querySelector("#androidMoneyEmptyImport")?.addEventListener("click", () => { void core()?.openBankImport?.().catch(error => showUndoSnackbar(error.message)); });
@@ -4769,10 +4849,12 @@
         }
       });
     });
-    els.moneyRoot.querySelectorAll('.a-tx-row[data-tx-ro="1"]').forEach(row => {
+    els.moneyRoot.querySelectorAll('.a-tx-row[data-tx-id]').forEach(row => {
       row.addEventListener("click", () => {
         const tx = txById.get(row.dataset.txId);
-        if (tx) openSubDetailSheet(tx);
+        if (!tx) return;
+        if (tx.recurringId || L.isFixedTx(ledger, tx)) openSubDetailSheet(tx);
+        else openKeypadSheet({ transaction: tx });
       });
     });
   }
@@ -5369,12 +5451,13 @@
     els.focusOverlay.hidden = false;
     renderFocusOverlay();
     syncFocusCapsule();
-    pushBackStateIfNeeded();
+    syncNativeBackState();
   }
 
   function closeFocusOverlay() {
     if (!focusOpen) return;
     focusOpen = false;
+    syncNativeBackState();
     els.focusOverlay.hidden = true;
     syncFocusCapsule();
     syncUI();
@@ -5774,6 +5857,7 @@
   function dismissSplashOverlay() {
     if (!splashOpen) return;
     splashOpen = false;
+    syncNativeBackState();
     clearTimeout(splashTimer);
     splashTimer = 0;
     stopSplashAudio();
@@ -5839,7 +5923,9 @@
     const reduced = isReducedMotion();
     const fixedPct = Number.isFinite(progressPct) ? Math.max(0, Math.min(100, progressPct)) : null;
 
+    splashUsesDarkBars = !style.isLight || Boolean(customImg);
     splashOpen = true;
+    syncNativeBackState();
     clearTimeout(splashTimer);
     stopSplashAudio();
 
@@ -5921,12 +6007,13 @@
         if (splashSettingsOpen) renderSplashSettings();
       });
     }
-    pushBackStateIfNeeded();
+    syncNativeBackState();
   }
 
   function closeSplashSettings() {
     if (!splashSettingsOpen) return;
     splashSettingsOpen = false;
+    syncNativeBackState();
     els.splashSettingsOverlay.hidden = true;
     syncUI();
   }
@@ -6263,13 +6350,13 @@
     settingsOpen = true;
     els.settingsOverlay.hidden = false;
     renderSettingsOverlay();
-    pushBackStateIfNeeded();
     syncNativeBackState();
   }
 
   function closeSettingsOverlay() {
     if (!settingsOpen) return;
     settingsOpen = false;
+    syncNativeBackState();
     els.settingsOverlay.hidden = true;
     syncUI();
   }
@@ -6323,7 +6410,7 @@
     const topicSet = new Set([...(copy.focus.presetTopics || []), ...(focusTopics.custom || []), ...(focusTopics.recent || [])]);
     const ledger = c?.getLedger?.();
     const curCode = ledger?.settings?.defaultCurrency || "EUR";
-    const multiCur = Boolean(ledger?.settings?.allowMultiCurrency !== false);
+    const multiCur = Boolean(ledger?.settings?.perEntryCurrency !== false);
     const rem = c?.getReminderSettings?.() || { enabled: false, time: "21:30" };
     const remVal = rem.enabled ? (rem.time || "21:30") : s.reminderOff;
 
@@ -6492,7 +6579,11 @@
       renderSheetContent();
       presentSheet({ fromFab: false });
     });
-    els.settingsOverlay.querySelector("#androidSetCurrencyBtn")?.addEventListener("click", () => openMoneyMenuSheet());
+    els.settingsOverlay.querySelector("#androidSetCurrencyBtn")?.addEventListener("click", () => {
+      sheetMode = "currency";
+      renderSheetContent();
+      presentSheet({ fromFab: false });
+    });
     els.settingsOverlay.querySelector("#androidSetReminderBtn")?.addEventListener("click", () => {
       sheetMode = "reminder";
       renderSheetContent();
@@ -6611,9 +6702,12 @@
         pendingBackupImportPreview = null;
         closeSheet();
         if (settingsOpen) renderSettingsOverlay();
-        showUndoSnackbar(s.restoreDone, null);
-      } catch {
-        backupImportError = s.restoreInvalid;
+        showUndoSnackbar(s.restoreDone, () => {
+          if (!core()?.undoLastRestore?.()) showUndoSnackbar(s.restoreFailed);
+          syncUI();
+        });
+      } catch (error) {
+        backupImportError = error?.message === "restore-rolled-back" ? s.restoreRolledBack : s.restoreFailed;
         renderBackupImportSheetContent();
       }
     });
@@ -6788,6 +6882,8 @@
     });
   }
 
+  let nativeBackEnabled;
+  let nativeBarsDark;
   function syncNativeBackState() {
     const openDialog =
       Boolean(window.LifeLedgerMoneyUI?._ui?.import?.open) ||
@@ -6804,7 +6900,16 @@
       activeView: getActiveView(),
     });
     try {
-      window.LifeLedgerAndroidBackup?.setBackEnabled?.(Boolean(decision.handled));
+      const bridge = window.LifeLedgerAndroidBackup;
+      if (bridge?.setBackEnabled && nativeBackEnabled !== Boolean(decision.handled)) {
+        nativeBackEnabled = Boolean(decision.handled);
+        Promise.resolve(bridge.setBackEnabled(nativeBackEnabled)).catch(() => { nativeBackEnabled = undefined; });
+      }
+      const dark = splashOpen ? splashUsesDarkBars : isDark() || lightboxOpen;
+      if (bridge?.setSystemBars && nativeBarsDark !== dark) {
+        nativeBarsDark = dark;
+        Promise.resolve(bridge.setSystemBars(dark)).catch(() => { nativeBarsDark = undefined; });
+      }
     } catch {}
   }
 
@@ -6881,73 +6986,77 @@
   }
 
   function handleBack() {
-    if (window.LifeLedgerMoneyUI?._ui?.import?.open) {
-      window.LifeLedgerMoneyUI.closeImport();
+    try {
+      if (window.LifeLedgerMoneyUI?._ui?.import?.open) {
+        window.LifeLedgerMoneyUI.closeImport();
+        syncNativeBackState();
+        return true;
+      }
+      if (splashOpen) {
+        dismissSplashOverlay();
+        return true;
+      }
+      if (lightboxOpen) {
+        closeLightbox();
+        return true;
+      }
+      const openDialog =
+        Boolean(window.LifeLedgerMoneyUI?._ui?.import?.open) ||
+        Boolean(document.querySelector("dialog[open]")) ||
+        Boolean(document.getElementById("dayDrawer")?.classList.contains("open"));
+      const decision = resolvePredictiveBackAction({
+        splashOpen,
+        sheetOpen,
+        splashSettingsOpen,
+        settingsOpen,
+        focusOpen,
+        dialogOpen: openDialog,
+        welcomeStep,
+        activeView: getActiveView(),
+      });
+      if (!decision.handled) return false;
+      if (decision.action === "close-splash") {
+        dismissSplashOverlay();
+        syncNativeBackState();
+        return true;
+      }
+      if (decision.action === "close-sheet") {
+        closeSheet();
+        syncNativeBackState();
+        return true;
+      }
+      if (decision.action === "close-splash-settings") {
+        closeSplashSettings();
+        syncNativeBackState();
+        return true;
+      }
+      if (decision.action === "close-settings") {
+        closeSettingsOverlay();
+        syncNativeBackState();
+        return true;
+      }
+      if (decision.action === "close-focus") {
+        closeFocusOverlay();
+        syncNativeBackState();
+        return true;
+      }
+      if (decision.action === "close-dialog") {
+        return closeTopmostNativeOverlay();
+      }
+      if (decision.action === "welcome-prev") {
+        welcomeStep = 1;
+        renderWelcome();
+        return true;
+      }
+      if (decision.action === "to-timeline" || decision.action === "to-today") {
+        core()?.switchToView?.(decision.targetView);
+        syncUI();
+        return true;
+      }
+      return false;
+    } finally {
       syncNativeBackState();
-      return true;
     }
-    if (splashOpen) {
-      dismissSplashOverlay();
-      return true;
-    }
-    if (lightboxOpen) {
-      closeLightbox();
-      return true;
-    }
-    const openDialog =
-      Boolean(window.LifeLedgerMoneyUI?._ui?.import?.open) ||
-      Boolean(document.querySelector("dialog[open]")) ||
-      Boolean(document.getElementById("dayDrawer")?.classList.contains("open"));
-    const decision = resolvePredictiveBackAction({
-      splashOpen,
-      sheetOpen,
-      splashSettingsOpen,
-      settingsOpen,
-      focusOpen,
-      dialogOpen: openDialog,
-      welcomeStep,
-      activeView: getActiveView(),
-    });
-    if (!decision.handled) return false;
-    if (decision.action === "close-splash") {
-      dismissSplashOverlay();
-      syncNativeBackState();
-      return true;
-    }
-    if (decision.action === "close-sheet") {
-      closeSheet();
-      syncNativeBackState();
-      return true;
-    }
-    if (decision.action === "close-splash-settings") {
-      closeSplashSettings();
-      syncNativeBackState();
-      return true;
-    }
-    if (decision.action === "close-settings") {
-      closeSettingsOverlay();
-      syncNativeBackState();
-      return true;
-    }
-    if (decision.action === "close-focus") {
-      closeFocusOverlay();
-      syncNativeBackState();
-      return true;
-    }
-    if (decision.action === "close-dialog") {
-      return closeTopmostNativeOverlay();
-    }
-    if (decision.action === "welcome-prev") {
-      welcomeStep = 1;
-      renderWelcome();
-      return true;
-    }
-    if (decision.action === "to-timeline" || decision.action === "to-today") {
-      core()?.switchToView?.(decision.targetView);
-      syncUI();
-      return true;
-    }
-    return false;
   }
 
   function syncUI() {
@@ -7086,6 +7195,7 @@
       el.matches('.app-shell, dialog, [id^="android"]'));
     const views = [...document.querySelectorAll(".view")];
     const update = () => {
+      syncNativeBackState();
       const modal = [...document.querySelectorAll("dialog[open]")].pop() || layers.filter(el =>
         el.matches('[role="dialog"], dialog[open], .a-sheet-backdrop.is-open') &&
         !el.hidden && el.getAttribute("aria-hidden") !== "true" &&
@@ -7101,6 +7211,7 @@
     for (const layer of [...layers, ...views]) {
       observer.observe(layer, { attributes: true, attributeFilter: ["hidden", "aria-hidden", "class", "open"] });
     }
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     update();
   }
 
@@ -7119,7 +7230,8 @@
       showSplashOverlay({ weekdayOverride: parsedWd, preview: true, hold: true, progressPct: parsedWd === 0 ? 44 : parsedWd === 2 ? 62 : parsedWd === 5 ? 36 : 50 });
     } else {
       const prefs = loadSplashPrefs();
-      if (shouldShowSplashOnLaunch({ frequency: prefs.frequency, lastShownDate: prefs.lastShownDate, todayIso, welcomeStep })) {
+      // Owner rule: the quote splash opens every cold start, first launch included (before Welcome).
+      if (shouldShowSplashOnLaunch({ frequency: prefs.frequency, lastShownDate: prefs.lastShownDate, todayIso })) {
         // Paint the built-in quote immediately; media I/O must never delay launch.
         launchSplashDeadline = performance.now() + SPLASH_DURATION_MS;
         showSplashOverlay({ preview: false });

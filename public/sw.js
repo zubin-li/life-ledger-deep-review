@@ -102,6 +102,7 @@ const APP_SHELL = [
   "./review-metrics-preview.js?v=2.1.2",
   "./review-bars.js?v=2.1.2",
   "./ledger-ui.js?v=2.1.2",
+  "./money-merchant.js?v=2.1.2",
   "./money-ui.js?v=2.1.2",
   "./money.css?v=2.1.2",
   "./vendor/echarts.min.js?v=5",
@@ -161,6 +162,7 @@ const NETWORK_FIRST_SUFFIXES = [
   "/ledger-core.js",
   "/bank-import.js",
   "/ledger-ui.js",
+  "/money-merchant.js",
   "/money-ui.js",
 ];
 

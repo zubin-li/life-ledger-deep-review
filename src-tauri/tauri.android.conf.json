@@ -1,6 +1,6 @@
 {
   "productName": "Life Ledger",
-  "version": "1.0.0",
+  "version": "2.1.2",
   "identifier": "app.zubinli.lifeledger",
   "build": {
     "beforeBuildCommand": "npm run android:prepare",
@@ -28,7 +28,7 @@
     "createUpdaterArtifacts": false,
     "android": {
       "minSdkVersion": 24,
-      "versionCode": 1
+      "versionCode": 2001002
     }
   }
 }

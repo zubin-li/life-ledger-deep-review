@@ -7,7 +7,7 @@ const read = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "u
 test("money page assets are loaded by index.html and precached by the service worker", () => {
   const html = read("index.html");
   const sw = read("sw.js");
-  for (const asset of ["vendor/echarts.min.js", "money-ui.js", "money.css"]) {
+  for (const asset of ["vendor/echarts.min.js", "money-merchant.js", "money-ui.js", "money.css"]) {
     assert.ok(html.includes(`./${asset}`), `index.html loads ${asset}`);
     assert.ok(sw.includes(`./${asset}`), `sw.js precaches ${asset}`);
     assert.ok(fs.existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} exists`);

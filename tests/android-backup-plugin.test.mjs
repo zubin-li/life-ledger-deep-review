@@ -19,7 +19,9 @@ test("android backup plugin uses SAF create/open document intents", () => {
   assert.match(plugin, /BufferedOutputStream/);
   assert.match(plugin, /BufferedInputStream/);
   assert.match(plugin, /ioExecutor\.execute\s*\{\s*try\s*\{\s*val displayName = queryDisplayName/s);
-  assert.match(plugin, /flushError/);
+  assert.match(plugin, /current\.stream\.close\(\)/);
+  assert.match(plugin, /staged != expected/);
+  assert.match(plugin, /saved != staged/);
 });
 
 test("mobile backup commands and capabilities stay android-scoped", () => {
@@ -28,11 +30,14 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.match(mobileRs, /pub struct BackupHandle\(pub\(crate\) Mutex<Option<PluginHandle<Wry>>>\);/);
   assert.match(mobileRs, /pub fn plugin\(\) -> tauri::plugin::TauriPlugin<Wry>/);
   assert.doesNotMatch(mobileRs, /pub async fn android_\w+<R: Runtime>/);
-  assert.equal([...mobileRs.matchAll(/#\[tauri::command\]\s+pub async fn android_/g)].length, 11);
+  assert.equal([...mobileRs.matchAll(/#\[tauri::command\]\s+pub async fn android_/g)].length, 12);
   assert.match(plugin, /AudioManager/);
   assert.match(plugin, /fun getRingerMode/);
   assert.match(plugin, /OnBackPressedCallback/);
   assert.match(plugin, /fun setBackEnabled/);
+  assert.match(plugin, /componentActivity\.enableEdgeToEdge\(\)/);
+  assert.match(plugin, /controller\.isAppearanceLightStatusBars = !args\.dark/);
+  assert.match(plugin, /controller\.isAppearanceLightNavigationBars = !args\.dark/);
   assert.match(mobileRs, /pub async fn android_get_ringer_mode/);
   assert.match(mobileRs, /pub async fn android_set_back_enabled/);
   assert.match(mobileRs, /#\[derive\(Debug, Deserialize, Serialize\)\]\s+pub struct CloseIoResponse/);
@@ -42,5 +47,6 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.ok(capability.permissions.includes("allow-android-backup-open-write"));
   assert.ok(capability.permissions.includes("allow-android-get-ringer-mode"));
   assert.ok(capability.permissions.includes("allow-android-set-back-enabled"));
+  assert.ok(capability.permissions.includes("allow-android-set-system-bars"));
   assert.doesNotMatch(readFileSync(new URL("../src-tauri/capabilities/local-only.json", import.meta.url), "utf8"), /allow-android/);
 });

@@ -191,12 +191,12 @@ test("detectRecurringCandidates: monthly Netflix-like, ignores noise", () => {
   const { ledger, cat, acc } = base();
   const dining = cat("dining");
   ledger.transactions = [
-    tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-09-15", note: "NETFLIX.COM" }),
-    tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-10-15", note: "NETFLIX.COM" }),
-    tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-11-15", note: "NETFLIX.COM" }),
-    tx({ accountId: acc, categoryId: dining, amountMinor: -900, date: "2026-10-20", note: "one cafe" }),
-    tx({ accountId: acc, categoryId: dining, amountMinor: -2200, date: "2026-09-10", note: "NETFLIX.COM jump" }),
-    tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-10-12", note: "NETFLIX.COM jump" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-09-15", note: "NETFLIX.COM" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-10-15", note: "NETFLIX.COM" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-11-15", note: "NETFLIX.COM" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -900, date: "2026-10-20", note: "one cafe" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -2200, date: "2026-09-10", note: "NETFLIX.COM jump" }),
+    tx({ source: "import", accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-10-12", note: "NETFLIX.COM jump" }),
   ];
   ledger.meta.dismissedRecurringKeys = ["netflix jump"];
   let cands = L.detectRecurringCandidates(ledger, { months: 3, today: "2026-11-15" });
@@ -226,7 +226,7 @@ test("housing is flagged fixed by default until the owner edits the list", () =>
 test("detectRecurringCandidates: similar-priced subscriptions, PayPal merchants, late statements, supermarket", () => {
   const { ledger, cat, acc } = base();
   const subs = cat("dining");
-  const row = (date, amountMinor, note, extra = {}) => tx({ accountId: acc, categoryId: subs, amountMinor, date, note, ...extra });
+  const row = (date, amountMinor, note, extra = {}) => tx({ source: "import", accountId: acc, categoryId: subs, amountMinor, date, note, ...extra });
   ledger.recurring = [{ id: "cur", label: "CURSOR, AI POWERED IDE  SAN FRANCISCO", amountMinor: -1790, categoryId: subs, dayOfMonth: 3, cadence: "monthly" }];
   ledger.transactions = [
     row("2026-10-03", -1790, "CURSOR, AI POWERED IDE  SAN FRANCISCO — CURSOR, AI POWERED IDE  SAN FRANCISCO", { recurringId: "cur" }),
@@ -264,4 +264,24 @@ test("merchantDisplay: bank payees become brand or readable names", () => {
   assert.deepEqual(d("YUE WEI FRANKFURT"), { name: "Yue Wei Frankfurt", brand: "" });
   assert.equal(d("MAX MUSTERMANN — Miete Dezember").name, "Max Mustermann — Miete Dezember");
   assert.equal(d("").name, "");
+});
+
+
+test("A9 bank-only recurring candidates use shared desktop adoption and link every matching payment", () => {
+  const { ledger, cat, acc } = base();
+  const rows = ["2026-09-10", "2026-10-10", "2026-11-10"].map((date, i) => tx({ id: `bank-${i}`, accountId: acc, categoryId: cat("dining"), date, amountMinor: -1599, note: "NETFLIX.COM", source: "import" }));
+  ledger.transactions = rows;
+  const candidate = L.detectRecurringCandidates(ledger, { today: "2026-11-15", months: 3 })[0];
+  assert.ok(candidate);
+  const adopted = L.addRecurringFromCandidate(ledger, candidate.merchantKey, { today: "2026-11-15", lang: "en" });
+  assert.equal(adopted.ledger.recurring.length, 1);
+  assert.equal(adopted.ledger.recurring[0].dayOfMonth, 10);
+  assert.ok(adopted.ledger.transactions.every(tx => tx.recurringId === adopted.ledger.recurring[0].id));
+  assert.deepEqual(L.detectRecurringCandidates(adopted.ledger, { today: "2026-11-15" }), []);
+  assert.equal(L.addRecurringFromCandidate(adopted.ledger, candidate.merchantKey, { today: "2026-11-15" }), null);
+  const manual = { ...ledger, transactions: rows.map(tx => ({ ...tx, source: "manual" })) };
+  assert.deepEqual(L.detectRecurringCandidates(manual, { today: "2026-11-15" }), []);
+  assert.equal(L.addRecurringFromCandidate(manual, candidate.merchantKey, { today: "2026-11-15" }), null);
+  ledger.meta.dismissedRecurringKeys = [candidate.merchantKey];
+  assert.deepEqual(L.detectRecurringCandidates(ledger, { today: "2026-11-15" }), []);
 });

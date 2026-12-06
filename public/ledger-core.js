@@ -2752,7 +2752,7 @@
     // Window ends at the newest booked expense, not today: statements arrive weeks late, and counting back
     // from today left one payment per merchant in the window, so nothing ever qualified.
     // Only rows that could become a candidate count: an auto-posted subscription dated today must not move the window.
-    const lastBooked = base.transactions.reduce((m, tx) => (tx && tx.amountMinor < 0 && !tx.transfer && !tx.recurringId
+    const lastBooked = base.transactions.reduce((m, tx) => (tx && tx.source === "import" && tx.amountMinor < 0 && !tx.transfer && !tx.recurringId
       && typeof tx.date === "string" && tx.date <= today && tx.date > m ? tx.date : m), "");
     const anchor = lastBooked || today;
     const dismissed = new Set(Array.isArray(base.meta.dismissedRecurringKeys) ? base.meta.dismissedRecurringKeys : []);
@@ -2775,7 +2775,7 @@
     });
     const byKey = new Map();
     base.transactions.forEach(tx => {
-      if (!tx || tx.amountMinor >= 0 || tx.transfer || tx.recurringId) return;
+      if (!tx || tx.source !== "import" || tx.amountMinor >= 0 || tx.transfer || tx.recurringId) return;
       if (!yms.some(m => typeof tx.date === "string" && tx.date.startsWith(m))) return;
       const key = recurringMerchantGroupKey(tx.note || "");
       if (!key || dismissed.has(key) || existingMerchants.has(key)) return;
@@ -2820,6 +2820,25 @@
       });
     });
     return out;
+  }
+
+  function addRecurringFromCandidate(ledger, key, options = {}) {
+    const base = normalize(ledger, options);
+    const cand = detectRecurringCandidates(base, { months: 3, today: options.today }).find(c => c.merchantKey === key);
+    if (!cand) return null;
+    const payee = cand.label.includes(" — ") ? cand.label.split(" — ")[0].trim() : "";
+    const last = base.transactions.find(tx => tx.id === cand.transactionIds[cand.transactionIds.length - 1]);
+    const draft = {
+      id: createId(), label: payee || cand.label, payee, categoryId: cand.categoryId, accountId: cand.accountId,
+      amountMinor: cand.amountMinor, currency: cand.currency,
+      dayOfMonth: Number(last?.date?.slice(8, 10)) || 1, cadence: "monthly", note: cand.label,
+    };
+    const result = upsertRecurringTemplate(base, draft, options);
+    if (!result) return null;
+    for (const tx of result.ledger.transactions) {
+      if (cand.transactionIds.includes(tx.id)) tx.recurringId = draft.id;
+    }
+    return result;
   }
 
   /** List rows grouped by day (newest first) with a labelled daily subtotal. */
@@ -2937,6 +2956,7 @@
     budgetHint,
     categoryFilterIds,
     detectRecurringCandidates,
+    addRecurringFromCandidate,
     recurringMerchantGroupKey,
     cleanNote,
     merchantDisplay,

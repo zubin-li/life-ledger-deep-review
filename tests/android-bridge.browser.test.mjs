@@ -12,6 +12,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 // starts using a method; do not silently exempt mutators, dialogs or backup operations.
 const calls = {
   getState: [], getLang: [], getTodayIso: [], getSelectedDate: [], getThemeChoice: [],
+  undoLastRestore: [], commitLedger: ["$ledger"], updateLedgerTransaction: ["$transactionId", { note: "Updated fixture" }],
   getLedger: [], getBackupStats: [], getQuoteSettings: [], getReminderSettings: [],
   getFocusTopics: [], getFocusState: [], getHorizonData: [], getHabitsListData: ["$date"],
   hasUserData: [], isIsolatedDemoActive: [], activeHabitsForDate: ["$date"],
@@ -202,10 +203,10 @@ test("Android slim bridge, reminders, backups and lazy bank import work without 
         }
         const horizon = state.longTermGoals?.find(g => g.steps?.length);
         const tokens = {
-          $date: date, $month: date.slice(0, 7), $week: week.weekKey,
+          $ledger: ledger, $date: date, $month: date.slice(0, 7), $week: week.weekKey,
           $habit: habit, $habitId: habit.id, $goalId: goal.id, $removedGoal: window.__removedGoal || goal,
           $horizonId: horizon?.id, $stepId: horizon?.steps?.[0]?.id,
-          $accountId: ledger.accounts[0]?.id, $categoryId: ledger.categories[0]?.id,
+          $accountId: ledger.accounts[0]?.id, $categoryId: ledger.categories.find(c => !c.isGroup && c.kind === "expense")?.id,
           $transactionId: ledger.transactions[0]?.id, $removedTransaction: window.__removedTransaction || ledger.transactions[0],
           $backupFile: window.__bridgeBackupFile, $preview: window.__bridgePreview,
         };

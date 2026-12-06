@@ -525,6 +525,7 @@ test("importedPayload discards unknown application data keys and keeps the known
 
 // A VM holding the real restore/undo functions from app.js with mocked DOM, storage and runtime state.
 const RESTORE_STUBS = `
+function isAndroidAppFace() { return false; }
 var state, pendingImport = null, pendingMediaImport = null, selectedAnalyticsHabitIds = ["stale"];
 var cloudMode = false, currentLang = "en", themeChoice = "system", sidebarCollapsed = false, calendarViewMode = "mood";
 var reminderSettings = null, deviceProfileCache = null, voiceReflection = null, photoMemories = null;

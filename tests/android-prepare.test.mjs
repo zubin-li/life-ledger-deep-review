@@ -89,7 +89,7 @@ async function textFiles(dir) {
   return found;
 }
 
-test("android prepare keeps a local offline dist and leaves public untouched", async () => {
+test("android prepare keeps a local offline dist and leaves public untouched", async t => {
   const publicIndexBefore = await readFile(resolve(root, "public/index.html"), "utf8");
   const publicCloudBefore = await readFile(resolve(root, "public/cloudbase-sync.js"), "utf8");
   const copiedSources = ["app.js", "today-widgets.js", "weather-widget.js", "today-cards.js"];
@@ -170,11 +170,33 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   // Desktop helpers deliberately do not exist: every desktop producer must be skipped.
   vm.runInNewContext(`${render}\nrenderAll();`, sandbox);
   assert.deepEqual(calls, ["language", "theme", "life-ledger-rendered"]);
+  await t.test("A3 critical saves flush synchronously with RAF suspended; routine saves stay batched", () => {
+    let persisted = null;
+    const queue = vm.createContext({
+      state: { meta: {}, value: "routine" }, androidDemoActive: false, STORAGE_KEY: "life-ledger-v1",
+      window: { addEventListener() {} }, document: { addEventListener() {} },
+      localStorage: { setItem: (_key, value) => { persisted = JSON.parse(value); } },
+      cloudSyncRuntime: { shouldTouchUpdatedAt: options => !options.preserveUpdatedAt, afterLocalSave() {} },
+      requestAnimationFrame: () => 0, requestPersistentStorage() {},
+    });
+    vm.runInContext(app.slice(app.indexOf("let androidSavePending ="), app.indexOf("async function requestPersistentStorage()")), queue);
+    queue.saveState();
+    assert.equal(persisted, null);
+    queue.state.value = "saved";
+    queue.saveState({ immediate: true });
+    assert.equal(persisted.value, "saved");
+    queue.state.value = "later routine";
+    queue.saveState();
+    assert.equal(persisted.value, "saved");
+    queue.flushAndroidSave();
+    assert.equal(persisted.value, "later routine");
+  });
+
   assert.match(app, /\$\("#previousPlanDay"\)\?\.addEventListener/);
   assert.match(app, /\$\('#journalMonthFilter'\)\?\.addEventListener/);
 });
 
-test("backup plugin injection copies Kotlin into the generated android app and pins Android 1.0 (versionCode 1)", async () => {
+test("backup plugin injection copies Kotlin into the generated android app and derives Android versionCode from app version (A12)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ll-android-inject-"));
   const appRoot = join(dir, "app");
   await mkdir(join(appRoot, "src/main"), { recursive: true });
@@ -188,11 +210,11 @@ test("backup plugin injection copies Kotlin into the generated android app and p
   assert.match(injected, /BackupPlugin/);
   assert.match(await readFile(join(appRoot, "proguard-rules.pro"), "utf8"), /life-ledger-backup-plugin/);
   const gradle = await readFile(join(appRoot, "build.gradle.kts"), "utf8");
-  assert.match(gradle, /versionCode = 1\b/);
-  assert.match(gradle, /versionName = "1\.0"/);
+  assert.match(gradle, /versionCode = 2001002\b/);
+  assert.match(gradle, /versionName = "2\.1\.2"/);
   const props = await readFile(join(appRoot, "tauri.properties"), "utf8");
-  assert.match(props, /tauri\.android\.versionCode=1/);
-  assert.match(props, /tauri\.android\.versionName=1\.0/);
+  assert.match(props, /tauri\.android\.versionCode=2001002/);
+  assert.match(props, /tauri\.android\.versionName=2\.1\.2/);
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -313,8 +335,8 @@ test("android config is a separate test id and does not replace the desktop id",
   assert.equal(desktop.identifier, "app.zubinli.lifeledger");
   assert.equal(android.identifier, "app.zubinli.lifeledger");
   assert.equal(android.productName, "Life Ledger");
-  assert.equal(android.version, "1.0.0");
-  assert.equal(android.bundle.android.versionCode, 1);
+  assert.equal(android.version, packageJson.version);
+  assert.equal(android.bundle.android.versionCode, 2001002);
   assert.equal(android.app.windows[0].label, "main");
   assert.equal(android.app.windows[0].title, "Life Ledger");
   assert.equal(android.build.frontendDist, "../android-dist");
@@ -334,6 +356,7 @@ test("android config is a separate test id and does not replace the desktop id",
     "allow-android-backup-close-read",
     "allow-android-get-ringer-mode",
     "allow-android-set-back-enabled",
+    "allow-android-set-system-bars",
   ]);
   const backupPlugin = await readFile(resolve(root, "src-tauri/android/src/main/java/BackupPlugin.kt"), "utf8");
   assert.match(backupPlugin, /ACTION_CREATE_DOCUMENT/);
@@ -371,4 +394,19 @@ test("android config is a separate test id and does not replace the desktop id",
   assert.match(lib, /#\[cfg\(desktop\)\]\s*mod desktop/);
   assert.match(lib, /#\[cfg\(mobile\)\]\s*mod mobile/);
   assert.match(await readFile(resolve(root, "src-tauri/src/mobile/mod.rs"), "utf8"), /pub fn run\(\)/);
+});
+
+// Native keyboard and staged-export contracts complement the headless bridge tests.
+test("A13 generated Activity resizes for the keyboard", () => {
+  const manifest = patchManifest('<manifest><application><activity android:name=".MainActivity" android:windowSoftInputMode="adjustPan" /></application></manifest>');
+  assert.match(manifest, /android:windowSoftInputMode="adjustResize"/);
+});
+
+test("A2 native export stages and verifies before opening the destination; streams own descriptors", async () => {
+  const kotlin = await readFile(resolve(root, "src-tauri/android/src/main/java/BackupPlugin.kt"), "utf8");
+  const open = kotlin.slice(kotlin.indexOf("fun openWrite("), kotlin.indexOf("fun writeChunk("));
+  assert.match(open, /File.createTempFile/);
+  assert.doesNotMatch(open, /openFileDescriptor/);
+  assert.match(kotlin, /expectedLength/);
+  assert.doesNotMatch(kotlin, /session\.pfd/);
 });
