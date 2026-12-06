@@ -192,6 +192,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p android-review-pack
+          # Live logcat: the emulator dies mid-flow and `logcat -d` afterwards finds no device.
+          (adb logcat -v time > android-review-pack/logcat-live.txt 2>&1 &)
           bash scripts/review-pack/run-flows.sh 2>&1 | tee android-review-pack/run-flows.log
       - name: Save logcat
         if: always()
