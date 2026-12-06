@@ -240,7 +240,7 @@ test("manifest patch keeps INTERNET, removes broad storage permissions and disab
 
 test("apk dump and asset checks require INTERNET, reject storage permissions and cloud/AI assets", () => {
   const missingInternet = evaluateApkDumps({
-    packageName: "app.zubinli.lifeledger.androidtest",
+    packageName: "app.zubinli.lifeledger",
     permissions: "uses-permission: name='android.permission.CAMERA'\n",
     xmltree: [
       'A: android:allowBackup(0x01010280)=(type 0x12)0x0',
@@ -252,7 +252,7 @@ test("apk dump and asset checks require INTERNET, reject storage permissions and
   assert.ok(missingInternet.some((line) => line.includes("missing required permission: android.permission.INTERNET")));
 
   const badStorage = evaluateApkDumps({
-    packageName: "app.zubinli.lifeledger.androidtest",
+    packageName: "app.zubinli.lifeledger",
     permissions: "uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.READ_EXTERNAL_STORAGE'\n",
     xmltree: 'A: android:allowBackup(0x01010280)=(type 0x12)0xffffffff\n',
     rules: "<data-extraction-rules></data-extraction-rules>",
@@ -261,7 +261,7 @@ test("apk dump and asset checks require INTERNET, reject storage permissions and
   assert.ok(badStorage.some((line) => line.includes("allowBackup")));
 
   const good = evaluateApkDumps({
-    packageName: "app.zubinli.lifeledger.androidtest",
+    packageName: "app.zubinli.lifeledger",
     permissions: "uses-permission: name='android.permission.INTERNET'\nuses-permission: name='android.permission.CAMERA'\n",
     xmltree: [
       'A: android:allowBackup(0x01010280)=(type 0x12)0x0',
@@ -272,8 +272,8 @@ test("apk dump and asset checks require INTERNET, reject storage permissions and
   });
   assert.deepEqual(good, []);
   const fromAapt = evaluateApkDumps({
-    packageName: "app.zubinli.lifeledger.androidtest",
-    permissions: "package: app.zubinli.lifeledger.androidtest\nuses-permission: name='android.permission.INTERNET'\n",
+    packageName: "app.zubinli.lifeledger",
+    permissions: "package: app.zubinli.lifeledger\nuses-permission: name='android.permission.INTERNET'\n",
     xmltree: [
       "A: android:allowBackup(0x01010280)=false",
       "A: android:fullBackupContent(0x010104eb)=false",
@@ -283,7 +283,7 @@ test("apk dump and asset checks require INTERNET, reject storage permissions and
   });
   assert.deepEqual(fromAapt, []);
   const wrongPackage = evaluateApkDumps({
-    packageName: "app.zubinli.lifeledger",
+    packageName: "app.zubinli.lifeledger.androidtest",
     permissions: "uses-permission: name='android.permission.INTERNET'\n",
     xmltree: [
       'A: android:allowBackup(0x01010280)=(type 0x12)0x0',
@@ -311,12 +311,12 @@ test("android config is a separate test id and does not replace the desktop id",
   const apkCheck = await readFile(resolve(root, "scripts/android-apk-check.mjs"), "utf8");
   assert.equal(packageJson.scripts.tauri, "tauri");
   assert.equal(desktop.identifier, "app.zubinli.lifeledger");
-  assert.equal(android.identifier, "app.zubinli.lifeledger.androidtest");
-  assert.equal(android.productName, "Life Ledger Android Test");
+  assert.equal(android.identifier, "app.zubinli.lifeledger");
+  assert.equal(android.productName, "Life Ledger");
   assert.equal(android.version, "1.0.0");
   assert.equal(android.bundle.android.versionCode, 1);
   assert.equal(android.app.windows[0].label, "main");
-  assert.equal(android.app.windows[0].title, "Life Ledger Android Test");
+  assert.equal(android.app.windows[0].title, "Life Ledger");
   assert.equal(android.build.frontendDist, "../android-dist");
   assert.equal(android.bundle.createUpdaterArtifacts, false);
   assert.deepEqual(android.app.security.capabilities, ["android-local"]);
@@ -362,8 +362,12 @@ test("android config is a separate test id and does not replace the desktop id",
     "res/0w.xml",
   );
   assert.match(workflow, /android-apk\/\*-signed\.apk/);
-  assert.match(workflow, /retention-days: 1/);
-  assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(workflow, /retention-days: 14/);
+  // The release key is read only on manual runs; pull-request builds sign with an ephemeral key.
+  const secretUses = workflow.match(/\$\{\{[^}]*secrets\.[^}]*\}\}/g) ?? [];
+  assert.equal(secretUses.length, 2);
+  for (const use of secretUses) assert.match(use, /github\.event_name == 'workflow_dispatch' && secrets\.ANDROID_RELEASE_KEYSTORE_/);
+  assert.match(workflow, /RELEASE_CERT_SHA256: dfc9981f07b8b62a32a508287b05ea2243fa6e74cc0960425dbe8688b3fd5092/);
   assert.match(lib, /#\[cfg\(desktop\)\]\s*mod desktop/);
   assert.match(lib, /#\[cfg\(mobile\)\]\s*mod mobile/);
   assert.match(await readFile(resolve(root, "src-tauri/src/mobile/mod.rs"), "utf8"), /pub fn run\(\)/);

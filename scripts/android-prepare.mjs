@@ -6,14 +6,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "android-dist");
 const publicDir = resolve(root, "public");
 
-export const BACKUP_PLUGIN_RELATIVE = "app/src/main/java/app/zubinli/lifeledger/androidtest/backup/BackupPlugin.kt";
-export const BACKUP_PLUGIN_CLASS = "app.zubinli.lifeledger.androidtest.backup.BackupPlugin";
+export const BACKUP_PLUGIN_RELATIVE = "app/src/main/java/app/zubinli/lifeledger/backup/BackupPlugin.kt";
+export const BACKUP_PLUGIN_CLASS = "app.zubinli.lifeledger.backup.BackupPlugin";
 export const ANDROID_VERSION_NAME = "1.0";
 export const ANDROID_VERSION_CODE = 1;
 export const PROGUARD_RULE = [
   "# life-ledger-backup-plugin",
-  "-keep class app.zubinli.lifeledger.androidtest.backup.BackupPlugin { *; }",
-  "-keepclassmembers class app.zubinli.lifeledger.androidtest.backup.BackupPlugin { *; }",
+  "-keep class app.zubinli.lifeledger.backup.BackupPlugin { *; }",
+  "-keepclassmembers class app.zubinli.lifeledger.backup.BackupPlugin { *; }",
 ].join("\n");
 
 function injectDestination(projectRoot) {
