@@ -13,6 +13,7 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 [ -n "${GITHUB_PATH:-}" ] && printf '%s\n%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
 command -v adb >/dev/null || { echo "adb not found under $ANDROID_HOME/platform-tools"; exit 1; }
 adb start-server
+if [ -z "${EMU_EXTERNAL:-}" ]; then  # EMU_EXTERNAL=1: android-emulator-runner already started it
 export ANDROID_AVD_HOME="$HOME/.android/avd"   # pin it: avdmanager and emulator must agree (runner image sets ANDROID_USER_HOME elsewhere)
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMG" -d pixel_6 --force
@@ -21,6 +22,7 @@ test -f "$CFG" || { echo "AVD config missing; avdmanager list:"; "$ANDROID_HOME/
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=6G\n' >> "$CFG"
 "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-snapshot -no-window -gpu swiftshader_indirect \
   -noaudio -no-boot-anim > android-review-pack/emulator.log 2>&1 &
+fi
 adb wait-for-device
 
 deadline=$((SECONDS + 600))
