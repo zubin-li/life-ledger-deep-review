@@ -152,11 +152,11 @@ export async function prepare(targetDist = dist) {
   html = replaceExact(html, '<html lang="en">', '<html lang="en" data-android-app="true">', "index android flag");
   // The flag is static here, so load the Android stylesheet as a parser-inserted <link>: script-inserted
   // stylesheets do not block first paint, which flashed unstyled desktop buttons before the splash.
-  html = replaceExact(html, '    <script>if (document.documentElement.dataset.androidApp === "true") { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "./android-face.css?v=2.1.0"; document.head.append(l); }</script>',
-    '    <link rel="stylesheet" href="./android-face.css?v=2.1.0" />', "index render-blocking Android CSS");
-  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.1.0"></script>', "", "index tcb env");
-  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.1.0"></script>', "", "index cloudbase");
-  html = replaceExact(html, '\n    <script src="./voice-checkin.js?v=2.1.0"></script>', "", "index voice ai");
+  html = replaceExact(html, '    <script>if (document.documentElement.dataset.androidApp === "true") { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "./android-face.css?v=2.1.2"; document.head.append(l); }</script>',
+    '    <link rel="stylesheet" href="./android-face.css?v=2.1.2" />', "index render-blocking Android CSS");
+  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.1.2"></script>', "", "index tcb env");
+  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.1.2"></script>', "", "index cloudbase");
+  html = replaceExact(html, '\n    <script src="./voice-checkin.js?v=2.1.2"></script>', "", "index voice ai");
   for (const relative of REMOVE_FILES) {
     const tags = [...html.matchAll(/^[ \t]*<(?:script\b[^>]*src|link\b[^>]*href)="\.\/([^"?]+)[^"]*"[^>]*(?:><\/script>|\/>)[ \t]*\n/gm)];
     for (const [tag, asset] of tags) {
@@ -177,7 +177,7 @@ export async function prepare(targetDist = dist) {
     '    mountImportSheet();\n    const surface = document.querySelector("#moneyImportSheetRoot .money-sheet");\n    surface.tabIndex = -1;\n    surface.focus({ preventScroll: true });\n  }\n  function showMapFile()', "Android import surface focus");
   await writeFile(resolve(out, "android-bank/money-ui.js"), money);
   // Let the existing quote surface paint before the shared data core boots.
-  const faceScript = '    <script src="./android-face.js?v=2.1.0"></script>\n';
+  const faceScript = '    <script src="./android-face.js?v=2.1.2"></script>\n';
   html = replaceExact(html, faceScript, "", "index move Android launch surface");
   // Android owns these pages. Only shared editors still used by its core bridge survive.
   const editors = ["habitDialog", "moodReasonDialog"].map(id => {
@@ -191,7 +191,7 @@ export async function prepare(targetDist = dist) {
   if (!toast) throw new Error("index shared toast: expected 1 match");
   html = replaceBlock(html, '    <div class="app-shell">', '    <script src="./deployment-mode.js',
     `    <div class="app-shell"><main class="main-content">${mounts}</main></div>\n${editors.join("\n")}\n${toast}\n    <div class="sr-only" id="submitLiveRegion" aria-live="polite" aria-atomic="true"></div>\n\n`, "index desktop markup");
-  html = replaceExact(html, '    <script src="./deployment-mode.js?v=2.1.0"></script>', `${faceScript}    <script src="./deployment-mode.js?v=2.1.0"></script>`, "index early Android launch surface");
+  html = replaceExact(html, '    <script src="./deployment-mode.js?v=2.1.2"></script>', `${faceScript}    <script src="./deployment-mode.js?v=2.1.2"></script>`, "index early Android launch surface");
   await writeFile(resolve(out, "index.html"), html);
   await writeFile(resolve(out, "deployment-mode.js"), LOCAL_MODE_SOURCE);
 

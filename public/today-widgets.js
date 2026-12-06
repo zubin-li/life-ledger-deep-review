@@ -130,6 +130,8 @@
   $(".hero-copy #todayDateChip")?.after(chip);
   const shown = id => !cards[id].hidden;
 
+  // One-letter weekday ("日" / "S") for columns too narrow for "周日" / "Sun"; CSS swaps it in via data-n.
+  const narrowDay = label => lang() === "zh" ? label.slice(-1) : label.slice(0, 1);
   // ---- 7-day rhythm (from 858ede8 renderTodayContext) ----
   function rhythm() {
     const end = parseDate(selectedPlanningDate), days = [];
@@ -142,7 +144,7 @@
     const c = cards.rhythm;
     $(".tw-rhythm-pct", c).textContent = `${sumAll ? Math.round(sumDone / sumAll * 100) : 0}%`;
     $(".tw-rhythm-pct", c).title = t("rhythmAvg");
-    $(".tw-rhythm-days", c).innerHTML = days.map(d => `<li><button type="button" data-date="${d.key}" class="${d.key === selectedPlanningDate ? "is-selected" : ""}" ${d.future ? "disabled" : ""}><span>${escapeHtml(d.label)}</span><i style="--fill:${d.total ? d.done / d.total : 0}"></i><b>${d.future ? "—" : `${d.done}/${d.total}`}</b></button></li>`).join("");
+    $(".tw-rhythm-days", c).innerHTML = days.map(d => `<li><button type="button" data-date="${d.key}" class="${d.key === selectedPlanningDate ? "is-selected" : ""}" ${d.future ? "disabled" : ""}><span data-n="${escapeHtml(narrowDay(d.label))}">${escapeHtml(d.label)}</span><i style="--fill:${d.total ? d.done / d.total : 0}"></i><b>${d.future ? "—" : `${d.done}/${d.total}`}</b></button></li>`).join("");
     const tm = parseDate(selectedPlanningDate); tm.setDate(tm.getDate() + 1);
     $(".tw-rhythm-tomorrow", c).textContent = `${t("tomorrow")} · ${t("tomorrowCount", { n: dailyHabits(isoDate(tm)).length })}`;
     setHit(c, [t("rhythm"), $(".tw-rhythm-pct", c).textContent, tr("review.rhythm")]);
@@ -622,7 +624,7 @@
     const maxMinor = Math.max(1, ...weekBars.map(b => b.minor));
     $(".tw-spend-week-bars", c).innerHTML = weekBars.map(b => {
       const h = Math.max(4, Math.round((b.minor / maxMinor) * 100));
-      return `<li class="${b.isToday ? "is-today" : ""}" style="--h:${h}"><i aria-hidden="true"></i><span>${escapeHtml(b.label)}</span></li>`;
+      return `<li class="${b.isToday ? "is-today" : ""}" style="--h:${h}"><i aria-hidden="true"></i><span data-n="${escapeHtml(narrowDay(b.label))}">${escapeHtml(b.label)}</span></li>`;
     }).join("");
     $(".tw-spend-empty", c).hidden = Boolean(todayMinor);
     c.classList.toggle("is-empty", !todayMinor);

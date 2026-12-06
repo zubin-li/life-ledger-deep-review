@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5286;
@@ -78,7 +78,7 @@ test(
           await page.goto(base, { waitUntil: "domcontentloaded" });
           await seedScatterEmptyLedger(page);
           await page.reload({ waitUntil: "domcontentloaded" });
-          await page.click('.nav-item[data-view="review"]');
+          await openView(page, "review");
           await page.waitForSelector("#reviewScatterEmptyHint", { timeout: 15000 });
           const stepCount = await page.locator("#reviewScatterEmptyHint .review-scatter-empty-step").count();
           assert.equal(stepCount, 3, `${name}: expected three scatter empty checklist chips`);
@@ -88,7 +88,7 @@ test(
           await page.waitForFunction(() => document.getElementById("todayView")?.classList.contains("active"), null, {
             timeout: 5000,
           });
-          await page.click('.nav-item[data-view="review"]');
+          await openView(page, "review");
           await page.waitForSelector("#reviewScatterEmptyHint", { timeout: 15000 });
           await page.locator('[data-scatter-empty-target="ledger"]').click();
           await page.waitForFunction(() => document.getElementById("ledgerView")?.classList.contains("active"), null, {

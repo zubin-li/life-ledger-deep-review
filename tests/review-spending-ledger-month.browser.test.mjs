@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
@@ -35,7 +35,7 @@ test(
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector("#reviewLedgerSummary .review-ledger-stat-btn");
       await page.locator("#reviewLedgerSummary .review-ledger-stat-btn").first().click();
       await page.waitForSelector("#ledgerView.view.active", { timeout: 10000 });

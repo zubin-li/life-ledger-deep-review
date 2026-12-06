@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5294;
@@ -36,7 +36,7 @@ test(
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForSelector("#tcOnboardHint:not([hidden])", { timeout: 15000 });
       await page.locator("#tcOnboardHint [data-tc-onboard-library]").click();
       await page.waitForSelector("#tcLibrary[open]", { timeout: 10000 });
@@ -70,12 +70,12 @@ test(
         }
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForSelector("#tcOnboardHint:not([hidden])", { timeout: 15000 });
       await page.evaluate(() => document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click());
       await page.waitForFunction(() => !document.getElementById("tcOnboardHint"), null, { timeout: 3000 });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForTimeout(500);
       assert.equal(await page.locator("#tcOnboardHint").count(), 0);
       const stored = await page.evaluate(() =>
@@ -105,7 +105,7 @@ test(
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForSelector("#tcOnboardHint:not([hidden])", { timeout: 15000 });
       const styles = await page.evaluate(() => {
         const el = document.getElementById("tcOnboardHint");
@@ -149,7 +149,7 @@ test(
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForSelector("#tcOnboardHint:not([hidden])", { timeout: 15000 });
       await page.locator("#tcOnboardHint [data-tc-onboard-library]").click();
       await page.waitForSelector("#tcLibrary[open]", { timeout: 10000 });
@@ -201,7 +201,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="today"]');
+      await openView(page, "today");
       await page.waitForSelector(".tc-edit-toggle", { state: "visible", timeout: 15000 });
       const styles = await page.evaluate(() => {
         const el = document.querySelector(".tc-edit-toggle");

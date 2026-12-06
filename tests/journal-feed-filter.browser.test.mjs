@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5278;
@@ -34,7 +34,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.locator('.nav-item[data-view="timeline"]').click();
+      await openView(page, "timeline");
       await page.waitForSelector("#journalFeed.ll-paint-host--ready", { timeout: 15000 });
       const select = page.locator("#journalMonthFilter");
       const optionCount = await select.locator("option").count();
@@ -68,7 +68,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
-      await page.locator('.nav-item[data-view="timeline"]').click();
+      await openView(page, "timeline");
       await page.locator('[data-journal-mode="timeline"]').click();
       await page.waitForSelector("#journalFeed.ll-paint-host--ready", { timeout: 15000 });
       const select = page.locator("#journalMonthFilter");

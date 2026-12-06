@@ -3,7 +3,7 @@
   --cat-1: #167dce; --cat-2: #198c78; --cat-3: #8062c8; --cat-4: #c98a1b;
   --cat-5: #d0654b; --cat-6: #c24f84; --cat-7: #4f9fa8; --cat-8: #6f7f95;
   --money-in: #198c78; --money-out: #c2543c;
-  --desk-accent: #167dce; --desk-teal: #198c78;
+  --desk-accent: #1170bf; --desk-teal: #147563;
   --desk-card: var(--card, #ffffffeb); --desk-text: var(--ink, #213348); --desk-muted: var(--muted, #617084); --desk-border: var(--line, #cbd6e780);
   --desk-shadow: 0 10px 30px #314d7010, 0 2px 5px #34527505, inset 0 1px 0 #fff;
   --money-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -19,7 +19,7 @@ html[data-theme="dark"] #moneyImportSheetRoot {
   --desk-shadow: 0 12px 32px #0003, inset 0 1px 0 #ffffff0b;
 }
 #moneySheetRoot,
-#moneyImportSheetRoot { --desk-teal: #198c78; --desk-card: var(--ll-surface-float, #fff); --desk-text: var(--ink, #213348); --desk-muted: var(--muted, #617084); --desk-border: var(--line, #cbd6e780); --money-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+#moneyImportSheetRoot { --desk-teal: #147563; --desk-card: var(--ll-surface-float, #fff); --desk-text: var(--ink, #213348); --desk-muted: var(--muted, #617084); --desk-border: var(--line, #cbd6e780); --money-ease: cubic-bezier(0.22, 1, 0.36, 1); }
 #ledgerView:has(.money-page) > .view-scroll-header { display: none; }
 .money-num { font-variant-numeric: tabular-nums; }
 
@@ -71,7 +71,7 @@ html[data-theme="dark"] #moneyImportSheetRoot {
 .money-donut { height: 280px; }
 .money-cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .money-cat-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 92px 48px 28px; gap: 14px; align-items: center; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 14px; background: transparent; color: var(--desk-text); font: 500 13px/1.3 var(--font-body); text-align: left; cursor: pointer; transition: background-color 160ms ease; }
-.money-cat-row:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+@media (hover: hover) { .money-cat-row:hover { background: color-mix(in srgb, var(--c) 10%, transparent); } }
 .money-cat-row:focus-visible, .money-chip-toggle:focus-visible, .money-switch:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
 .money-cat-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .money-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--c); flex: none; }
@@ -438,3 +438,25 @@ html[data-theme="dark"] #moneyPickerPanel {
 .money-rec-amount small { font-size: 13px; font-weight: 500; color: var(--desk-muted); }
 .money-sheet--rec .money-ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .money-rec-remove { justify-self: center; color: var(--desk-muted); font-size: 13px; }
+/* Candidate row: name and amount ran together ("PAYPAL *JOYBUY€2.99"). Stack them; long bank names wrap instead of pushing the buttons. */
+.money-cand > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.money-cand > span:first-child strong { overflow-wrap: anywhere; }
+.money-cand > span:first-child small { color: var(--desk-muted); }
+
+/* One subscription alone on a phone filled half the row. */
+@media (max-width: 650px) { .money-subs > :only-child { grid-column: 1 / -1; } }
+
+/* Phone: the floating add button covered the 包含固定开销 switch. It sits in the page header like on desktop. */
+@media (max-width: 650px) { .money-add { position: static; box-shadow: none; min-height: 44px; } }
+
+/* Merchant icons (money-ui merchantIcon): brand glyph on its colour, else the category's line icon on a tint. */
+.money-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); }
+.money-ico svg { width: 19px; height: 19px; }
+.money-ico.is-brand { background: var(--b); color: var(--g); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--desk-text) 10%, transparent); }
+.money-ico.is-brand svg { width: 18px; height: 18px; }
+.money-tx--calm { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.money-sub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0; }
+.money-sub-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money-cand > .money-ico { width: 32px; height: 32px; border-radius: 10px; }
+.money-cand > .money-ico + span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.money-cand > .money-ico + span small { color: var(--desk-muted); }

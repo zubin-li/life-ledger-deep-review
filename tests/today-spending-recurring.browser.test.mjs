@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5274;
@@ -51,7 +51,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="ledger"]').click();
+      await openView(page, "ledger");
       await page.waitForSelector("#ledgerView.view.active", { timeout: 8000 });
       await page.waitForSelector(".money-sub", { timeout: 8000 });
       const label = (await page.locator(".money-sub").first().textContent()) || "";
