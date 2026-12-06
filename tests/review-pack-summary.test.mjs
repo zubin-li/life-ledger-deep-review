@@ -55,7 +55,7 @@ test("buildReviewPack applies thresholds to PASS/FAIL", async () => {
 
   const junit = `<?xml version="1.0"?><testsuites><testsuite>
     <testcase name="01-cold-start"/>
-    <testcase name="02-welcome-sample"/>
+    <testcase name="02-tabs-tour"/>
     <testcase name="03-welcome-empty"/>
     <testcase name="04-navigation-back"/>
     <testcase name="05-fab-expense"><failure>broken</failure></testcase>
@@ -75,7 +75,7 @@ test("buildReviewPack applies thresholds to PASS/FAIL", async () => {
     JSON.stringify({ jankyPct: 15, frozenFrames: 1, p90FrameMs: 40 }),
     "utf8",
   );
-  for (const id of ["02-welcome-sample", "03-welcome-empty", "04-navigation-back", "06-habits-mood", "07-focus-settings", "08-process-death"]) {
+  for (const id of ["02-tabs-tour", "03-welcome-empty", "04-navigation-back", "06-habits-mood", "07-focus-settings", "08-process-death"]) {
     await writeFile(join(metricsDir, `${id}.json`), JSON.stringify({ jankyPct: 2, frozenFrames: 0, p90FrameMs: 16 }), "utf8");
   }
 

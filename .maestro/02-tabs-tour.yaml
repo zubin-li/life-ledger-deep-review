@@ -1,0 +1,36 @@
+appId: app.zubinli.lifeledger
+androidWebViewHierarchy: devtools
+---
+# Every page once on a real Android WebView: catches device-only rendering breaks.
+- launchApp:
+    clearState: true
+- startRecording: recordings/02-tabs-tour  # Maestro appends .mp4
+- runFlow: subflows/welcome-empty.yaml
+- takeScreenshot: screenshots/02-today
+- tapOn: "记账"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/02-ledger
+- tapOn: "时间轴"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "androidHistorySubtabs"
+    timeout: 8000
+- takeScreenshot: screenshots/02-timeline
+- tapOn: "本周"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/02-week
+- tapOn: "月度"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/02-review
+- tapOn: "长期"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/02-longrange
+- tapOn: "习惯"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/02-habits
+- tapOn: "今日"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "androidDateSub"
+- stopRecording
