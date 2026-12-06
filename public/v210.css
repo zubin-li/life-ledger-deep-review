@@ -6030,6 +6030,7 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
   .nav-item::before, .main-nav .nav-item::after { display: none; }
 }
 /* Closed drawer kept its 70px shadow at the right window edge (sliver of colour at x≈1278). */
-.day-drawer:not(.open) { visibility: hidden; box-shadow: none; transition: transform 300ms var(--ease-move), visibility 0s 300ms, box-shadow 0s 300ms; }
+/* Only the shadow: the drawer content (#dayNote) is also used while the drawer is closed. */
+.day-drawer:not(.open) { box-shadow: none; transition: transform 300ms var(--ease-move), box-shadow 0s 300ms; }
 /* Hidden inspector rows (目标值 in 简单打卡 mode) were re-shown by html[data-workspace] .habit-form-row { display: grid }. */
 #habitsView .habit-form-row[hidden], #habitsView .habit-form-row:has(> [hidden]:only-child) { display: none; }
