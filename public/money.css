@@ -71,7 +71,7 @@ html[data-theme="dark"] #moneyImportSheetRoot {
 .money-donut { height: 280px; }
 .money-cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .money-cat-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 92px 48px 28px; gap: 14px; align-items: center; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 14px; background: transparent; color: var(--desk-text); font: 500 13px/1.3 var(--font-body); text-align: left; cursor: pointer; transition: background-color 160ms ease; }
-.money-cat-row:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+@media (hover: hover) { .money-cat-row:hover { background: color-mix(in srgb, var(--c) 10%, transparent); } }
 .money-cat-row:focus-visible, .money-chip-toggle:focus-visible, .money-switch:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
 .money-cat-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .money-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--c); flex: none; }
