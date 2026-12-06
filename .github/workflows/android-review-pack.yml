@@ -1,6 +1,9 @@
 name: Android review pack
 
 on:
+  push:
+    branches:
+      - ci/emu-matrix
   workflow_dispatch:
   pull_request:
     # PR #27 targets main; paths below keep it Android-only.
@@ -28,6 +31,10 @@ env:
 
 jobs:
   android-review-pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swangle_indirect, guest]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
 
@@ -200,7 +207,7 @@ jobs:
           ram-size: 4096M
           disk-size: 6G
           force-avd-creation: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
           disable-animations: false
           script: bash scripts/review-pack/ci-flows.sh
       - name: Save logcat
@@ -215,7 +222,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-review-pack
+          name: android-review-pack-${{ matrix.gpu }}
           path: |
             android-review-pack/**
           if-no-files-found: error
