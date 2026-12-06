@@ -9744,6 +9744,8 @@ function scheduleReviewScatterHydrate(host, gen, buildPayload) {
     const jobs = jobsRef || reviewScatterChartBlockJobs(buildPayload());
     if (jobIndex === 0) {
       grid.innerHTML = scatterTipMarkup;
+      // Dots arrive one chart per frame; bind tips now so a dot focused mid-hydrate still shows its readout.
+      bindReviewScatterDotTips(host);
     }
     if (jobIndex >= jobs.length) {
       grid.classList.remove("is-scatter-pending");
