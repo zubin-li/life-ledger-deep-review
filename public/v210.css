@@ -4087,7 +4087,8 @@ html[data-theme="dark"] .tc-onboard-hint {
 }
 
 body:has(#todayLedgerSheet:not([hidden])) .tc-onboard-hint,
-body:has(.today-ledger-sheet:not([hidden])) .tc-onboard-hint {
+body:has(.today-ledger-sheet:not([hidden])) .tc-onboard-hint,
+body:has(.nav-more-sheet:not([hidden])) .tc-onboard-hint {
   display: none !important;
 }
 
@@ -6040,3 +6041,60 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
   :is(.tw-rhythm-days button, .tw-freq-tabs button, .tc-controls button, .money-chip-toggle, .money-sub, .money-nav button, .rv-month-step, .habit-carousel-arrow, .journal-icon-button):active { transform: scale(0.94); transition: transform 80ms ease-out; }
   :is(.money-cat-row, .money-tx, .journal-feed-entry .feed-paper, .horizon-goal):active { transform: scale(0.985); transition: transform 80ms ease-out; }
 }
+
+/* Contrast (WCAG AA 4.5:1 for small text). Tinted tags: mix the tone toward the ink colour, so text gets
+   darker in light mode and lighter in dark mode from one rule. */
+.insight-meta .insight-cat, .insight-verdict, .insight-flaw,
+#reviewView .rv-delta.up, #reviewView .rv-delta.down,
+.money-delta .up, .money-delta .down,
+.habit-card .period-note, .drawer-habit .period-note { color: color-mix(in srgb, var(--tone, currentColor) 60%, var(--ink)); }
+#reviewView .rv-delta.up { --tone: #1f9e63; }
+#reviewView .rv-delta.down { --tone: #c4553b; }
+.money-delta .up { --tone: var(--money-out); }
+.money-delta .down { --tone: var(--money-in); }
+.insight-flaw { --tone: var(--ins-coral); }
+.habit-card .period-note, .drawer-habit .period-note { --tone: var(--coral); }
+html[data-theme="dark"] .insight-meta .insight-star { color: #06213f; }
+.insight-ask button.is-danger { background: color-mix(in srgb, var(--ins-coral) 78%, #000); border-color: transparent; }
+html[data-theme="dark"] .ins-import { color: #06213f; }
+.save-mode.auth { color: color-mix(in srgb, var(--coral) 60%, var(--ink)); }
+
+/* Phone tab bar: 4 pages + "More" (HIG / Material cap of 5). applyNavOrder marks the rest data-nav-more;
+   the desktop sidebar keeps every page and never shows the More button. */
+.main-nav > .nav-more, .nav-more-sheet { display: none !important; }
+@media (max-width: 760px) {
+  html:not([data-desktop]) .main-nav { position: relative; overflow: visible; }
+  html:not([data-desktop]) .main-nav > .nav-item[data-nav-more] { display: none !important; }
+  html:not([data-desktop]) .main-nav > .nav-more { display: grid !important; }
+  /* sheet must sit above the fixed Today edit button (z 55) */
+  html:not([data-desktop]) .sidebar:has(.nav-more-sheet:not([hidden])) { z-index: 70; }
+  /* glyphs differ in height (⋮ vs ▦): fixed icon box keeps every label on one line */
+  html:not([data-desktop]) .main-nav > .nav-item .nav-icon { display: block; height: 20px; line-height: 20px; }
+  html:not([data-desktop]) .main-nav > .nav-item { margin-top: 0; }
+  html:not([data-desktop]) .nav-more-sheet:not([hidden]) {
+    display: grid !important; position: absolute; right: 4px; bottom: calc(100% + 12px); z-index: 60;
+    min-width: 184px; gap: 2px; padding: 6px; border-radius: 20px;
+    background: rgba(30, 30, 32, .94); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .08);
+    transform-origin: bottom right; animation: navMoreIn .2s cubic-bezier(.2, .8, .2, 1);
+  }
+  .nav-more-sheet button {
+    display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px;
+    background: transparent; color: rgba(255, 255, 255, .86); font: 500 15px/1 var(--font-body); text-align: left;
+  }
+  .nav-more-sheet button.active { color: #fff; background: rgba(255, 255, 255, .14); }
+  .nav-more-sheet .nav-icon { width: 20px; text-align: center; font-size: 16px; }
+  .nav-more-sheet .nav-label-short { display: none !important; }
+  .nav-more-sheet .nav-label-full { display: inline !important; }
+}
+@keyframes navMoreIn { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+html.motion-reduced .nav-more-sheet { animation: none; }
+
+/* Header illustrations: decoration only where there is room. Phone: none (content first, like Apple's own apps).
+   Desktop: in the header's flow, never on top of a control. */
+@media (max-width: 760px) {
+  :is(#weekView, #reviewView, #longrangeView, #ledgerView, #timelineView, #habitsView, #insightsView) :is(.page-art, .habits-page-art) { display: none !important; }
+}
+#weekView .week-page-header .page-art { position: static; margin-left: auto; }
+.horizon-heading .page-art { order: 1; margin-left: auto; align-self: center; }
+.horizon-heading > .primary-button { order: 2; }

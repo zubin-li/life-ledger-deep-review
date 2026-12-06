@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5294;
@@ -39,7 +39,7 @@ test(
         localStorage.setItem("life-ledger-language", "de");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="ledger"]').click();
+      await openView(page, "ledger");
       await page.waitForSelector("#moneyDaily canvas", { timeout: 10000 });
       const chart = page.locator("#moneyDaily canvas");
       await chart.scrollIntoViewIfNeeded();

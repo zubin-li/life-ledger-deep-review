@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -68,13 +68,13 @@ test(
         const todaySpend = await page.locator(".tw-card.tw-spending .tw-spend-amount").textContent();
         assert.ok(todaySpend && todaySpend.trim().length > 0, "Today spending card should show an amount");
 
-        await page.locator('.nav-item[data-view="week"]').click();
+        await openView(page, "week");
         await page.waitForSelector("#weekSpendingHint:not([hidden])", { timeout: 45_000 });
         const weekHint = await page.locator("#weekSpendingHint").textContent();
         assert.doesNotMatch(weekHint || "", /\+\d{4,}%/);
         assert.match(weekHint || "", /较上周同期|与上周同期相近/);
 
-        await page.locator('.nav-item[data-view="review"]').click();
+        await openView(page, "review");
         await page.waitForSelector("#reviewLedgerSummary:not([hidden])", { timeout: 45_000 });
         await page.locator("#reviewLedgerSummary").scrollIntoViewIfNeeded();
         await page.waitForSelector("#reviewLedgerSpendHint:not([hidden])", { timeout: 45_000 });
@@ -82,7 +82,7 @@ test(
         assert.doesNotMatch(reviewHint || "", /\+\d{4,}%/);
         assert.match(reviewHint || "", /较上月同期|与上月同期相近|较上月/);
 
-        await page.locator('.nav-item[data-view="ledger"]').click();
+        await openView(page, "ledger");
         await page.waitForSelector("#ledgerView.view.active", { timeout: 45_000 });
         await page.waitForSelector(".money-tx", { timeout: 45_000 });
         const ledgerTxRows = await page.locator(".money-tx").count();

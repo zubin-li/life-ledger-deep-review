@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5289;
@@ -53,7 +53,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="timeline"]');
+      await openView(page, "timeline");
       await page.locator('[data-journal-mode="timeline"]').click();
       await page.waitForSelector("#journalFeed.ll-paint-host--ready", { timeout: 15000 });
       await page.waitForSelector("#journalEmptyWriteToday", { timeout: 15000 });
@@ -108,7 +108,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="timeline"]');
+      await openView(page, "timeline");
       await page.waitForSelector("#journalFeed.ll-paint-host--ready", { timeout: 15000 });
       const monthValue = await page.evaluate(() => {
         const select = document.getElementById("journalMonthFilter");

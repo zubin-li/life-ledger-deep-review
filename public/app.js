@@ -2403,7 +2403,8 @@ function applyLanguage() {
   setText(".brand strong", tr("brand"));
   setText(".brand small", tr("brandSmall"));
   $(".brand")?.setAttribute("aria-label", tr("brand"));
-  $$(".nav-item").forEach(button => {
+  setText(".nav-more .nav-label", languageText("更多", "More", "Mehr"));
+  $$(".nav-item[data-view]").forEach(button => {
     const icon = $(".nav-icon", button)?.textContent || "";
     const full = tr(`nav.${button.dataset.view}`), short = currentLang === "de" && button.dataset.view === "habits" ? "Gewohnh." : currentLang === "de" && button.dataset.view === "insights" ? "Einbl." : "";
     button.innerHTML = `<span class="nav-icon">${icon}</span><span class="nav-label">${short ? `<span class="nav-label-full">${full}</span><span class="nav-label-short" aria-hidden="true">${short}</span>` : full}</span>`;
@@ -7838,7 +7839,8 @@ function bindEvents() {
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
     window.setTimeout(() => document.body.classList.remove("language-changing"), 260);
   });
-  $$(".nav-item").forEach(button => button.addEventListener("click", () => switchToView(button.dataset.view)));
+  $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => switchToView(button.dataset.view)));
+  wireNavMore();
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
@@ -11101,7 +11103,7 @@ function switchToView(view) {
   const previous = lastShownView || document.body.dataset.activeView || "";
   const apply = () => {
     $$(".nav-item").forEach(item => {
-      const active = item.dataset.view === view;
+      const active = item.dataset.view ? item.dataset.view === view : !!$(`.nav-item[data-view="${view}"][data-nav-more]`);
       item.classList.toggle("active", active);
       if (active) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
@@ -11473,6 +11475,32 @@ function applyNavOrder() {
   if (!nav) return;
   const habits = nav.querySelector('[data-view="habits"]');
   navOrder().forEach(id => { const item = nav.querySelector(`.nav-item[data-view="${id}"]`); if (item) nav.insertBefore(item, habits); });
+  // Phone tab bar (HIG/Material: at most 5 tabs): first 4 pages of the user's order, the rest behind "More".
+  // Without a saved order the phone keeps the daily pages up front.
+  let saved = []; try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || "[]"); } catch {}
+  const order = navOrder(), primary = (saved.length ? order : ["today", "week", "timeline", "ledger"]).filter(id => order.includes(id)).slice(0, 4);
+  nav.querySelectorAll(".nav-item[data-view]").forEach(item => item.toggleAttribute("data-nav-more", !primary.includes(item.dataset.view)));
+}
+function wireNavMore() {
+  const more = $(".nav-more"), sheet = $(".nav-more-sheet");
+  if (!more || !sheet) return;
+  const close = () => { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); };
+  more.addEventListener("click", event => {
+    event.stopPropagation();
+    if (!sheet.hidden) return close();
+    sheet.innerHTML = $$(".nav-item[data-nav-more]:not([hidden])").map(item =>
+      `<button type="button" role="menuitem" data-go="${item.dataset.view}"${item.classList.contains("active") ? ' class="active" aria-current="page"' : ""}>${item.innerHTML}</button>`).join("");
+    sheet.hidden = false;
+    more.setAttribute("aria-expanded", "true");
+  });
+  sheet.addEventListener("click", event => {
+    const go = event.target.closest("[data-go]")?.dataset.go;
+    if (!go) return;
+    close();
+    switchToView(go);
+  });
+  document.addEventListener("click", event => { if (!sheet.hidden && !event.target.closest(".nav-more-sheet")) close(); });
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && !sheet.hidden) { close(); more.focus(); } });
 }
 function renderNavOrderSettings() {
   const list = $("#navOrderList");

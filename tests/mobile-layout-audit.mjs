@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const MOBILE_VIEWS = ["today", "week", "longrange", "timeline", "ledger", "review", "habits"];
@@ -52,7 +53,7 @@ export async function dismissMobileOnboarding(page) {
 }
 
 export async function switchToView(page, view) {
-  await page.locator(`.nav-item[data-view="${view}"]:visible`).click();
+  await openView(page, view);
   await page.waitForSelector(`#${view}View.view.active`, { timeout: 20000 });
   await page.waitForTimeout(350);
 }
@@ -122,7 +123,7 @@ export async function measureActiveViewLayout(page) {
       if (titleActionOverlap) issues.push("title/action overlap");
     }
 
-    const navTargets = [...document.querySelectorAll(".main-nav .nav-item:not([hidden])")].map(btn => {
+    const navTargets = [...document.querySelectorAll(".main-nav .nav-item:not([hidden])")].filter(btn => btn.offsetWidth).map(btn => {
       // layout size, not the transformed rect: the tap animation briefly scales the active tab to .97
       const b = { width: btn.offsetWidth, height: btn.offsetHeight };
       const ok = b.width >= 48 && b.height >= 48;
