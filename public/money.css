@@ -448,3 +448,15 @@ html[data-theme="dark"] #moneyPickerPanel {
 
 /* Phone: the floating add button covered the 包含固定开销 switch. It sits in the page header like on desktop. */
 @media (max-width: 650px) { .money-add { position: static; box-shadow: none; min-height: 44px; } }
+
+/* Merchant icons (money-ui merchantIcon): brand glyph on its colour, else the category's line icon on a tint. */
+.money-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); }
+.money-ico svg { width: 19px; height: 19px; }
+.money-ico.is-brand { background: var(--b); color: var(--g); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--desk-text) 10%, transparent); }
+.money-ico.is-brand svg { width: 18px; height: 18px; }
+.money-tx--calm { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.money-sub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0; }
+.money-sub-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money-cand > .money-ico { width: 32px; height: 32px; border-radius: 10px; }
+.money-cand > .money-ico + span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.money-cand > .money-ico + span small { color: var(--desk-muted); }
