@@ -37,6 +37,13 @@
 
   // Wrap the original sections in place (reusing the existing section elements as wrappers).
   const wrap = (el, id) => { el.classList.add("tc-card"); el.dataset.card = id; return el; };
+  // Month title + arrows belong inside the card like every other card's title (they floated above it).
+  const calendarWithTitleInside = cal => {
+    const bar = cal && cal.querySelector(":scope > .calendar-toolbar");
+    const card = cal && cal.querySelector(".calendar-card");
+    if (bar && card) card.prepend(bar);
+    return cal;
+  };
   const box = (id, ...kids) => { const d = document.createElement("div"); kids.forEach(k => d.append(k)); return wrap(d, id); };
   const heroGrid = $(".hero-grid", view), planGrid = $(".daily-planning-grid", view);
   const mood = $(".mood-card", heroGrid), tools = $(".daily-tool-card", planGrid);
@@ -48,7 +55,7 @@
   const SIZE = { S: [1, 1], M: [2, 1], L: [2, 2], W: [4, 1], X: [4, 2] };
   const CARDS = [
     { id: "habits", el: box("habits", $(".habits-heading", view), $("#todayHabitCarousel")), sizes: ["L", "W", "X"] },
-    { id: "calendar", el: wrap($(".calendar-embedded", view), "calendar"), sizes: ["L", "X"] },
+    { id: "calendar", el: wrap(calendarWithTitleInside($(".calendar-embedded", view)), "calendar"), sizes: ["L", "X"] },
     { id: "dayplan", el: wrap(planGrid, "dayplan"), sizes: ["L"] },
     { id: "tools", el: box("tools", tools), sizes: ["L", "M", "X"] },
     ...(window.LifeLedgerExtraCards || []).map(c => ({ ...c, el: wrap(c.el, c.id) })),

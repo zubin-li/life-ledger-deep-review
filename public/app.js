@@ -8752,6 +8752,9 @@ function wirePolishedEmptyCtas() {
     });
   });
   $("#weekEmptyStartReview")?.addEventListener("click", () => {
+    const body = $("#module-body-review");
+    if (body) body.dataset.writing = "1";
+    syncWeekReviewEmptyHint("");
     requestAnimationFrame(() => {
       $("#weeklyOutputText")?.scrollIntoView({ block: "center" });
       $("#weeklyOutputText")?.focus({ preventScroll: true });
@@ -8786,12 +8789,16 @@ function syncWeekReviewEmptyHint(output) {
     if (promoted) body.insertBefore(hint, promoted);
     else body.prepend(hint);
   }
-  if (output.trim()) {
+  // Empty state XOR editor: the empty card's button opens the editor (it was shown under the empty card too).
+  const promoted = body.querySelector(".week-review-promoted-card");
+  if (output.trim() || body.dataset.writing) {
+    if (promoted) promoted.hidden = false;
     hint.hidden = true;
     hint.className = "";
     hint.innerHTML = "";
     return;
   }
+  if (promoted) promoted.hidden = true;
   hint.hidden = false;
   hint.className = "week-review-empty-hint ll-polished";
   const cta = languageText("开始写本周复盘", "Start weekly reflection", "Wochenrückblick beginnen");

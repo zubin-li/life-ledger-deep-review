@@ -799,3 +799,12 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 
 /* 0% ring: round line cap still drew a dot at 12 o'clock. */
 .tw-ring circle.on { opacity: clamp(0, calc(var(--p, 0) * 100), 1); }
+
+/* Month title now sits inside .calendar-card (today-cards.js calendarWithTitleInside). */
+.tc-grid > [data-card="calendar"] .calendar-card { padding: 14px 14px 10px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar { margin: 0 2px 8px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar h2 { font-size: 20px; margin-top: 0; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar { flex-wrap: nowrap; gap: 8px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar > .ll-head { flex: 1; min-width: 0; flex-wrap: nowrap; align-items: center; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar > .calendar-controls { flex: none; width: auto; margin-left: auto; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar :is(button, .icon-button) { width: 36px; height: 36px; min-width: 36px; }
