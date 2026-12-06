@@ -2038,7 +2038,7 @@ html[data-workspace] body.settings-mode #settingsPane { min-height: calc(100dvh 
 .profile-editor-row > div { display: flex; gap: 10px; flex-wrap: wrap; }
 .profile-avatar { width: 42px; height: 42px; border-radius: 50%; flex: 0 0 42px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(140deg, rgb(196, 238, 228), rgb(150, 189, 233)); color: rgb(22, 61, 81); font: 650 18px/1 var(--font-body); box-shadow: rgba(255, 255, 255, 0.27) 0px 0px 0px 1px inset; }
 .profile-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) { --desk-accent: #167dce; --desk-teal: #198c78; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; --desk-shadow: 0 10px 30px #314d7010, 0 2px 5px #34527505, inset 0 1px 0 #fff; }
+body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) { --desk-accent: #1170bf; --desk-teal: #147563; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; --desk-shadow: 0 10px 30px #314d7010, 0 2px 5px #34527505, inset 0 1px 0 #fff; }
 html[data-theme="dark"] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) { --desk-accent: #7cc8ff; --desk-teal: #74d5bc; --desk-violet: #b3a1ec; --desk-canvas: #10151e; --desk-card: #1a222ef2; --desk-text: #edf3fc; --desk-muted: #a2b2c8; --desk-border: #829cba30; --desk-shadow: 0 12px 32px #0003, inset 0 1px 0 #ffffff0b; }
 html[data-workspace] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) { --controlAccent: var(--desk-accent); }
 html[data-workspace] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) .sidebar-mark { background: linear-gradient(135deg, rgb(140, 228, 205), rgb(130, 185, 242)); color: rgb(24, 51, 74); border-radius: 11px; box-shadow: rgba(85, 217, 213, 0.17) 0px 3px 12px; }
@@ -2191,7 +2191,7 @@ html:is(.motion-reduced, .motion-off) .module-card::after { display: none; }
 .week-calendar-event small { font-size: 9px; color: var(--desk-muted); overflow-wrap: anywhere; }
 .week-calendar-event strong { font-size: 11px; line-height: 1.6; font-weight: 550; color: var(--desk-text); overflow-wrap: anywhere; }
 .week-calendar-empty { font-size: 11px; color: var(--desk-muted); }
-body[data-active-view="timeline"] { --desk-canvas: #f1f5f9; --desk-card: #ffffffed; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; --desk-accent: #167dce; }
+body[data-active-view="timeline"] { --desk-canvas: #f1f5f9; --desk-card: #ffffffed; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; --desk-accent: #1170bf; }
 html[data-theme="dark"] body[data-active-view="timeline"] { --desk-canvas: #10151e; --desk-card: #1a222e; --desk-text: #edf3fc; --desk-muted: #a2b2c8; --desk-border: #829cba30; --desk-accent: #7cc8ff; }
 html[data-workspace] body[data-active-view="timeline"] .nav-indicator { background: linear-gradient(110deg, rgb(63, 140, 143), rgb(70, 110, 156)); box-shadow: rgb(140, 228, 205) 2px 0px 0px inset; }
 html[data-workspace] body[data-active-view="timeline"] .app-toolbar { background: var(--desk-canvas); border-bottom: 1px solid var(--desk-border); }
@@ -2241,7 +2241,7 @@ html[data-workspace] #timelineView.active[data-journal-layout="weeks"],
 #longRangeWorkspace button,
 .horizon-dialog #horizonForm button { min-width: 44px; min-height: 44px; }
 .horizon-dialog #horizonForm :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
-body:is([data-active-view="longrange"], [data-active-view="habits"]) { --desk-accent: #167dce; --desk-teal: #198c78; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; }
+body:is([data-active-view="longrange"], [data-active-view="habits"]) { --desk-accent: #1170bf; --desk-teal: #147563; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; }
 html[data-theme="dark"] body:is([data-active-view="longrange"], [data-active-view="habits"]) { --desk-accent: #7cc8ff; --desk-teal: #74d5bc; --desk-violet: #b3a1ec; --desk-canvas: #10151e; --desk-card: #1a222ef2; --desk-text: #edf3fc; --desk-muted: #a2b2c8; --desk-border: #829cba30; }
 html[data-workspace] body:is([data-active-view="longrange"], [data-active-view="habits"]) .sidebar-mark { background: linear-gradient(135deg, rgb(140, 228, 205), rgb(130, 185, 242)); color: rgb(24, 51, 74); border-radius: 11px; }
 html[data-workspace] body:is([data-active-view="longrange"], [data-active-view="habits"]) .nav-indicator { background: linear-gradient(110deg, rgb(63, 140, 143), rgb(70, 110, 156)); box-shadow: rgb(140, 228, 205) 2px 0px 0px inset; }
@@ -2493,7 +2493,7 @@ html[data-theme="dark"] .feed-mood.mood-good { color: #ffc13a; }
 .feed-empty { padding: 32px 0px; }
 #journalLoadMore { display: block; margin: 8px auto; min-height: 44px; border-radius: 18px; }
 #journalLoadMore[hidden] { display: none; }
-body[data-active-view="review"] { --desk-accent: #167dce; --desk-teal: #198c78; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; }
+body[data-active-view="review"] { --desk-accent: #1170bf; --desk-teal: #147563; --desk-violet: #8062c8; --desk-canvas: #f1f5f9; --desk-card: #ffffffeb; --desk-text: #213348; --desk-muted: #617084; --desk-border: #cbd6e780; }
 html[data-theme="dark"] body[data-active-view="review"] { --desk-accent: #7cc8ff; --desk-teal: #74d5bc; --desk-violet: #b3a1ec; --desk-canvas: #10151e; --desk-card: #1a222ef2; --desk-text: #edf3fc; --desk-muted: #a2b2c8; --desk-border: #829cba30; }
 .app-shell:has(#reviewView.active) { border-radius: 20px; overflow: hidden; }
 html[data-workspace] body[data-active-view="review"] .sidebar-mark { background: linear-gradient(135deg, rgb(140, 228, 205), rgb(130, 185, 242)); color: rgb(24, 51, 74); border-radius: 11px; }

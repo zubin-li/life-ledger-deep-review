@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, openView, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5294;
@@ -48,7 +48,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="longrange"]');
+      await openView(page, "longrange");
       await page.waitForSelector("#horizonEmptyStartPhase", { timeout: 15000 });
       const phaseEmpty = page.locator("#longrangeView .horizon-phase-empty .hairline-mount svg");
       await phaseEmpty.waitFor({ state: "attached", timeout: 10000 });
@@ -92,7 +92,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="longrange"]');
+      await openView(page, "longrange");
       await page.waitForSelector("#longrangeView .horizon-phase-empty .hairline-mount svg", { timeout: 15000 });
     } finally {
       await browser.close();

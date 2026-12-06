@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5275;
@@ -51,7 +51,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector("#reviewLedgerSummary:not([hidden]) .review-ledger-recurring-due", { timeout: 12000 });
       const copy = await page.locator(".review-ledger-recurring-due-copy").textContent();
       assert.match(copy || "", /固定收支|尚未记入|笔固定/);
@@ -61,7 +61,7 @@ test(
       await page.waitForSelector(".review-ledger-recurring-due", { timeout: 8000 });
       await page.locator("[data-open-ledger-recurring]").click();
       await page.waitForSelector(".money-page", { timeout: 8000 });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.active #reviewLedgerSummary:not([hidden])", { timeout: 8000 });
       await page.waitForSelector(".review-ledger-recurring-due", { state: "detached", timeout: 8000 });
     } finally {

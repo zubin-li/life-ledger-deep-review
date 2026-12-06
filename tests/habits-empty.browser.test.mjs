@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, openView, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5288;
@@ -48,7 +48,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="habits"]');
+      await openView(page, "habits");
       await page.waitForSelector("#habitEmptyAddFirst", { timeout: 15000 });
       await page.locator("#habitsView .habit-library-empty .hairline-mount svg").waitFor({ state: "attached", timeout: 10000 });
       await page.locator("#habitEmptyAddFirst").click();
@@ -75,7 +75,7 @@ test(
         localStorage.setItem("life-ledger-language", "de");
       });
       await page.goto(`${base}&local-preview=demo-showcase-v1`, { waitUntil: "domcontentloaded" });
-      await page.click('.nav-item[data-view="habits"]');
+      await openView(page, "habits");
       await page.waitForSelector("#habitLibrarySearch", { timeout: 15000 });
       await page.fill("#habitLibrarySearch", "zzzz-no-match-overnight");
       await page.waitForSelector("#habitsView .habit-filter-quiet .hairline-mount svg", { timeout: 12000 });
