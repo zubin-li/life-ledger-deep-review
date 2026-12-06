@@ -445,3 +445,6 @@ html[data-theme="dark"] #moneyPickerPanel {
 
 /* One subscription alone on a phone filled half the row. */
 @media (max-width: 650px) { .money-subs > :only-child { grid-column: 1 / -1; } }
+
+/* Phone: the floating add button covered the 包含固定开销 switch. It sits in the page header like on desktop. */
+@media (max-width: 650px) { .money-add { position: static; box-shadow: none; min-height: 44px; } }
