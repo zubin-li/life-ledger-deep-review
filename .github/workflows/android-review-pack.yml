@@ -23,8 +23,8 @@ permissions:
   contents: read
 
 env:
-  ANDROID_PKG: app.zubinli.lifeledger.androidtest
-  ANDROID_ACTIVITY: app.zubinli.lifeledger.androidtest/.MainActivity
+  ANDROID_PKG: app.zubinli.lifeledger
+  ANDROID_ACTIVITY: app.zubinli.lifeledger/.MainActivity
 
 jobs:
   android-review-pack:
@@ -172,8 +172,8 @@ jobs:
       - name: Emulator quality flows (Maestro + gfxinfo)
         id: flows
         env:
-          ANDROID_PKG: app.zubinli.lifeledger.androidtest
-          ANDROID_ACTIVITY: app.zubinli.lifeledger.androidtest/.MainActivity
+          ANDROID_PKG: app.zubinli.lifeledger
+          ANDROID_ACTIVITY: app.zubinli.lifeledger/.MainActivity
         run: bash scripts/review-pack/run-flows.sh
       - name: Save logcat
         if: always()

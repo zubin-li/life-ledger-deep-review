@@ -15,7 +15,7 @@ test("parseGfxInfo extracts janky, frozen, and percentiles", () => {
 Applications Graphics Acceleration Info:
 Uptime: 12345 Realtime: 67890
 
-** Graphics info for pid 9999 [app.zubinli.lifeledger.androidtest] **
+** Graphics info for pid 9999 [app.zubinli.lifeledger] **
 
 Stats since: 1000000
 Total frames rendered: 80

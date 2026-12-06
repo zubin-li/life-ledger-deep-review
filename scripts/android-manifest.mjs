@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ANDROID_TEST_ID = "app.zubinli.lifeledger.androidtest";
+export const ANDROID_TEST_ID = "app.zubinli.lifeledger";
 
 export const REQUIRED_PERMISSIONS = [
   "android.permission.INTERNET",

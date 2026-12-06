@@ -1,4 +1,4 @@
-appId: app.zubinli.lifeledger.androidtest
+appId: app.zubinli.lifeledger
 androidWebViewHierarchy: devtools
 ---
 - runFlow: welcome-step2.yaml

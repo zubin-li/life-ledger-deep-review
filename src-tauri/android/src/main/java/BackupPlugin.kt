@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-package app.zubinli.lifeledger.androidtest.backup
+package app.zubinli.lifeledger.backup
 
 import android.app.Activity
 import android.app.NotificationManager

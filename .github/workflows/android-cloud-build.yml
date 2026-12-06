@@ -88,8 +88,13 @@ jobs:
       - name: Build the arm64 release APK
         run: npx tauri android build --apk --target aarch64
 
-      - name: Sign with an ephemeral test key
+      - name: Sign (fixed release key when available, else an ephemeral test key)
         shell: bash
+        env:
+          RELEASE_KS_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_RELEASE_KEYSTORE_B64 || '' }}
+          RELEASE_KS_PASS: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
+          # Public SHA-256 of the release certificate; a build signed with anything else must not pass as a release.
+          RELEASE_CERT_SHA256: dfc9981f07b8b62a32a508287b05ea2243fa6e74cc0960425dbe8688b3fd5092
         run: |
           set -euo pipefail
           mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' ! -name '*-signed.apk' ! -name '*-aligned.apk' | sort)
@@ -97,14 +102,26 @@ jobs:
             echo "no apk produced"
             exit 1
           fi
-          password="$(openssl rand -hex 24)"
-          echo "::add-mask::$password"
-          keytool -genkeypair -noprompt \
-            -keystore "$RUNNER_TEMP/life-ledger-android-test.jks" \
-            -storepass "$password" -keypass "$password" \
-            -alias life-ledger-android-test \
-            -keyalg RSA -keysize 2048 -validity 3650 \
-            -dname "CN=Life Ledger Android Test,O=Local Test,C=DE"
+          if [ -n "$RELEASE_KS_B64" ] && [ -n "$RELEASE_KS_PASS" ]; then
+            # Manual (workflow_dispatch) runs only; pull-request builds never see the key.
+            # Same key every build, so a new APK installs over the old one and keeps the phone's data.
+            ks="$RUNNER_TEMP/life-ledger-release.p12"
+            printf '%s' "$RELEASE_KS_B64" | base64 -d > "$ks"
+            alias=lifeledger
+            export KS_PASS="$RELEASE_KS_PASS"
+            expected="$RELEASE_CERT_SHA256"
+          else
+            # Pull requests: ephemeral key, never installable over a release build.
+            ks="$RUNNER_TEMP/life-ledger-android-test.jks"
+            KS_PASS="$(openssl rand -hex 24)"
+            export KS_PASS
+            echo "::add-mask::$KS_PASS"
+            keytool -genkeypair -noprompt -keystore "$ks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias life-ledger-android-test -keyalg RSA -keysize 2048 -validity 3650 \
+              -dname "CN=Life Ledger Android Test,O=Local Test,C=DE"
+            alias=life-ledger-android-test
+            expected=""
+          fi
           zipalign="$ANDROID_HOME/build-tools/35.0.0/zipalign"
           apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           mkdir -p android-apk
@@ -112,13 +129,16 @@ jobs:
             aligned="$RUNNER_TEMP/$(basename "${apk%.apk}")-aligned.apk"
             signed="android-apk/$(basename "${apk%.apk}")-signed.apk"
             "$zipalign" -p -f 4 "$apk" "$aligned"
-            "$apksigner" sign \
-              --ks "$RUNNER_TEMP/life-ledger-android-test.jks" \
-              --ks-key-alias life-ledger-android-test \
-              --ks-pass "pass:$password" --key-pass "pass:$password" \
+            "$apksigner" sign --ks "$ks" --ks-key-alias "$alias" \
+              --ks-pass env:KS_PASS --key-pass env:KS_PASS \
               --out "$signed" "$aligned"
             "$apksigner" verify --verbose "$signed"
+            if [ -n "$expected" ]; then
+              got="$("$apksigner" verify --print-certs "$signed" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+              [ "$got" = "$expected" ] || { echo "release certificate mismatch: $got"; exit 1; }
+            fi
           done
+          rm -f "$ks"
 
       - name: Fail if the signed APK has forbidden permissions
         run: |
@@ -141,4 +161,4 @@ jobs:
           name: life-ledger-android-test-apk
           path: android-apk/*-signed.apk
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14

@@ -1,4 +1,4 @@
-appId: app.zubinli.lifeledger.androidtest
+appId: app.zubinli.lifeledger
 env:
   TODAY_ZH: ""
   TODAY_EN: ""

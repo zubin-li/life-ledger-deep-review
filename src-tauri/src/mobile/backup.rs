@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tauri::{plugin::PluginHandle, Manager, State, Wry};
 
 pub const PLUGIN_NAME: &str = "life-ledger-backup";
-const PLUGIN_CLASS: &str = "app.zubinli.lifeledger.androidtest.backup";
+const PLUGIN_CLASS: &str = "app.zubinli.lifeledger.backup";
 pub const BACKUP_CANCELLED_ERROR: &str = "backup-cancelled";
 
 pub struct BackupHandle(pub(crate) Mutex<Option<PluginHandle<Wry>>>);
