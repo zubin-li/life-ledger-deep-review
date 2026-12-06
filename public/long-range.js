@@ -163,7 +163,7 @@
       const goal=(state().longTermGoals||[]).find(g=>g.id===button.closest('[data-goal]').dataset.goal),step=goal?.steps?.find(s=>s.id===button.dataset.step);if(!step)return;
       step.done=!step.done;step.doneAt=step.done?stamp():'';goal.updatedAt=Date.now();goal.events=[...(goal.events||[]),{type:'step',date:stamp(),detail:`${step.done?'✓':'↩'} ${step.text}`}];const stepId=step.id;commit();host.querySelector(`[data-step="${CSS.escape(stepId)}"]`)?.focus({preventScroll:true});
     });
-    $('#horizonNoteText').oninput=event=>{state().planning={...plan(),note:event.target.value,updatedAt:Date.now()};ctx.save();};
+    root.autoGrowTextarea?.($('#horizonNoteText'));$('#horizonNoteText').oninput=event=>{root.autoGrowTextarea?.(event.target);state().planning={...plan(),note:event.target.value,updatedAt:Date.now()};ctx.save();};
     const toggleGoal=card=>{
       const expanded=card.querySelector('.horizon-goal-expanded');
       const head=card.querySelector('.horizon-goal-head');

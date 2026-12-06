@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5276;
@@ -140,7 +140,7 @@ test(
     await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.goto(demoBase, { waitUntil: "domcontentloaded" });
-      await page.locator('.nav-item[data-view="week"]').click();
+      await openView(page, "week");
       await page.waitForTimeout(350);
       await page.locator("#weekInsightsGrid").scrollIntoViewIfNeeded();
       await page.waitForSelector("#weekSpendingHint:not([hidden])", { timeout: 15000 });
@@ -148,14 +148,14 @@ test(
       assert.doesNotMatch(weekHint || "", /\+\d{4,}%/);
       assert.ok(documentHasMacClass(await page.evaluate(() => document.documentElement.className)), "expected ll-mac on html");
 
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForTimeout(350);
       await page.locator("#reviewLedgerSummary").scrollIntoViewIfNeeded();
       await page.waitForSelector("#reviewLedgerSpendHint:not([hidden])", { timeout: 15000 });
       const reviewHint = await page.locator("#reviewLedgerSpendHint").textContent();
       assert.doesNotMatch(reviewHint || "", /\+\d{4,}%/);
 
-      await page.locator('.nav-item[data-view="today"]').click();
+      await openView(page, "today");
       await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
       await page.waitForSelector(".tw-spend-amount", { timeout: 15000 });
       const todayAmount = await page.locator(".tw-spend-amount").textContent();
@@ -188,7 +188,7 @@ test(
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
       await page.goto(demoBase, { waitUntil: "domcontentloaded" });
-      await page.locator('.nav-item[data-view="week"]').click();
+      await openView(page, "week");
       await page.waitForSelector("#weekCompletionRate", { timeout: 15000 });
       await page.locator("#previousWorkspaceWeek").click();
       await page.waitForTimeout(120);

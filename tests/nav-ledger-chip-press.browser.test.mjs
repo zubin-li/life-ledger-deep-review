@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5294;
@@ -43,7 +43,7 @@ test(
       );
       assert.ok(navPressed, "week nav should pulse on switch");
 
-      await page.locator('.nav-item[data-view="ledger"]').click();
+      await openView(page, "ledger");
       await page.waitForSelector(".money-cat-row", { state: "visible" });
       await page.locator(".money-cat-row").first().click();
       await page.waitForSelector("[data-chip-clear=drill]", { timeout: 8000 });
@@ -73,7 +73,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
       });
-      await page.locator('.nav-item[data-view="ledger"]').click();
+      await openView(page, "ledger");
       await page.waitForSelector(".money-cat-row", { state: "visible" });
       await page.locator(".money-cat-row").first().click();
       await page.waitForSelector("[data-chip-clear=drill]", { timeout: 8000 });

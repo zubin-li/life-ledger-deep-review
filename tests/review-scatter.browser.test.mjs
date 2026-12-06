@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5287;
@@ -101,7 +101,7 @@ test(
       await seedDemoLedger(page);
       await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
       await waitForAppReady(page);
-      await page.locator('.nav-item[data-view="review"]').first().click({ timeout: 20_000 });
+      await openView(page, "review");
       await page.waitForSelector(".review-scatter-jump", { timeout: 20_000 });
       await page.waitForFunction(() => {
         const el = document.getElementById("review-scatter-focus");

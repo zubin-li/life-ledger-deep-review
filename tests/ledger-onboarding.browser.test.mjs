@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5271;
@@ -45,7 +45,7 @@ test(
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
-      await page.click('.nav-item[data-view="ledger"]');
+      await openView(page, "ledger");
       await page.waitForSelector(".money-page", { timeout: 8000 });
       const copy = await page.locator("#ledgerView").textContent();
       assert.match(copy || "", /Eintrag|Ausgaben|Monat/i);

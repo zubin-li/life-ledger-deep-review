@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
@@ -68,7 +68,7 @@ test(
         const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         return JSON.parse(localStorage.getItem(key)).ledger.transactions.length;
       });
-      await page.locator('.nav-item[data-view="ledger"]').first().click({ timeout: 8000 });
+      await openView(page, "ledger");
       await page.waitForSelector(".money-sub", { timeout: 8000 });
       const after = await page.evaluate(() => {
         const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
@@ -81,7 +81,7 @@ test(
       assert.ok(after.total > before, "auto-post should add one row");
       assert.equal(after.tagged, 1, "posted row should carry recurringId");
       await page.reload({ waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="ledger"]').first().click({ timeout: 8000 });
+      await openView(page, "ledger");
       const taggedAgain = await page.evaluate(() => {
         const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         const state = JSON.parse(localStorage.getItem(key));

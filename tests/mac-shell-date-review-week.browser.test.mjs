@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5283;
@@ -64,7 +64,7 @@ test(
       await page.waitForSelector(".tc-grid", { timeout: 45000 });
       assert.equal(await page.evaluate(() => document.documentElement.classList.contains("ll-mac")), true);
 
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.view.active", { timeout: 15000 });
       const reviewBefore = await page.locator("#reviewTitle").textContent();
       await page.evaluate(() => window.LifeLedgerMac?.handle?.("date:prev"));
@@ -87,7 +87,7 @@ test(
         { timeout: 8000 },
       );
 
-      await page.locator('.nav-item[data-view="week"]').click();
+      await openView(page, "week");
       await page.waitForSelector("#weekView.view.active", { timeout: 15000 });
       const weekBefore = await page.locator("#weekPageTitle").textContent();
       await page.evaluate(() => window.LifeLedgerMac?.handle?.("date:prev"));

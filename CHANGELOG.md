@@ -6,6 +6,22 @@ All notable changes are documented here.
 
 - Android offline test build preserves hidden calendar DOM targets so startup and the welcome sample can finish rendering. Today advances at local midnight and on resume when the selected date was the previous today; deliberately selected historical dates and the isolated sample stay in place. Web and Mac assets are unchanged.
 
+## [2.1.2] - 2026-12-06
+
+Web 2.1.2 and Life Ledger for Mac 3.1.2.
+
+- Money: bank payees read as names (PAYPAL *GOOGLE → Google, OPENAI *CHATGPT → ChatGPT, Lidl, EDEKA …) with offline brand icons (Simple Icons) or category icons (Lucide). Display only; stored bank text is unchanged and manual entries keep their own wording.
+- Subscriptions: detection groups by the real merchant behind PayPal, ignores frequent supermarket runs, and no longer loses older subscriptions after an auto-posted one.
+- Phone: the tab bar shows four pages (your nav order) plus *More*; the desktop sidebar is unchanged. Header illustrations step aside on phones and no longer cover controls on desktop.
+- Readability: small and tinted text meets WCAG AA contrast in light and dark mode.
+- Today, Week, Review, Long-range and Money layout fixes on phones (truncated titles, collapsed cards, chart labels, floating add button), touch press feedback, and hover states limited to pointer devices.
+
+## [2.1.1] - 2026-12-01
+
+Web 2.1.1 and Life Ledger for Mac 3.1.1.
+
+- No edition shows fictional sample data by itself any more: the local web app, the Mac app and Android open blank, and a device that still holds the old sample drops it (records, plans, money, focus and the sample wall photos) once at start. Settings no longer offers *Load sample data*; the sample stays only behind the `?local-preview=demo-showcase-v1` showcase link. The restorable backup of pre-sample records is untouched.
+
 - Android offline test build: backup export and import use Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`) with `ContentResolver` streaming through a dedicated in-app plugin. Media `.llmedia` backups no longer cap at 160 MiB or assemble the full payload in memory during export; import preview and restore stream one photo entry at a time on Android. Desktop and browser backup behavior is unchanged.
 
 - Browser tests for sync-conflict recovery, the all-habits celebration, and the review jump spy wait for the page state they assert, so a slow CI runner no longer races the check animation, the deferred cloud push, or scatter hydration.
