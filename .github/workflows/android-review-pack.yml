@@ -180,11 +180,12 @@ jobs:
           pkill -f GradleDaemon || true
           mkdir -p android-review-pack
           free -m | tee android-review-pack/memory-before-emulator.txt
-      - name: Boot emulator (wait for system services, not just boot_completed)
-        run: bash scripts/review-pack/boot-emulator.sh
-      - name: Emulator quality flows (Maestro + gfxinfo)
+      # Boot and flows share ONE step: since the 11-29 runner images, a background emulator started in an
+      # earlier step disappeared ~1 min into the next step (no crash, no OOM, any OS/launch mode) — the
+      # same app code that was green on 11-26 failed identically.
+      - name: Emulator quality flows (boot + Maestro + gfxinfo)
         id: flows
-        timeout-minutes: 40
+        timeout-minutes: 50
         env:
           ANDROID_PKG: app.zubinli.lifeledger
           ANDROID_ACTIVITY: app.zubinli.lifeledger/.MainActivity
@@ -192,6 +193,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p android-review-pack
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          bash scripts/review-pack/boot-emulator.sh
           # Live logcat: the emulator dies mid-flow and `logcat -d` afterwards finds no device.
           (adb logcat -v time > android-review-pack/logcat-live.txt 2>&1 &)
           bash scripts/review-pack/run-flows.sh 2>&1 | tee android-review-pack/run-flows.log
