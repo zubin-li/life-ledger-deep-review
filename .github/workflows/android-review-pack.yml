@@ -171,13 +171,22 @@ jobs:
         run: bash scripts/review-pack/boot-emulator.sh
       - name: Emulator quality flows (Maestro + gfxinfo)
         id: flows
+        timeout-minutes: 40
         env:
           ANDROID_PKG: app.zubinli.lifeledger
           ANDROID_ACTIVITY: app.zubinli.lifeledger/.MainActivity
-        run: bash scripts/review-pack/run-flows.sh
+        # Keep the output in the pack too: a cancelled job loses its step logs.
+        run: |
+          set -o pipefail
+          mkdir -p android-review-pack
+          bash scripts/review-pack/run-flows.sh 2>&1 | tee android-review-pack/run-flows.log
       - name: Save logcat
         if: always()
-        run: adb logcat -d > android-review-pack/logcat.txt 2>/dev/null || true
+        timeout-minutes: 3
+        # `adb logcat -d` waits forever for a device that went offline; that hang cancelled every run since 12-01.
+        run: |
+          adb devices -l | tee android-review-pack/adb-devices.txt || true
+          timeout 60 adb logcat -d > android-review-pack/logcat.txt 2>/dev/null || true
       - name: Upload android-review-pack artifact
         if: always()
         uses: actions/upload-artifact@v4
