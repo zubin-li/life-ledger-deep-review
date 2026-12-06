@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5280;
@@ -38,10 +38,10 @@ test(
       });
       await page.goto(base, { waitUntil: "networkidle" });
       await page.waitForSelector(".tc-grid", { timeout: 45000 });
-      await page.locator('.nav-item[data-view="timeline"]').click();
+      await openView(page, "timeline");
       await page.waitForSelector("#journalFeed.ll-paint-host.ll-paint-host--ready", { timeout: 60000 });
       assert.equal(await page.locator(".journal-feed-spend-insight").count(), 0);
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.view.active", { timeout: 10000 });
       await page.waitForSelector("#review-scatter-mood", { timeout: 12000 });
     } finally {

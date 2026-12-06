@@ -178,7 +178,7 @@ html[data-theme="dark"] .tw-weather .weather-rain-hint { color: #7cc4f5; }
 .tw-heat-weekdays span { color: var(--muted); font-size: 9px; text-align: center; }
 .tw-heat-grid { flex: 1; align-content: center; }
 .tw-heat-cell { aspect-ratio: 1.5; border-radius: 6px; transition: transform 160ms ease; }
-.tw-heat-cell:not(.is-spacer):hover { transform: scale(1.12); }
+@media (hover: hover) { .tw-heat-cell:not(.is-spacer):hover { transform: scale(1.12); } }
 .tw-heat-cell.is-spacer { visibility: hidden; }
 .tw-heat-cell.is-future { opacity: .4; }
 .tw-heat-cell.is-selected { box-shadow: 0 0 0 1.5px var(--sage); }
@@ -499,6 +499,13 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-grid > .tc-card[data-size="M"] .tw-freq .tw-heat-weekdays { display: none; }
 .tc-grid > .tc-card[data-size="M"] .tw-freq .tw-heat-box { --cell: min(calc((100cqw - 6 * var(--g)) / 7), calc((100cqh - 5 * var(--g)) / 6)); }
 .tc-grid:not(.tc-2col) > .tc-card[data-size="M"] > .tw-freq .tw-body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
+/* Phone / 2-column M: the row is only 170px tall, so stacking title, ring and grid left the month grid 14px high (all 31 days on one spot).
+   Title and ring share the left column; the month grid takes the full height on the right. */
+.tc-grid.tc-2col > .tc-card[data-size="M"] > .tw-freq { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 12px; padding: 16px; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] > .tw-freq .daily-goals-heading { grid-column: 1; grid-row: 1; padding: 0; border-bottom: 0; flex-wrap: wrap; row-gap: 2px; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] > .tw-freq .tw-body { display: contents; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] > .tw-freq .tw-freq-info { grid-column: 1; grid-row: 2; align-self: end; flex-direction: row; align-items: center; gap: 8px; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] > .tw-freq .tw-heat-box { grid-column: 2; grid-row: 1 / 3; }
 
 /* ---- focus ---- */
 .tw-focus .tw-body { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 18px; }
@@ -780,3 +787,24 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .mood-card.apple-interactive:has(> .tc-card-hit) > .daily-goals-heading :is(button, a, input, select, textarea) {
   pointer-events: auto;
 }
+/* Phone S cards: 7 columns are ~15px wide, so "周日" wrapped to two lines. Show the one-letter day instead. */
+.tc-grid > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n] { font-size: 0; }
+.tc-grid > .tc-card[data-size="S"] :is(.tw-rhythm-days, .tw-spend-week-bars) span[data-n]::before { content: attr(data-n); font-size: 10px; }
+/* Phone S cards (~142px heading): the title was cut to "近期…" / "天…". The title keeps its width; side info (city, %) shrinks
+   with an ellipsis, and the decorative chevron goes (the whole card is still the tap target). */
+.tc-grid > .tc-card[data-size="S"] .daily-goals-heading { gap: 6px; }
+.tc-grid > .tc-card[data-size="S"] .ll-head { gap: 6px; flex-shrink: 0; max-width: 100%; }
+.tc-grid > .tc-card[data-size="S"] .tw-side { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tc-grid > .tc-card[data-size="S"] .tc-card-chevron { display: none; }
+
+/* 0% ring: round line cap still drew a dot at 12 o'clock. */
+.tw-ring circle.on { opacity: clamp(0, calc(var(--p, 0) * 100), 1); }
+
+/* Month title now sits inside .calendar-card (today-cards.js calendarWithTitleInside). */
+.tc-grid > [data-card="calendar"] .calendar-card { padding: 14px 14px 10px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar { margin: 0 2px 8px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar h2 { font-size: 20px; margin-top: 0; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar { flex-wrap: nowrap; gap: 8px; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar > .ll-head { flex: 1; min-width: 0; flex-wrap: nowrap; align-items: center; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar > .calendar-controls { flex: none; width: auto; margin-left: auto; }
+.tc-grid > [data-card="calendar"] .calendar-toolbar :is(button, .icon-button) { width: 36px; height: 36px; min-width: 36px; }

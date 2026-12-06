@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, openView, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
@@ -34,7 +34,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.click('.nav-item[data-view="review"]');
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.active", { timeout: 15000 });
       await page.waitForSelector(".review-score-table[open]", { timeout: 8000 });
       const count = await page.locator("#inspectorReviewTable .inspector-stat-list--live article").count();
@@ -64,7 +64,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.click('.nav-item[data-view="review"]');
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.active", { timeout: 15000 });
       const open = await page.locator(".review-score-table").evaluate(el => el.open);
       assert.equal(open, false);
@@ -94,7 +94,7 @@ test(
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.click('.nav-item[data-view="review"]');
+      await openView(page, "review");
       await page.waitForSelector("#reviewView.active", { timeout: 15000 });
       await page.waitForSelector(".review-score-table[open]", { timeout: 8000 });
       await page.waitForSelector("#inspectorReviewTable .inspector-stat-list--live article", { timeout: 8000 });

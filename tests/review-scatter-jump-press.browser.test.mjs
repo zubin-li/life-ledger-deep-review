@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5293;
@@ -63,7 +63,7 @@ test(
       });
       await seedDemoLedger(page);
       await page.reload({ waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector(".review-scatter-jump-chip", { state: "visible" });
       const chip = page.locator('[data-review-scatter-jump="review-scatter-mood"]');
       await chip.click({ noWaitAfter: true });

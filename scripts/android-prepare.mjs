@@ -62,8 +62,8 @@ export async function prepare() {
   await cp(publicDir, dist, { recursive: true });
 
   let html = await readFile(resolve(dist, "index.html"), "utf8");
-  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.1.1"></script>', "", "index tcb env");
-  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.1.1"></script>', "", "index cloudbase");
+  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.1.2"></script>', "", "index tcb env");
+  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.1.2"></script>', "", "index cloudbase");
   await writeFile(resolve(dist, "index.html"), html);
   await writeFile(resolve(dist, "deployment-mode.js"), LOCAL_MODE_SOURCE);
 

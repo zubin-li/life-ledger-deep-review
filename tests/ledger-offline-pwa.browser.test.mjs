@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
@@ -45,7 +45,7 @@ test(
         null,
         { timeout: 20_000 },
       );
-      await page.locator('.nav-item[data-view="ledger"]').click();
+      await openView(page, "ledger");
       await page.waitForSelector("#ledgerView.view.active", { timeout: 30_000 });
       await page.waitForSelector(".money-tx", { timeout: 30_000 });
       const hasRows = (await page.locator(".money-tx").count()) > 0;

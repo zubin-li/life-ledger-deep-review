@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5284;
@@ -62,7 +62,7 @@ test(
         null,
         { timeout: 15000 },
       );
-      await page.click('.nav-item[data-view="timeline"]');
+      await openView(page, "timeline");
       await page.waitForSelector("#timelineView.view.active", { timeout: 8000 });
       await page.locator('[data-journal-mode="calendar"]').click();
       await page.waitForSelector("#journalCalendarEmptyArt #timelineCalendarEmptyWriteToday", { timeout: 25000 });
@@ -106,7 +106,7 @@ test(
         null,
         { timeout: 15000 },
       );
-      await page.click('.nav-item[data-view="timeline"]');
+      await openView(page, "timeline");
       await page.waitForSelector("#timelineView.view.active", { timeout: 8000 });
       await page.locator('[data-journal-mode="calendar"]').click();
       await page.waitForSelector("#timelineView[data-journal-layout=\"calendar\"]", { timeout: 15000 });

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5291;
@@ -36,7 +36,7 @@ test(
         localStorage.setItem("life-ledger-language", "zh");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector(".review-scatter-jump-chip[data-review-scatter-jump='review-scatter-habit']", {
         state: "attached",
         timeout: 8000,
@@ -75,7 +75,7 @@ test(
         localStorage.setItem("life-ledger-language", "en");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.locator('.nav-item[data-view="review"]').click();
+      await openView(page, "review");
       await page.waitForSelector(".review-scatter-grid:not(.is-scatter-pending)", { timeout: 12000 });
       await page.waitForSelector("#reviewLedgerSummary .review-scatter-dot-hit", { timeout: 8000 });
       const dot = page.locator("#reviewLedgerSummary .review-scatter-dot-hit").first();

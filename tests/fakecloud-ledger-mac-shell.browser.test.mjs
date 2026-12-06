@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,7 +88,7 @@ test(
         const hasMac = await page.evaluate(() => document.documentElement.classList.contains("ll-mac"));
         assert.equal(hasMac, true, "expected Mac shell class on html");
 
-        await page.locator('.nav-item[data-view="ledger"]').click();
+        await openView(page, "ledger");
         await page.waitForSelector("#ledgerView.view.active", { timeout: 45_000 });
         await page.waitForSelector(".money-tx", { timeout: 45_000 });
         const txCount = await page.locator(".money-tx").count();

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
+import { hasPlaywright, openView, playwrightRoot } from "./playwright-resolve.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5295;
@@ -76,7 +76,7 @@ test(
         await page.goto(base, { waitUntil: "domcontentloaded" });
         await seedScatterEmptyLedger(page);
         await page.reload({ waitUntil: "domcontentloaded" });
-        await page.click('.nav-item[data-view="review"]');
+        await openView(page, "review");
         await page.waitForSelector("#reviewLedgerSummary .review-scatter-empty", { timeout: 15000 });
         const stepCount = await page.locator("#reviewLedgerSummary .review-scatter-empty-step").count();
         assert.equal(stepCount, 3, "expected three scatter empty checklist chips on Review");

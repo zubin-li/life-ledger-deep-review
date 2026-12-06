@@ -4,6 +4,16 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-06
+
+Web 2.1.2 and Life Ledger for Mac 3.1.2.
+
+- Money: bank payees read as names (PAYPAL *GOOGLE → Google, OPENAI *CHATGPT → ChatGPT, Lidl, EDEKA …) with offline brand icons (Simple Icons) or category icons (Lucide). Display only; stored bank text is unchanged and manual entries keep their own wording.
+- Subscriptions: detection groups by the real merchant behind PayPal, ignores frequent supermarket runs, and no longer loses older subscriptions after an auto-posted one.
+- Phone: the tab bar shows four pages (your nav order) plus *More*; the desktop sidebar is unchanged. Header illustrations step aside on phones and no longer cover controls on desktop.
+- Readability: small and tinted text meets WCAG AA contrast in light and dark mode.
+- Today, Week, Review, Long-range and Money layout fixes on phones (truncated titles, collapsed cards, chart labels, floating add button), touch press feedback, and hover states limited to pointer devices.
+
 ## [2.1.1] - 2026-12-01
 
 Web 2.1.1 and Life Ledger for Mac 3.1.1.
