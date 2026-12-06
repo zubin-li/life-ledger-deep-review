@@ -171,6 +171,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The build leaves Gradle/Kotlin daemons holding several GB. With them alive, the emulator vanished
+      # (no crash in emulator.log, adb "no devices") the moment Maestro's JVM started: OOM-killer pattern.
+      - name: Free build memory before the emulator
+        run: |
+          (cd src-tauri/gen/android && ./gradlew --stop) || true
+          pkill -f KotlinCompileDaemon || true
+          pkill -f GradleDaemon || true
+          mkdir -p android-review-pack
+          free -m | tee android-review-pack/memory-before-emulator.txt
       - name: Boot emulator (wait for system services, not just boot_completed)
         run: bash scripts/review-pack/boot-emulator.sh
       - name: Emulator quality flows (Maestro + gfxinfo)
@@ -190,6 +199,7 @@ jobs:
         # `adb logcat -d` waits forever for a device that went offline; that hang cancelled every run since 12-01.
         run: |
           adb devices -l | tee android-review-pack/adb-devices.txt || true
+          { free -m; echo; sudo dmesg 2>/dev/null | grep -iE "out of memory|oom-kill|killed process" | tail -20; } | tee android-review-pack/memory-after-flows.txt || true
           timeout 60 adb logcat -d > android-review-pack/logcat.txt 2>/dev/null || true
       - name: Upload android-review-pack artifact
         if: always()
