@@ -43,8 +43,20 @@ for flow in "${FLOWS[@]}"; do
   if [ "$flow" = "01-cold-start" ]; then
     wait_pm
     adb shell pm clear "$ANDROID_PKG" || { sleep 5; wait_pm; adb shell pm clear "$ANDROID_PKG"; }
-    START_OUT="$(adb shell am start -W -n "$ANDROID_ACTIVITY" 2>&1 || true)"
-    COLD_MS="$(echo "$START_OUT" | awk '/TotalTime:/ {print $2; exit}')"
+    # Median of 5 fresh-data cold starts (Macrobenchmark practice): one sample on a busy emulator swung 2.4-6.0 s.
+    SAMPLES=""
+    for i in 1 2 3 4 5; do
+      adb shell am force-stop "$ANDROID_PKG" || true
+      adb shell pm clear "$ANDROID_PKG" >/dev/null 2>&1 || true
+      sleep 2
+      START_OUT="$(adb shell am start -W -n "$ANDROID_ACTIVITY" 2>&1 || true)"
+      MS="$(echo "$START_OUT" | awk '/TotalTime:/ {print $2; exit}')"
+      [ -n "$MS" ] && SAMPLES="$SAMPLES $MS"
+      sleep 3
+    done
+    echo "cold start samples (ms):$SAMPLES" | tee "$PACK/cold-start-samples.txt"
+    COLD_MS="$(printf '%s\n' $SAMPLES | sort -n | awk '{a[NR]=$1} END {if (NR) print a[int((NR+1)/2)]}')"
+    adb shell am force-stop "$ANDROID_PKG" || true
   fi
 
   set +e
