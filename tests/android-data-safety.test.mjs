@@ -85,13 +85,15 @@ test('A1 actual Android restore aborts before mutation and rolls back records on
     decodeBackupPreferences: value => value,
     restoreBackupPreferences: () => false,
     keepCloudWallMedia() {}, renderAll() {}, showToast() {}, tr: value => value, $: () => null,
-    isAndroidAppFace: () => true,
+    isAndroidAppFace: () => true, cloudMode: false,
     console: { warn() {} },
     photoMemories: { restorePhoto: async () => { throw Error('media read failed'); } },
   });
   context.saveState = () => stored.set('life-ledger-v1', JSON.stringify(context.state));
   const snapshot = app.slice(app.indexOf('function createRestoreSafetySnapshot('), app.indexOf('/* life-ledger-backup-preferences-end */'));
   const undo = app.slice(app.indexOf('function undoLastRestore()'), app.indexOf('async function installApp()'));
+  // Web/Mac cloud: undo must bump updatedAt and push, or the next pull restores the undone backup.
+  assert.match(undo, /saveState\(\{ immediate: true, preserveUpdatedAt: !cloudMode \}\)/);
   const restore = app.slice(app.indexOf('  applyAndroidImport: async preview => {'), app.indexOf('  clearAllLocalData:')).trim().replace('applyAndroidImport:', 'globalThis.apply =').replace(/,$/, ';');
   vm.runInContext(`${snapshot}\n${undo}\n${restore}`, context);
   context.saveState();

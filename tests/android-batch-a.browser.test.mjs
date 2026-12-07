@@ -217,6 +217,20 @@ test('A8 ledger list and detail share desktop merchant names and brand icons', o
   assert.doesNotMatch(await page.locator('.a-sub-detail-card').innerText(), /PAYPAL|10667788| — /);
 });
 
+test('final review: fresh account first entry keeps its category; manual notes keep the user words', opts, async t => {
+  const page = await open(t);
+  const r = await page.evaluate(() => {
+    const c = window.LifeLedgerAndroidCore;
+    const cat = c.getLedger().categories.find(x => !x.isGroup && x.kind === 'expense');
+    const tx = c.addLedgerTransaction({ date: c.getTodayIso(), amountMinor: -250, note: 'Lidl 买苹果 2kg', currency: 'EUR', categoryId: cat.id });
+    c.switchToView('ledger');
+    return { id: tx.id, known: c.getLedger().categories.some(x => x.id === tx.categoryId && x.id === cat.id) };
+  });
+  assert.equal(r.known, true);
+  await page.locator(`[data-tx-id="${r.id}"] .a-tx-title`).waitFor();
+  assert.equal(await page.locator(`[data-tx-id="${r.id}"] .a-tx-title`).innerText(), 'Lidl 买苹果 2kg');
+});
+
 test('A9 detected subscription candidates add/link and dismiss with desktop keys', opts, async t => {
   const page = await open(t); await ledgerFixture(page);
   await page.locator('[data-cand-add]').first().waitFor();
