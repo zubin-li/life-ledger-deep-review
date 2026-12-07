@@ -1,0 +1,10 @@
+appId: app.zubinli.lifeledger
+androidWebViewHierarchy: devtools
+---
+- runFlow: welcome-step2.yaml
+- tapOn: "开始使用"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "androidTopbar"
+    timeout: 12000

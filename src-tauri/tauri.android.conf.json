@@ -1,6 +1,7 @@
 {
-  "productName": "Life Ledger Android Test",
-  "identifier": "app.zubinli.lifeledger.androidtest",
+  "productName": "Life Ledger",
+  "version": "2.1.2",
+  "identifier": "app.zubinli.lifeledger",
   "build": {
     "beforeBuildCommand": "npm run android:prepare",
     "frontendDist": "../android-dist"
@@ -9,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Life Ledger Android Test",
+        "title": "Life Ledger",
         "url": "index.html",
         "width": 390,
         "height": 844,
@@ -26,7 +27,8 @@
   "bundle": {
     "createUpdaterArtifacts": false,
     "android": {
-      "minSdkVersion": 24
+      "minSdkVersion": 24,
+      "versionCode": 2001002
     }
   }
 }

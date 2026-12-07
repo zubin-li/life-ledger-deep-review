@@ -1,0 +1,27 @@
+appId: app.zubinli.lifeledger
+androidWebViewHierarchy: devtools
+---
+- launchApp:
+    clearState: true
+- startRecording: recordings/06-habits-mood  # Maestro appends .mp4
+- runFlow: subflows/welcome-empty.yaml
+- tapOn:
+    id: "androidFab"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "心情与习惯"
+- tapOn: "很好"
+- waitForAnimationToEnd
+- tapOn: "运动"
+- waitForAnimationToEnd
+- tapOn: "完成记录"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    notVisible:
+      id: "androidSheet"
+    timeout: 12000
+- takeScreenshot: screenshots/06-today-habit-mood
+- tapOn: "习惯"
+- waitForAnimationToEnd
+- takeScreenshot: screenshots/06-habits-tab
+- stopRecording

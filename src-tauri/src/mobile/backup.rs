@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tauri::{plugin::PluginHandle, Manager, State, Wry};
 
 pub const PLUGIN_NAME: &str = "life-ledger-backup";
-const PLUGIN_CLASS: &str = "app.zubinli.lifeledger.androidtest.backup";
+const PLUGIN_CLASS: &str = "app.zubinli.lifeledger.backup";
 pub const BACKUP_CANCELLED_ERROR: &str = "backup-cancelled";
 
 pub struct BackupHandle(pub(crate) Mutex<Option<PluginHandle<Wry>>>);
@@ -102,6 +102,23 @@ pub struct ReadChunkResponse {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CloseIoResponse {
     pub checksum: String,
+    pub length: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct RingerModeResponse {
+    pub mode: String,
+    pub silent: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct BackEnabledPayload {
+    enabled: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct BackEnabledResponse {
+    pub enabled: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -184,11 +201,26 @@ pub async fn android_backup_write_chunk(
     })
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CloseWritePayload {
+    handle: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expected_length: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checksum: Option<String>,
+}
+
 #[tauri::command]
-pub async fn android_backup_close_write(backup: State<'_, BackupHandle>, handle: i32) -> Result<CloseIoResponse, String> {
+pub async fn android_backup_close_write(
+    backup: State<'_, BackupHandle>,
+    handle: i32,
+    expected_length: Option<u64>,
+    checksum: Option<String>,
+) -> Result<CloseIoResponse, String> {
     let plugin = plugin_handle(&backup)?;
     plugin
-        .run_mobile_plugin_async::<CloseIoResponse>("closeWrite", HandlePayload { handle })
+        .run_mobile_plugin_async::<CloseIoResponse>("closeWrite", CloseWritePayload { handle, expected_length, checksum })
         .await
         .map_err(|e| e.to_string())
 }
@@ -233,8 +265,47 @@ pub async fn android_backup_close_read(backup: State<'_, BackupHandle>, handle: 
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub async fn android_get_ringer_mode(backup: State<'_, BackupHandle>) -> Result<RingerModeResponse, String> {
+    let plugin = plugin_handle(&backup)?;
+    plugin
+        .run_mobile_plugin_async::<RingerModeResponse>("getRingerMode", ())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn android_set_back_enabled(backup: State<'_, BackupHandle>, enabled: bool) -> Result<BackEnabledResponse, String> {
+    let plugin = plugin_handle(&backup)?;
+    plugin
+        .run_mobile_plugin_async::<BackEnabledResponse>("setBackEnabled", BackEnabledPayload { enabled })
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Serialize)]
+struct SystemBarsPayload {
+    dark: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct SystemBarsResponse {
+    pub dark: bool,
+}
+
+#[tauri::command]
+pub async fn android_set_system_bars(backup: State<'_, BackupHandle>, dark: bool) -> Result<SystemBarsResponse, String> {
+    let plugin = plugin_handle(&backup)?;
+    plugin
+        .run_mobile_plugin_async::<SystemBarsResponse>("setSystemBars", SystemBarsPayload { dark })
+        .await
+        .map_err(|e| e.to_string())
+}
+
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     tauri::plugin::Builder::new(PLUGIN_NAME)
+        // On every page load. A one-shot window.eval() in app setup runs before the page exists and is lost.
+        .js_init_script(ANDROID_INIT_SCRIPT.to_string())
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {
@@ -259,9 +330,12 @@ window.LifeLedgerAndroidBackup = {
   documentLength: uri => window.__TAURI__.core.invoke("android_document_length", { uri }),
   openWrite: uri => window.__TAURI__.core.invoke("android_backup_open_write", { uri }),
   writeChunk: (handle, data) => window.__TAURI__.core.invoke("android_backup_write_chunk", { handle, data }),
-  closeWrite: handle => window.__TAURI__.core.invoke("android_backup_close_write", { handle }),
+  closeWrite: (handle, expectedLength, checksum) => window.__TAURI__.core.invoke("android_backup_close_write", { handle, expectedLength, checksum }),
   openRead: uri => window.__TAURI__.core.invoke("android_backup_open_read", { uri }),
   readChunk: (handle, maxBytes) => window.__TAURI__.core.invoke("android_backup_read_chunk", { handle, maxBytes }),
   closeRead: handle => window.__TAURI__.core.invoke("android_backup_close_read", { handle }),
+  setSystemBars: dark => window.__TAURI__.core.invoke("android_set_system_bars", { dark: Boolean(dark) }),
+  getRingerMode: () => window.__TAURI__.core.invoke("android_get_ringer_mode"),
+  setBackEnabled: enabled => window.__TAURI__.core.invoke("android_set_back_enabled", { enabled: Boolean(enabled) }),
 };
 "#;
