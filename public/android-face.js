@@ -1579,7 +1579,7 @@
         weekMoodLow: l => `${l} Tief`,
         weekGoals: "Wochenziele",
         goalsDone: (d, t) => `${d} / ${t} erledigt`,
-        addGoalPlaceholder: "Neues Wochenziel hinzufügen…",
+        addGoalPlaceholder: "Wochenziel hinzufügen…",
         addGoalBtn: "Hinzufügen",
         goalDeletedUndo: "Wochenziel entfernt",
         weekReviewTitle: "Wochenrückblick",
@@ -4748,8 +4748,8 @@
           const merchant = window.LifeLedgerMoneyMerchant.merchantOf(ledger, candidate.label, candidate.categoryId);
           return `<div class="a-tx-row">
             ${merchant.icon}<div class="a-tx-copy"><strong>${escapeHtml(merchant.name)}</strong><small>${escapeHtml(L.formatMoney(-candidate.amountMinor, candidate.currency, loc))}</small></div>
-            <div class="a-candidate-actions"><button type="button" class="a-btn-secondary" data-cand-add="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[1])}</button>
-            <button type="button" class="a-drill-clear" data-cand-dismiss="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[2])}</button></div>
+            <div class="a-candidate-actions"><button type="button" class="a-drill-clear" data-cand-add="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[1])}</button>
+            <button type="button" class="a-btn-secondary" data-cand-dismiss="${escapeHtml(candidate.merchantKey)}">${escapeHtml(candidateCopy[2])}</button></div>
           </div>`;
         }).join("")}
       </section>` : ""}
@@ -4791,9 +4791,9 @@
                         const amtStr = `${isIncome ? "+" : "−"}${L.formatMoney(Math.abs(tx.amountMinor), txCur, loc)}`;
                         return `
                           <div class="a-tx-row${isReadOnly ? " is-readonly" : ""}" data-tx-id="${escapeHtml(tx.id)}" data-tx-ro="${isReadOnly ? "1" : "0"}">
-                            <span class="a-tx-ic">${window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId).icon}</span>
+                            ${(mer => `<span class="a-tx-ic">${mer.icon}</span>
                             <div class="a-tx-copy">
-                              <div class="a-tx-title">${escapeHtml(L.merchantDisplay(L.cleanNote(tx.note)).name || catName || mCopy.expense)}</div>
+                              <div class="a-tx-title">${escapeHtml(mer.name || catName || mCopy.expense)}</div>`)(window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || Boolean(tx.recurringId)))}
                               <div class="a-tx-meta">
                                 ${
                                   isReadOnly

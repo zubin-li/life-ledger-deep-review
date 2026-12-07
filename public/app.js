@@ -7329,7 +7329,8 @@ function undoLastRestore() {
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix, permission: isAndroidAppFace() ? "granted" : undefined })) {
       syncBackupPreferencesToRuntime();
     }
-    saveState({ immediate: true, preserveUpdatedAt: true });
+    // Cloud mode must bump updatedAt and push, or the next pull brings the undone backup back.
+    saveState({ immediate: true, preserveUpdatedAt: !cloudMode });
     // Undo is single-use: drop the safety copy so no redo toggle is created.
     localStorage.removeItem(RESTORE_SAFETY_KEY);
     if ($("#undoRestore")) $("#undoRestore").hidden = true;
@@ -12073,7 +12074,13 @@ window.LifeLedgerAndroidCore = {
     window.LifeLedgerLedgerUI?.openToDay?.(date || selectedPlanningDate || effectiveDemoTodayIso());
     switchToView("ledger");
   },
-  getLedger: () => window.LifeLedgerLedger?.normalize(state.ledger || null, { lang: currentLang }) || null,
+  getLedger: () => {
+    const L = window.LifeLedgerLedger;
+    if (!L) return null;
+    // normalize(null) seeds random category ids on every call: keep one seed so the keypad's ids still exist on save.
+    if (!state.ledger) state.ledger = L.normalize(null, { lang: currentLang });
+    return L.normalize(state.ledger, { lang: currentLang });
+  },
   commitLedger: nextLedger => {
     if (!nextLedger) return false;
     state.ledger = nextLedger;
