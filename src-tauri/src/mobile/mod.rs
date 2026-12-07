@@ -1,8 +1,5 @@
 mod backup;
 
-use backup::ANDROID_INIT_SCRIPT;
-use tauri::Manager;
-
 pub fn run() {
     tauri::Builder::default()
         .plugin(backup::plugin())
@@ -20,12 +17,6 @@ pub fn run() {
             backup::android_set_back_enabled,
             backup::android_set_system_bars,
         ])
-        .setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                window.eval(ANDROID_INIT_SCRIPT)?;
-            }
-            Ok(())
-        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

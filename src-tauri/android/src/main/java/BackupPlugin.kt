@@ -127,20 +127,19 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
         activity.runOnUiThread {
             componentActivity.enableEdgeToEdge()
             if (backCallback != null) return@runOnUiThread
-            val callback = object : OnBackPressedCallback(false) {
+            // Always on and registered after wry's own callback, so it runs first. Wry's fallback finishes the
+            // Activity when the WebView has no history, which (a) skipped our sheets when the enable flag never
+            // arrived and (b) crashed tao on destroy (FORTIFY destroyed mutex). Unhandled back now backgrounds
+            // the task like Android 12+ root activities, so the app is never torn down by Back.
+            val callback = object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     val wv = hostWebView
                     if (wv == null) {
-                        isEnabled = false
-                        componentActivity.onBackPressedDispatcher.onBackPressed()
+                        componentActivity.moveTaskToBack(true)
                         return
                     }
                     wv.evaluateJavascript("(function(){try{return window.LifeLedgerAndroidFace&&window.LifeLedgerAndroidFace.handleBack()?'1':'0';}catch(_){return '0';}})()") { result ->
-                        val handled = result?.contains("1") == true
-                        if (!handled) {
-                            isEnabled = false
-                            componentActivity.onBackPressedDispatcher.onBackPressed()
-                        }
+                        if (result?.contains("1") != true) componentActivity.moveTaskToBack(true)
                     }
                 }
             }
@@ -153,9 +152,7 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
     fun setBackEnabled(invoke: Invoke) {
         try {
             val args = invoke.parseArgs(BackEnabledArgs::class.java)
-            activity.runOnUiThread {
-                backCallback?.isEnabled = args.enabled
-            }
+            // Kept for the JS bridge contract; the callback stays enabled and asks the page on every Back.
             val ret = JSObject()
             ret.put("enabled", args.enabled)
             invoke.resolve(ret)
