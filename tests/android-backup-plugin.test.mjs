@@ -35,6 +35,10 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.match(plugin, /fun getRingerMode/);
   assert.match(plugin, /OnBackPressedCallback/);
   assert.match(plugin, /fun setBackEnabled/);
+  // Back never finishes the Activity (tao crashes on destroy) and never depends on the enable flag arriving.
+  assert.match(plugin, /OnBackPressedCallback\(true\)/);
+  assert.match(plugin, /moveTaskToBack\(true\)/);
+  assert.doesNotMatch(plugin, /onBackPressedDispatcher\.onBackPressed\(\)/);
   assert.match(plugin, /componentActivity\.enableEdgeToEdge\(\)/);
   assert.match(plugin, /controller\.isAppearanceLightStatusBars = !args\.dark/);
   assert.match(plugin, /controller\.isAppearanceLightNavigationBars = !args\.dark/);
@@ -42,7 +46,9 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.match(mobileRs, /pub async fn android_set_back_enabled/);
   assert.match(mobileRs, /#\[derive\(Debug, Deserialize, Serialize\)\]\s+pub struct CloseIoResponse/);
   assert.match(mobileRs, /#\[derive\(Debug, Deserialize, Serialize\)\]\s+pub struct ReadChunkResponse/);
-  assert.match(mobileModRs, /use tauri::Manager;/);
+  // Bridge must be injected on every page load; a setup-time eval ran before the page existed and was lost.
+  assert.match(mobileRs, /\.js_init_script\(ANDROID_INIT_SCRIPT\.to_string\(\)\)/);
+  assert.doesNotMatch(mobileModRs, /window\.eval\(/);
   assert.ok(capability.permissions.includes("allow-android-pick-import"));
   assert.ok(capability.permissions.includes("allow-android-backup-open-write"));
   assert.ok(capability.permissions.includes("allow-android-get-ringer-mode"));

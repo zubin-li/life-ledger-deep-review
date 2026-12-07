@@ -304,6 +304,8 @@ pub async fn android_set_system_bars(backup: State<'_, BackupHandle>, dark: bool
 
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     tauri::plugin::Builder::new(PLUGIN_NAME)
+        // On every page load. A one-shot window.eval() in app setup runs before the page exists and is lost.
+        .js_init_script(ANDROID_INIT_SCRIPT.to_string())
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {

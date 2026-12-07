@@ -12,9 +12,7 @@ androidWebViewHierarchy: devtools
     text: "心情与习惯"
 - tapOn: "很好"
 - waitForAnimationToEnd
-- tapOn:
-    id: "androidHabitRail"
-    point: "30%,50%"
+- tapOn: "运动"
 - waitForAnimationToEnd
 - tapOn: "完成记录"
 - waitForAnimationToEnd
