@@ -229,6 +229,12 @@ test('final review: fresh account first entry keeps its category; manual notes k
   assert.equal(r.known, true);
   await page.locator(`[data-tx-id="${r.id}"] .a-tx-title`).waitFor();
   assert.equal(await page.locator(`[data-tx-id="${r.id}"] .a-tx-title`).innerText(), 'Lidl 买苹果 2kg');
+  // No note: the title is the category name, so the category pill is not repeated (desktop money-ui rule).
+  const bare = await page.evaluate(() => { const c = window.LifeLedgerAndroidCore; const cat = c.getLedger().categories.find(x => !x.isGroup && x.kind === 'expense'); return c.addLedgerTransaction({ date: c.getTodayIso(), amountMinor: -100, note: '', currency: 'EUR', categoryId: cat.id }).id; });
+  await page.evaluate(() => window.LifeLedgerAndroidCore.switchToView('ledger'));
+  await page.locator(`[data-tx-id="${bare}"]`).waitFor();
+  assert.equal(await page.locator(`[data-tx-id="${bare}"] .a-tx-cat-pill`).count(), 0);
+  assert.equal(await page.locator(`[data-tx-id="${r.id}"] .a-tx-cat-pill`).count(), 1);
 });
 
 test('A9 detected subscription candidates add/link and dismiss with desktop keys', opts, async t => {

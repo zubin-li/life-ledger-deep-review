@@ -4786,19 +4786,20 @@
                         const isReadOnly = L.isFixedTx(ledger, tx) || Boolean(tx.recurringId);
                         const cat = catById.get(tx.categoryId);
                         const catName = cat ? L.localizedCategoryName(cat, l) : "";
+                        const mer = window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || Boolean(tx.recurringId));
                         const txCur = tx.currency || cur;
                         const isIncome = tx.amountMinor > 0;
                         const amtStr = `${isIncome ? "+" : "−"}${L.formatMoney(Math.abs(tx.amountMinor), txCur, loc)}`;
                         return `
                           <div class="a-tx-row${isReadOnly ? " is-readonly" : ""}" data-tx-id="${escapeHtml(tx.id)}" data-tx-ro="${isReadOnly ? "1" : "0"}">
-                            ${(mer => `<span class="a-tx-ic">${mer.icon}</span>
+                            <span class="a-tx-ic">${mer.icon}</span>
                             <div class="a-tx-copy">
-                              <div class="a-tx-title">${escapeHtml(mer.name || catName || mCopy.expense)}</div>`)(window.LifeLedgerMoneyMerchant.merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || Boolean(tx.recurringId)))}
+                              <div class="a-tx-title">${escapeHtml(mer.name || catName || mCopy.expense)}</div>
                               <div class="a-tx-meta">
                                 ${
                                   isReadOnly
                                     ? `<span>${escapeHtml(mCopy.billFlow)}</span><span class="a-sub-pill">${escapeHtml(mCopy.subReadOnly)}</span>`
-                                    : `${catName ? `<span class="a-tx-cat-pill">${escapeHtml(catName)}</span>` : ""}`
+                                    : `${catName && (mer.name || catName) !== catName ? `<span class="a-tx-cat-pill">${escapeHtml(catName)}</span>` : ""}`
                                 }
                               </div>
                             </div>
