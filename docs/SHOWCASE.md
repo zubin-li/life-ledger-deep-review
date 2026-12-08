@@ -56,6 +56,8 @@ Open **Money** in the sidebar (between Review and Habit settings). Quick entry, 
 
 Choose one, several, or all accounts above Money; the choice stays on this device and scopes month totals, categories, history and entries. Transfers within the selection are hidden; money crossing its boundary appears as in/out. With an imported credit-card account, repayments are transfers and purchases count once. Confirmed owner names persist across imports. Transaction details show the automatic category reason; a manual edit clears it.
 
+After a monthly statement import, **To review** follows the selected accounts and shows Monday–Sunday weeks from the latest two months containing entries; older rows sit under one collapsed **Earlier · N** row and do not inflate the badge. Choose a category (including Other) to clear a row and remember its merchant; one explicit action applies it to matching queued rows of the same sign. Income is split into **Fixed income** and **Other income**, both included in the total. Each historical credit is fixed when similar credits (±10%) from the same payer and currency occur in two other months within two months before or after it. **Settings → Fixed income & subscriptions** lists sources active in the latest four statement months plus your additions, with switches, merchant selection and remove/dismiss. Bank subscription choices stay in settings, separate by currency and amount, and never create posting templates; existing manual templates keep their posting flow.
+
 ## Mobile
 
 <table>

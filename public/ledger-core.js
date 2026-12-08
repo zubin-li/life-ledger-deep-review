@@ -67,6 +67,8 @@
       fixedCategoryIds: [],
       hideTransfers: true,
       ownerNames: [],
+      fixedIncomeSources: [],
+      subscriptionSources: [],
     };
   }
 
@@ -255,6 +257,10 @@
         monthlyBudgetMinor: Number.isInteger(s.monthlyBudgetMinor) && s.monthlyBudgetMinor > 0 ? s.monthlyBudgetMinor : 0,
         fixedCategoryIds: Array.isArray(s.fixedCategoryIds) ? s.fixedCategoryIds.filter(id => typeof id === "string").slice(0, 60) : [],
         hideTransfers: s.hideTransfers !== false,
+        fixedIncomeSources: Array.isArray(s.fixedIncomeSources) ? s.fixedIncomeSources
+          .filter(v => v && typeof v.merchantKey === "string" && v.merchantKey && typeof v.currency === "string")
+          .map(v => ({ merchantKey: v.merchantKey.slice(0, 120), currency: v.currency.slice(0, 3), label: String(v.label || v.merchantKey).slice(0, 120), enabled: v.enabled !== false })) : [],
+        subscriptionSources: [],
         ownerNames: Array.isArray(s.ownerNames)
           ? s.ownerNames.filter(n => typeof n === "string").map(n => n.trim()).filter(Boolean).slice(0, 8).map(n => n.slice(0, 80))
           : [],
@@ -312,6 +318,9 @@
         .map(r => normalizeRecurringEntry(r, ledger))
         .filter(r => r && r.categoryId && r.accountId && Number.isInteger(r.amountMinor) && r.amountMinor !== 0);
     }
+    ledger.settings.subscriptionSources = (Array.isArray(raw.settings?.subscriptionSources) ? raw.settings.subscriptionSources : [])
+      .filter(s => s && typeof s.id === "string" && typeof s.currency === "string" && Number.isInteger(s.amountMinor) && s.amountMinor < 0)
+      .map(s => ({ ...normalizeRecurringEntry(s, ledger), merchantKey: String(s.merchantKey || "").slice(0, 120), enabled: s.enabled !== false }));
     if (raw.meta && typeof raw.meta === "object") {
       ledger.meta.recentCategoryIds = Array.isArray(raw.meta.recentCategoryIds)
         ? raw.meta.recentCategoryIds.filter(id => typeof id === "string").slice(0, 12)
@@ -320,8 +329,7 @@
       if (raw.meta.noteCategoryHints && typeof raw.meta.noteCategoryHints === "object" && !Array.isArray(raw.meta.noteCategoryHints)) {
         ledger.meta.noteCategoryHints = Object.fromEntries(
           Object.entries(raw.meta.noteCategoryHints)
-            .filter(([k, v]) => typeof k === "string" && typeof v === "string" && k.length <= 120)
-            .slice(0, 240),
+            .filter(([k, v]) => typeof k === "string" && typeof v === "string" && k.length <= 120),
         );
       }
       if (raw.meta.fxCache && typeof raw.meta.fxCache === "object" && !Array.isArray(raw.meta.fxCache)) {
@@ -367,8 +375,7 @@
       }
       if (Array.isArray(raw.meta.dismissedRecurringKeys)) {
         ledger.meta.dismissedRecurringKeys = raw.meta.dismissedRecurringKeys
-          .filter(k => typeof k === "string" && k.length > 0)
-          .slice(0, 200);
+          .filter(k => typeof k === "string" && k.length > 0);
       }
     }
     if (!Array.isArray(ledger.meta.dismissedRecurringKeys)) ledger.meta.dismissedRecurringKeys = [];
@@ -466,8 +473,9 @@
     const bySlug = (slug, kind, reason) => found(categoryByDefaultSlug(base.categories, slug, kind), reason);
     const key = normalizeNoteHintKey(note);
     const hints = base.meta?.noteCategoryHints;
-    if (key && hints && hints[key]) {
-      const hinted = base.categories.find(c => c.id === hints[key] && !c.archived && !c.isGroup);
+    const hintId = hints?.[key] || hints?.[reviewMerchantKey(note)] || hints?.[merchantKey(note)];
+    if (hintId) {
+      const hinted = base.categories.find(c => c.id === hintId && !c.archived && !c.isGroup);
       if (hinted) return found(hinted, "saved category rule");
     }
     const hay = inferenceText(note);
@@ -521,10 +529,11 @@
   }
 
   function rememberCategoryHint(ledger, note, categoryId) {
-    const key = normalizeNoteHintKey(note);
+    const key = reviewMerchantKey(note) || normalizeNoteHintKey(note);
     if (!key || !categoryId) return normalize(ledger);
     const base = normalize(ledger);
     if (!base.meta.noteCategoryHints) base.meta.noteCategoryHints = {};
+    delete base.meta.noteCategoryHints[normalizeNoteHintKey(note)];
     base.meta.noteCategoryHints[key] = categoryId;
     return base;
   }
@@ -2546,7 +2555,14 @@
     const add = normalize(incoming, options);
     return {
       ...base,
-      settings: { ...base.settings, ...(add.settings || {}) },
+      settings: { ...base.settings, ...add.settings,
+        fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
+        subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
+      },
+      meta: { ...base.meta,
+        noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
+        dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
+      },
       accounts: mergeById(base.accounts, add.accounts),
       categories: mergeById(base.categories, add.categories),
       transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
@@ -2631,7 +2647,7 @@
     const base = normalize(ledger);
     const hints = base.meta.noteCategoryHints || {};
     const live = id => base.categories.some(c => c.id === id && !c.archived && !c.isGroup);
-    for (const key of [merchantKey(note), normalizeNoteHintKey(note)]) {
+    for (const key of [normalizeNoteHintKey(note), reviewMerchantKey(note), merchantKey(note)]) {
       if (key && hints[key] && live(hints[key])) return { categoryId: hints[key], source: "rule", categoryReason: "saved category rule" };
     }
     const kw = inferCategoryFromNote(note, { ...base, meta: { ...base.meta, noteCategoryHints: {} } }, amountMinor, undefined, options);
@@ -2689,7 +2705,7 @@
   }
 
   function isFixedTx(ledger, tx) {
-    return Boolean(tx.recurringId) || ledger.settings.fixedCategoryIds.includes(tx.categoryId);
+    return Boolean(tx.recurringId) || ledger.settings.fixedCategoryIds.includes(tx.categoryId) || isSubscriptionTx(ledger, tx);
   }
 
   function isExpenseTx(ledger, tx) {
@@ -2716,7 +2732,7 @@
     return base;
   }
 
-  function moneyMonth(ledger, ym) {
+  function moneyMonth(ledger, ym, options = {}) {
     const base = normalize(ledger);
     const [y, m] = ym.split("-").map(Number);
     const dayCount = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -2724,12 +2740,22 @@
       date: `${ym}-${String(i + 1).padStart(2, "0")}`, variableMinor: 0, fixedMinor: 0,
     }));
     let incomeMinor = 0;
+    let fixedIncomeMinor = 0;
+    const credits = base.transactions.filter(tx => !tx.transfer && !tx.accountTransfer && tx.amountMinor > 0 && !isExpenseTx(base, tx)
+      && (!options.today || tx.date <= options.today));
     let fixedMinor = 0;
     let variableMinor = 0;
     const byCat = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (tx.transfer || !txInReportingCurrency(base, tx)) return;
-      if (!isExpenseTx(base, tx)) { incomeMinor += tx.amountMinor; return; }
+      if (!isExpenseTx(base, tx)) {
+        incomeMinor += tx.amountMinor;
+        const key = reviewMerchantKey(tx.note);
+        const saved = base.settings.fixedIncomeSources.find(s => s.currency === tx.currency && s.merchantKey === key);
+        if (!tx.accountTransfer && !base.meta.dismissedRecurringKeys.includes(`income:${tx.currency}:${key}`)
+          && (saved ? saved.enabled : recurringIncomeCredit(tx, credits, categoryByEnglishName(base, "Salary", "income")?.id))) fixedIncomeMinor += tx.amountMinor;
+        return;
+      }
       const mag = -tx.amountMinor;
       const day = days[Number(tx.date.slice(8, 10)) - 1];
       if (isFixedTx(base, tx)) { fixedMinor += mag; if (day) day.fixedMinor += mag; }
@@ -2739,7 +2765,7 @@
     const categories = [...byCat.entries()]
       .map(([categoryId, amountMinor]) => ({ categoryId, amountMinor }))
       .sort((a, b) => b.amountMinor - a.amountMinor);
-    return { ym, incomeMinor, fixedMinor, variableMinor, expenseMinor: fixedMinor + variableMinor, days, categories };
+    return { ym, incomeMinor, fixedIncomeMinor, otherIncomeMinor: incomeMinor - fixedIncomeMinor, fixedMinor, variableMinor, expenseMinor: fixedMinor + variableMinor, days, categories };
   }
 
   /** One normalization and one transaction pass, then calendar buckets (including empty months). */
@@ -2852,7 +2878,7 @@
     // Window ends at the newest booked expense, not today: statements arrive weeks late, and counting back
     // from today left one payment per merchant in the window, so nothing ever qualified.
     // Only rows that could become a candidate count: an auto-posted subscription dated today must not move the window.
-    const lastBooked = base.transactions.reduce((m, tx) => (tx && tx.amountMinor < 0 && !tx.transfer && !tx.recurringId
+    const lastBooked = base.transactions.reduce((m, tx) => (tx && tx.amountMinor < 0 && !tx.transfer && !tx.accountTransfer && !tx.recurringId
       && typeof tx.date === "string" && tx.date <= today && tx.date > m ? tx.date : m), "");
     const anchor = lastBooked || today;
     const dismissed = new Set(Array.isArray(base.meta.dismissedRecurringKeys) ? base.meta.dismissedRecurringKeys : []);
@@ -2864,62 +2890,202 @@
     }
     const txKeys = new Set();
     base.transactions.forEach(tx => { if (tx && tx.amountMinor < 0) txKeys.add(recurringMerchantGroupKey(tx.note || "")); });
-    const existingMerchants = new Set();
+    const sources = subscriptionSources(base);
     // Templates named after a merchant that appears on statements cover only that merchant; the
     // "same category, similar amount" shortcut below is for templates under another name ("每月房租" vs "房租").
     const namedElsewhere = [];
     (base.recurring || []).forEach(rec => {
       const k = recurringMerchantGroupKey(rec.label || rec.note || "");
-      if (k) existingMerchants.add(k);
       if (!k || !txKeys.has(k)) namedElsewhere.push(rec);
     });
     const byKey = new Map();
     base.transactions.forEach(tx => {
-      if (!tx || tx.amountMinor >= 0 || tx.transfer || tx.recurringId) return;
+      if (!tx || tx.amountMinor >= 0 || tx.transfer || tx.accountTransfer || tx.recurringId) return;
       if (!yms.some(m => typeof tx.date === "string" && tx.date.startsWith(m))) return;
       const key = recurringMerchantGroupKey(tx.note || "");
-      if (!key || dismissed.has(key) || existingMerchants.has(key)) return;
-      if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key).push(tx);
+      if (!key || dismissed.has(key) || sources.some(s => matchesSubscription(tx, s))) return;
+      if ([...dismissed].some(id => {
+        const [kind, currency, merchant, amount] = id.split(":");
+        return kind === "subscription" && currency === tx.currency && merchant === key && Number(amount) > 0
+          && Math.abs(Math.abs(tx.amountMinor) - Number(amount)) <= Number(amount) * 0.1;
+      })) return;
+      const id = `${tx.currency}:${key}`;
+      if (!byKey.has(id)) byKey.set(id, []);
+      byKey.get(id).push(tx);
     });
     const out = [];
-    byKey.forEach((list, merchantKeyValue) => {
+    byKey.forEach(list => {
       if (list.length < 2) return;
-      const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+      let sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
       const monthSet = new Set(sorted.map(tx => tx.date.slice(0, 7)));
       if (monthSet.size < 2) return;
-      // Any two payments ~a month apart with about the same amount (not only neighbours: a one-off
-      // purchase from the same merchant between them must not hide the pattern).
-      let pair = null;
-      for (let i = 0; i < sorted.length && !pair; i += 1) {
-        for (let j = i + 1; j < sorted.length && !pair; j += 1) {
-          const days = Math.round((new Date(`${sorted[j].date}T12:00:00`) - new Date(`${sorted[i].date}T12:00:00`)) / 86400000);
-          if (days < 25 || days > 35) continue;
-          const a0 = Math.abs(sorted[i].amountMinor);
-          const ratio = a0 ? Math.abs(sorted[j].amountMinor) / a0 : 0;
-          if (ratio >= 0.9 && ratio <= 1.1) pair = sorted[i];
+      while (sorted.length >= 2) {
+        // Any two payments ~a month apart with about the same amount (not only neighbours: a one-off
+        // purchase from the same merchant between them must not hide the pattern).
+        let pair = null;
+        for (let i = 0; i < sorted.length && !pair; i += 1) {
+          for (let j = i + 1; j < sorted.length && !pair; j += 1) {
+            const days = Math.round((new Date(`${sorted[j].date}T12:00:00`) - new Date(`${sorted[i].date}T12:00:00`)) / 86400000);
+            if (days < 25 || days > 35) continue;
+            const a0 = Math.abs(sorted[i].amountMinor);
+            const ratio = a0 ? Math.abs(sorted[j].amountMinor) / a0 : 0;
+            if (ratio >= 0.9 && ratio <= 1.1) pair = sorted[i];
+          }
         }
+        if (!pair) return;
+        const matching = sorted.filter(tx => Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
+        sorted = sorted.filter(tx => !matching.includes(tx));
+        // A shop visited several times a month (supermarket) is not a subscription even if two visits cost the same.
+        if (matching.length > new Set(matching.map(tx => tx.date.slice(0, 7))).size + 1) continue;
+        const last = matching[matching.length - 1];
+        const avg = Math.abs(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
+        if (namedElsewhere.some(rec => rec.currency === last.currency && rec.categoryId === last.categoryId
+          && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) continue;
+        const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
+        const merchantKeyValue = recurringMerchantGroupKey(last.note);
+        out.push({
+          id: subscriptionKey({ merchantKey: merchantKeyValue, currency: last.currency, amountMinor }),
+          merchantKey: merchantKeyValue,
+          label: cleanNote(last.note).replace(/\s*\b\d{5,}\b/g, "").trim() || merchantKeyValue,
+          amountMinor,
+          categoryId: last.categoryId,
+          accountId: last.accountId,
+          currency: last.currency || base.settings.defaultCurrency,
+          transactionIds: matching.map(tx => tx.id),
+        });
       }
-      if (!pair) return;
-      const matching = sorted.filter(tx => Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
-      // A shop visited several times a month (supermarket) is not a subscription even if two visits cost the same.
-      if (matching.length > new Set(matching.map(tx => tx.date.slice(0, 7))).size + 1) return;
-      const last = matching[matching.length - 1];
-      const avg = Math.abs(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
-      if (namedElsewhere.some(rec => rec.categoryId === last.categoryId
-        && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) return;
-      const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
-      out.push({
-        merchantKey: merchantKeyValue,
-        label: cleanNote(last.note).replace(/\s*\b\d{5,}\b/g, "").trim() || merchantKeyValue,
-        amountMinor,
-        categoryId: last.categoryId,
-        accountId: last.accountId,
-        currency: last.currency || base.settings.defaultCurrency,
-        transactionIds: matching.map(tx => tx.id),
-      });
     });
     return out;
+  }
+
+  // Full payee, without a changing statement purpose: do not merge unrelated payers by their first word.
+  function reviewMerchantKey(note) {
+    return merchantKey(String(note || "").split(" — ")[0]);
+  }
+
+  function reviewQueue(ledger, accountIds) {
+    const base = scopeMoneyAccounts(ledger, accountIds);
+    const months = new Set([...new Set(base.transactions.map(tx => tx.date.slice(0, 7)))].sort().reverse().slice(0, 2));
+    const groups = new Map(), earlier = new Map();
+    base.transactions.filter(tx => !tx.transfer && !tx.accountTransfer && tx.categoryReason === "fallback: no matching category rule")
+      .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).forEach(tx => {
+        const day = new Date(`${tx.date}T12:00:00`).getDay() || 7;
+        const start = shiftIsoDate(tx.date, 1 - day);
+        const bucket = months.has(tx.date.slice(0, 7)) ? groups : earlier;
+        if (!bucket.has(start)) bucket.set(start, { start, end: shiftIsoDate(start, 6), rows: [], totals: [] });
+        const group = bucket.get(start);
+        group.rows.push(tx);
+        let total = group.totals.find(t => t.currency === tx.currency);
+        if (!total) { total = { currency: tx.currency, amountMinor: 0 }; group.totals.push(total); }
+        total.amountMinor += tx.amountMinor;
+      });
+    return [...groups.values(), ...(earlier.size ? [{ earlier: true, rows: [], count: [...earlier.values()].reduce((n, g) => n + g.rows.length, 0), groups: [...earlier.values()] }] : [])];
+  }
+
+  function reviewCategory(ledger, id, categoryId) {
+    const base = normalize(ledger);
+    const tx = base.transactions.find(t => t.id === id && !t.transfer && t.categoryReason === "fallback: no matching category rule");
+    if (!tx || !base.categories.some(c => c.id === categoryId && !c.archived && !c.isGroup)) return null;
+    const result = updateTransaction(base, id, { categoryId });
+    if (!result) return null;
+    const merchantKey = reviewMerchantKey(tx.note);
+    const peerIds = merchantKey ? base.transactions.filter(t => t.id !== id && !t.transfer && !t.accountTransfer && Math.sign(t.amountMinor) === Math.sign(tx.amountMinor)
+      && t.categoryReason === "fallback: no matching category rule" && reviewMerchantKey(t.note) === merchantKey).map(t => t.id) : [];
+    return { ledger: rememberCategoryHint(result.ledger, tx.note, categoryId), peerIds, merchantKey };
+  }
+
+  /** Banks truncate payer names ("…beispiels" vs "…beispielstadt"): long keys match when one is a prefix of the other. */
+  function samePayerKey(a, b) {
+    return a === b || (Math.min(a.length, b.length) >= 8 && (a.startsWith(b) || b.startsWith(a)));
+  }
+
+  /** Same payer in ≥2 other months within ±2 months; Salary-category pay may vary in amount (hours, FX), others within 10%. */
+  function recurringIncomeCredit(tx, credits, salaryId) {
+    const key = reviewMerchantKey(tx.note);
+    if (!key) return false;
+    const salary = !!salaryId && tx.categoryId === salaryId;
+    const first = shiftYm(tx.date.slice(0, 7), -2), last = shiftYm(tx.date.slice(0, 7), 2);
+    return new Set(credits.filter(other => other.currency === tx.currency && samePayerKey(reviewMerchantKey(other.note), key)
+      && other.date.slice(0, 7) !== tx.date.slice(0, 7) && other.date.slice(0, 7) >= first && other.date.slice(0, 7) <= last
+      && (salary ? other.categoryId === salaryId : Math.abs(other.amountMinor - tx.amountMinor) <= tx.amountMinor * 0.1))
+      .map(other => other.date.slice(0, 7))).size >= 2;
+  }
+
+  /** Current suggestions need activity in the latest four imported months; saved choices remain listed. */
+  function fixedIncomeSources(ledger, options = {}) {
+    const base = normalize(ledger);
+    const today = ISO_DATE.test(options.today || "") ? options.today : isoDateFromDate(new Date());
+    const credits = base.transactions.filter(tx => !tx.transfer && !tx.accountTransfer && tx.amountMinor > 0 && !isExpenseTx(base, tx) && tx.date <= today);
+    const anchor = base.transactions.reduce((last, tx) => tx.date <= today && tx.date > last ? tx.date : last, "") || today;
+    const months = new Set(Array.from({ length: 4 }, (_, i) => shiftYm(anchor.slice(0, 7), -i)));
+    const sources = new Map();
+    credits.filter(tx => months.has(tx.date.slice(0, 7)) && recurringIncomeCredit(tx, credits, categoryByEnglishName(base, "Salary", "income")?.id)).sort((a, b) => a.date.localeCompare(b.date)).forEach(tx => {
+      const key = reviewMerchantKey(tx.note);
+      if (!key) return;
+      const id = `${tx.currency}:${key}`;
+      sources.set(id, { merchantKey: key, currency: tx.currency,
+        label: String(tx.note).split(" — ")[0], enabled: true, transactionId: tx.id });
+    });
+    base.settings.fixedIncomeSources.forEach(source => sources.set(`${source.currency}:${source.merchantKey}`, { ...sources.get(`${source.currency}:${source.merchantKey}`), ...source }));
+    return [...sources.entries()].filter(([id]) => !base.meta.dismissedRecurringKeys.includes(`income:${id}`)).map(([, source]) => source);
+  }
+
+  function matchesSubscription(tx, rec) {
+    return tx && rec && !tx.transfer && !tx.accountTransfer && tx.amountMinor < 0 && rec.amountMinor < 0
+      && tx.currency === rec.currency && Math.abs(tx.amountMinor - rec.amountMinor) <= Math.abs(rec.amountMinor) * 0.1
+      && !!recurringMerchantGroupKey(tx.note)
+      && recurringMerchantGroupKey(tx.note) === (rec.merchantKey || recurringMerchantGroupKey(rec.label || rec.note));
+  }
+
+  function subscriptionKey(source) {
+    return `subscription:${source.currency}:${source.merchantKey ?? recurringMerchantGroupKey(source.label || source.note)}:${Math.abs(source.amountMinor)}`;
+  }
+
+  function subscriptionSources(ledger) {
+    const saved = ledger.settings.subscriptionSources || [];
+    return [...ledger.recurring.filter(r => r.amountMinor < 0 && !saved.some(s => s.id === r.id)).map(r => ({ ...r, enabled: true })), ...saved];
+  }
+
+  function isSubscriptionTx(ledger, tx) {
+    return !tx.transfer && !tx.accountTransfer && tx.amountMinor < 0 && subscriptionSources(ledger).some(rec => rec.enabled !== false
+      && (tx.recurringId === rec.id || matchesSubscription(tx, rec)));
+  }
+
+  /** Bank selections are settings, never instructions that an older app could auto-post. */
+  function configureMoneySource(ledger, draft) {
+    if (!draft || !["income", "subscription"].includes(draft.kind)) return null;
+    const base = normalize(ledger);
+    const income = draft.kind === "income";
+    const keyOf = income ? reviewMerchantKey : recurringMerchantGroupKey;
+    const tx = base.transactions.find(tx => tx.id === draft.transactionId && !tx.transfer && !tx.accountTransfer && (income
+      ? tx.amountMinor > 0 && !isExpenseTx(base, tx) : tx.amountMinor < 0));
+    const sources = income ? fixedIncomeSources(base) : subscriptionSources(base);
+    const byId = !income && draft.id ? sources.find(s => s.id === draft.id) : null;
+    const key = tx ? keyOf(tx.note) : byId ? keyOf(byId.label || byId.note) : draft.merchantKey;
+    const currency = tx?.currency || byId?.currency || draft.currency;
+    if ((!key && !byId) || !currency) return null;
+    const existing = income ? sources.find(s => s.merchantKey === key && s.currency === currency)
+      : byId || (tx ? sources.find(s => matchesSubscription(tx, s)) : null);
+    if (!tx && !existing) return null;
+    const dismissedKey = income ? `income:${currency}:${key}` : subscriptionKey(existing || { merchantKey: key, currency, amountMinor: tx.amountMinor });
+    const dismissed = new Set(base.meta.dismissedRecurringKeys);
+    if (draft.remove) dismissed.add(dismissedKey); else dismissed.delete(dismissedKey);
+    base.meta.dismissedRecurringKeys = [...dismissed];
+    if (income) {
+      base.settings.fixedIncomeSources = base.settings.fixedIncomeSources.filter(s => s.merchantKey !== key || s.currency !== currency);
+      if (!draft.remove) base.settings.fixedIncomeSources.push({ merchantKey: key, currency, label: existing?.label || String(tx.note).split(" — ")[0], enabled: draft.enabled !== false });
+    } else {
+      base.settings.subscriptionSources = base.settings.subscriptionSources.filter(s => s.id !== existing?.id);
+      if (draft.remove) {
+        // Only an explicitly removed manual template is removed from its posting flow.
+        base.recurring = base.recurring.filter(r => r.id !== existing?.id);
+      } else {
+        base.settings.subscriptionSources.push(existing ? { ...existing, merchantKey: key, enabled: draft.enabled !== false }
+          : { ...normalizeRecurringEntry({ id: createId(), label: String(tx.note).split(" — ")[0], note: tx.note, amountMinor: tx.amountMinor,
+            accountId: tx.accountId, categoryId: tx.categoryId, currency, cadence: "monthly", dayOfMonth: Number(tx.date.slice(8, 10)) }, base), merchantKey: key, enabled: draft.enabled !== false });
+      }
+    }
+    return base;
   }
 
   /** List rows grouped by day (newest first) with a labelled daily subtotal. */
@@ -3042,6 +3208,15 @@
     isExpenseTx,
     budgetHint,
     categoryFilterIds,
+    reviewMerchantKey,
+    reviewQueue,
+    reviewCategory,
+    fixedIncomeSources,
+    configureMoneySource,
+    isSubscriptionTx,
+    subscriptionSources,
+    subscriptionKey,
+    matchesSubscription,
     detectRecurringCandidates,
     recurringMerchantGroupKey,
     cleanNote,

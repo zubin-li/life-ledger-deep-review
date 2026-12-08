@@ -489,3 +489,19 @@ html[data-theme="dark"] #moneyPickerPanel {
   .money-history-categories .amt { grid-column: 2; grid-row: 1; }
   .money-history-average { grid-column: 2; grid-row: 2; }
 }
+
+/* Monthly import review reuses the Money sheet and category picker. */
+.money-review-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.money-review-rows { list-style: none; margin: 0; padding: 0; }
+.money-review-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--desk-border); cursor: pointer; }
+.money-review-row > div { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.money-review-row strong, .money-source-row strong { overflow-wrap: anywhere; }
+.money-review-row small { color: var(--desk-muted); }
+.money-review-row .money-picker { flex: 0 1 45%; min-width: 0; }
+.money-review-row .money-picker-btn { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.money-review-apply button { white-space: normal; text-align: start; }
+.money-review-sheet .money-day-group h4 { flex-wrap: wrap; }
+.money-source-row { flex-wrap: wrap; }
+.money-source-row .money-ios-label { flex: 1 1 140px; }
+.money-source-add { display: grid; gap: 8px; padding: 12px 0; }
+.money-source-add .money-select { width: 100%; min-width: 0; }
