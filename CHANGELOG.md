@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Money: confirmed credit-card repayments and owner-name movements stay transfers across import sessions; repayments pair by exact amount and up to ten days without dropping purchase rows. Imports recognise selected new card accounts, respect unchecked proposals, and can propose earlier automatically categorised card bills when that card is imported later; manual edits stay untouched and undo keeps the original snapshot. Device-local account selection scopes monthly totals, categories, history and entries to visible accounts, with in/out shown for transfers crossing the selection and stale choices falling back to all. Automatic categories retain an explanation in transaction details; manual edits clear it, and only known ambiguous keywords require whole-word matches so German compounds and numbered merchants keep matching.
+
 - Money: import multiple banks in one batch with per-file account matching or new-account proposals, Sparkasse English CSV and Amex German CSV/XLSX support. Overlapping exports are deduplicated before own transfers and card repayments are paired; one undo restores the entire batch.
 
 ## [2.1.2] - 2026-12-06

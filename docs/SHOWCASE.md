@@ -54,6 +54,8 @@ Targets, colors, icons and frequency (daily, weekly, monthly) for every habit.
 
 Open **Money** in the sidebar (between Review and Habit settings). Quick entry, category charts, budgets, and CSV import/export live there; the fictional demo workspace also includes sample transactions when you use local preview.
 
+Choose one, several, or all accounts above Money; the choice stays on this device and scopes month totals, categories, history and entries. Transfers within the selection are hidden; money crossing its boundary appears as in/out. With an imported credit-card account, repayments are transfers and purchases count once. Confirmed owner names persist across imports. Transaction details show the automatic category reason; a manual edit clears it.
+
 ## Mobile
 
 <table>

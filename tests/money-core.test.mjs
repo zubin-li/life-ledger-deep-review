@@ -340,3 +340,44 @@ test("history keeps empty months and negative net spending; pets supplement is a
   migrated.categories = migrated.categories.filter(c => c.defaultSlug !== "pets");
   assert.equal(L.normalize(migrated).categories.filter(c => c.defaultSlug === "pets").length, 0);
 });
+
+
+test("Money account scope handles one, several, all and boundary transfers consistently", () => {
+  const { ledger, cat, acc } = base();
+  ledger.accounts.push({ id: "card", name: "Card", kind: "credit", currency: "EUR" }, { id: "savings", name: "Savings", kind: "checking", currency: "EUR" });
+  ledger.transactions = [
+    tx({ accountId: acc, categoryId: cat("groceries"), amountMinor: -200 }),
+    tx({ accountId: "card", categoryId: cat("dining"), amountMinor: -300 }),
+    tx({ accountId: acc, categoryId: "", transfer: true, transferAccountId: "card", amountMinor: -1000 }),
+    tx({ accountId: "card", categoryId: "", transfer: true, transferAccountId: acc, amountMinor: 1000 }),
+    tx({ accountId: "savings", categoryId: "", transfer: true, transferAccountId: acc, amountMinor: -400, date: "2026-11-01" }),
+    tx({ accountId: acc, categoryId: "", transfer: true, transferAccountId: "savings", amountMinor: 400, date: "2026-11-01" }),
+  ];
+  const check = (ids, spend, income, count) => {
+    const scoped = L.scopeMoneyAccounts(ledger, ids);
+    assert.equal(scoped.transactions.length, count);
+    assert.equal(L.moneyMonth(scoped, "2026-10").expenseMinor, spend);
+    assert.equal(L.moneyMonth(scoped, "2026-11").incomeMinor, income);
+    const history = L.moneyHistory(scoped);
+    assert.equal(history.months.reduce((s, m) => s + m.expenseMinor, 0), spend);
+    assert.equal(history.months.reduce((s, m) => s + m.incomeMinor, 0), income);
+    assert.equal(L.filterMoneyRows(scoped, "2026-10", { hideTransfers: true }).flatMap(g => g.rows).length, count - (income ? 1 : 0));
+  };
+  check(null, 500, 0, 2);
+  check([acc], 1200, 400, 3);
+  check([acc, "card"], 500, 400, 3);
+  check([acc, "card", "savings"], 500, 0, 2);
+  assert.ok(ledger.transactions[2].transfer, "scope never mutates stored transactions");
+});
+
+
+test("Money all excludes archived accounts and stale selections fall back to visible accounts", () => {
+  const { ledger, cat, acc } = base();
+  ledger.accounts.push({ id: "archived", name: "Archived", kind: "checking", currency: "EUR", archived: true });
+  ledger.transactions = [tx({ accountId: acc, categoryId: cat("groceries"), amountMinor: -200 }), tx({ accountId: "archived", categoryId: cat("groceries"), amountMinor: -900 })];
+  for (const selection of [null, [], ["deleted"], ["archived"], ["deleted", "archived"], [acc, "archived"]]) {
+    const scoped = L.scopeMoneyAccounts(ledger, selection);
+    assert.equal(scoped.transactions.length, 1);
+    assert.equal(L.moneyMonth(scoped, "2026-10").expenseMinor, 200);
+  }
+});
