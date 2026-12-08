@@ -265,3 +265,78 @@ test("merchantDisplay: bank payees become brand or readable names", () => {
   assert.equal(d("MAX MUSTERMANN — Miete Dezember").name, "Max Mustermann — Miete Dezember");
   assert.equal(d("").name, "");
 });
+
+test("bank history infers merchant prefixes, EU keyword families and contextual student services", () => {
+  const { ledger, cat } = base();
+  const families = {
+    subscriptions: ["PAYPAL *SPOTIFY", "PAYPAL *GOOGLE", "amznprime", "OpenAI", "ChatGPT", "anthropic", "claude.ai", "Cursor", "Microsoft", "LinkedIn", "YouTube", "apple.com"],
+    dining: ["SUMUP *CAFE X", "ZETTLE_CAFE X", "UZR*CAFE X", "SQ *CAFE X", "asiagourmet", "Studentenwerk Mensa"],
+    groceries: ["EDK*1234", "go asia", "asia markt", "Orient Markt", "np-markt", "nah und gut", "nord west markt", "e aktiv markt", "tegut", "globus", "norma"],
+    shopping: ["AMZN Mktp", "AMZ*123", "woolworth", "tedi", "action", "dm-drogerie", "rossmann", "ochama", "joybuy", "temu", "shein", "aliexpress", "ebay", "vinted", "bestsecret", "otto", "Deutsche Post", "DHL"],
+    entertainment: ["fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport", "PAYPAL *EVENTIM"],
+    education: ["Universität", "Hochschule", "Volkshochschule", "Sprachschule", "Goethe", "telc", "TestDaF", "Semesterbeitrag", "StuRa"],
+    fees: ["Stadtkasse", "Bürgeramt", "Buergeramt", "Ordnungsamt", "Ausländerbehörde", "Auslaenderbehoerde", "Bundeskasse", "Landratsamt", "Rundfunk", "Beitragsservice"],
+    pets: ["fressnapf", "zooplus", "tierarzt", "tierklinik", "kleintierpraxis", "tierkrankenversicherung", "haustierversicherung"],
+    travel: ["PAYPAL *AIRBNB"],
+  };
+  for (const [slug, notes] of Object.entries(families)) for (const note of notes) {
+    assert.equal(L.guessCategory(ledger, note, -1200, { bankImport: true }).categoryId, cat(slug), note);
+  }
+  for (const note of ["Entgelt", "Bezüge", "Vergütung", "Remuneration", "Payroll"]) {
+    assert.equal(L.guessCategory(ledger, note, 200000, { bankImport: true }).categoryId, cat("salary"), note);
+  }
+  for (const note of ["PAYBACK AMAZON", "cashback", "Shopback"]) {
+    assert.equal(L.guessCategory(ledger, note, 2500, { bankImport: true }).categoryId, cat("other-income"), note);
+  }
+  for (const [note, amount] of [["Studierendenwerk", -15000], ["Studentenwerk Miete", -1200], ["Studierendenwerk Wohnheim", -1200]]) {
+    assert.equal(L.guessCategory(ledger, note, amount, { bankImport: true }).categoryId, cat("housing"));
+  }
+  assert.equal(L.guessCategory(ledger, "Studierendenwerk", -14999).categoryId, cat("dining"));
+  assert.equal(L.guessCategory(ledger, "Unbekannt Rückerstattung", 2500, { bankImport: true }).categoryId, cat("other"));
+});
+
+test("expense-category refunds net across monthly, range, category, budget, daily and history reports", () => {
+  const { ledger, cat, acc } = base();
+  const add = (ym, amountMinor, slug, over = {}) => ledger.transactions.push(tx({ accountId: acc, date: `${ym}-10`, amountMinor, categoryId: cat(slug), ...over }));
+  for (let i = 0; i < 14; i++) {
+    const ym = L.shiftYm("2025-01", i);
+    add(ym, -10000, "shopping"); add(ym, 2500, "shopping"); add(ym, 200000, "salary");
+    add(ym, -99999, "shopping", { transfer: true }); add(ym, 99999, "salary", { transfer: true });
+    add(ym, -999, "shopping", { currency: "USD" });
+  }
+  const mm = L.moneyMonth(ledger, "2025-01");
+  assert.equal(mm.expenseMinor, 7500); assert.equal(mm.incomeMinor, 200000);
+  assert.equal(mm.days[9].variableMinor, 7500);
+  assert.equal(L.monthSummary(ledger, "2025-01").expenseMinor, -7500);
+  assert.equal(L.rangeSummary(ledger, "2025-01-01", "2026-02-28").expenseMinor, -105000);
+  assert.equal(L.categoryBreakdown(ledger, "2025-01")[0].amountMinor, 7500);
+  assert.equal(L.categoryBreakdownRange(ledger, "2025-01-01", "2026-02-28")[0].amountMinor, 105000);
+  assert.equal(L.dailyExpenseSeries(ledger, "2025-01-10", 1)[0].spendMinor, 7500);
+  assert.equal(L.spendingTodayDetail(ledger, "2025-01-10").totalMinor, 7500);
+  ledger.budgets.push({ id: "b", categoryId: cat("shopping"), month: "2025-01", limitMinor: 8000 });
+  assert.equal(L.budgetProgress(ledger, "2025-01")[0].spentMinor, 7500);
+  const history = L.moneyHistory(ledger);
+  assert.equal(history.months.length, 14); assert.equal(history.activeMonths, 14);
+  assert.equal(history.months[0].expenseMinor, 7500); assert.equal(history.months[0].incomeMinor, 200000);
+  assert.equal(history.categories[0].amountMinor, 105000); assert.equal(history.categories[0].averageMinor, 7500);
+  assert.equal(L.moneyHistory(ledger, "12").months.length, 12);
+  const filtered = L.filterMoneyRows(ledger, "2025-01", { startMonth: "2025-01", endMonth: "2026-02", txKind: "expense", hideTransfers: true, currency: "EUR" }).flatMap(g => g.rows);
+  assert.equal(filtered.length, 28); assert.ok(filtered.some(t => t.amountMinor > 0));
+  assert.equal(L.filterMoneyRows(ledger, "2025-01", { txKind: "income" }).flatMap(g => g.rows).length, 1);
+});
+
+test("history keeps empty months and negative net spending; pets supplement is added only once", () => {
+  const { ledger, cat, acc } = base();
+  ledger.transactions = [tx({ accountId: acc, categoryId: cat("pets"), amountMinor: 2000, date: "2025-01-01" }), tx({ accountId: acc, categoryId: cat("pets"), date: "2025-03-01" })];
+  const h = L.moneyHistory(ledger);
+  assert.equal(h.months.length, 3); assert.equal(h.months[1].expenseMinor, 0);
+  assert.equal(h.months[0].expenseMinor, -2000); assert.equal(h.categories[0].averageMinor, -633);
+  assert.equal(L.moneyMonth(ledger, "2025-01").incomeMinor, 0);
+  assert.equal(ledger.categories.find(c => c.id === cat("pets")).parentId, ledger.categories.find(c => c.defaultSlug === "grp-home").id);
+  ledger.categories = ledger.categories.filter(c => c.defaultSlug !== "pets");
+  ledger.meta.supplementedSlugs = (ledger.meta.supplementedSlugs || []).filter(slug => slug !== "pets");
+  const migrated = L.normalize(ledger);
+  assert.equal(migrated.categories.filter(c => c.defaultSlug === "pets").length, 1);
+  migrated.categories = migrated.categories.filter(c => c.defaultSlug !== "pets");
+  assert.equal(L.normalize(migrated).categories.filter(c => c.defaultSlug === "pets").length, 0);
+});

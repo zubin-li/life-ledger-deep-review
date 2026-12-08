@@ -1,0 +1,143 @@
+import { spawn } from "node:child_process";
+import { readFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
+const port = 5318;
+const url = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
+const shell = readFileSync(join(repo, "desktop/mac/shell.js"), "utf8");
+const shellCss = readFileSync(join(repo, "desktop/mac/shell.css"), "utf8");
+const first = ['"Booking Date","Value Date","Partner Name","Partner Iban","Type","Payment Reference","Account Name","Amount (EUR)"'];
+const second = ["Datum;Beschreibung;Betrag;Weitere Details;Erscheint auf Ihrer Abrechnung als"];
+for (let i = 0; i < 14; i++) {
+  const date = new Date(Date.UTC(2025, i, 10)).toISOString().slice(0, 10);
+  first.push(`${date},${date},PAYPAL *AMAZON,,Mastercard Payment,,Sample account,-100.00`);
+  first.push(`${date},${date},Payroll,,Income,,Sample account,2000.00`);
+  second.push(`${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)};AMAZON;-25,00;;`);
+}
+first.push('2026-02-11,2026-02-11,Alex Beispiel — Fintiba,,Income,,Sample account,500.00');
+
+async function openEmpty(page, lang) {
+  await page.addInitScript(lang => {
+    localStorage.setItem("life-ledger-language", lang);
+    localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
+    localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
+  }, lang);
+  await page.goto(url, { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    const key = "life-ledger-preview-demo-showcase-v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.ledger = window.LifeLedgerLedger.emptyLedger();
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await openView(page, "ledger");
+}
+
+async function importHistory(page) {
+  assert.equal(await page.locator(".money-history").count(), 0);
+  await page.locator("[data-money-import]").first().click();
+  await page.locator("[data-import-file]").setInputFiles([
+    { name: "n26.csv", mimeType: "text/csv", buffer: Buffer.from(first.join("\n")) },
+    { name: "amex.csv", mimeType: "text/csv", buffer: Buffer.from(second.join("\n")) },
+  ]);
+  await page.waitForFunction(() => window.LifeLedgerMoneyUI._ui.import.files.every(f => f.bytes));
+  await page.locator("[data-import-next]").click();
+  await page.waitForSelector("[data-import-commit]");
+  await page.locator("[data-import-owner]").fill("Alex Beispiel");
+  await page.locator("[data-import-owner]").dispatchEvent("change");
+  await page.waitForSelector("[data-import-commit]");
+  assert.match(await page.locator('[data-picker-token="imp-0"]').textContent(), /Shopping|购物|Einkauf/);
+  assert.equal(await page.locator(".money-import-row.is-uncategorized").count(), 0);
+  await page.locator("[data-import-commit]").click();
+  await page.waitForSelector("#moneyImportTitle", { state: "detached" });
+  await page.waitForSelector(".money-history");
+}
+
+test("two-file history: refunds, preview, holder input, ranges and month/category navigation on web and Mac WebKit", { skip: !hasPlaywright }, async () => {
+  const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: join(repo, "public"), stdio: "ignore" });
+  const pw = await import(join(playwrightRoot, "index.mjs"));
+  await new Promise(resolve => setTimeout(resolve, 400));
+  try {
+    for (const mac of [false, true]) {
+      const browser = await (mac ? pw.webkit : pw.chromium).launch({ headless: true });
+      try {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+        const errors = [];
+        page.on("pageerror", e => errors.push(e.message));
+        // net::ERR_FAILED = the external requests this test aborts below (Chromium logs them; WebKit does not).
+        page.on("console", m => { if (m.type() === "error" && !m.text().includes("net::ERR_FAILED")) errors.push(m.text()); });
+        await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+        if (mac) await page.addInitScript(({ shell, shellCss }) => {
+          window.__TAURI__ = { core: { invoke: async () => null }, event: { listen: async (name, fn) => { (window.__testMenu ||= {})[name] = fn; return () => {}; } }, app: { getVersion: async () => "3.1.2" }, window: { getCurrentWindow: () => ({ show: async () => {}, isFullscreen: async () => false }) } };
+          new Function(shell)();
+          document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = shellCss; document.head.append(s); });
+        }, { shell, shellCss });
+        await openEmpty(page, "en");
+        await importHistory(page);
+        assert.equal(await page.locator("[data-history-month]").count(), 14);
+        assert.equal(await page.locator('[data-history-range="all"]').getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator('[data-history-month="2026-02"]').getAttribute("aria-current"), "true");
+        const totals = await page.evaluate(() => {
+          const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
+          return { mm: window.LifeLedgerLedger.moneyMonth(ledger, "2026-02"), transfers: ledger.transactions.filter(t => t.transfer).length, names: ledger.settings.ownerNames };
+        });
+        assert.equal(totals.mm.expenseMinor, 7500); assert.equal(totals.mm.incomeMinor, 200000);
+        assert.equal(totals.transfers, 1); assert.deepEqual(totals.names, ["Alex Beispiel"]);
+        await page.locator('[data-history-month="2025-01"]').click();
+        assert.equal(await page.locator('[data-history-month="2025-01"]').getAttribute("aria-current"), "true");
+        await page.locator("[data-history-category]").first().click();
+        assert.match(await page.locator("#moneyListCard .kicker").textContent(), /2025-01 — 2026-02/);
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /28 entries/);
+        await page.locator('[data-history-range="12"]').click();
+        assert.equal(await page.locator("[data-history-month]").count(), 12);
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /24 entries/);
+        await page.locator('[data-month="1"]').click();
+        assert.equal(await page.locator('[data-history-month="2025-02"]').count(), 0); // range starts March
+        assert.equal(await page.locator("#moneyListCard .kicker").textContent(), "All entries");
+        if (mac) {
+          assert.equal(await page.locator("html.ll-mac").count(), 1);
+          assert.equal(await page.locator(".ll-drag").count(), 1);
+          assert.ok(await page.locator(".main-nav").evaluate(el => el.getBoundingClientRect().top >= 0));
+          await page.keyboard.press("m");
+          await page.waitForSelector("#moneySheetRoot .money-sheet");
+          await page.keyboard.press("Escape");
+          await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
+        }
+        await page.locator('[data-history-range="all"]').click();
+        await page.locator('[data-history-month="2026-02"]').click();
+        // Bounded 2,500-row render check in the real Mac engine; never touch owner's data.
+        const duration = await page.evaluate(() => {
+          const ui = window.LifeLedgerMoneyUI;
+          const key = "life-ledger-preview-demo-showcase-v1";
+          const state = JSON.parse(localStorage.getItem(key));
+          const sample = state.ledger.transactions[0];
+          const ledger = structuredClone(state.ledger);
+          while (ledger.transactions.length < 2500) ledger.transactions.push({ ...sample, id: `synthetic-${ledger.transactions.length}` });
+          const t = performance.now(); window.LifeLedgerLedger.moneyHistory(ledger); return performance.now() - t;
+        });
+        assert.ok(duration < 1000, `history aggregate took ${duration}ms`);
+        assert.deepEqual(errors, []);
+        if (!mac && process.env.LL_UPDATE_SHOWCASE === "1") {
+          for (const lang of ["en", "zh", "de"]) for (const mobile of [false, true]) {
+            await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
+            await page.evaluate(lang => localStorage.setItem("life-ledger-language", lang), lang);
+            await page.reload({ waitUntil: "networkidle" });
+            await openView(page, "ledger");
+            await page.waitForSelector(".money-history");
+            await page.locator('[data-history-month="2026-02"]').click();
+            // Every required control and label fits; chart alone scrolls horizontally by design.
+            assert.ok(await page.locator(".money-history").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            const folder = join(repo, "docs/images/demo-preview", `${lang}-${mobile ? "mobile" : "desktop"}`);
+            mkdirSync(folder, { recursive: true });
+            await page.locator("#ledgerView .money-page").screenshot({ path: join(folder, `${lang}-08-ledger-v21.png`), animations: "disabled" });
+          }
+        }
+      } finally { await browser.close(); }
+    }
+  } finally { server.kill("SIGTERM"); }
+});
