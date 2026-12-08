@@ -162,7 +162,7 @@ AI 不负责替你思考。它只是帮助你更好地看见自己。
 <p align="center">
   <img src="docs/images/demo-preview/zh-desktop/zh-08-ledger-v21.png" width="78%" alt="记账：月览、分类与快速录入" />
 </p>
-<p align="center"><strong>内置记账。</strong> 快速录入、德语 CSV 导入、分类预算，并与今日卡片和月度复盘联动。</p>
+<p align="center"><strong>内置记账。</strong> 快速录入、多银行 CSV 与 Amex XLSX 批量导入、分类预算，并与今日卡片和月度复盘联动。每个文件可确认账户，预览重叠去重与转账配对结果，整批导入或一次撤销。</p>
 
 <p align="center">
   <img src="docs/images/demo-preview/zh-mobile/zh-01-today-v6.png" width="22%" alt="手机版今日卡片" />

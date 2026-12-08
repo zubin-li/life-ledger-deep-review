@@ -71,6 +71,100 @@
     return m ? m.length : 0;
   }
 
+  async function parseFile(bytes, name = "") {
+    if (!/\.xlsx$/i.test(name)) return parseStatement(decodeBytes(bytes));
+    // Read the ZIP directory so files written with data descriptors also work.
+    const data = new Uint8Array(bytes);
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const fail = () => { throw new Error("Unreadable XLSX: expected an unencrypted bank statement in sheet1 with date and amount columns."); };
+    const limit = 16 * 1024 * 1024;
+    if (data.length < 22 || data.length > 32 * 1024 * 1024) return fail();
+    let end = data.length - 22;
+    while (end >= Math.max(0, data.length - 65557) && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < Math.max(0, data.length - 65557)) return fail();
+    if (end + 22 + view.getUint16(end + 20, true) !== data.length) return fail();
+    if (view.getUint16(end + 4, true) || view.getUint16(end + 6, true)) return fail();
+    const count = view.getUint16(end + 10, true);
+    let at = view.getUint32(end + 16, true);
+    if (count > 4096 || at + view.getUint32(end + 12, true) > end) return fail();
+    const xml = {};
+    for (let i = 0; i < count; i++) {
+      if (at + 46 > end || view.getUint32(at, true) !== 0x02014b50) return fail();
+      const flags = view.getUint16(at + 8, true);
+      const method = view.getUint16(at + 10, true);
+      const size = view.getUint32(at + 20, true);
+      const expanded = view.getUint32(at + 24, true);
+      const nameSize = view.getUint16(at + 28, true);
+      const next = at + 46 + nameSize + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+      if (next > end) return fail();
+      const path = new TextDecoder().decode(data.subarray(at + 46, at + 46 + nameSize));
+      if (path === "xl/sharedStrings.xml" || path === "xl/worksheets/sheet1.xml") {
+        const local = view.getUint32(at + 42, true);
+        if (flags & 1 || ![0, 8].includes(method) || expanded > limit || local + 30 > data.length
+          || view.getUint32(local, true) !== 0x04034b50) return fail();
+        const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        if (start + size > at) return fail();
+        let content = data.subarray(start, start + size);
+        if (method === 8) {
+          try {
+            const reader = new Blob([content]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+            const chunks = [];
+            let length = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              length += value.length;
+              if (length > expanded || length > limit) { await reader.cancel(); return fail(); }
+              chunks.push(value);
+            }
+            content = new Uint8Array(length);
+            let offset = 0;
+            for (const chunk of chunks) { content.set(chunk, offset); offset += chunk.length; }
+          } catch { return fail(); }
+        }
+        if (content.length !== expanded) return fail();
+        let crc = 0xffffffff;
+        for (const byte of content) {
+          crc ^= byte;
+          for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+        if (((crc ^ 0xffffffff) >>> 0) !== view.getUint32(at + 16, true)) return fail();
+        xml[path] = new TextDecoder().decode(content);
+      }
+      at = next;
+    }
+    const sheet = xml["xl/worksheets/sheet1.xml"];
+    if (!sheet || !/<worksheet\b/.test(sheet)) return fail();
+    const unescapeXml = s => s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, entity) => {
+      if (entity[0] !== "#") return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[entity.toLowerCase()];
+      const n = entity[1].toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
+    });
+    const texts = s => [...s.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m => unescapeXml(m[1])).join("");
+    const shared = [...(xml["xl/sharedStrings.xml"] || "").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => texts(m[1]));
+    const records = [];
+    for (const row of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const cells = [];
+      for (const cell of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = cell[1].match(/\br=["']([A-Z]+)\d+["']/);
+        if (!ref) return fail();
+        let col = 0;
+        for (const letter of ref[1]) col = col * 26 + letter.charCodeAt(0) - 64;
+        if (col > 256) return fail();
+        const type = cell[1].match(/\bt=["']([^"']+)["']/)?.[1];
+        const body = cell[2] || "";
+        const value = body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/)?.[1] || "";
+        if (type === "s" && (!/^\d+$/.test(value) || shared[Number(value)] === undefined)) return fail();
+        cells[col - 1] = type === "s" ? shared[Number(value)] : type === "inlineStr" ? texts(body) : unescapeXml(value);
+      }
+      records.push(Array.from({ length: cells.length }, (_, i) => `"${String(cells[i] || "").replace(/"/g, '""')}"`).join(";"));
+    }
+    const parsed = parseStatement(records.join("\n"));
+    const m = parsed.guessedMapping;
+    if (parsed.headerIndex < 0 || !(m.date >= 0 && (m.amount >= 0 || m.soll >= 0 || m.haben >= 0))) return fail();
+    return parsed;
+  }
+
   function parseGermanDate(value) {
     const s = String(value || "").trim().replace(/^"|"$/g, "");
     let m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
@@ -159,19 +253,48 @@
     return String(c || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/\s+/g, " ");
   }
 
+  const BANK_LABELS = {
+    sparkasse: "Sparkasse", ing: "ING", dkb: "DKB", n26: "N26", comdirect: "comdirect",
+    commerzbank: "Commerzbank", deutsche: "Deutsche Bank", postbank: "Postbank",
+    kreditkarte: "Kreditkarte", "amex-de": "American Express",
+  };
+
+  function suggestAccount(ledger, parsed, proposals = []) {
+    const iban = String(parsed.meta?.ownIban || "").replace(/\s/g, "").toUpperCase();
+    const name = BANK_LABELS[parsed.presetId] || "Bank";
+    const accounts = (ledger.accounts || []).filter(a => !a.archived);
+    const ibanOf = a => String(a.iban || "").replace(/\s/g, "").toUpperCase();
+    const nameMatches = a => {
+      const key = personKey(a.name);
+      return (` ${key} `).includes(` ${personKey(name)} `)
+        || (parsed.presetId === "amex-de" && /\bamex\b/.test(key));
+    };
+    const match = (iban && accounts.find(a => ibanOf(a) === iban))
+      || accounts.find(a => nameMatches(a) && !(iban && ibanOf(a) && ibanOf(a) !== iban));
+    if (match) return { accountId: match.id, proposal: null };
+    const proposal = proposals.find(a => a.name === name && ibanOf(a) === iban) || {
+      id: createId(), name, currency: "EUR", kind: /amex|kreditkarte/.test(parsed.presetId) ? "credit" : "checking",
+      icon: "wallet", color: "sage", archived: false, openingBalanceMinor: 0, openingDate: "",
+      ...(iban ? { iban } : {}),
+    };
+    return { accountId: proposal.id, proposal };
+  }
+
   const PRESETS = [
     {
       id: "sparkasse",
-      detect: cols => cols.some(c => /auftragskonto/i.test(c)) && cols.some(c => /buchungstag/i.test(c)),
+      detect: cols => cols.some(c => /^(auftragskonto|order account)$/i.test(c)) && cols.some(c => /^(buchungstag|day of entry)$/i.test(c)),
       guess: cols => {
         const ix = name => cols.findIndex(c => name.test(c));
         return {
-          date: ix(/buchungstag/i),
-          bookingDate: ix(/valutadatum/i),
-          payee: ix(/beguenstigter|zahlungspflichtiger/i),
-          text: ix(/verwendungszweck/i),
-          amount: ix(/^betrag$/i),
-          currency: ix(/waehrung|währung/i),
+          date: ix(/buchungstag|day of entry/i),
+          bookingDate: ix(/valutadatum|value date/i),
+          payee: ix(/beguenstigter|begünstigter|zahlungspflichtiger|beneficiary\/payer/i),
+          text: ix(/verwendungszweck|^purpose$/i),
+          text2: ix(/buchungstext|posting text/i),
+          iban: ix(/account number \/ iban|kontonummer\/iban/i),
+          amount: ix(/^(betrag|amount)$/i),
+          currency: ix(/waehrung|währung|currency/i),
           status: ix(/^info$/i),
         };
       },
@@ -256,7 +379,7 @@
         const has = re => cells.some(c => re.test(c));
         if (!has(/^datum$/i) || !has(/^beschreibung$/i) || !has(/^betrag$/i)) return false;
         if (has(/^soll$/i) || has(/^haben$/i)) return false;
-        return cells.every(c => /^(datum|beschreibung|betrag|karteninhaber|konto #|erweiterte details|erscheint auf ihrer abrechnung als|adresse|stadt|plz|land|betreff)$/i.test(c));
+        return cells.every(c => /^(datum|beschreibung|betrag|karteninhaber|konto #|erweiterte details|weitere details|kategorie|erscheint auf ihrer abrechnung als|adresse|stadt|plz|land|betreff)$/i.test(c));
       },
       guess: cols => ({
         date: cols.findIndex(c => /^datum$/i.test(c)),
@@ -491,6 +614,9 @@
     const presetId = preset?.id || "generic";
     const guessedMapping = preset ? preset.guess(columns) : guessGenericMapping(columns);
     const meta = extractMeta(records, headerIndex);
+    const ownColumn = columns.findIndex(c => /^(auftragskonto|order account)$/i.test(c));
+    const ownIbans = [...new Set(rows.map(r => String(r[ownColumn] || "").replace(/\s/g, "").toUpperCase()).filter(Boolean))];
+    if (ownIbans.length === 1) meta.ownIban = ownIbans[0];
     return { headerIndex, delimiter, columns, rows, guessedMapping, presetId, meta };
   }
 
@@ -790,7 +916,7 @@
   function planImport(ledger, accountId, rows, options = {}) {
     const base = core()?.normalize ? core().normalize(ledger) : clone(ledger);
     const skipPending = options.skipPending !== false;
-    const fpInFile = new Map();
+
     const countsCache = new Map();
     const countsFor = accId => {
       if (!countsCache.has(accId)) {
@@ -817,7 +943,62 @@
       sourceId: row.sourceId || "",
       _index: index,
     }));
-    const xfer = detectTransfers(annotated, base);
+    const sourceSlots = new Map();
+    const seenSlots = new Set();
+    const duplicates = new Set();
+    // Exports of the same account taken on different days word the same booking differently
+    // (Sparkasse adds/drops the payee address). Same account+date+amount from another source
+    // with mostly the same words = the same booking; each one can absorb one row per source.
+    const loose = new Map();
+    const looseSeeded = new Set();
+    const words = text => new Set(String(text || "").split(" ").filter(w => w.length > 1));
+    const looseAdd = (key, fp, text, sourceId) => {
+      if (!loose.has(key)) loose.set(key, []);
+      loose.get(key).push({ fp, words: words(text), sourceId, claimed: new Set() });
+    };
+    const seedLoose = accId => {
+      if (looseSeeded.has(accId)) return;
+      looseSeeded.add(accId);
+      for (const [fp, list] of collectFingerprints(base, accId).entries()) {
+        const [, date, amount, text] = fp.split("\u241e");
+        // only bank-imported rows; manual entries go through the manual-match flow below
+        list.filter(tx => tx.bankFingerprint).forEach(() => looseAdd(`${accId}|${date}|${amount}`, fp, text, "\u0000ledger"));
+      }
+    };
+    const similar = (a, b) => {
+      const [s, l] = a.size <= b.size ? [a, b] : [b, a];
+      if (!s.size) return false;
+      let hit = 0;
+      for (const w of s) if (l.has(w)) hit++;
+      return hit / s.size >= 0.6;
+    };
+    for (const row of annotated) {
+      if (row.pending && skipPending) continue;
+      const fp = fingerprint(row);
+      const key = JSON.stringify([fp, row.sourceId]);
+      const slot = (sourceSlots.get(key) || 0) + 1;
+      sourceSlots.set(key, slot);
+      const slotKey = JSON.stringify([fp, slot]);
+      seedLoose(row.accountId);
+      const lk = `${row.accountId}|${row.date}|${row.amountMinor}`;
+      const text = normalizeFingerprintText(row);
+      const others = (loose.get(lk) || []).filter(e => e.sourceId !== row.sourceId && !e.claimed.has(row.sourceId));
+      const exactDup = slot <= (countsFor(row.accountId).get(fp) || 0) || seenSlots.has(slotKey);
+      const twin = others.find(e => e.fp === fp) || (exactDup ? null : others.find(e => similar(e.words, words(text))));
+      if (exactDup || twin) {
+        if (twin) twin.claimed.add(row.sourceId);
+        duplicates.add(row._index);
+        result.possibleDuplicates.push({ row, index: row._index, fingerprint: fp, slot });
+      } else {
+        looseAdd(lk, fp, text, row.sourceId);
+      }
+      seenSlots.add(slotKey);
+    }
+    const eligible = annotated.filter(r => !duplicates.has(r._index));
+    // Pairing uses compact positions; restore the original review indices below.
+    const xfer = detectTransfers(eligible, base);
+    xfer.withinFile = xfer.withinFile.map(p => ({ ...p, rowA: eligible[p.rowA]._index, rowB: eligible[p.rowB]._index }));
+    xfer.withLedger = xfer.withLedger.map(p => ({ ...p, rowIndex: eligible[p.rowIndex]._index }));
     const paired = new Set();
     for (const p of xfer.withinFile) {
       paired.add(p.rowA);
@@ -826,25 +1007,18 @@
     for (const p of xfer.withLedger) paired.add(p.rowIndex);
     const ownIdx = new Set();
     for (const row of annotated) {
-      if (paired.has(row._index) || row.pending) continue;
+      if (duplicates.has(row._index) || paired.has(row._index) || row.pending) continue;
       if (payeeMatchesOwner(row, base)) ownIdx.add(row._index);
     }
     const claimedManual = new Set();
 
     for (const row of annotated) {
-      if (paired.has(row._index) || ownIdx.has(row._index)) continue;
+      if (duplicates.has(row._index) || paired.has(row._index) || ownIdx.has(row._index)) continue;
       if (row.pending && skipPending) {
         result.skipped.push({ row, index: row._index, reason: "pending" });
         continue;
       }
       const fp = fingerprint(row);
-      const seen = (fpInFile.get(fp) || 0) + 1;
-      fpInFile.set(fp, seen);
-      const exists = countsFor(row.accountId).get(fp) || 0;
-      if (seen <= exists) {
-        result.possibleDuplicates.push({ row, index: row._index, fingerprint: fp, slot: seen });
-        continue;
-      }
 
       const exact = findManualCandidates(base, row.accountId, row, options).filter(t => !claimedManual.has(t.id));
       if (exact.length === 1) {
@@ -911,6 +1085,10 @@
   function commitImport(ledger, plan, selections = {}) {
     const L = core();
     let base = L?.normalize ? L.normalize(ledger) : clone(ledger);
+    const selectedAccounts = selections.accounts || [];
+    for (const account of selectedAccounts) {
+      if (!base.accounts.some(a => a.id === account.id)) base.accounts.push(clone(account));
+    }
     base = ensureImportMeta(base);
     const batchId = selections.batchId || createId();
     const batch = {
@@ -920,6 +1098,7 @@
       newTxIds: [],
       merges: [],
       transferLinks: [],
+      createdAccountIds: selectedAccounts.filter(a => !(ledger.accounts || []).some(old => old.id === a.id)).map(a => a.id),
     };
 
     const txById = new Map((base.transactions || []).map((t, i) => [t.id, i]));
@@ -975,7 +1154,7 @@
         ...prev,
         amountMinor: row.amountMinor,
         bookingDate: row.bookingDate,
-        accountId: prev.accountId || selections.accountId || row.accountId,
+        accountId: prev.accountId || row.accountId || selections.accountId,
         updatedAt: Date.now(),
       };
       applyBankFx(prev, next, row);
@@ -1178,6 +1357,9 @@
       }
     }
     base.transactions = base.transactions.filter(t => !removeIds.has(t.id));
+    base.accounts = base.accounts.filter(a => !(batch.createdAccountIds || []).includes(a.id)
+      || base.transactions.some(t => t.accountId === a.id || t.transferAccountId === a.id)
+      || base.recurring?.some(r => r.accountId === a.id));
     base.meta.importBatches = base.meta.importBatches.filter(b => b.id !== batchId);
     if (L?.normalize) base = L.normalize(base);
     return { ledger: base, undone: true };
@@ -1216,6 +1398,9 @@
   }
 
   const exported = {
+    BANK_LABELS,
+    suggestAccount,
+    parseFile,
     decodeBytes,
     parseStatement,
     applyMapping,

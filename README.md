@@ -158,7 +158,7 @@ Need the previous version? Tag `v1.3.0` stays available — see [Roll back to 1.
 <p align="center">
   <img src="docs/images/demo-preview/en-desktop/en-08-ledger-v21.png" width="78%" alt="Money: month overview, categories and quick entry" />
 </p>
-<p align="center"><strong>Bookkeeping built in.</strong> Quick entry, German CSV import, budgets, and spending woven into Today and monthly Review.</p>
+<p align="center"><strong>Bookkeeping built in.</strong> Quick entry, multi-bank CSV import (plus Amex XLSX), budgets, and spending woven into Today and monthly Review. Confirm an account per file, review overlapping exports and paired transfers, then import or undo the entire batch at once.</p>
 
 <p align="center">
   <img src="docs/images/demo-preview/en-mobile/en-01-today-v6.png" width="22%" alt="Today cards on mobile" />
