@@ -23,16 +23,12 @@
 
   function decodeBytes(uint8) {
     const u8 = uint8 instanceof Uint8Array ? uint8 : new Uint8Array(uint8 || []);
-    let utf8 = "";
+    // Valid UTF-8 is UTF-8: a real Windows-1252 export with any umlaut or € fails the strict decode.
     try {
-      utf8 = new TextDecoder("utf-8", { fatal: true }).decode(u8);
+      return new TextDecoder("utf-8", { fatal: true }).decode(u8);
     } catch {
       return decodeCp1252(u8);
     }
-    if (!/[\uFFFD\uEFBFBD]/.test(utf8) && looksUtf8(u8)) return utf8;
-    const alt = decodeCp1252(u8);
-    if (scoreGerman(alt) > scoreGerman(utf8)) return alt;
-    return utf8;
   }
 
   function decodeCp1252(u8) {
@@ -42,33 +38,6 @@
       out += b >= 0x80 && CP1252[b] ? CP1252[b] : String.fromCharCode(b);
     }
     return out;
-  }
-
-  function looksUtf8(u8) {
-    let i = 0;
-    while (i < u8.length) {
-      const c = u8[i];
-      if (c <= 0x7f) i++;
-      else if (c >= 0xc2 && c <= 0xdf) {
-        if (i + 1 >= u8.length || u8[i + 1] < 0x80 || u8[i + 1] > 0xbf) return false;
-        i += 2;
-      } else if (c >= 0xe0 && c <= 0xef) {
-        if (i + 2 >= u8.length) return false;
-        const c1 = u8[i + 1]; const c2 = u8[i + 2];
-        if (c1 < 0x80 || c1 > 0xbf || c2 < 0x80 || c2 > 0xbf) return false;
-        i += 3;
-      } else if (c >= 0xf0 && c <= 0xf4) {
-        if (i + 3 >= u8.length) return false;
-        i += 4;
-      } else return false;
-    }
-    return true;
-  }
-
-  function scoreGerman(text) {
-    const re = /[äöüÄÖÜß€–]/g;
-    const m = String(text || "").match(re);
-    return m ? m.length : 0;
   }
 
   async function parseFile(bytes, name = "") {
@@ -426,6 +395,11 @@
     for (let i = 0; i < headerIndex && i < records.length; i++) {
       const line = records[i].join(";");
       const low = line.toLowerCase();
+      if (/^erstellt für\s*;*$/i.test(line.trim())) {
+        const next = records.slice(i + 1, headerIndex).find(r => r.some(c => String(c).trim()));
+        const name = next?.map(c => String(c).trim()).filter(Boolean).join(" ");
+        if (name && name.length <= 160 && !/konto|datum|betrag|transaktion/i.test(name)) meta.ownerName = name;
+      }
       if (/kontostand|neuer saldo/.test(low)) {
         for (const cell of records[i]) {
           const amt = parseGermanAmount(cell);
@@ -522,7 +496,7 @@
   }
 
   function payeeMatchesOwner(row, ledger) {
-    const payeeKey = personKey(row?.payee);
+    const payeeKey = personKey(String(row?.payee || "").split(/\s+[—–]\s+/)[0]);
     if (!payeeKey) return false;
     const owners = (ledger?.settings?.ownerNames || []).map(personKey).filter(Boolean);
     return owners.includes(payeeKey);
@@ -1072,7 +1046,7 @@
       accounts: ledger.accounts,
       transactions: [],
     };
-    const g = core()?.guessCategory?.(lite, note, row.amountMinor);
+    const g = core()?.guessCategory?.(lite, note, row.amountMinor, { bankImport: true });
     return { note, categoryId: g?.categoryId || "" };
   }
 
@@ -1085,6 +1059,9 @@
   function commitImport(ledger, plan, selections = {}) {
     const L = core();
     let base = L?.normalize ? L.normalize(ledger) : clone(ledger);
+    if (!base.settings.ownerNames.length && typeof selections.ownerName === "string" && selections.ownerName.trim()) {
+      base.settings.ownerNames = [selections.ownerName.trim().slice(0, 80)];
+    }
     const selectedAccounts = selections.accounts || [];
     for (const account of selectedAccounts) {
       if (!base.accounts.some(a => a.id === account.id)) base.accounts.push(clone(account));

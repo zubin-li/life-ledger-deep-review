@@ -14,6 +14,7 @@
     { slug: "telecom", name: "Phone & internet", icon: "home", color: "cyan", zh: "通讯网络", de: "Telefon & Internet" },
     { slug: "subscriptions", name: "Subscriptions", icon: "music", color: "amber", zh: "订阅", de: "Abos" },
     { slug: "travel", name: "Travel", icon: "car", color: "blue", zh: "旅行", de: "Reisen" },
+    { slug: "pets", name: "Pets", icon: "heart", color: "coral", zh: "宠物", de: "Haustiere" },
     { slug: "education", name: "Education", icon: "sparkles", color: "coral", zh: "学习", de: "Bildung" },
     { slug: "fees", name: "Bank fees & taxes", icon: "wallet", color: "sage", zh: "手续费与税", de: "Gebühren & Steuern" },
     { slug: "credit-card", name: "Credit card bill", icon: "wallet", color: "coral", zh: "信用卡还款", de: "Kreditkartenabrechnung" },
@@ -29,7 +30,7 @@
   /** Headings only. Leaves keep their ids; parentId points here. */
   const DEFAULT_CATEGORY_GROUPS = [
     { slug: "grp-food", name: "Food", zh: "饮食", de: "Essen", icon: "shopping", color: "cat-1", children: ["groceries", "dining"] },
-    { slug: "grp-home", name: "Home", zh: "居住", de: "Wohnen", icon: "home", color: "cat-2", children: ["housing", "telecom"] },
+    { slug: "grp-home", name: "Home", zh: "居住", de: "Wohnen", icon: "home", color: "cat-2", children: ["housing", "telecom", "pets"] },
     { slug: "grp-health", name: "Health & insurance", zh: "健康与保险", de: "Gesundheit & Versicherung", icon: "heart", color: "cat-3", children: ["health", "health-insurance", "insurance"] },
     { slug: "grp-leisure", name: "Leisure & subscriptions", zh: "休闲与订阅", de: "Freizeit & Abos", icon: "music", color: "cat-4", children: ["entertainment", "subscriptions"] },
     { slug: "grp-finance", name: "Finance", zh: "金融", de: "Finanzen", icon: "wallet", color: "cat-5", children: ["fees", "credit-card"] },
@@ -118,7 +119,7 @@
 
   /** Add any default categories missing from an existing ledger (match slug or localized names). */
   // Defaults added in 2.1. Supplement each once per ledger (meta.supplementedSlugs) so a later archive/delete sticks.
-  const SUPPLEMENT_SLUGS = ["health-insurance", "insurance", "telecom", "subscriptions", "travel", "education", "fees", "credit-card"];
+  const SUPPLEMENT_SLUGS = ["health-insurance", "insurance", "telecom", "subscriptions", "travel", "education", "fees", "credit-card", "pets"];
 
   function supplementDefaultCategories(ledger) {
     const done = new Set(Array.isArray(ledger.meta.supplementedSlugs) ? ledger.meta.supplementedSlugs : []);
@@ -127,7 +128,7 @@
       if (ledger.categories.some(c => c.kind === "expense" && categoryMatchesDefault(c, def))) continue;
       ledger.categories.push({
         id: createId(), defaultSlug: def.slug, name: def.name, nameZh: def.zh, nameDe: def.de,
-        kind: "expense", icon: def.icon, color: def.color, parentId: "", archived: false,
+        kind: "expense", icon: def.icon, color: def.color, parentId: ledger.categories.find(c => c.isGroup && DEFAULT_CATEGORY_GROUPS.find(g => g.slug === c.defaultSlug)?.children.includes(def.slug))?.id || "", archived: false,
       });
     }
     ledger.meta.supplementedSlugs = [...done];
@@ -409,19 +410,28 @@
   }
 
   const NOTE_INFERENCE_RULES = [
-    { slug: "dining", kind: "expense", words: ["咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt"] },
-    { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "nebenkosten", "stadtwerke", "strom", "vattenfall"] },
-    { slug: "groceries", kind: "expense", words: ["rewe", "edeka", "aldi", "lidl", "netto", "penny", "kaufland", "dm", "rossmann", "超市", "supermarket", "groceries"] },
-    { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "eventim", "电影"] },
-    { slug: "transport", kind: "expense", words: ["u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "db vertrieb", "bvg", "mvg", "uber", "tankstelle", "shell", "aral", "地铁", "公交", "ticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
-    { slug: "health", kind: "expense", words: ["apotheke", "pharmacy", "arzt", "doctor", "医院", "health"] },
-    { slug: "telecom", kind: "expense", words: ["freenet", "telekom", "vodafone", "telefonica", "o2", "1&1", "congstar", "1und1"] },
-    { slug: "subscriptions", kind: "expense", words: ["netflix", "spotify", "apple.com/bill", "google", "amazon prime", "disney", "icloud"] },
+    { slug: "subscriptions", kind: "expense", words: ["netflix", "spotify", "apple.com", "google", "amazon prime", "amznprime", "disney", "icloud", "openai", "chatgpt", "anthropic", "claude.ai", "cursor", "microsoft", "linkedin", "youtube"] },
+    { slug: "pets", kind: "expense", words: ["fressnapf", "zooplus", "tierarzt", "tierklinik", "kleintierpraxis", "tierkranken", "haustierversicherung"] },
+    { slug: "education", kind: "expense", words: ["universit", "hochschule", "volkshochschule", "sprachschule", "goethe", "telc", "testdaf", "semesterbeitrag", "stura"] },
+    { slug: "dining", kind: "expense", words: ["咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt", "asiagourmet", "uber eats", "uber *eats", "ubereats"] },
+    { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "wohnheim", "kaution", "nebenkosten", "stadtwerke", "strom", "vattenfall", "deposit refund"] },
+    { slug: "groceries", kind: "expense", words: ["rewe", "edeka", "aldi", "lidl", "netto", "penny", "kaufland", "超市", "supermarket", "groceries", "go asia", "asia markt", "asiamarkt", "orient", "np-markt", "nah und gut", "nord west markt", "e aktiv markt", "tegut", "globus", "norma", "nordwestmarkt", "minimarkt", "mini markt", "cactus", "smatch", "scheck in", "scheck-in"] },
+    { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
+    { slug: "transport", kind: "expense", words: ["u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "deutschebahn", "bahn.de", "db vertrieb", "flixbus", "flixtrain", "navigo", "bvg", "mvg", "uber ", "tankstelle", "shell", "aral", "地铁", "公交", "bahnticket", "fahrkarte", "fahrschein", "deutschlandticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
+    { slug: "health", kind: "expense", words: ["apotheke", "pharmacy", "arzt", "doctor", "klinik", "praxis", "dr. med", "physiotherap", "医院", "health"] },
+    { slug: "telecom", kind: "expense", words: ["freenet", "telekom", "vodafone", "telefonica", "o2", "1&1", "congstar", "1und1", "pyur", "netcologne", "m-net", "mdcc"] },
     { slug: "travel", kind: "expense", words: ["lufthansa", "ryanair", "easyjet", "eurowings", "hotel", "airbnb", "booking.com", "flug"] },
-    { slug: "shopping", kind: "expense", words: ["amazon", "zalando", "ikea", "mediamarkt", "saturn", "otto"] },
-    { slug: "fees", kind: "expense", words: ["entgelt", "gebühr", "kontoführung", "finanzamt"] },
-    { slug: "salary", kind: "income", words: ["工资", "gehalt", "salary", "lohn", "payroll", "einkommen"] },
+    { slug: "shopping", kind: "expense", words: ["amazon", "amzn", "amz*", "zalando", "ikea", "mediamarkt", "saturn", "otto", "woolworth", "tedi", "action", "dm-drogerie", "rossmann", "ochama", "joybuy", "temu", "shein", "aliexpress", "ebay", "vinted", "bestsecret", "deutsche post", "dhl", "uniqlo", "adidas", "nike", "levi's", "levistrauss", "h&m", "hennes", "primark", "decathlon", "c&a", "deichmann", "tk maxx", "zara", "snipes", "about you", "asos"] },
+    { slug: "fees", kind: "expense", words: ["entgelt", "gebühr", "kontoführung", "finanzamt", "stadtkasse", "bürgeramt", "buergeramt", "ordnungsamt", "ausländerbehörde", "auslaenderbehoerde", "bundeskasse", "landratsamt", "rundfunk", "beitragsservice"] },
+    { slug: "salary", kind: "income", words: ["工资", "gehalt", "salary", "lohn", "payroll", "einkommen", "entgelt", "bezüge", "vergütung", "remuneration", "aufwandsentsch", "aufwandentsch", "honorar", "stipendium"] },
   ];
+
+  function inferenceText(note) {
+    return normalizeNoteHintKey(note)
+      .replace(/\bedk\s*\*/g, "edeka ")
+      .replace(/\b(?:paypal|sumup|zettle|uzr|sq)[\s_*]+/g, " ")
+      .replace(/\bdm\b/g, "dm-drogerie");
+  }
 
   function categoryByDefaultSlug(categories, slug, kind) {
     const pool = kind === "income" ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
@@ -438,14 +448,29 @@
       const hinted = base.categories.find(c => c.id === hints[key] && !c.archived && !c.isGroup);
       if (hinted) return hinted;
     }
-    const hay = key;
+    const hay = inferenceText(note);
     if (!hay) return null;
     const rawText = String(options.rawText || note || "");
     const explicitIncome = /^\+\s*\d/.test(rawText.trim());
-    const kind = explicitIncome || amountMinor > 0 ? "income" : "expense";
+    let kind = explicitIncome || amountMinor > 0 ? "income" : "expense";
+    if (kind === "income" && options.bankImport) {
+      // Salaries and loyalty rewards are income even when their text also contains a merchant.
+      if (/payback|cashback|shopback/.test(hay)) return categoryByDefaultSlug(base.categories, "other-income", "income");
+      const salary = NOTE_INFERENCE_RULES.find(r => r.slug === "salary");
+      if (salary.words.some(w => hay.includes(w)) && !/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) {
+        return categoryByDefaultSlug(base.categories, "salary", "income");
+      }
+      const refund = inferCategoryFromNote(note, base, -Math.abs(amountMinor), lang, { rawText: note });
+      if (refund) return refund;
+      if (/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) return categoryByDefaultSlug(base.categories, "other", "expense");
+    }
+    if (kind === "expense" && /studentenwerk|studierendenwerk/.test(hay)) {
+      return categoryByDefaultSlug(base.categories, /miete|wohnheim|kaution|rent/.test(hay) || amountMinor <= -15000 ? "housing" : "dining", "expense");
+    }
+    if (kind === "expense" && /tierkranken|haustierversicherung/.test(hay)) return categoryByDefaultSlug(base.categories, "pets", "expense");
     if (kind === "expense") {
       const pad = ` ${hay} `;
-      const healthIns = ["krankenkasse", "krankenvers", "techniker", " tk", " aok", "barmer", " dak", "dkv", "private krankenversicherung"];
+      const healthIns = ["krankenkasse", "krankenvers", "krankenv.", "techniker", " tk", " aok", "barmer", " dak", "dkv", "private krankenversicherung"];
       if (healthIns.some(w => pad.includes(w)) || /^tk$/.test(hay) || /\btk\b/.test(hay)) {
         const cat = categoryByDefaultSlug(base.categories, "health-insurance", "expense");
         if (cat) return cat;
@@ -461,15 +486,16 @@
       }
       // Card BILL payments only: issuer names, or a card word next to a billing word. A purchase paid by card
       // ("Mastercard Kaffee") is not a bill.
-      if (/american express|\bamex\b|barclaycard|advanzia|kreditkartenabrechnung/.test(hay)
-        || (/kreditkarte|visa|mastercard/.test(hay) && /abrechnung|ausgleich|rechnungsbetrag|statement|bill payment|saldo/.test(hay))) {
+      if (!/gebühr|entgelt/.test(hay) && (/american express|\bamex\b|barclaycard|advanzia|kreditkartenabrechnung/.test(hay)
+        || (/kreditkarte|visa|mastercard/.test(hay) && /abrechnung|ausgleich|rechnungsbetrag|statement|bill payment|saldo/.test(hay)))) {
         const cat = categoryByDefaultSlug(base.categories, "credit-card", "expense");
         if (cat) return cat;
       }
     }
     for (const rule of NOTE_INFERENCE_RULES) {
       if (rule.kind !== kind) continue;
-      if (rule.words.some(w => hay.includes(w))) {
+      const padded = ` ${hay} `;
+      if (rule.words.some(w => padded.includes(w))) {
         const cat = categoryByDefaultSlug(base.categories, rule.slug, rule.kind);
         if (cat) return cat;
       }
@@ -604,7 +630,7 @@
   }
 
   function txInReportingCurrency(ledger, tx) {
-    const cur = reportingCurrency(ledger);
+    const cur = ledger?.settings?.defaultCurrency || "EUR";
     return (tx.currency || cur) === cur;
   }
 
@@ -614,8 +640,9 @@
     let income = 0;
     let expense = 0;
     rows.forEach(tx => {
-      if (tx.amountMinor >= 0) income += tx.amountMinor;
-      else expense += tx.amountMinor;
+      if (tx.transfer) return;
+      if (isExpenseTx(base, tx)) expense += tx.amountMinor;
+      else income += tx.amountMinor;
     });
     return {
       incomeMinor: income,
@@ -633,8 +660,9 @@
     let income = 0;
     let expense = 0;
     rows.forEach(tx => {
-      if (tx.amountMinor >= 0) income += tx.amountMinor;
-      else expense += tx.amountMinor;
+      if (tx.transfer) return;
+      if (isExpenseTx(base, tx)) expense += tx.amountMinor;
+      else income += tx.amountMinor;
     });
     return {
       incomeMinor: income,
@@ -655,8 +683,9 @@
     let income = 0;
     let expense = 0;
     rows.forEach(tx => {
-      if (tx.amountMinor >= 0) income += tx.amountMinor;
-      else expense += tx.amountMinor;
+      if (tx.transfer) return;
+      if (isExpenseTx(base, tx)) expense += tx.amountMinor;
+      else income += tx.amountMinor;
     });
     return {
       incomeMinor: income,
@@ -714,10 +743,10 @@
     if (!ISO_DATE.test(startIso) || !ISO_DATE.test(endIso)) return null;
     const start = startIso <= endIso ? startIso : endIso;
     const end = startIso <= endIso ? endIso : startIso;
-    const curExp = Math.abs(rangeSummary(ledger, start, end).expenseMinor);
+    const curExp = -rangeSummary(ledger, start, end).expenseMinor;
     const prevStart = shiftIsoDate(start, -7);
     const prevEnd = shiftIsoDate(end, -7);
-    const prevExp = Math.abs(rangeSummary(ledger, prevStart, prevEnd).expenseMinor);
+    const prevExp = -rangeSummary(ledger, prevStart, prevEnd).expenseMinor;
     if (curExp === 0 && prevExp === 0) return null;
     if (curExp === prevExp) {
       return {
@@ -765,8 +794,8 @@
     if (!prevMonthEnd) return null;
     const prevEndDay = Math.min(endDay, Number(prevMonthEnd.slice(8, 10)));
     const prevEnd = `${prevYm}-${String(prevEndDay).padStart(2, "0")}`;
-    const curExp = Math.abs(rangeSummary(ledger, start, end).expenseMinor);
-    const prevExp = Math.abs(rangeSummary(ledger, prevStart, prevEnd).expenseMinor);
+    const curExp = -rangeSummary(ledger, start, end).expenseMinor;
+    const prevExp = -rangeSummary(ledger, prevStart, prevEnd).expenseMinor;
     if (curExp === 0 && prevExp === 0) return null;
     if (curExp === prevExp) {
       return {
@@ -793,8 +822,8 @@
   function alignedDaySpendCompare(ledger, isoDate) {
     if (!ISO_DATE.test(isoDate)) return null;
     const prev = shiftIsoDate(isoDate, -1);
-    const curExp = Math.abs(rangeSummary(ledger, isoDate, isoDate).expenseMinor);
-    const prevExp = Math.abs(rangeSummary(ledger, prev, prev).expenseMinor);
+    const curExp = -rangeSummary(ledger, isoDate, isoDate).expenseMinor;
+    const prevExp = -rangeSummary(ledger, prev, prev).expenseMinor;
     if (curExp === 0 && prevExp === 0) return null;
     if (curExp === prevExp) {
       return {
@@ -821,8 +850,8 @@
     const base = normalize(ledger);
     const map = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
-      if (!txInReportingCurrency(base, tx) || tx.amountMinor >= 0) return;
-      map.set(tx.date, (map.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      if (!isSpendTx(base, tx)) return;
+      map.set(tx.date, (map.get(tx.date) || 0) - tx.amountMinor);
     });
     return map;
   }
@@ -831,10 +860,10 @@
     const base = normalize(ledger);
     const totals = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
-      if (!txInReportingCurrency(base, tx)) return;
+      if (tx.transfer || !txInReportingCurrency(base, tx)) return;
       const cat = base.categories.find(c => c.id === tx.categoryId);
       if (!cat || cat.kind !== kind) return;
-      const mag = kind === "expense" ? Math.abs(Math.min(0, tx.amountMinor)) : Math.max(0, tx.amountMinor);
+      const mag = kind === "expense" ? -tx.amountMinor : tx.amountMinor;
       if (!mag) return;
       totals.set(cat.id, (totals.get(cat.id) || 0) + mag);
     });
@@ -848,10 +877,10 @@
     const totals = new Map();
     base.transactions.forEach(tx => {
       if (!tx || tx.date < startIso || tx.date > endIso) return;
-      if (!txInReportingCurrency(base, tx)) return;
+      if (tx.transfer || !txInReportingCurrency(base, tx)) return;
       const cat = base.categories.find(c => c.id === tx.categoryId);
       if (!cat || cat.kind !== kind) return;
-      const mag = kind === "expense" ? Math.abs(Math.min(0, tx.amountMinor)) : Math.max(0, tx.amountMinor);
+      const mag = kind === "expense" ? -tx.amountMinor : tx.amountMinor;
       if (!mag) return;
       totals.set(cat.id, (totals.get(cat.id) || 0) + mag);
     });
@@ -1822,11 +1851,11 @@
     const base = normalize(ledger, options);
     const lang = options.lang || "en";
     const txs = base.transactions.filter(
-      tx => tx.date === isoDate && tx.amountMinor < 0 && !tx.transfer && txInReportingCurrency(base, tx),
+      tx => tx.date === isoDate && isSpendTx(base, tx),
     );
     const byCat = new Map();
     txs.forEach(tx => {
-      byCat.set(tx.categoryId, (byCat.get(tx.categoryId) || 0) + Math.abs(tx.amountMinor));
+      byCat.set(tx.categoryId, (byCat.get(tx.categoryId) || 0) - tx.amountMinor);
     });
     let topCategoryId = null;
     let topAmount = 0;
@@ -1838,7 +1867,7 @@
     });
     const topCat = topCategoryId ? base.categories.find(c => c.id === topCategoryId) : null;
     return {
-      totalMinor: txs.reduce((sum, tx) => sum + Math.abs(tx.amountMinor), 0),
+      totalMinor: txs.reduce((sum, tx) => sum - tx.amountMinor, 0),
       expenseCount: txs.length,
       topCategory: topCat
         ? {
@@ -1858,8 +1887,8 @@
     const count = Math.max(1, Math.min(31, Number(days) || 7));
     const spendByDate = new Map();
     base.transactions.forEach(tx => {
-      if (!txInReportingCurrency(base, tx) || tx.amountMinor >= 0) return;
-      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      if (!isSpendTx(base, tx)) return;
+      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) - tx.amountMinor);
     });
     const anchor = new Date(`${end}T12:00:00`);
     const out = [];
@@ -1900,8 +1929,8 @@
     const base = normalize(ledger);
     const spentByCat = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
-      if (tx.amountMinor >= 0 || !txInReportingCurrency(base, tx)) return;
-      spentByCat.set(tx.categoryId, (spentByCat.get(tx.categoryId) || 0) + Math.abs(tx.amountMinor));
+      if (!isSpendTx(base, tx)) return;
+      spentByCat.set(tx.categoryId, (spentByCat.get(tx.categoryId) || 0) - tx.amountMinor);
     });
     return base.budgets
       .filter(b => b.month === ym && b.limitMinor > 0)
@@ -2049,7 +2078,7 @@
       const summary = monthSummary(base, ym);
       out.unshift({
         ym,
-        expenseMinor: Math.abs(summary.expenseMinor),
+        expenseMinor: -summary.expenseMinor,
         incomeMinor: summary.incomeMinor,
         netMinor: summary.netMinor,
       });
@@ -2388,8 +2417,8 @@
     const ym = monthKey(today);
     const spendByDate = new Map();
     ledger.transactions.forEach(tx => {
-      if (!tx.date.startsWith(ym) || tx.date > today || tx.amountMinor >= 0) return;
-      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      if (!tx.date.startsWith(ym) || tx.date > today || !isSpendTx(ledger, tx)) return;
+      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) - tx.amountMinor);
     });
     const dates = [...spendByDate.keys()].sort();
     if (dates.length < 4) return logs;
@@ -2425,9 +2454,9 @@
     if (hotDates.size < 2) return logs;
     const spendByDate = new Map();
     base.transactions.forEach(tx => {
-      if (!tx.date.startsWith(ym) || tx.date > today || tx.amountMinor >= 0) return;
+      if (!tx.date.startsWith(ym) || tx.date > today || !isSpendTx(ledger, tx)) return;
       if (!txInReportingCurrency(base, tx)) return;
-      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) - tx.amountMinor);
     });
     const otherSpendDates = [...spendByDate.keys()].filter(date => !hotDates.has(date));
     if (otherSpendDates.length < 2) return logs;
@@ -2456,8 +2485,8 @@
     const start = isoDateFromDate(startDate);
     const spendByDate = new Map();
     ledger.transactions.forEach(tx => {
-      if (tx.date < start || tx.date > today || tx.amountMinor >= 0) return;
-      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      if (tx.date < start || tx.date > today || !isSpendTx(ledger, tx)) return;
+      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) - tx.amountMinor);
     });
     const ranked = [...spendByDate.entries()].sort((a, b) => a[1] - b[1]);
     if (ranked.length < 2) return logs;
@@ -2534,8 +2563,8 @@
     const ym = monthKey(today);
     const spendByDate = new Map();
     ledger.transactions.forEach(tx => {
-      if (!tx.date.startsWith(ym) || tx.date > today || tx.amountMinor >= 0) return;
-      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) + Math.abs(tx.amountMinor));
+      if (!tx.date.startsWith(ym) || tx.date > today || !isSpendTx(ledger, tx)) return;
+      spendByDate.set(tx.date, (spendByDate.get(tx.date) || 0) - tx.amountMinor);
     });
     const dates = [...spendByDate.keys()].sort();
     if (dates.length < 4) return focusSessions || [];
@@ -2578,14 +2607,14 @@
   }
 
   /** Category guess: learned rule → keyword table → none. Guess only preselects. */
-  function guessCategory(ledger, note, amountMinor = -1) {
+  function guessCategory(ledger, note, amountMinor = -1, options = {}) {
     const base = normalize(ledger);
     const hints = base.meta.noteCategoryHints || {};
     const live = id => base.categories.some(c => c.id === id && !c.archived && !c.isGroup);
     for (const key of [merchantKey(note), normalizeNoteHintKey(note)]) {
       if (key && hints[key] && live(hints[key])) return { categoryId: hints[key], source: "rule" };
     }
-    const kw = inferCategoryFromNote(note, { ...base, meta: { ...base.meta, noteCategoryHints: {} } }, amountMinor);
+    const kw = inferCategoryFromNote(note, { ...base, meta: { ...base.meta, noteCategoryHints: {} } }, amountMinor, undefined, options);
     return kw ? { categoryId: kw.id, source: "keyword" } : { categoryId: "", source: "none" };
   }
 
@@ -2643,8 +2672,12 @@
     return Boolean(tx.recurringId) || ledger.settings.fixedCategoryIds.includes(tx.categoryId);
   }
 
+  function isExpenseTx(ledger, tx) {
+    return !tx.transfer && (tx.amountMinor < 0 || ledger.categories.some(c => c.id === tx.categoryId && c.kind === "expense"));
+  }
+
   function isSpendTx(ledger, tx) {
-    return tx.amountMinor < 0 && !tx.transfer && txInReportingCurrency(ledger, tx);
+    return isExpenseTx(ledger, tx) && txInReportingCurrency(ledger, tx);
   }
 
   function moneyMonth(ledger, ym) {
@@ -2660,7 +2693,7 @@
     const byCat = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (tx.transfer || !txInReportingCurrency(base, tx)) return;
-      if (tx.amountMinor > 0) { incomeMinor += tx.amountMinor; return; }
+      if (!isExpenseTx(base, tx)) { incomeMinor += tx.amountMinor; return; }
       const mag = -tx.amountMinor;
       const day = days[Number(tx.date.slice(8, 10)) - 1];
       if (isFixedTx(base, tx)) { fixedMinor += mag; if (day) day.fixedMinor += mag; }
@@ -2671,6 +2704,36 @@
       .map(([categoryId, amountMinor]) => ({ categoryId, amountMinor }))
       .sort((a, b) => b.amountMinor - a.amountMinor);
     return { ym, incomeMinor, fixedMinor, variableMinor, expenseMinor: fixedMinor + variableMinor, days, categories };
+  }
+
+  /** One normalization and one transaction pass, then calendar buckets (including empty months). */
+  function moneyHistory(ledger, range = "all") {
+    const base = normalize(ledger);
+    const expenseIds = new Set(base.categories.filter(c => c.kind === "expense").map(c => c.id));
+    const buckets = new Map();
+    let first = "", last = "";
+    const currency = base.settings.defaultCurrency;
+    for (const tx of base.transactions) {
+      if (tx.transfer || (tx.currency || currency) !== currency) continue;
+      const ym = tx.date.slice(0, 7);
+      if (!first || ym < first) first = ym;
+      if (!last || ym > last) last = ym;
+      if (!buckets.has(ym)) buckets.set(ym, { ym, expenseMinor: 0, incomeMinor: 0, categories: new Map() });
+      const b = buckets.get(ym);
+      if (tx.amountMinor < 0 || expenseIds.has(tx.categoryId)) {
+        b.expenseMinor -= tx.amountMinor;
+        b.categories.set(tx.categoryId, (b.categories.get(tx.categoryId) || 0) - tx.amountMinor);
+      } else b.incomeMinor += tx.amountMinor;
+    }
+    const start = range === "12" && first < shiftYm(last || "2000-01", -11) ? shiftYm(last, -11) : first;
+    const months = [], totals = new Map();
+    for (let ym = start; ym && ym <= last; ym = shiftYm(ym, 1)) {
+      const b = buckets.get(ym);
+      months.push({ ym, expenseMinor: b?.expenseMinor || 0, incomeMinor: b?.incomeMinor || 0 });
+      for (const [id, minor] of b?.categories || []) totals.set(id, (totals.get(id) || 0) + minor);
+    }
+    return { startMonth: start, endMonth: last, activeMonths: buckets.size, months,
+      categories: [...totals].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor, averageMinor: Math.round(amountMinor / months.length) })).sort((a, b) => b.amountMinor - a.amountMinor) };
   }
 
   /** Median variable spend of the last 3 full months; 0 unless ≥2 of them have spending. Never auto-applied. */
@@ -2835,12 +2898,14 @@
       const c = base.categories.find(x => x.id === id);
       return c ? `${c.name} ${c.nameZh} ${c.nameDe}`.toLowerCase() : "";
     };
-    const rows = transactionsInMonth(base, ym).filter(tx => {
+    const rows = (filters.startMonth && filters.endMonth
+      ? base.transactions.filter(tx => tx.date.slice(0, 7) >= filters.startMonth && tx.date.slice(0, 7) <= filters.endMonth)
+      : transactionsInMonth(base, ym)).filter(tx => {
       if (filters.hideTransfers && tx.transfer) return false;
       if (catSet && catSet.size && !catSet.has(tx.categoryId)) return false;
       if (filters.date && tx.date !== filters.date) return false;
-      if (filters.txKind === "income" && tx.amountMinor <= 0) return false;
-      if (filters.txKind === "expense" && tx.amountMinor >= 0) return false;
+      if (filters.txKind === "income" && (tx.transfer || isExpenseTx(base, tx) || tx.amountMinor <= 0)) return false;
+      if (filters.txKind === "expense" && !isExpenseTx(base, tx)) return false;
       if (filters.currency && (tx.originalCurrency || tx.currency) !== filters.currency) return false;
       if (filters.accountId && tx.accountId !== filters.accountId) return false;
       if (filters.source && (tx.source === "import" ? "import" : "manual") !== filters.source) return false;
@@ -2935,6 +3000,8 @@
     foreignEntryDraft,
     isFixedTx,
     moneyMonth,
+    moneyHistory,
+    isExpenseTx,
     budgetHint,
     categoryFilterIds,
     detectRecurringCandidates,

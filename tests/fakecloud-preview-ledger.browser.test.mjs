@@ -49,7 +49,7 @@ test(
           localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
           localStorage.setItem("life-ledger-language", "zh");
         });
-        await page.goto(base, { waitUntil: "networkidle", timeout: 90_000 });
+        await page.goto(base, { waitUntil: "load", timeout: 90_000 });
         await page.waitForSelector(".tc-grid", { timeout: 45_000 });
         await page.waitForFunction(() => document.querySelector("#saveMode")?.classList.contains("cloud"), {
           timeout: 90_000,

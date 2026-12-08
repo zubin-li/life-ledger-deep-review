@@ -51,3 +51,17 @@ test("money-ui fxUrl asks ECB (frankfurter) for the previous business day, base 
   assert.equal(fxUrl("CNY", "2026-11-07"), "https://api.frankfurter.dev/v1/2026-11-06?base=CNY&symbols=EUR");
   assert.equal(fxUrl("USD", "2026-11-04", "EUR"), "https://api.frankfurter.dev/v1/2026-11-04?base=USD&symbols=EUR");
 });
+
+test("import preview counts only empty or fallback guesses, including selected duplicates", async () => {
+  const vm = await import("node:vm");
+  const sandbox = { globalThis: {} }; sandbox.globalThis = sandbox;
+  for (const file of ["ledger-core.js", "bank-import.js", "money-ui.js"]) vm.runInNewContext(read(file), sandbox);
+  const ledger = sandbox.LifeLedgerLedger.normalize(null);
+  const item = (index, payee, amountMinor = -1200) => ({ index, row: { payee, amountMinor } });
+  const imp = { plan: { new: [item(0, "PAYPAL *SPOTIFY"), item(1, "Unknown merchant"), item(2, "Cashback", 200)], possibleDuplicates: [item(3, "Unknown duplicate")] }, picks: { 3: { include: false } } };
+  assert.equal(sandbox.LifeLedgerMoneyUI.countUncategorized(imp, ledger), 2);
+  imp.picks[3].include = true;
+  assert.equal(sandbox.LifeLedgerMoneyUI.countUncategorized(imp, ledger), 3);
+  imp.picks[1] = { include: true, categoryId: ledger.categories.find(c => c.defaultSlug === "shopping").id };
+  assert.equal(sandbox.LifeLedgerMoneyUI.countUncategorized(imp, ledger), 2);
+});

@@ -5,7 +5,7 @@
   const CURRENCIES = ["EUR", "CNY", "USD", "GBP", "CHF", "JPY"];
   const ui = {
     drill: "", chartDrill: "", pickedDay: "", listKind: "", includeFixed: false, showSettings: false, listExpanded: false,
-    filterOpen: false, settingsAddAccount: false, scrollList: false,
+    historyRange: "all", historyList: false, filterOpen: false, settingsAddAccount: false, scrollList: false,
     filters: { categoryId: "", currency: "", accountId: "", source: "", search: "" },
     sheet: null, sheetHost: "", editTxId: "", editRecId: "", catTouched: false, import: null,
   };
@@ -116,6 +116,7 @@
   function listFilterOpts(ledger) {
     const f = { ...ui.filters, hideTransfers: ledger.settings.hideTransfers };
     if (ui.drill) f.categoryId = ui.drill;
+    if (ui.historyList && ui.historyBounds) Object.assign(f, ui.historyBounds);
     if (ui.pickedDay) f.date = ui.pickedDay;
     if (ui.listKind === "income" || ui.listKind === "expense") f.txKind = ui.listKind;
     return f;
@@ -124,7 +125,7 @@
   function listFilterChips(ledger) {
     const chips = [];
     const push = (key, label, clear) => chips.push({ key, label, clear });
-    if (ui.drill) push("drill", catName(ledger, ui.drill), () => { ui.drill = ""; ui.chartDrill = ""; });
+    if (ui.drill) push("drill", catName(ledger, ui.drill), () => { ui.drill = ""; ui.chartDrill = ""; ui.historyList = false; });
     if (ui.pickedDay) push("day", dayHeaderLabel(ui.pickedDay), () => { ui.pickedDay = ""; });
     if (ui.listKind === "income") push("kind", t("收入", "Income", "Einnahmen"), () => { ui.listKind = ""; });
     if (ui.listKind === "expense") push("kind", t("支出", "Spending", "Ausgaben"), () => { ui.listKind = ""; });
@@ -314,6 +315,27 @@
     </article>`;
   }
 
+  function historyHtml(ledger, history) {
+    if (history.activeMonths < 2) return "";
+    const max = Math.max(1, ...history.months.flatMap(m => [Math.abs(m.expenseMinor), Math.abs(m.incomeMinor)]));
+    const spendLabel = t("支出（已扣退款）", "Spending (net of refunds)", "Ausgaben (abzüglich Erstattungen)");
+    const incomeLabel = t("收入", "Income", "Einnahmen");
+    const avgLabel = t("月均", "Monthly average", "Monatsdurchschnitt");
+    const bar = (value, type) => `<span class="money-history-track"><i class="${type}${value < 0 ? " is-negative" : ""}" style="height:${(Math.abs(value) / max * 48).toFixed(2)}%"></i></span>`;
+    const catMax = Math.max(1, ...history.categories.map(c => Math.abs(c.amountMinor)));
+    return `<article class="module-card money-card money-history" data-module="money-history">
+      <header class="module-header"><div><span class="kicker">${t("历史总览", "History", "Verlauf")}</span><h3 class="module-title">${esc(history.startMonth)} — ${esc(history.endMonth)}</h3></div>
+      <div class="money-history-ranges">${[["12", t("最近12个月", "Last 12 months", "Letzte 12 Monate")], ["all", t("全部历史", "All time", "Gesamter Zeitraum")]].map(([range, label]) => `<button type="button" class="secondary-button" data-history-range="${range}" aria-pressed="${ui.historyRange === range}">${label}</button>`).join("")}</div></header>
+      <p class="money-history-legend"><span><i class="money-dot" style="background:var(--cat-4)"></i>${spendLabel}</span><span><i class="money-dot" style="background:var(--cat-1)"></i>${incomeLabel}</span></p>
+      <div class="money-history-months" aria-label="${esc(t("点击月份查看明细", "Choose a month to see entries", "Monat für Details wählen"))}">${history.months.map(m => {
+        const label = `${m.ym} · ${spendLabel}: ${money(m.expenseMinor)} · ${incomeLabel}: ${money(m.incomeMinor)}`;
+        return `<button type="button" class="money-history-month" data-history-month="${m.ym}" aria-current="${m.ym === nav.month}" aria-label="${esc(label)}" title="${esc(label)}"><span class="money-history-pair">${bar(m.expenseMinor, "spend")}${bar(m.incomeMinor, "income")}</span><span>${history.months.length <= 13 || m.ym.endsWith("-01") || m.ym === nav.month ? (history.months.length <= 13 ? m.ym : m.ym.slice(0, 4)) : ""}</span></button>`;
+      }).join("")}</div>
+      <p class="money-hint">${t("按类别查看总额与月均（含无支出月份），点击查看范围内明细。", "Category totals and monthly averages (including empty months). Choose a category for entries in this range.", "Kategoriesummen und Monatsdurchschnitt (einschließlich leerer Monate). Kategorie für Buchungen im Zeitraum wählen.")}</p>
+      <ul class="money-cat-list money-history-categories">${history.categories.map(c => `<li><button type="button" class="money-cat-row" data-history-category="${esc(c.categoryId)}" style="--c:${catColor(ledger, c.categoryId)}"><span class="money-cat-name"><i class="money-dot"></i>${esc(catName(ledger, c.categoryId))}</span><span class="money-cat-bar"><i style="transform:scaleX(${Math.abs(c.amountMinor) / catMax})"></i></span><span class="amt money-num">${esc(money(c.amountMinor))}</span><small class="money-history-average">${avgLabel}<br><span class="money-num">${esc(money(c.averageMinor))}</span></small></button></li>`).join("")}</ul>
+    </article>`;
+  }
+
   function nextDue(rec, todayIso) {
     const d = new Date(`${todayIso}T12:00:00`);
     if (rec.cadence === "weekly") {
@@ -357,8 +379,8 @@
     const groups = ui.listExpanded ? groupsAll : groupsAll.slice(0, 7);
     const rows = groupsAll.flatMap(g => g.rows);
     const count = rows.length;
-    const spend = rows.filter(tx => tx.amountMinor < 0).reduce((s, tx) => s - tx.amountMinor, 0);
-    const income = rows.filter(tx => tx.amountMinor > 0).reduce((s, tx) => s + tx.amountMinor, 0);
+    const spend = rows.filter(tx => core().isExpenseTx(ledger, tx)).reduce((s, tx) => s - tx.amountMinor, 0);
+    const income = rows.filter(tx => !tx.transfer && !core().isExpenseTx(ledger, tx)).reduce((s, tx) => s + tx.amountMinor, 0);
     const chips = listFilterChips(ledger);
     let head = count ? t(`${count} 笔记录`, count === 1 ? "1 entry" : `${count} entries`, count === 1 ? "1 Eintrag" : `${count} Einträge`) : t("全部记录", "All entries", "Alle Einträge");
     if (ui.drill) head = `${catName(ledger, ui.drill)} · ${t(`${count} 笔`, count === 1 ? "1 entry" : `${count} entries`, count === 1 ? "1 Eintrag" : `${count} Einträge`)} · ${money(spend || income, null, 0)}`;
@@ -375,7 +397,7 @@
       <label class="money-toggle money-filter-transfer"><span>${t("隐藏转账", "Hide transfers", "Umbuchungen ausblenden")}</span><button class="money-switch" type="button" role="switch" aria-checked="${ledger.settings.hideTransfers}" data-setting-toggle="hideTransfers"></button></label>
       <button type="button" class="primary-button money-filter-done" data-filter-close>${t("完成", "Done", "Fertig")}</button></div>` : "";
     return `<article class="module-card money-card" data-module="money-list" id="moneyListCard">
-      <header class="module-header"><div><span class="kicker">${t("全部记录", "All entries", "Alle Einträge")}</span><h3 class="module-title">${esc(head)}</h3></div></header>
+      <header class="module-header"><div><span class="kicker">${ui.historyList ? esc(`${ui.historyBounds.startMonth} — ${ui.historyBounds.endMonth}`) : t("全部记录", "All entries", "Alle Einträge")}</span><h3 class="module-title">${esc(head)}</h3></div></header>
       <div class="money-filters money-filters--calm">
         <input class="money-input money-search" type="search" data-filter="search" value="${esc(f.search)}" placeholder="${esc(t("搜索", "Search", "Suche"))}" aria-label="${esc(t("搜索", "Search", "Suche"))}">
         <button class="secondary-button money-filter-btn" type="button" data-filter-open aria-expanded="${ui.filterOpen}">${t("筛选", "Filter", "Filter")}</button>
@@ -498,7 +520,7 @@
         }],
       });
       charts.donut.on("click", p => { ui.drill = p.data.categoryId; ui.chartDrill = ""; ui.scrollList = window.matchMedia("(max-width: 650px)").matches; render(); });
-      host.querySelectorAll(".money-cat-row").forEach(b => {
+      host.querySelectorAll(".money-cat-row[data-idx]").forEach(b => {
         const i = Number(b.dataset.idx);
         b.addEventListener("mouseenter", () => charts.donut?.dispatchAction({ type: "highlight", dataIndex: i }));
         b.addEventListener("mouseleave", () => charts.donut?.dispatchAction({ type: "downplay", dataIndex: i }));
@@ -563,7 +585,7 @@
   function importRowNote(row) {
     return [row.payee, row.text].filter(Boolean).join(" — ") || row.payee || row.text || "";
   }
-  function countUncategorized(imp) {
+  function countUncategorized(imp, ledger = ledgerState()) {
     const plan = imp?.plan;
     if (!plan) return 0;
     const pick = ix => imp.picks?.[ix];
@@ -572,10 +594,15 @@
       if (!p) return defaultInclude;
       return p.include !== false && !p.mergeTxId;
     };
+    const unknown = item => {
+      const id = pick(item.index)?.categoryId || guessImportCategory(ledger, item.row);
+      const cat = ledger.categories.find(c => c.id === id);
+      return !id || ["other", "other-income"].includes(cat?.defaultSlug);
+    };
     let n = 0;
-    (plan.new || []).forEach(item => { if (active(item, true) && !pick(item.index)?.categoryId) n++; });
-    (plan.possibleDuplicates || []).forEach(item => { if (active(item, false) && !pick(item.index)?.categoryId) n++; });
-    (plan.matched || []).forEach(item => { if (active(item, true) && !pick(item.index)?.categoryId) n++; });
+    (plan.new || []).forEach(item => { if (active(item, true) && unknown(item)) n++; });
+    (plan.possibleDuplicates || []).forEach(item => { if (active(item, false) && unknown(item)) n++; });
+    (plan.matched || []).forEach(item => { if (active(item, true) && unknown(item)) n++; });
     return n;
   }
   async function copyImportPrompt(text) {
@@ -624,7 +651,7 @@
     ui.import = {
       open: true, step: 1,
       accountId: opts.accountId || defaultAccountId(ledger),
-      files: [], pasteText: "",
+      files: [], pasteText: "", ownerName: "",
       parsedFiles: [], pasteParsed: null, mapQueue: [], mapAt: 0, mapLabel: "",
       parsed: null, mapping: {}, rows: [], plan: null, sourceChecks: [], unreadable: [],
       mappingOpen: false, skipPending: true,
@@ -647,8 +674,9 @@
     const imp = ui.import;
     const B = bank();
     if (!imp || !B) return;
-    const ledger = ledgerState();
+    const ledger = core().normalize(ledgerState());
     if (!imp.accountId) imp.accountId = defaultAccountId(ledger);
+    if (!ledger.settings.ownerNames.length && (imp.ownerName || "").trim()) ledger.settings.ownerNames = [(imp.ownerName || "").trim()];
     const lang = ctx.lang?.() || "en";
     const rows = [];
     const sourceChecks = [];
@@ -978,6 +1006,7 @@
         ["skipped", t("已跳过", "Skipped", "Übersprungen"), counts.skipped],
       ];
       body = `<div class="money-import-summary">${chips.map(([k, label, n]) => `<span class="money-chip${k === "uncategorized" && n ? " money-chip-warn" : ""}" style="--c:var(--cat-${k === "uncategorized" && n ? "4" : "7"})">${esc(label)} <b>${n}</b></span>`).join("")}</div>`;
+      if (!ledger.settings.ownerNames.length) body += `<label class="money-field"><span>${t("你的姓名（用于识别自己账户之间的转账）", "Your name (to recognise transfers between your own accounts)", "Dein Name (um Umbuchungen zwischen eigenen Konten zu erkennen)")}</span><input class="money-input" data-import-owner value="${esc(imp.ownerName)}" maxlength="80" autocomplete="name"></label>`;
       const proposals = [...new Map(imp.parsedFiles.filter(f => f.proposal).map(f => [f.proposal.id, f.proposal])).values()];
       const accountOptions = (selected) => (ledger.accounts || []).filter(a => !a.archived).map(a =>
         `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")
@@ -1010,14 +1039,15 @@
       (imp.plan.possibleDuplicates || []).forEach(item => push(item, "duplicate"));
       const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
       const reviewItem = ({ item, kind }) => {
-        const pick = imp.picks[item.index] || { include: kind !== "duplicate", categoryId: guessImportCategory(ledger, item.row) };
+        const pick = { include: kind !== "duplicate", ...imp.picks[item.index] };
+        pick.categoryId ||= guessImportCategory(ledger, item.row);
         const row = item.row;
         const payee = row.payee || row.text || "—";
         const matched = kind === "matched";
         const skipped = kind === "skipped";
         const sug = pick.suggest && (imp.plan.suggestions || []).find(s => s.index === item.index);
         const include = skipped ? false : pick.include;
-        const uncat = !skipped && !pick.categoryId;
+        const uncat = !skipped && (!pick.categoryId || ["other", "other-income"].includes(ledger.categories.find(c => c.id === pick.categoryId)?.defaultSlug));
         const learn = !skipped && pick.userCat && pick.learnKey
           ? `<label class="money-learn"><input type="checkbox" data-import-learn="${item.index}" ${pick.learn ? "checked" : ""}><span>${esc(learnText(pick.learnKey, pick.categoryId))}</span></label>`
           : "";
@@ -1025,7 +1055,7 @@
           <label class="money-import-check">${skipped ? "" : `<input type="checkbox" data-import-pick="${item.index}" ${include ? "checked" : ""}>`}
           <span class="money-import-payee">${esc(payee)}</span>${row.sourceId ? `<span class="money-import-source">${esc(row.sourceId)}</span>` : ""}</label>
           <span class="money-num ${row.amountMinor > 0 ? "in" : ""}">${esc(money(row.amountMinor, row.currency))}</span>
-          ${skipped ? `<span class="money-hint">${t("已跳过", "Skipped", "Übersprungen")}</span>` : categoryPicker({ value: pick.categoryId, kind: row.amountMinor > 0 ? "income" : "expense", ledger, token: `imp-${item.index}`, warn: uncat, onPick: id => setImportCategory(item.index, id) })}
+          ${skipped ? `<span class="money-hint">${t("已跳过", "Skipped", "Übersprungen")}</span>` : categoryPicker({ value: pick.categoryId, kind: row.amountMinor > 0 ? "" : "expense", ledger, token: `imp-${item.index}`, warn: uncat, onPick: id => setImportCategory(item.index, id) })}
           ${learn}
           ${matched ? `<span class="money-import-merge">${t("合并到：", "Merges with: ", "Verknüpft mit: ")}${esc(txLabel(ledger, pick.mergeTxId || item.txId))}</span>` : ""}
           ${sug ? `<label class="money-import-suggest"><input type="checkbox" data-import-merge="${item.index}" ${pick.mergeTxId ? "checked" : ""}>${t("与手记合并：", "Merge with: ", "Zusammenführen mit: ")}${esc(txLabel(ledger, pick.mergeTxId || pick.suggestTxId))}</label>` : ""}
@@ -1158,6 +1188,13 @@
       rebuildImportPlan();
       mountImportSheet();
     }));
+    root_.querySelector("[data-import-owner]")?.addEventListener("change", e => {
+      imp.ownerName = e.target.value.trim();
+      const picks = imp.picks;
+      rebuildImportPlan();
+      Object.assign(imp.picks, picks);
+      mountImportSheet();
+    });
     const fileInput = root_.querySelector("[data-import-file]");
     const ingestFiles = list => {
       const files = [...(list || [])].filter(Boolean);
@@ -1232,6 +1269,9 @@
             return;
           }
         }
+        if (!ledgerState().settings.ownerNames.length && !imp.ownerName) {
+          imp.ownerName = imp.parsedFiles.find(f => f.parsed.meta?.ownerName)?.parsed.meta.ownerName || "";
+        }
         imp.mapQueue = imp.parsedFiles.filter(f => f.needsMap);
         imp.mapAt = 0;
         if (imp.mapQueue.length) { showMapFile(); imp.step = 2; }
@@ -1302,7 +1342,7 @@
       });
       const out = B.commitImport(ledgerState(), plan, {
         accountId: imp.accountId || defaultAccountId(ledgerState()), includeNew: true, newIndices, duplicateIndices, merges, transfers,
-        possibleOwnIndices, categoryOverrides,
+        possibleOwnIndices, categoryOverrides, ownerName: imp.ownerName,
         accounts: [...new Map(imp.parsedFiles.filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => [f.proposal.id, f.proposal])).values()],
       });
       let next = out.ledger;
@@ -1328,9 +1368,11 @@
       commit(next);
       const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
         + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);
-      const earliest = (imp.rows || []).map(r => r.date).filter(Boolean).sort()[0] || "";
+      const batch = next.meta.importBatches?.find(b => b.id === batchId);
+      const importedIds = new Set([...(batch?.newTxIds || []), ...(batch?.merges || []).map(m => m.txId)]);
+      const latest = next.transactions.filter(tx => importedIds.has(tx.id)).map(tx => tx.date).sort().pop() || "";
       closeImportWizard();
-      if (earliest && !earliest.startsWith(nav.month)) nav.setMonth(earliest.slice(0, 7));
+      if (latest && !latest.startsWith(nav.month)) nav.setMonth(latest.slice(0, 7));
       else render();
       ctx.toast?.(t(`已导入 ${n} 笔`, `Imported ${n} entries`, `${n} Buchungen importiert`), {
         actionLabel: t("撤销", "Undo", "Rückgängig"),
@@ -1913,8 +1955,22 @@
     host.querySelectorAll("[data-month]").forEach(b => b.addEventListener("click", () => {
       const d = Number(b.dataset.month);
       const today = ctx.iso(new Date()).slice(0, 7);
-      ui.drill = ""; ui.chartDrill = ""; ui.pickedDay = ""; ui.listKind = "";
+      ui.drill = ""; ui.chartDrill = ""; ui.pickedDay = ""; ui.listKind = ""; ui.historyList = false;
       nav.setMonth(d === 0 ? today : core().shiftYm(nav.month, d));
+    }));
+    host.querySelectorAll("[data-history-range]").forEach(b => b.addEventListener("click", () => {
+      ui.historyRange = b.dataset.historyRange;
+      render();
+    }));
+    const strip = host.querySelector(".money-history-months");
+    if (strip) { const cur = strip.querySelector('[aria-current="true"]'); strip.scrollLeft = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth; }
+    host.querySelectorAll("[data-history-month]").forEach(b => b.addEventListener("click", () => {
+      ui.historyList = false; ui.drill = ""; ui.chartDrill = ""; ui.pickedDay = ""; ui.listKind = "";
+      nav.setMonth(b.dataset.historyMonth);
+    }));
+    host.querySelectorAll("[data-history-category]").forEach(b => b.addEventListener("click", () => {
+      ui.historyList = true; ui.drill = b.dataset.historyCategory; ui.pickedDay = ""; ui.listKind = "expense";
+      ui.scrollList = true; render();
     }));
     host.querySelectorAll("[data-money-add]").forEach(b => b.addEventListener("click", openSheet));
     host.querySelectorAll("[data-money-import]").forEach(b => b.addEventListener("click", () => openImportWizard()));
@@ -1932,6 +1988,7 @@
     host.querySelector("[data-money-list-more]")?.addEventListener("click", () => { ui.listExpanded = true; render(); });
     host.querySelectorAll("[data-drill]").forEach(b => b.addEventListener("click", e => {
       if (e.target.closest("[data-chart-drill]")) return;
+      ui.historyList = false;
       ui.drill = b.dataset.drill;
       ui.scrollList = window.matchMedia("(max-width: 650px)").matches;
       render();
@@ -2026,7 +2083,9 @@
     }
     const mm = core().moneyMonth(ledger, ym);
     const prev = core().moneyMonth(ledger, core().shiftYm(ym, -1));
-    if (ui.drill) {
+    const history = core().moneyHistory(ledger, ui.historyRange);
+    ui.historyBounds = { startMonth: history.startMonth, endMonth: history.endMonth };
+    if (ui.drill && !ui.historyList) {
       const drillCat = ledger.categories.find(c => c.id === ui.drill);
       const leafHit = mm.categories.some(c => c.categoryId === ui.drill);
       const groupHit = drillCat?.isGroup && core().categoryFilterIds(ledger, ui.drill);
@@ -2040,6 +2099,7 @@
       <div class="money-dashboard">
         <div class="money-dashboard-main">
           ${overviewHtml(ledger, mm, prev, ym)}
+          ${historyHtml(ledger, history)}
           ${dailyHtml(ledger, mm, ym)}
           ${listHtml(ledger, ym)}
         </div>
@@ -2082,6 +2142,7 @@
       if (!active) return;
       e.preventDefault();
       ui.drill = "";
+      ui.historyList = false;
       ui.chartDrill = "";
       ui.pickedDay = "";
       ui.listKind = "";
@@ -2097,6 +2158,7 @@
     openImport: opts => { if (ctx && nav) openImportWizard(opts); },
     fxUrl,
     categoryPickerRows,
+    countUncategorized,
     applySameMerchantCategory,
     _ui: ui,
   };

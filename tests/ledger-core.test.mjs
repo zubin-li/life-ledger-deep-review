@@ -1352,3 +1352,15 @@ test("guessCategory: a card purchase is not a credit-card bill; real bill paymen
   assert.equal(slug("Visa Kreditkartenabrechnung 10/2026"), "credit-card");
   assert.equal(slug("LUFTHANSA — Flug BER-MUC"), "travel");
 });
+
+test("guessCategory: food delivery, concert tickets, rail sites, clothing refunds, abbreviated health insurer", () => {
+  const ledger = L.normalize(undefined, { lang: "en" });
+  const slug = (note, amt = -1000) => ledger.categories.find(c => c.id === L.guessCategory(ledger, note, amt, { bankImport: true }).categoryId)?.defaultSlug;
+  assert.equal(slug("UBER *EATS HELP.UBER.COM"), "dining");
+  assert.equal(slug("Alex Example — Concert tickets"), "entertainment");
+  assert.equal(slug("www.deutschebahn.com (Fahrkarte)"), "transport");
+  assert.equal(slug("PAYPAL *ADIDAS AG", 2240), "shopping");
+  assert.equal(slug("Example Private Krankenv. — Erstattung", 11904), "health-insurance");
+  assert.notEqual(slug("Alex Example — Fuehrerschein Ubersetzung"), "transport");
+  assert.equal(slug("UBER BV"), "transport");
+});

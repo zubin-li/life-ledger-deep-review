@@ -94,7 +94,7 @@ test(
           localStorage.setItem("life-ledger-demo-workspace-dismissed", "1");
           localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
         });
-        await page.goto(base, { waitUntil: "networkidle", timeout: 90_000 });
+        await page.goto(base, { waitUntil: "load", timeout: 90_000 });
         await page.waitForSelector(".tc-grid", { timeout: 45_000 });
         await page.waitForFunction(() => document.querySelector("#saveMode")?.classList.contains("cloud"), {
           timeout: 90_000,
@@ -102,7 +102,7 @@ test(
 
         const ledgerTx = await ensureCloudPayloadHasLedger(page);
         assert.ok(ledgerTx > 0, "cloud payload should include ledger transactions");
-        await page.reload({ waitUntil: "networkidle", timeout: 90_000 });
+        await page.reload({ waitUntil: "load", timeout: 90_000 });
         await page.waitForSelector(".tc-grid", { timeout: 45_000 });
         await page.waitForFunction(() => document.querySelector("#saveMode")?.classList.contains("cloud"), {
           timeout: 90_000,

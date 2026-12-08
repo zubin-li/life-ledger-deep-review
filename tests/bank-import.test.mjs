@@ -176,6 +176,12 @@ test("decodeBytes preserves Windows-1252 umlauts and € from fixtures", () => {
   assert.match(cc, /Zahlung – Danke/);
 });
 
+test("decodeBytes keeps UTF-8 dashes and quotes (no cp1252 mojibake)", () => {
+  const { B } = ledgerWithAccounts();
+  const text = "Booking Date,Partner Name\n2026-02-11,Alex Beispiel — Fintiba ‘Miete’ München";
+  assert.equal(B.decodeBytes(new TextEncoder().encode(text)), text);
+});
+
 test("fingerprint occurrence count keeps two identical same-day rows", () => {
   const { B, acc } = ledgerWithAccounts();
   const { rows } = rowsFromFile(B, "sparkasse-2026-10.csv", acc.sparkasse);
@@ -1221,4 +1227,34 @@ test("re-exported booking with reworded payee from another file is a duplicate",
   ], { skipPending: true });
   assert.equal(plan.new.length, 1);
   assert.equal(plan.possibleDuplicates.length, 1);
+});
+
+test("XLSX proposes its holder name; confirmed holder detects named and suffixed own transfers", async () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  const parsed = await B.parseFile(amexXlsx(), "sample.xlsx");
+  assert.equal(parsed.meta.ownerName, "Alex Beispiel");
+  ledger.settings.ownerNames = [parsed.meta.ownerName];
+  const rows = ["Alex Beispiel", "Alex Beispiel — Fintiba", "Beispiel Alex — transfer", "Alex Beispiel Services"].map((payee, i) => ({ accountId: acc.sparkasse, date: `2026-10-${10 + i}`, amountMinor: 10000 + i, currency: "EUR", payee, text: "Transfer" }));
+  const plan = B.planImport(ledger, acc.sparkasse, rows);
+  assert.deepEqual(plan.transfers.filter(t => t.kind === "possible-own").map(t => t.index), [0, 1, 2]);
+  ledger.settings.ownerNames = [];
+  const out = B.commitImport(ledger, plan, { accountId: acc.sparkasse, includeNew: true, ownerName: "Alex Beispiel", possibleOwnIndices: [0, 1, 2] });
+  assert.deepEqual(out.ledger.settings.ownerNames, ["Alex Beispiel"]);
+  assert.equal(out.ledger.transactions.filter(t => t.transfer).length, 3);
+  assert.equal(L.moneyMonth(out.ledger, "2026-10").incomeMinor, 10003);
+});
+
+test("Amex merchant refunds and insurer reimbursements keep bank signs and reduce expense totals", () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  const amex = B.parseStatement('Datum;Beschreibung;Betrag;Weitere Details;Erscheint auf Ihrer Abrechnung als\n12/10/2026;AMAZON;-25,00;;');
+  const rows = B.applyMapping(amex, {}, acc.card);
+  rows.push(...[[-10000, "AMAZON"], [3000, "DAK Leistung Erstattung"], [-5000, "DAK Beitrag"], [1500, "Allianz Rechnung Erstattung"], [-2500, "Allianz Versicherung"], [1000, "Tierkrankenversicherung Erstattung"]].map(([amountMinor, payee], i) => ({ date: `2026-10-${13 + i}`, accountId: acc.sparkasse, amountMinor, payee, text: payee, currency: "EUR" })));
+  const out = B.commitImport(ledger, B.planImport(ledger, acc.sparkasse, rows), { accountId: acc.sparkasse, includeNew: true });
+  const bySlug = slug => out.ledger.categories.find(c => c.defaultSlug === slug).id;
+  assert.equal(out.ledger.transactions[0].amountMinor, 2500);
+  assert.equal(out.ledger.transactions[0].categoryId, bySlug("shopping"));
+  const mm = L.moneyMonth(out.ledger, "2026-10");
+  assert.equal(mm.incomeMinor, 0); assert.equal(mm.expenseMinor, 9500);
+  assert.equal(mm.categories.find(c => c.categoryId === bySlug("health-insurance")).amountMinor, 2000);
+  assert.equal(mm.categories.find(c => c.categoryId === bySlug("insurance")).amountMinor, 1000);
 });
