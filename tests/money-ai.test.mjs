@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const root = {};
+vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout });
+const L = root.LifeLedgerLedger;
+const plain = v => JSON.parse(JSON.stringify(v));
+function fixture() {
+  const ledger = L.normalize(null);
+  ledger.settings.ownerNames = ['Alex Beispiel'];
+  const cat = slug => ledger.categories.find(c => c.defaultSlug === slug).id;
+  ledger.transactions = ['a', 'b', 'c'].map((id, i) => ({ id, accountId: ledger.accounts[0].id, categoryId: cat('other'), note: `PAYPAL *Example Cafe — invoice ${i + 1}`, amountMinor: -8765, date: '2026-12-01', currency: 'EUR', source: 'import', categoryReason: 'fallback: no matching category rule' }));
+  return { ledger, cat };
+}
+const reply = items => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items }) } }] });
+
+test('AI redacts reordered holder name parts, accents and German transliteration without blank-token regexes', () => {
+  const { ledger } = fixture();
+  ledger.settings.ownerNames = ['Jürgen Müller', '   '];
+  const text = L.aiTidyText('Müller, Jürgen MUELLER JURGEN Muller Jurgen Example Café Léonie Testperson', ledger, ['Léonie Testperson', '  ']);
+  assert.equal(text.trim(), ', Example Café');
+  assert.equal(L.aiTidyText('Example Cafe', ledger, ['   ']), 'Example Cafe');
+});
+
+test('AI redacts all digit runs even when glued to letters and skips text without letters', () => {
+  const { ledger } = fixture();
+  const text = L.aiTidyText('Cafe EUR1200 EUR87.65 2026-12-01T14:30 Datum2026-12-01 ref9/42', ledger);
+  assert.doesNotMatch(text, /\d/);
+  assert.match(text, /Cafe/);
+  assert.equal(L.aiTidyBatches(ledger, [{ ...ledger.transactions[0], note: '12:34 / 56-78' }]).length, 0);
+});
+
+test('AI apply skips any row whose preview note, category or display name changed', () => {
+  const { ledger, cat } = fixture();
+  const suggestions = L.parseAiTidy(reply([{ id: 0, name: 'Cafe', category: 'dining' }]), L.aiTidyBatches(ledger, ledger.transactions)[0]);
+  ledger.transactions[0].note = 'Manual note';
+  ledger.transactions[1].categoryId = cat('shopping');
+  ledger.transactions[2].displayName = 'Manual name';
+  const before = plain(ledger.transactions);
+  const result = L.applyAiTidy(ledger, suggestions, ['a', 'b', 'c']);
+  assert.equal(result.undo.rows.length, 0);
+  assert.deepEqual(plain(result.ledger.transactions), before);
+  assert.deepEqual(plain(result.ledger.meta.noteCategoryHints), plain(ledger.meta.noteCategoryHints));
+});
+
+test('AI rejects oversized content before parsing JSON', () => {
+  const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  const response = reply([]);
+  response.choices[0].message.content = ' '.repeat(205_000) + '{"items":[]}';
+  assert.throws(() => L.parseAiTidy(response, batch), /response/);
+});
+
+test('AI request forwards caller cancellation and never fetches an already aborted run', async () => {
+  const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  const controller = new AbortController();
+  let requestSignal;
+  const pending = L.requestAiTidy(batch, 'synthetic-key', async (_url, init) => {
+    requestSignal = init.signal;
+    return new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+  }, controller.signal);
+  controller.abort();
+  assert.equal(requestSignal.aborted, true);
+  await assert.rejects(pending, /network/);
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch'), controller.signal), /network/);
+});
+
+test('AI request sends only deduplicated sanitized text; strips holder, IBAN, dates, amounts and references; batches at 200', () => {
+  const { ledger } = fixture();
+  ledger.accounts[0].iban = 'DE89370400440532013000';
+  ledger.transactions.forEach(tx => { tx.note = 'PAYPAL *Example Cafe — Alex Beispiel DE89 3704 0044 0532 0130 00 ref 4029357733 2026-12-01 EUR 87.65'; });
+  const batches = L.aiTidyBatches(ledger, ledger.transactions);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].items.length, 1);
+  const body = JSON.stringify(L.aiTidyRequest(batches[0]));
+  assert.match(body, /Example Cafe/);
+  for (const secret of ['Alex', 'Beispiel', 'DE89', '3704', '4029357733', '2026-12-01', '87.65', '8765', 'amountMinor', 'accountId', 'balance']) assert.ok(!body.includes(secret), secret);
+  assert.deepEqual(plain(batches[0].items[0].ids), ['a', 'b', 'c']);
+  assert.ok(!L.aiTidyText('Alex   Beispiel Example Cafe', ledger).includes('Alex'));
+  ledger.categories.push({ id: 'private', name: 'Private label', kind: 'expense', defaultSlug: 'PrivatePersonName' });
+  assert.ok(!JSON.stringify(L.aiTidyRequest(L.aiTidyBatches(ledger, ledger.transactions)[0])).includes('PrivatePersonName'));
+  ledger.transactions = Array.from({ length: 401 }, (_, i) => ({ ...ledger.transactions[0], id: String(i), note: `Shop ${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + i % 26)}` }));
+  assert.deepEqual(plain(L.aiTidyBatches(ledger, ledger.transactions).map(b => b.items.length)), [200, 200, 1]);
+});
+
+test('AI parser rejects unknown categories, duplicate/foreign IDs, long names and truncated or malformed responses', () => {
+  const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  for (const items of [[{ id: 0, name: 'Cafe', category: 'invented' }], [{ id: 0, name: 'x'.repeat(61), category: 'dining' }], [{ id: 9, name: 'Cafe', category: '' }], [{ id: 0, name: 'Cafe', category: '' }, { id: 0, name: 'Cafe', category: '' }]]) assert.throws(() => L.parseAiTidy(reply(items), batch));
+  assert.throws(() => L.parseAiTidy({ choices: [{ finish_reason: 'length', message: { content: '{}' } }] }, batch));
+  assert.throws(() => L.parseAiTidy({}, batch));
+});
+
+test('AI apply touches checked rows only, preserves notes, learns category and undo preserves unrelated edits', () => {
+  const { ledger, cat } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  const suggestions = L.parseAiTidy(reply([{ id: 0, name: 'Example Cafe', category: 'dining' }]), batch);
+  const before = JSON.stringify(ledger);
+  const result = L.applyAiTidy(ledger, suggestions, ['a']);
+  assert.equal(JSON.stringify(ledger), before);
+  const tx = result.ledger.transactions[0];
+  assert.equal(tx.displayName, 'Example Cafe');
+  assert.equal(tx.note, ledger.transactions[0].note);
+  assert.equal(tx.categoryId, cat('dining'));
+  assert.equal(tx.categoryReason, undefined);
+  assert.equal(result.ledger.transactions[1].displayName, undefined);
+  assert.equal(L.guessCategory(result.ledger, 'PAYPAL *Example Cafe — next invoice', -50).categoryId, cat('dining'));
+  result.ledger.transactions[2].note = 'Unrelated user edit';
+  const undone = L.undoAiTidy(result.ledger, result.undo);
+  assert.deepEqual(plain(undone.transactions[0]), plain(ledger.transactions[0]));
+  assert.equal(undone.transactions[2].note, 'Unrelated user edit');
+  assert.deepEqual(plain(undone.meta.noteCategoryHints), plain(ledger.meta.noteCategoryHints));
+  assert.equal(L.applyAiTidy(ledger, suggestions, []).undo.rows.length, 0);
+});
+
+test('no connect-src CSP is introduced: the app had none, and a new one could block existing sync/voice endpoints', () => {
+  const headers = fs.readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  const config = JSON.parse(fs.readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  assert.doesNotMatch(headers, /Content-Security-Policy/);
+  assert.equal(config.app.security.csp, undefined);
+});
+
+test('names-only tidy never changes categories; stale rows and invalid categories cannot be applied', () => {
+  const { ledger, cat } = fixture();
+  const batch = L.aiTidyBatches(ledger, ledger.transactions, { namesOnly: true })[0];
+  const suggestions = L.parseAiTidy(reply([{ id: 0, name: 'Cafe', category: 'dining' }]), batch);
+  assert.equal(L.applyAiTidy(ledger, suggestions, ['a']).ledger.transactions[0].categoryId, cat('other'));
+  const review = L.parseAiTidy(reply([{ id: 0, name: 'Cafe', category: 'dining' }]), L.aiTidyBatches(ledger, ledger.transactions)[0]);
+  ledger.transactions[0].note = 'Changed meanwhile';
+  assert.equal(L.applyAiTidy(ledger, review, ['a']).ledger.transactions[0].displayName, undefined);
+});
+
+test('stubbed AI fetch handles errors without mutating ledger or exposing provider messages/key; success uses only fixed endpoint', async () => {
+  const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  const before = JSON.stringify(ledger);
+  await assert.rejects(L.requestAiTidy(batch, '', async () => { assert.fail('must not fetch without a key'); }), /key/);
+  for (const status of [401, 429, 500]) {
+    await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => ({ ok: false, status, json: async () => ({ error: 'synthetic-key secret' }) })), e => !e.message.includes('synthetic-key') && !e.message.includes('secret'));
+  }
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => { throw new Error('synthetic-key'); }), /network/);
+  const rows = await L.requestAiTidy(batch, 'synthetic-key', async (url, init) => {
+    assert.equal(url, 'https://api.deepseek.com/chat/completions');
+    assert.equal(init.credentials, 'omit'); assert.equal(init.redirect, 'error');
+    assert.ok(!init.body.includes('synthetic-key'));
+    return { ok: true, json: async () => reply([{ id: 0, name: 'Cafe', category: 'dining' }]) };
+  });
+  assert.equal(rows.length, 3);
+  assert.equal(JSON.stringify(ledger), before);
+});
+
+test('device key stays outside actual Cloudflare and CloudBase sync payloads and ledger', async () => {
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('async function pushCloudState('), end = app.indexOf('async function pullCloudState(', start);
+  const { ledger } = fixture();
+  const state = { habits: [], logs: {}, ledger };
+  for (const cloudProvider of ['cloudflare', 'cloudbase']) {
+    let payload;
+    const context = {
+      state, cloudProvider, authExpired: false, CLOUD_API: '/api/state',
+      localStorage: { getItem: () => 'synthetic-device-secret' },
+      cloudSyncStorageBlockPaused: () => false, cloudSyncRuntime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
+      setSaveMode() {}, tr: v => v, cloudRevisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
+      fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
+      cloudBaseAdapter: { putState: async data => { payload = data; } },
+    };
+    vm.createContext(context); vm.runInContext(app.slice(start, end), context);
+    assert.equal(await context.pushCloudState(), true);
+    assert.deepEqual(plain(payload.ledger), plain(ledger));
+    assert.ok(!JSON.stringify(payload).includes('synthetic-device-secret'));
+  }
+  assert.ok(!JSON.stringify(L.normalize(ledger)).includes('synthetic-device-secret'));
+});
+
+test('private payees (bank transfers, MoneyBeam, person-shaped names) are never sent unless clearly a company', () => {
+  const ledger = L.normalize(null);
+  const tx = (id, note, extra = {}) => ({ id, note, amountMinor: -1000, currency: "EUR", date: "2026-11-02", categoryId: "", source: "import", createdAt: 1, updatedAt: 1, ...extra });
+  const rows = [
+    tx("a", "Max Mustermann — Dinner"),
+    tx("b", "ERIKA MUSTER"),
+    tx("c", "Mr Beispiel"),
+    tx("d", "PAYPAL *MUSTERMANN.MAX 4029357733"),
+    tx("e", "Landlord Example — Miete", { bankTransfer: true }),
+    tx("f", "Beispiel Versicherung AG — Beitrag", { bankTransfer: true }),
+    tx("g", "REWE MARKT              FRANKFURT"),
+    tx("h", "Sushi Bar Beispiel"),
+  ];
+  const sent = L.aiTidyBatches(ledger, rows, {}).flatMap(b => b.items.map(i => i.text)).join(" | ");
+  for (const name of ["Mustermann", "ERIKA", "Beispiel —", "MUSTERMANN", "Landlord"]) assert.doesNotMatch(sent, new RegExp(name));
+  assert.match(sent, /Versicherung AG/);
+  assert.match(sent, /REWE MARKT/);
+  assert.match(sent, /Sushi Bar/);
+});
+
+test('bank import flags rows with a partner IBAN or MoneyBeam as bank transfers without storing the IBAN', () => {
+  const src = fs.readFileSync(new URL('../public/bank-import.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(partnerIban \|\| \/moneybeam\/i\.test\(status\)\) row\.bankTransfer = true;/);
+  assert.doesNotMatch(src, /tx\.counterpartyIban\s*=/);
+});

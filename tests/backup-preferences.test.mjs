@@ -63,6 +63,12 @@ function loadApp() {
 }
 const api = loadApp();
 
+test("DeepSeek device key is excluded from actual complete backup export and preferences", () => {
+  const { storage, backup } = backupWith({ "ll-device-deepseek-key": "synthetic-device-secret" });
+  assert.ok(!JSON.stringify(backup).includes("synthetic-device-secret"));
+  assert.ok(!storage.reads.includes("ll-device-deepseek-key"));
+});
+
 // A storage that can only be read key by key: any attempt to enumerate it throws.
 function makeStorage(entries) {
   const reads = [];
