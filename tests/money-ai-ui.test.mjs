@@ -25,7 +25,7 @@ function fixture() {
   element('[data-ai-key-form]').elements = { aiKey: { value: '' } };
   element('[data-ai-key-form]').reset = () => {};
   const host = { innerHTML: '', classList: { add() {}, remove() {} }, querySelector: element,
-    querySelectorAll: selector => selector === '[data-ai-selected]:checked' ? [{ dataset: { aiSelected: 'a' } }] : [],
+    querySelectorAll: selector => selector === '[data-ai-selected]:checked' ? [{ dataset: { aiSelected: '0' } }] : [],
   };
   const core = { ...L };
   const context = {

@@ -54,7 +54,7 @@
       transactions: [],
       budgets: [],
       recurring: [],
-      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, fxCache: {}, dismissedRecurringKeys: [] },
+      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, fxCache: {}, dismissedRecurringKeys: [] },
     };
   }
   function defaultMoneySettings() {
@@ -333,6 +333,11 @@
           Object.entries(raw.meta.noteCategoryHints)
             .filter(([k, v]) => typeof k === "string" && typeof v === "string" && k.length <= 120),
         );
+      }
+      if (raw.meta.merchantNames && typeof raw.meta.merchantNames === "object" && !Array.isArray(raw.meta.merchantNames)) {
+        ledger.meta.merchantNames = Object.fromEntries(Object.entries(raw.meta.merchantNames)
+          .filter(([k, v]) => typeof k === "string" && k.length <= 120 && typeof v === "string" && v.trim() && v.trim().length <= 60)
+          .map(([k, v]) => [k, v.trim()]));
       }
       if (raw.meta.fxCache && typeof raw.meta.fxCache === "object" && !Array.isArray(raw.meta.fxCache)) {
         ledger.meta.fxCache = Object.fromEntries(
@@ -2563,6 +2568,7 @@
       },
       meta: { ...base.meta,
         noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
+        merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
       },
       accounts: mergeById(base.accounts, add.accounts),
@@ -3028,18 +3034,36 @@
     return words.length >= 2 && words.length <= 3 && words.every(w => /^\p{L}[\p{L}\p{M}-]*$/u.test(w));
   }
 
+  /** One key per merchant, not per branch/city: "SATURN ZEIL      FRANKFURT" and "Saturn Zeil" share it. */
+  function aiMerchantKey(note) {
+    return merchantKey(String(cleanNote(note).split(" — ")[0]).split(/\s{2,}/)[0]);
+  }
+
+  /** Name remembered from an earlier AI tidy for this merchant (applies to future imports without asking again). */
+  function rememberedName(ledger, tx) {
+    return ledger?.meta?.merchantNames?.[aiMerchantKey(tx?.note)] || "";
+  }
+
+  // Cost control: rules first, AI only for what rules cannot do, and never the same merchant twice.
   function aiTidyBatches(ledger, rows, { namesOnly = false, holderNames = [] } = {}) {
-    const base = normalize(ledger), unique = new Map();
+    const base = normalize(ledger), unique = new Map(), known = base.meta.merchantNames || {};
     for (const tx of rows) {
       if (tx.transfer || tx.accountTransfer) continue;
       // Bank transfers and person-like payees ("Vorname Nachname", "Mr X") are often friends or landlords: never send them
       // unless the payee is clearly a company. Older imports lack bankTransfer, so the name shape is checked too.
       const payee = String(tx.note).split(" — ")[0].trim();
       if ((tx.bankTransfer || aiPersonLike(payee)) && !AI_COMPANY.test(payee)) continue;
-      const text = aiTidyText(tx.note, base, holderNames);
-      if (!text || !/\p{L}/u.test(text)) continue;
-      if (!unique.has(text)) unique.set(text, { text, ids: [], originals: {} });
-      const item = unique.get(text);
+      const key = aiMerchantKey(tx.note);
+      // Already named (by the user or an earlier run) or a known brand the local rules name well: names-only runs skip it.
+      if (namesOnly && (tx.displayName || known[key] || merchantDisplay(tx.note).brand)) continue;
+      if (!key) continue;
+      if (!unique.has(key)) {
+        const [head, ...rest] = String(tx.note).split(" — ");
+        const text = aiTidyText([head.split(/\s{2,}/).join(" "), rest.join(" ").slice(0, 80)].filter(Boolean).join(" — "), base, holderNames).slice(0, 120);
+        if (!text || !/\p{L}/u.test(text)) continue;
+        unique.set(key, { text, key, ids: [], originals: {} });
+      }
+      const item = unique.get(key);
       item.ids.push(tx.id); item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName };
     }
     // Send only the built-in taxonomy. Custom labels can contain private names; keep them on device.
@@ -3072,7 +3096,7 @@
         || !item.name.trim() || item.name.trim().length > 60 || /[\u0000-\u001f\u007f]/.test(item.name)
         || typeof item.category !== "string" || (item.category && !cat)) throw new Error("response");
       seen.add(item.id);
-      for (const id of source.ids) rows.push({ id, note: source.originals[id].note, original: source.originals[id], displayName: item.name.trim(), categoryId: !batch.namesOnly && cat ? cat.id : "" });
+      for (const id of source.ids) rows.push({ id, key: source.key, note: source.originals[id].note, original: source.originals[id], displayName: item.name.trim(), categoryId: !batch.namesOnly && cat ? cat.id : "" });
     }
     return rows;
   }
@@ -3093,13 +3117,16 @@
       if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "key" : response.status === 429 ? "rate" : "network");
       let data;
       try { data = await response.json(); } catch { throw new Error("response"); }
-      return parseAiTidy(data, batch);
+      const rows = parseAiTidy(data, batch);
+      rows.usage = Number(data?.usage?.total_tokens) || 0;
+      return rows;
     } finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }
   }
 
   function applyAiTidy(ledger, suggestions, selectedIds) {
     let base = normalize(ledger);
-    const selected = new Set(selectedIds), rows = [], hints = { ...(base.meta.noteCategoryHints || {}) };
+    const selected = new Set(selectedIds), rows = [], hints = { ...(base.meta.noteCategoryHints || {}) }, names = [];
+    if (!base.meta.merchantNames) base.meta.merchantNames = {};
     for (const item of suggestions) {
       const tx = base.transactions.find(t => t.id === item.id);
       if (!selected.has(item.id) || !tx || tx.note !== item.note || tx.categoryId !== item.original?.categoryId || tx.displayName !== item.original?.displayName || typeof item.displayName !== "string" || !item.displayName.trim()
@@ -3110,11 +3137,16 @@
       const changed = base.transactions.find(t => t.id === tx.id);
       changed.displayName = item.displayName.trim();
       changed.updatedAt = Date.now();
+      const key = aiMerchantKey(tx.note);
+      if (key && base.meta.merchantNames[key] !== changed.displayName) {
+        names.push({ key, before: base.meta.merchantNames[key], after: changed.displayName });
+        base.meta.merchantNames[key] = changed.displayName;
+      }
       rows.push({ before, after: { id: changed.id, note: changed.note, displayName: changed.displayName, categoryId: changed.categoryId, categoryReason: changed.categoryReason, updatedAt: changed.updatedAt } });
     }
     const nextHints = base.meta.noteCategoryHints || {};
     const hintUndo = [...new Set([...Object.keys(hints), ...Object.keys(nextHints)])].filter(k => hints[k] !== nextHints[k]).map(key => ({ key, before: hints[key], after: nextHints[key] }));
-    return { ledger: base, undo: { rows, hints: hintUndo } };
+    return { ledger: base, undo: { rows, hints: hintUndo, names } };
   }
 
   function undoAiTidy(ledger, undo) {
@@ -3127,6 +3159,10 @@
         if (tx[key] !== after[key]) continue;
         if (before[key] === undefined) delete tx[key]; else tx[key] = before[key];
       }
+    }
+    for (const { key, before, after } of [...(undo.names || [])].reverse()) {
+      if (base.meta.merchantNames?.[key] !== after) continue;
+      if (before === undefined) delete base.meta.merchantNames[key]; else base.meta.merchantNames[key] = before;
     }
     for (const { key, before, after } of undo.hints) {
       if (base.meta.noteCategoryHints[key] !== after) continue;
@@ -3457,7 +3493,7 @@
     alignDemoFocusWithSpend,
     mergeLedgerForBackup,
     scopeLedgerForBackup,
-    aiTidyText, aiTidyBatches, aiTidyRequest, parseAiTidy, requestAiTidy, applyAiTidy, undoAiTidy,
+    aiTidyText, aiMerchantKey, rememberedName, aiTidyBatches, aiTidyRequest, parseAiTidy, requestAiTidy, applyAiTidy, undoAiTidy,
     createId,
   };
 })(typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : global);
