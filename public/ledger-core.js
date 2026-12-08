@@ -290,7 +290,12 @@
       }));
     }
     if (Array.isArray(raw.transactions)) {
-      ledger.transactions = raw.transactions.filter(validTransaction).map(tx => ({ ...tx, note: tx.note.slice(0, 500) }));
+      ledger.transactions = raw.transactions.filter(validTransaction).map(tx => {
+        const copy = { ...tx, note: tx.note.slice(0, 500) };
+        if (typeof tx.categoryReason === "string") copy.categoryReason = tx.categoryReason.slice(0, 500);
+        else delete copy.categoryReason;
+        return copy;
+      });
     }
     if (Array.isArray(raw.budgets)) {
       ledger.budgets = raw.budgets.filter(b => b && typeof b.categoryId === "string" && /^\d{4}-\d{2}$/.test(b.month || "")).map(b => ({
@@ -440,63 +445,75 @@
     return categories.find(c => !c.archived && c.kind === kind && categoryMatchesDefault(c, def)) || null;
   }
 
+  // Only known ambiguous keywords need boundaries; compounds and merchant suffixes still match.
+  function matchesCategoryWord(text, word) {
+    const w = word.trim();
+    if (!["rent", "otto", "tk", "aok", "o2", "visa", "uber"].includes(w)) return text.includes(word);
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}${/[\p{L}\p{N}]$/u.test(w) ? "(?=$|[^\\p{L}\\p{N}])" : ""}`, "u").test(text);
+  }
+
+  function isCreditCardBill(note) {
+    const hay = inferenceText(note);
+    return !/gebühr|entgelt/.test(hay) && (/american express|\bamex\b|barclaycard|advanzia|kreditkartenabrechnung/.test(hay)
+      || ((/kreditkarte|mastercard/.test(hay) || matchesCategoryWord(hay, "visa"))
+        && ["abrechnung", "ausgleich", "rechnungsbetrag", "statement", "bill payment", "saldo"].some(w => matchesCategoryWord(hay, w))));
+  }
+
   function inferCategoryFromNote(note, ledger, amountMinor, lang, options = {}) {
     const base = normalize(ledger, { lang });
+    const found = (cat, reason) => cat ? { ...cat, categoryReason: reason } : null;
+    const bySlug = (slug, kind, reason) => found(categoryByDefaultSlug(base.categories, slug, kind), reason);
     const key = normalizeNoteHintKey(note);
     const hints = base.meta?.noteCategoryHints;
     if (key && hints && hints[key]) {
       const hinted = base.categories.find(c => c.id === hints[key] && !c.archived && !c.isGroup);
-      if (hinted) return hinted;
+      if (hinted) return found(hinted, "saved category rule");
     }
     const hay = inferenceText(note);
     if (!hay) return null;
     const rawText = String(options.rawText || note || "");
     const explicitIncome = /^\+\s*\d/.test(rawText.trim());
-    let kind = explicitIncome || amountMinor > 0 ? "income" : "expense";
+    const kind = explicitIncome || amountMinor > 0 ? "income" : "expense";
     if (kind === "income" && options.bankImport) {
-      // Salaries and loyalty rewards are income even when their text also contains a merchant.
-      if (/payback|cashback|shopback/.test(hay)) return categoryByDefaultSlug(base.categories, "other-income", "income");
-      const salary = NOTE_INFERENCE_RULES.find(r => r.slug === "salary");
-      if (salary.words.some(w => hay.includes(w)) && !/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) {
-        return categoryByDefaultSlug(base.categories, "salary", "income");
+      const reward = ["payback", "cashback", "shopback"].find(w => matchesCategoryWord(hay, w));
+      if (reward) return bySlug("other-income", "income", `matched '${reward}'`);
+      const salary = NOTE_INFERENCE_RULES.find(r => r.slug === "salary").words.find(w => matchesCategoryWord(hay, w));
+      if (salary && !/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) {
+        return bySlug("salary", "income", `matched '${salary}'`);
       }
       const refund = inferCategoryFromNote(note, base, -Math.abs(amountMinor), lang, { rawText: note });
-      if (refund) return refund;
-      if (/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) return categoryByDefaultSlug(base.categories, "other", "expense");
+      if (refund) return found(refund, `refund of ${hay}: ${refund.categoryReason}`);
+      if (/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) return bySlug("other", "expense", "refund: no matching merchant");
     }
     if (kind === "expense" && /studentenwerk|studierendenwerk/.test(hay)) {
-      return categoryByDefaultSlug(base.categories, /miete|wohnheim|kaution|rent/.test(hay) || amountMinor <= -15000 ? "housing" : "dining", "expense");
+      const housing = ["miete", "wohnheim", "kaution", "rent"].find(w => matchesCategoryWord(hay, w));
+      return bySlug(housing || amountMinor <= -15000 ? "housing" : "dining", "expense", housing ? `matched '${housing}'` : "student services: amount threshold 150 EUR");
     }
-    if (kind === "expense" && /tierkranken|haustierversicherung/.test(hay)) return categoryByDefaultSlug(base.categories, "pets", "expense");
+    if (kind === "expense" && /tierkranken|haustierversicherung/.test(hay)) return bySlug("pets", "expense", "matched pet insurance");
     if (kind === "expense") {
-      const pad = ` ${hay} `;
-      const healthIns = ["krankenkasse", "krankenvers", "krankenv.", "techniker", " tk", " aok", "barmer", " dak", "dkv", "private krankenversicherung"];
-      if (healthIns.some(w => pad.includes(w)) || /^tk$/.test(hay) || /\btk\b/.test(hay)) {
-        const cat = categoryByDefaultSlug(base.categories, "health-insurance", "expense");
+      const healthIns = ["krankenkasse", "krankenvers", "krankenv.", "techniker", "tk", "aok", "barmer", "dak", "dkv", "private krankenversicherung"].find(w => matchesCategoryWord(hay, w));
+      if (healthIns) {
+        const cat = bySlug("health-insurance", "expense", `matched '${healthIns}'`);
         if (cat) return cat;
       }
       const insCue = /versicherung/.test(hay)
         || (/\ballianz\b/.test(hay) && !/kranken/.test(hay))
-        || /\bhuk\b/.test(hay)
-        || /\bergo\b/.test(hay)
-        || /haftpflicht/.test(hay);
+        || /\bhuk\b|\bergo\b|haftpflicht/.test(hay);
       if (insCue) {
-        const cat = categoryByDefaultSlug(base.categories, "insurance", "expense");
+        const cat = bySlug("insurance", "expense", "matched insurance");
         if (cat) return cat;
       }
-      // Card BILL payments only: issuer names, or a card word next to a billing word. A purchase paid by card
-      // ("Mastercard Kaffee") is not a bill.
-      if (!/gebühr|entgelt/.test(hay) && (/american express|\bamex\b|barclaycard|advanzia|kreditkartenabrechnung/.test(hay)
-        || (/kreditkarte|visa|mastercard/.test(hay) && /abrechnung|ausgleich|rechnungsbetrag|statement|bill payment|saldo/.test(hay)))) {
-        const cat = categoryByDefaultSlug(base.categories, "credit-card", "expense");
+      if (isCreditCardBill(note)) {
+        const cat = bySlug("credit-card", "expense", "issuer: card bill");
         if (cat) return cat;
       }
     }
     for (const rule of NOTE_INFERENCE_RULES) {
       if (rule.kind !== kind) continue;
-      const padded = ` ${hay} `;
-      if (rule.words.some(w => padded.includes(w))) {
-        const cat = categoryByDefaultSlug(base.categories, rule.slug, rule.kind);
+      const word = rule.words.find(w => matchesCategoryWord(hay, w));
+      if (word) {
+        const cat = bySlug(rule.slug, rule.kind, `matched '${word.trim()}'`);
         if (cat) return cat;
       }
     }
@@ -609,6 +626,7 @@
       draft: {
         accountId: account.id,
         categoryId: category.id,
+        categoryReason: category.categoryReason || "",
         amountMinor,
         currency: account.currency,
         date,
@@ -908,6 +926,7 @@
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
+    if (typeof draft.categoryReason === "string" && draft.categoryReason) tx.categoryReason = draft.categoryReason.slice(0, 500);
     if (typeof draft.recurringId === "string" && draft.recurringId) tx.recurringId = draft.recurringId;
     if (Number.isInteger(draft.originalAmountMinor) && /^[A-Z]{3}$/.test(draft.originalCurrency || "")) {
       Object.assign(tx, {
@@ -976,6 +995,7 @@
       createdAt: prev.createdAt,
       updatedAt: Date.now(),
     };
+    delete next.categoryReason;
     if (!validTransaction(next)) return null;
     if (base.categories.some(c => c.id === next.categoryId && c.isGroup)) return null;
     base.transactions[index] = next;
@@ -2612,10 +2632,10 @@
     const hints = base.meta.noteCategoryHints || {};
     const live = id => base.categories.some(c => c.id === id && !c.archived && !c.isGroup);
     for (const key of [merchantKey(note), normalizeNoteHintKey(note)]) {
-      if (key && hints[key] && live(hints[key])) return { categoryId: hints[key], source: "rule" };
+      if (key && hints[key] && live(hints[key])) return { categoryId: hints[key], source: "rule", categoryReason: "saved category rule" };
     }
     const kw = inferCategoryFromNote(note, { ...base, meta: { ...base.meta, noteCategoryHints: {} } }, amountMinor, undefined, options);
-    return kw ? { categoryId: kw.id, source: "keyword" } : { categoryId: "", source: "none" };
+    return kw ? { categoryId: kw.id, source: "keyword", categoryReason: kw.categoryReason } : { categoryId: "", source: "none" };
   }
 
   function learnCategoryRule(ledger, note, categoryId) {
@@ -2678,6 +2698,22 @@
 
   function isSpendTx(ledger, tx) {
     return isExpenseTx(ledger, tx) && txInReportingCurrency(ledger, tx);
+  }
+
+  function scopeMoneyAccounts(ledger, accountIds) {
+    const base = normalize(ledger);
+    const visible = base.accounts.filter(a => !a.archived);
+    const selected = new Set(visible.filter(a => !Array.isArray(accountIds) || accountIds.includes(a.id)).map(a => a.id));
+    if (!selected.size) visible.forEach(a => selected.add(a.id));
+    const all = visible.every(a => selected.has(a.id));
+    const fallback = kind => base.categories.find(c => c.defaultSlug === (kind === "income" ? "other-income" : "other") && !c.archived)?.id || "";
+    base.transactions = base.transactions.flatMap(tx => {
+      if (!selected.has(tx.accountId)) return [];
+      if (!tx.transfer) return [tx];
+      if (all || (tx.transferAccountId && selected.has(tx.transferAccountId))) return [];
+      return [{ ...tx, transfer: false, categoryId: fallback(tx.amountMinor > 0 ? "income" : "expense"), accountTransfer: true }];
+    });
+    return base;
   }
 
   function moneyMonth(ledger, ym) {
@@ -2999,6 +3035,8 @@
     cachedFxRate,
     foreignEntryDraft,
     isFixedTx,
+    isCreditCardBill,
+    scopeMoneyAccounts,
     moneyMonth,
     moneyHistory,
     isExpenseTx,

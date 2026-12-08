@@ -54,6 +54,8 @@ Ziele, Farben, Symbole und Häufigkeit (täglich, wöchentlich, monatlich) für 
 
 In der Seitenleiste **Geld** wählen (zwischen Rückblick und Gewohnheiten): Schnellerfassung, Kategoriediagramme, Budgets sowie CSV-Import/-Export; die lokale Vorschau lädt fiktive Beispielbuchungen.
 
+Oberhalb der Finanzseite ein, mehrere oder alle Konten auswählen; die Auswahl bleibt auf diesem Gerät und gilt für Monatssummen, Kategorien, Verlauf und Buchungen. Interne Umbuchungen werden ausgeblendet, Geld über die Auswahlgrenze als Zu- oder Abfluss gezeigt. Bei einem importierten Kreditkartenkonto sind Rückzahlungen Umbuchungen; Einkäufe zählen einmal. Bestätigte Inhabernamen bleiben über Importe erhalten. Buchungsdetails zeigen den Grund der automatischen Kategorie; manuelle Änderungen löschen ihn.
+
 ## Smartphone
 
 <table>

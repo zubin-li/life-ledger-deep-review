@@ -65,3 +65,73 @@ test("import preview counts only empty or fallback guesses, including selected d
   imp.picks[1] = { include: true, categoryId: ledger.categories.find(c => c.defaultSlug === "shopping").id };
   assert.equal(sandbox.LifeLedgerMoneyUI.countUncategorized(imp, ledger), 2);
 });
+
+
+test("account chips discard saved archived selections and import preview includes only selected proposals", async () => {
+  const vm = await import("node:vm");
+  const sandbox = { globalThis: {}, localStorage: { getItem: () => JSON.stringify(["old-card"]) } }; sandbox.globalThis = sandbox;
+  for (const file of ["ledger-core.js", "bank-import.js"]) vm.runInNewContext(read(file), sandbox);
+  // Exercise private wizard/filter functions without mounting a browser or changing the production API.
+  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, selectedAccounts, accountFilterHtml, rebuildImportPlan, setContext: value => { ctx = value; },"), sandbox);
+  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = sandbox.LifeLedgerMoneyUI;
+  const state = { ledger: L.normalize(null) };
+  state.ledger.accounts.push({ id: "old-card", name: "Archived card", kind: "credit", currency: "EUR", archived: true });
+  UI.setContext({ state: () => state, text: (zh, en) => en, escape: s => s });
+  assert.equal(UI.selectedAccounts(state.ledger), null);
+  assert.doesNotMatch(UI.accountFilterHtml(state.ledger), /old-card/);
+  const accountId = state.ledger.accounts[0].id;
+  const proposal = { id: "proposed-card", name: "Amex", kind: "credit", currency: "EUR" };
+  const parsed = B.parseStatement('Datum;Beschreibung;Betrag;Weitere Details;Erscheint auf Ihrer Abrechnung als\n01/10/2026;AMAZON;10,00;;');
+  UI._ui.import = { accountId, parsedFiles: [{ parsed, mapping: {}, proposal, accountId, sourceId: "card-file", name: "Synthetic card.csv" }] };
+  let plannedAccounts;
+  const planImport = B.planImport;
+  B.planImport = (ledger, ...args) => { plannedAccounts = [...ledger.accounts, ...(args[2]?.accounts || [])]; return planImport(ledger, ...args); };
+  UI.rebuildImportPlan();
+  assert.ok(!plannedAccounts.some(a => a.id === proposal.id));
+  UI._ui.import.parsedFiles[0].accountId = proposal.id;
+  UI.rebuildImportPlan();
+  assert.ok(plannedAccounts.some(a => a.id === proposal.id));
+  assert.ok(!state.ledger.accounts.some(a => a.id === proposal.id), "preview never persists the proposal");
+});
+
+test("wizard previews proposed-card unmatched rows and sends only checked old transaction ids", async () => {
+  const vm = await import("node:vm");
+  const sandbox = { globalThis: {} }; sandbox.globalThis = sandbox;
+  for (const file of ["ledger-core.js", "bank-import.js"]) vm.runInNewContext(read(file), sandbox);
+  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, rebuildImportPlan, importCommitCount, bindImportSheet, setContext: value => { ctx = value; },"), sandbox);
+  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = sandbox.LifeLedgerMoneyUI;
+  const state = { ledger: L.normalize(null) }, accountId = state.ledger.accounts[0].id;
+  UI.setContext({ state: () => state, text: (zh, en) => en, escape: s => s });
+  const proposal = { id: "proposed-card", name: "Amex", kind: "credit", currency: "EUR" };
+  const card = B.parseStatement('Datum;Beschreibung;Betrag;Weitere Details;Erscheint auf Ihrer Abrechnung als\n01/11/2026;ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK;-200,00;;');
+  const bank = B.parseStatement('Booking Date,Value Date,Partner Name,Partner IBAN,Type,Payment Reference,Account Name,Amount (EUR)\n2026-10-01,2026-10-01,American Express,,Direct Debit,,Sample,-100.00');
+  const files = [
+    { parsed: card, mapping: {}, proposal, accountId: proposal.id, sourceId: "card-file", name: "Synthetic card.csv" },
+    { parsed: bank, mapping: {}, accountId, sourceId: "bank-file", name: "Synthetic bank.csv" },
+  ];
+  for (const parsedFiles of [files, [...files].reverse()]) {
+    UI._ui.import = { accountId, parsedFiles, ownerName: "Alex Beispiel" };
+    UI.rebuildImportPlan();
+    assert.equal(UI._ui.import.plan.new.length, 0);
+    assert.equal(UI._ui.import.plan.transfers.length, 2);
+    assert.ok(UI._ui.import.plan.transfers.every((tr, i) => tr.kind === "possible-own" && UI._ui.import.transferPicks[i]));
+  }
+  const oldRows = [1, 2].map(day => ({ accountId, sourceId: "bank-file", date: `2026-10-0${day}`, amountMinor: -10000 - day, currency: "EUR", payee: "American Express" }));
+  state.ledger = B.commitImport(state.ledger, B.planImport(state.ledger, accountId, oldRows), { accountId, includeNew: true }).ledger;
+  UI._ui.import = { accountId, parsedFiles: [files[0]], ownerName: "Alex Beispiel" };
+  UI.rebuildImportPlan();
+  const imp = UI._ui.import, oldEntries = imp.plan.transfers.filter(tr => tr.txId);
+  assert.equal(oldEntries.length, 2);
+  assert.equal(UI.importCommitCount(), 1, "old proposals do not inflate the imported row count");
+  const chosenId = oldEntries[0].txId;
+  imp.transferPicks[imp.plan.transfers.indexOf(oldEntries[1])] = false;
+  let submit;
+  UI.bindImportSheet({ addEventListener() {}, querySelectorAll: () => [], querySelector: selector => selector === "[data-import-commit]" ? { addEventListener: (_, fn) => { submit = fn; } } : null }, state.ledger);
+  const sentinel = new Error("captured selections");
+  let selections;
+  B.commitImport = (_, __, selected) => { selections = selected; throw sentinel; };
+  assert.throws(() => submit(), error => error === sentinel);
+  assert.equal(selections.possibleOwnIndices.length, 2);
+  assert.ok(selections.possibleOwnIndices.includes(chosenId));
+  assert.ok(!selections.possibleOwnIndices.includes(oldEntries[1].txId));
+});

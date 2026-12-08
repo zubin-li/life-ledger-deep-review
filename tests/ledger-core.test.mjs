@@ -1364,3 +1364,56 @@ test("guessCategory: food delivery, concert tickets, rail sites, clothing refund
   assert.notEqual(slug("Alex Example — Fuehrerschein Ubersetzung"), "transport");
   assert.equal(slug("UBER BV"), "transport");
 });
+
+
+for (const [word, note, falseSlug] of [
+  ["rent", "Different merchant", "housing"], ["otto", "Ottonova", "shopping"],
+  ["tk", "Postkarte", "health-insurance"], ["aok", "AOKay Services", "health-insurance"],
+  ["o2", "CO2 Service", "telecom"], ["visa", "Visage statement", "credit-card"],
+  ["uber", "Ubersetzung", "transport"],
+]) {
+  test(`explicit keyword boundary for ${word} prevents ${note}`, () => {
+    const ledger = L.normalize(undefined);
+    const slug = note => ledger.categories.find(c => c.id === L.guessCategory(ledger, note, -1000).categoryId)?.defaultSlug;
+    assert.notEqual(slug(note), falseSlug);
+    assert.equal(slug(word === "visa" ? "Visa statement" : word), falseSlug);
+  });
+}
+
+for (const [note, expected] of [
+  ["Warmmiete", "housing"], ["Kaltmiete", "housing"], ["Stromabschlag", "housing"], ["Ökostrom", "housing"],
+  ["Zahnarzt", "health"], ["Hausarzt", "health"], ["Parkhotel", "travel"], ["Flugticket", "travel"],
+  ["Mittagessen", "dining"], ["Eiscafe", "dining"], ["Lohnzahlung", "salary"],
+  ["REWE1234", "groceries"], ["LIDL0042", "groceries"],
+]) {
+  test(`category substring matching preserves ${note}`, () => {
+    const ledger = L.normalize(undefined);
+    const guess = L.guessCategory(ledger, note, expected === "salary" ? 200000 : -1000);
+    assert.equal(ledger.categories.find(c => c.id === guess.categoryId)?.defaultSlug, expected);
+  });
+}
+
+test("category reasons survive normalization and manual category edits clear them", () => {
+  let ledger = L.normalize(undefined);
+  const guess = L.guessCategory(ledger, "Miete", -1000);
+  assert.equal(guess.categoryReason, "matched 'miete'");
+  const added = L.addTransaction(ledger, { accountId: ledger.accounts[0].id, categoryId: guess.categoryId, categoryReason: guess.categoryReason, amountMinor: -1000, currency: "EUR", date: "2026-10-01", note: "Miete" });
+  ledger = L.normalize(added.ledger);
+  assert.equal(ledger.transactions[0].categoryReason, guess.categoryReason);
+  assert.ok(!L.updateTransaction(ledger, added.transaction.id, { date: "2026-10-02" }).transaction.categoryReason);
+  assert.ok(!L.updateTransaction(ledger, added.transaction.id, { categoryId: guess.categoryId }).transaction.categoryReason);
+});
+
+
+test("category reasons explain learned rules, issuer bills and quick-entry guesses", () => {
+  const ledger = L.normalize(undefined);
+  assert.equal(L.guessCategory(ledger, "American Express", -1000).categoryReason, "issuer: card bill");
+  const category = ledger.categories.find(c => c.defaultSlug === "housing");
+  const learned = L.learnCategoryRule(ledger, "Example merchant", category.id);
+  assert.equal(L.guessCategory(learned, "Example merchant", -1000).categoryReason, "saved category rule");
+  const parsed = L.parseQuickEntry("-45 Miete", ledger, { lang: "de", today: "2026-10-01" });
+  assert.equal(parsed.draft.categoryReason, "matched 'miete'");
+  const invalid = L.addTransaction(ledger, { ...parsed.draft, categoryReason: "miete" }).ledger;
+  invalid.transactions[0].categoryReason = { invalid: true };
+  assert.ok(!L.normalize(invalid).transactions[0].categoryReason);
+});

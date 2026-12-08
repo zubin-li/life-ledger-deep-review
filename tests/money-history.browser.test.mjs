@@ -20,6 +20,8 @@ for (let i = 0; i < 14; i++) {
   second.push(`${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)};AMAZON;-25,00;;`);
 }
 first.push('2026-02-11,2026-02-11,Alex Beispiel — Fintiba,,Income,,Sample account,500.00');
+first.push('2026-02-20,2026-02-20,American Express Europe,,Direct Debit,Card bill,Sample account,-200.00');
+second.push("20/02/2026;ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK;-200,00;;");
 
 async function openEmpty(page, lang) {
   await page.addInitScript(lang => {
@@ -87,7 +89,44 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
           return { mm: window.LifeLedgerLedger.moneyMonth(ledger, "2026-02"), transfers: ledger.transactions.filter(t => t.transfer).length, names: ledger.settings.ownerNames };
         });
         assert.equal(totals.mm.expenseMinor, 7500); assert.equal(totals.mm.incomeMinor, 200000);
-        assert.equal(totals.transfers, 1); assert.deepEqual(totals.names, ["Alex Beispiel"]);
+        assert.equal(totals.transfers, 3); assert.deepEqual(totals.names, ["Alex Beispiel"]);
+        // The same scope must drive visible totals, category rows, history and entries on both shells.
+        const accountIds = await page.evaluate(() => {
+          const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
+          return { bank: ledger.accounts.find(a => a.name === "N26").id, card: ledger.accounts.find(a => a.kind === "credit").id };
+        });
+        await page.locator(`[data-money-account="${accountIds.bank}"]`).click();
+        assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /300/);
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /4 entries/);
+        assert.match(await page.locator('[data-module="money-categories"] .amt').first().textContent(), /200/);
+        assert.equal(await page.locator("[data-history-month]").count(), 14);
+        await page.reload({ waitUntil: "load" });
+        await openView(page, "ledger");
+        assert.equal(await page.locator(`[data-money-account="${accountIds.bank}"]`).getAttribute("aria-pressed"), "true");
+        await page.locator('[data-history-month="2026-02"]').click();
+        await page.locator(`[data-money-account="${accountIds.card}"]`).click();
+        assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /75/);
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /4 entries/);
+        // Card alone shows the incoming repayment and merchant refund separately.
+        await page.locator(`[data-money-account="${accountIds.bank}"]`).click();
+        assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /25/);
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /2 entries/);
+        await page.locator("[data-tx-row]").filter({ hasText: "Amazon" }).first().click();
+        assert.match(await page.locator("[data-category-reason]").textContent(), /Auto:.*refund.*amazon/i);
+        await page.locator("#moneySheetRoot [data-picker-btn]").click();
+        await page.locator("[data-picker-search]").fill("Shopping");
+        await page.locator("[data-picker-item]").first().click();
+        assert.equal(await page.locator("[data-category-reason]").count(), 0);
+        await page.locator('#moneySheetRoot button[type="submit"]').click();
+        assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /[-−].*25/);
+        assert.match(await page.locator("[data-tx-row]").filter({ hasText: "Amazon" }).first().locator(".money-tx-amt").textContent(), /^\+/);
+        await page.locator("[data-tx-row]").filter({ hasText: "Amazon" }).first().click();
+        assert.equal(await page.locator("[data-category-reason]").count(), 0);
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
+        await page.locator('[data-money-account=""]').click();
+        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /3 entries/);
+        assert.match(await page.locator('[data-list-kind="income"] dd').textContent(), /2,?000/);
         await page.locator('[data-history-month="2025-01"]').click();
         assert.equal(await page.locator('[data-history-month="2025-01"]').getAttribute("aria-current"), "true");
         await page.locator("[data-history-category]").first().click();

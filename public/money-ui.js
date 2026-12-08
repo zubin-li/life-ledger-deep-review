@@ -6,7 +6,8 @@
   const ui = {
     drill: "", chartDrill: "", pickedDay: "", listKind: "", includeFixed: false, showSettings: false, listExpanded: false,
     historyRange: "all", historyList: false, filterOpen: false, settingsAddAccount: false, scrollList: false,
-    filters: { categoryId: "", currency: "", accountId: "", source: "", search: "" },
+    accountIds: undefined,
+    filters: { categoryId: "", currency: "", source: "", search: "" },
     sheet: null, sheetHost: "", editTxId: "", editRecId: "", catTouched: false, import: null,
   };
   const charts = {};
@@ -20,6 +21,49 @@
   const t = (zh, en, de) => ctx.text(zh, en, de);
   const esc = s => ctx.escape(String(s ?? ""));
   const css = name => getComputedStyle(document.querySelector("#ledgerView .money-page") || document.body).getPropertyValue(name).trim();
+
+  const ACCOUNT_FILTER_KEY = "life-ledger-money-accounts";
+  function selectedAccounts(ledger) {
+    if (ui.accountIds === undefined) {
+      try {
+        const saved = JSON.parse(root.localStorage?.getItem(ACCOUNT_FILTER_KEY) || "null");
+        ui.accountIds = Array.isArray(saved) ? saved.filter(id => typeof id === "string") : null;
+      } catch { ui.accountIds = null; }
+    }
+    if (ui.accountIds) {
+      ui.accountIds = ui.accountIds.filter(id => ledger.accounts.some(a => a.id === id && !a.archived));
+      if (!ui.accountIds.length) ui.accountIds = null;
+    }
+    return ui.accountIds;
+  }
+
+  function accountFilterHtml(ledger) {
+    const accounts = ledger.accounts.filter(a => !a.archived);
+    if (accounts.length < 2) return "";
+    const selected = selectedAccounts(ledger);
+    return `<div class="money-filter-chips" role="group" aria-label="${esc(t("账户", "Accounts", "Konten"))}">
+      <button type="button" class="money-chip-toggle" style="--c:var(--desk-accent)" data-money-account="" aria-pressed="${!selected}">${t("全部账户", "All accounts", "Alle Konten")}</button>
+      ${accounts.map(a => `<button type="button" class="money-chip-toggle" style="--c:var(--desk-accent)" data-money-account="${esc(a.id)}" aria-pressed="${!!selected?.includes(a.id)}">${esc(a.name)}</button>`).join("")}
+    </div>`;
+  }
+
+  function categoryReasonText(reason) {
+    const keyword = /^matched '(.+)'$/.exec(reason);
+    if (keyword) return t(`匹配关键词“${keyword[1]}”`, `matched '${keyword[1]}'`, `Stichwort „${keyword[1]}“`);
+    if (reason === "saved category rule") return t("按已保存的分类规则", "saved category rule", "gespeicherte Kategorieregel");
+    if (reason.startsWith("fallback:")) return t("未匹配到分类规则", "no matching category rule", "keine passende Kategorieregel");
+    if (reason === "issuer: card bill") return t("识别为发卡行账单", "issuer: card bill", "Kartenanbieter: Abrechnung");
+    if (reason === "issuer: card repayment transfer") return t("信用卡还款：账户间转账", "card repayment: transfer", "Kartenrückzahlung: Umbuchung");
+    if (reason === "card payment received: transfer") return t("收到信用卡还款：转账", "card payment received: transfer", "Kartenrückzahlung erhalten: Umbuchung");
+    if (reason === "matched account owner: transfer") return t("匹配账户持有人：转账", "matched account owner: transfer", "Kontoinhaber erkannt: Umbuchung");
+    if (reason.startsWith("refund of ")) return t(`商户退款：${reason.slice(10)}`, reason, `Erstattung: ${reason.slice(10)}`);
+    if (reason.startsWith("refund:")) return t("退款：未匹配到商户", "refund: no matching merchant", "Erstattung: kein passender Händler");
+    if (reason === "statement category") return t("账单提供的类别", "statement category", "Kategorie aus dem Kontoauszug");
+    if (reason.startsWith("student services:")) return t("学生服务：按150欧元金额界限判断", "student services: amount threshold 150 EUR", "Studierendenwerk: Betragsschwelle 150 EUR");
+    if (reason === "matched insurance") return t("匹配保险关键词", "matched insurance", "Versicherung erkannt");
+    if (reason === "matched pet insurance") return t("匹配宠物保险关键词", "matched pet insurance", "Tierversicherung erkannt");
+    return reason;
+  }
 
   function fxUrl(currency, iso, target = "EUR") {
     return `${FX_API}${core().fxRequestDate(iso)}?base=${currency}&symbols=${target}`;
@@ -133,10 +177,6 @@
       push("fcat", catName(ledger, ui.filters.categoryId), () => { ui.filters.categoryId = ""; });
     }
     if (ui.filters.currency) push("cur", ui.filters.currency, () => { ui.filters.currency = ""; });
-    if (ui.filters.accountId) {
-      const a = ledger.accounts.find(x => x.id === ui.filters.accountId);
-      push("acc", a?.name || t("账户", "Account", "Konto"), () => { ui.filters.accountId = ""; });
-    }
     if (ui.filters.source) {
       const src = ui.filters.source === "import" ? t("导入", "Imported", "Importiert") : t("手记", "Manual", "Manuell");
       push("src", src, () => { ui.filters.source = ""; });
@@ -184,7 +224,7 @@
 
   /* ---------- rows ---------- */
   function txRow(ledger, tx) {
-    const cname = catName(ledger, tx.categoryId);
+    const cname = tx.transfer || tx.accountTransfer ? t("转账", "Transfer", "Umbuchung") : catName(ledger, tx.categoryId);
     const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId);
     const title = mer.name || cname;
     const sub = title !== cname ? `<span class="money-tx-sub">${esc(cname)}</span>` : "";
@@ -387,14 +427,11 @@
     const monthTx = core().transactionsInMonth(ledger, ym);
     const currencies = [...new Set(monthTx.map(tx => tx.originalCurrency || tx.currency))];
     const opt = (v, label, sel) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(label)}</option>`;
-    const accounts = ledger.accounts.filter(a => !a.archived);
     const f = ui.filters;
     const pop = ui.filterOpen ? `<div class="money-filter-pop" role="dialog" aria-label="${esc(t("筛选", "Filter", "Filter"))}">
       <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><select class="money-select" data-filter="categoryId">${categoryFilterOptions(ledger, f.categoryId)}</select></label>
       <label class="money-field"><span>${t("币种", "Currency", "Währung")}</span><select class="money-select" data-filter="currency">${opt("", t("全部", "All", "Alle"), f.currency)}${currencies.map(c => opt(c, c, f.currency)).join("")}</select></label>
-      ${accounts.length > 1 ? `<label class="money-field"><span>${t("账户", "Account", "Konto")}</span><select class="money-select" data-filter="accountId">${opt("", t("全部", "All", "Alle"), f.accountId)}${accounts.map(a => opt(a.id, a.name, f.accountId)).join("")}</select></label>` : ""}
       <label class="money-field"><span>${t("来源", "Source", "Quelle")}</span><select class="money-select" data-filter="source">${opt("", t("全部", "All", "Alle"), f.source)}${opt("manual", t("手记", "Manual", "Manuell"), f.source)}${opt("import", t("导入", "Imported", "Importiert"), f.source)}</select></label>
-      <label class="money-toggle money-filter-transfer"><span>${t("隐藏转账", "Hide transfers", "Umbuchungen ausblenden")}</span><button class="money-switch" type="button" role="switch" aria-checked="${ledger.settings.hideTransfers}" data-setting-toggle="hideTransfers"></button></label>
       <button type="button" class="primary-button money-filter-done" data-filter-close>${t("完成", "Done", "Fertig")}</button></div>` : "";
     return `<article class="module-card money-card" data-module="money-list" id="moneyListCard">
       <header class="module-header"><div><span class="kicker">${ui.historyList ? esc(`${ui.historyBounds.startMonth} — ${ui.historyBounds.endMonth}`) : t("全部记录", "All entries", "Alle Einträge")}</span><h3 class="module-title">${esc(head)}</h3></div></header>
@@ -700,7 +737,8 @@
     imp.rows = rows;
     imp.unreadable = unreadable;
     imp.sourceChecks = sourceChecks;
-    imp.plan = B.planImport(ledger, imp.accountId, rows, { skipPending: imp.skipPending });
+    const accounts = (imp.parsedFiles || []).filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => f.proposal);
+    imp.plan = B.planImport(ledger, imp.accountId, rows, { skipPending: imp.skipPending, accounts });
     imp.picks = {};
     imp.transferPicks = {};
     const pickBase = (item, extra) => ({ categoryId: guessImportCategory(ledger, item.row), merchantKey: core().merchantKey(importRowNote(item.row)), ...extra });
@@ -743,7 +781,7 @@
     n += (plan.new || []).filter(x => picks[x.index]?.include && !picks[x.index]?.mergeTxId).length;
     n += (plan.possibleDuplicates || []).filter(x => picks[x.index]?.include).length;
     n += Object.values(picks).filter(p => p.mergeTxId && p.kind !== "matched").length;
-    for (const tr of plan.transfers || []) n += tr.kind === "withinFile" ? 2 : 1;
+    for (const tr of plan.transfers || []) if (!(tr.kind === "possible-own" && tr.txId)) n += tr.kind === "withinFile" ? 2 : 1;
     return n;
   }
   function previewCells(parsed, mapping, limit = 5) {
@@ -1076,7 +1114,7 @@
           : `${pairSide(tr.rowA)} ↔ ${pairSide(tr.rowB)}`;
         return `<li class="money-import-row"><label class="money-import-check"><input type="checkbox" data-import-transfer="${i}" ${imp.transferPicks[i] ? "checked" : ""}><span class="money-import-pair">${sides}</span></label></li>`;
       }).join("")}</ul></section>` : "";
-      const ownHtml = ownEntries.length ? `<section class="money-day-group"><h4>${t("可能是自己账户转账", "Possibly own transfer", "Möglicherweise eigene Umbuchung")}</h4><p class="money-hint">${t("已勾选的记为转账。取消勾选则按普通收支导入。", "Checked rows import as transfers. Uncheck to import them as normal income or expense.", "Angehakte Zeilen werden als Umbuchung gebucht. Ohne Haken als normale Einnahme oder Ausgabe.")}</p><ul class="money-import-review">${ownEntries.map(({ tr, i }) => `<li class="money-import-row"><label class="money-import-check"><input type="checkbox" data-import-transfer="${i}" ${imp.transferPicks[i] ? "checked" : ""}><span>${esc(tr.row?.payee || tr.row?.text || "—")} · ${esc(money(tr.row?.amountMinor, tr.row?.currency))}</span>${tr.row?.sourceId ? `<span class="money-import-source">${esc(tr.row.sourceId)}</span>` : ""}</label></li>`).join("")}</ul></section>` : "";
+      const ownHtml = ownEntries.length ? `<section class="money-day-group"><h4>${t("可能是自己账户转账", "Possibly own transfer", "Möglicherweise eigene Umbuchung")}</h4><p class="money-hint">${t("已勾选的记为转账。取消勾选则按普通收支导入。", "Checked rows import as transfers. Uncheck to import them as normal income or expense.", "Angehakte Zeilen werden als Umbuchung gebucht. Ohne Haken als normale Einnahme oder Ausgabe.")}</p><ul class="money-import-review">${ownEntries.map(({ tr, i }) => `<li class="money-import-row"><label class="money-import-check"><input type="checkbox" data-import-transfer="${i}" ${imp.transferPicks[i] ? "checked" : ""}><span>${esc(tr.row?.payee || tr.row?.text || tr.row?.note || "—")} · ${esc(money(tr.row?.amountMinor, tr.row?.currency))}</span>${tr.row?.sourceId ? `<span class="money-import-source">${esc(tr.row.sourceId)}</span>` : ""}</label></li>`).join("")}</ul></section>` : "";
       const unreadHtml = unread.length
         ? `<section class="money-day-group"><h4>${t("无法读取", "Unreadable", "Nicht lesbar")}</h4><ul class="money-import-review">${unread.map(u => `<li class="money-import-row"><span class="money-import-payee">${esc(u.raw || "")}</span>${u.source ? `<span class="money-import-source">${esc(u.source)}</span>` : ""}</li>`).join("")}</ul></section>`
         : "";
@@ -1333,10 +1371,10 @@
       const transfers = [];
       const possibleOwnIndices = [];
       const categoryOverrides = {};
-      Object.entries(picks).forEach(([ix, p]) => { if (p?.categoryId) categoryOverrides[Number(ix)] = p.categoryId; });
+      Object.entries(picks).forEach(([ix, p]) => { if (p?.categoryId && p.userCat) categoryOverrides[Number(ix)] = p.categoryId; });
       (plan.transfers || []).forEach((tr, i) => {
         if (!imp.transferPicks[i]) return;
-        if (tr.kind === "possible-own") possibleOwnIndices.push(tr.index);
+        if (tr.kind === "possible-own") possibleOwnIndices.push(tr.txId || tr.index);
         else if (tr.kind === "withinFile") transfers.push({ rowAIndex: tr.rowA?._index, rowBIndex: tr.rowB?._index });
         else if (tr.kind === "ledger") transfers.push({ rowIndex: tr.rowIndex, ledgerTxId: tr.txId });
       });
@@ -1600,13 +1638,14 @@
     beginPickers();
     const root_ = sheetEl();
     root_.innerHTML = `<div class="money-scrim" data-close-sheet></div>
-      <div class="money-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyEditTitle">
+      <div class="money-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyEditTitle" tabindex="-1">
         <h3 id="moneyEditTitle">${t("编辑记录", "Edit entry", "Eintrag bearbeiten")}</h3>
         <form class="money-sheet-form" data-edit-form novalidate>
           <label class="money-field"><span>${t("金额", "Amount", "Betrag")}</span><input name="amount" inputmode="decimal" value="${esc(amountDisplay)}" required></label>
           <label class="money-field"><span>${t("日期", "Date", "Datum")}</span><input name="date" type="date" value="${esc(tx.date)}"></label>
           <label class="money-field"><span>${t("备注", "Note", "Notiz")}</span><input name="note" value="${esc(tx.note || "")}"></label>
-          <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="${esc(tx.categoryId)}">${categoryPicker({ value: tx.categoryId, kind: "", ledger, onPick: id => { const f = root_.querySelector("form"); if (f) f.elements.category.value = id || ""; } })}</label>
+          <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="${esc(tx.categoryId)}">${categoryPicker({ value: tx.categoryId, kind: "", ledger, onPick: id => { const f = root_.querySelector("form"); if (f) { f.elements.category.value = id || ""; f.querySelector("[data-category-reason]")?.remove(); } } })}</label>
+          ${tx.categoryReason ? `<p class="sub" data-category-reason>${esc(t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason))}</p>` : ""}
           ${s.perEntryCurrency ? `<label class="money-field"><span>${t("币种", "Currency", "Währung")}</span><select name="currency">${CURRENCIES.map(c => `<option ${(tx.originalCurrency || tx.currency) === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}
           ${accounts.length > 1 ? `<label class="money-field"><span>${t("账户", "Account", "Konto")}</span><select name="account">${accounts.map(a => `<option value="${esc(a.id)}" ${a.id === tx.accountId ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>` : ""}
           <p class="money-error" data-error role="alert"></p>
@@ -1629,6 +1668,13 @@
       ctx.toast?.(t("已删除", "Deleted", "Gelöscht"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().restoreTransaction(ledgerState(), snap.removed, snap.index)); render(); } });
       render();
     });
+    // Same Escape contract as the entry sheet; focus moves into the dialog so the key reaches it.
+    root_.onkeydown = e => {
+      if (e.key !== "Escape") return;
+      if (pickerOpen) { closeCategoryPicker(true); return; }
+      closeSheet();
+    };
+    root_.querySelector(".money-sheet").focus(); // dialog, not the amount field: no keyboard pop-up on phones
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 
@@ -1638,7 +1684,9 @@
     if (token == null) { err.textContent = t("请输入金额", "Enter an amount", "Betrag eingeben"); return; }
     const categoryId = form.elements.category.value || tx.categoryId;
     const cat = ledgerState().categories.find(c => c.id === categoryId);
-    const amountMinor = cat?.kind === "income" ? Math.abs(token) : -Math.abs(token);
+    const wasRefund = tx.amountMinor > 0 && ledgerState().categories.some(c => c.id === tx.categoryId && c.kind === "expense");
+    const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
+      : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
     const res = core().updateTransaction(ledgerState(), tx.id, {
       amountMinor, date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
       accountId: form.elements.account?.value || tx.accountId,
@@ -1757,6 +1805,7 @@
       amountMinor: cat.kind === "income" ? amt : -amt,
       currency: form.elements.currency?.value || ledger.settings.defaultCurrency,
       source: "manual",
+      categoryReason: ui.catTouched ? "" : (core().guessCategory(ledger, note, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
     };
     if (draft.currency !== ledger.settings.defaultCurrency) {
       const manual = manualRate(form);
@@ -2011,6 +2060,17 @@
       el.addEventListener("click", hit);
       el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hit(); } });
     });
+    host.querySelectorAll("[data-money-account]").forEach(button => button.addEventListener("click", () => {
+      const id = button.dataset.moneyAccount;
+      if (!id) ui.accountIds = null;
+      else {
+        const ids = new Set(ui.accountIds || []);
+        if (ids.has(id)) ids.delete(id); else ids.add(id);
+        ui.accountIds = ids.size ? [...ids] : null;
+      }
+      try { root.localStorage?.setItem(ACCOUNT_FILTER_KEY, JSON.stringify(ui.accountIds)); } catch { /* private mode: keep session choice */ }
+      render();
+    }));
     host.querySelector("[data-filter-open]")?.addEventListener("click", () => { ui.filterOpen = !ui.filterOpen; render(); });
     host.querySelector("[data-filter-close]")?.addEventListener("click", () => { ui.filterOpen = false; render(); });
     host.querySelectorAll("[data-chip-clear]").forEach(b => b.addEventListener("click", () => {
@@ -2074,7 +2134,8 @@
     if (nav_) nav = nav_;
     const host = host_ || document.querySelector("#ledgerView .ledger-page");
     if (!host || !ctx || !nav) return false;
-    const ledger = ledgerState();
+    const storedLedger = ledgerState();
+    const ledger = core().scopeMoneyAccounts(storedLedger, selectedAccounts(storedLedger));
     const ym = nav.month;
     const today = ctx.iso(new Date());
     if ((nav.day || "") !== appliedNavDay) {
@@ -2096,6 +2157,7 @@
     disposeCharts();
     host.classList.add("money-page");
     host.innerHTML = `${headerHtml(ym, ym >= today.slice(0, 7))}
+      ${accountFilterHtml(storedLedger)}
       <div class="money-dashboard">
         <div class="money-dashboard-main">
           ${overviewHtml(ledger, mm, prev, ym)}
@@ -2147,7 +2209,7 @@
       ui.pickedDay = "";
       ui.listKind = "";
       ui.filterOpen = false;
-      ui.filters = { categoryId: "", currency: "", accountId: "", source: "", search: "" };
+      ui.filters = { categoryId: "", currency: "", source: "", search: "" };
       render();
     });
   }
