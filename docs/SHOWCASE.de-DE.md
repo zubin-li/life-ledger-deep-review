@@ -56,6 +56,8 @@ In der Seitenleiste **Geld** wählen (zwischen Rückblick und Gewohnheiten): Sch
 
 Oberhalb der Finanzseite ein, mehrere oder alle Konten auswählen; die Auswahl bleibt auf diesem Gerät und gilt für Monatssummen, Kategorien, Verlauf und Buchungen. Interne Umbuchungen werden ausgeblendet, Geld über die Auswahlgrenze als Zu- oder Abfluss gezeigt. Bei einem importierten Kreditkartenkonto sind Rückzahlungen Umbuchungen; Einkäufe zählen einmal. Bestätigte Inhabernamen bleiben über Importe erhalten. Buchungsdetails zeigen den Grund der automatischen Kategorie; manuelle Änderungen löschen ihn.
 
+Nach dem monatlichen Auszugsimport zeigt **Zu prüfen** für die gewählten Konten Montag–Sonntag-Wochen aus den letzten zwei Monaten mit Buchungen. Ältere Buchungen stehen unter einer eingeklappten Zeile **Früher · N** und zählen nicht zur Zahl am Einstieg. Eine Kategorie wählen (auch Sonstiges) entfernt die Buchung und merkt sich den Händler; die gemeinsame Zuordnung gilt nur für weitere Ausgaben bzw. Einnahmen desselben Händlers. **Feste Einnahmen** und **Sonstige Einnahmen** ergeben zusammen die Gesamteinnahmen. Jede historische Gutschrift gilt als fest, wenn derselbe Zahler in derselben Währung in zwei weiteren Monaten innerhalb von je zwei Monaten davor oder danach ähnliche Beträge (±10 %) überweist. **Einstellungen → Feste Einnahmen & Abos** zeigt in den letzten vier Auszugsmonaten aktive Quellen und eigene Ergänzungen, mit Schaltern, Händlerauswahl und Entfernen/Ignorieren. Bankabos werden nach Währung und Betrag getrennt in den Einstellungen gespeichert und erzeugen keine Buchungsvorlagen; vorhandene manuelle Vorlagen behalten ihren Buchungsablauf.
+
 ## Smartphone
 
 <table>
