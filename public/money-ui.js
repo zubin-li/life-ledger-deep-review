@@ -534,11 +534,7 @@
 
   /* ---------- bank import wizard ---------- */
   const IMPORT_FIELDS = ["date", "bookingDate", "payee", "text", "amount", "soll", "haben", "status", "currency", "bankId"];
-  const PRESET_LABEL = {
-    sparkasse: "Sparkasse", ing: "ING", dkb: "DKB", n26: "N26", comdirect: "comdirect",
-    commerzbank: "Commerzbank", deutsche: "Deutsche Bank", postbank: "Postbank",
-    kreditkarte: "Kreditkarte", "amex-de": "American Express", generic: "",
-  };
+
   function fieldLabel(key) {
     const m = {
       date: t("日期", "Date", "Datum"), bookingDate: t("记账日", "Booking date", "Buchungstag"),
@@ -549,7 +545,7 @@
     return m[key] || key;
   }
   function presetLabel(id) {
-    if (id && id !== "generic" && PRESET_LABEL[id]) return PRESET_LABEL[id];
+    if (id && id !== "generic" && bank().BANK_LABELS[id]) return bank().BANK_LABELS[id];
     return id === "generic" ? t("未识别的银行", "Unrecognised bank", "Unbekannte Bank") : (id || t("未识别的银行", "Unrecognised bank", "Unbekannte Bank"));
   }
   function mappingReady(m) {
@@ -658,7 +654,7 @@
     const sourceChecks = [];
     const unreadable = [];
     for (const f of imp.parsedFiles || []) {
-      const part = B.applyMapping(f.parsed, f.mapping, imp.accountId, { ledger, lang, sourceId: f.sourceId });
+      const part = B.applyMapping(f.parsed, f.mapping, f.accountId, { ledger, lang, sourceId: f.sourceId });
       rows.push(...part);
       (f.parsed.unreadable || []).forEach(u => unreadable.push({ ...u, source: f.name }));
       sourceChecks.push({ name: f.name, parsed: part.filter(r => !r.pending).length, total: B.sumBookedRows(part) });
@@ -943,7 +939,7 @@
     if (step === 1) {
       const prompt = B.buildAiImportPrompt ? B.buildAiImportPrompt(ledger, { lang: ctx.lang?.() || "en" }) : "";
       const fileList = (imp.files || []).map((f, i) => `<li><span>${esc(f.name)}</span><button class="money-import-file-x" type="button" data-import-file-remove="${i}" aria-label="${esc(t("移除", "Remove", "Entfernen"))}">×</button></li>`).join("");
-      body = `<p class="sub">${t("放入这个月的一份或多份 CSV，或粘贴 AI 整理的结果。不必先设置账户。", "Drop one or more CSV statements for the month, or paste an AI result. No account setup needed.", "Eine oder mehrere CSV-Auszüge dieses Monats ablegen, oder ein KI-Ergebnis einfügen. Kein Konto nötig.")}</p>
+      body = `<p class="sub">${t("一次放入所有 CSV 或 Amex XLSX 账单，逐份确认账户，或粘贴 AI 整理的结果。", "Drop all CSV or Amex XLSX statements at once, confirm each account, or paste an AI result.", "Alle CSV- oder Amex-XLSX-Auszüge gemeinsam ablegen, Konten bestätigen oder ein KI-Ergebnis einfügen.")}</p>
         <div class="money-import-ai-actions">
           <button class="secondary-button" type="button" data-import-copy-prompt>${t("复制 AI 提示词", "Copy AI prompt", "KI-Prompt kopieren")}</button>
           ${imp.promptCopied ? `<span class="money-hint money-import-copied">${t("已复制", "Copied", "Kopiert")}</span>` : ""}
@@ -951,7 +947,7 @@
         <details class="money-import-prompt" ${imp.aiPromptOpen ? "open" : ""}><summary>${t("查看提示词", "View prompt", "Prompt anzeigen")}</summary>
           <textarea class="money-textarea money-import-prompt-text" readonly rows="8">${esc(prompt)}</textarea>
         </details>
-        <label class="money-import-drop"><input type="file" accept=".csv,text/csv" data-import-file multiple hidden><span>${t("点选或拖入一个或多个 .csv", "Tap or drop one or more .csv files", "Eine oder mehrere .csv-Dateien wählen oder ablegen")}</span></label>
+        <label class="money-import-drop"><input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-file multiple hidden><span>${t("点选或拖入 CSV / XLSX 文件", "Tap or drop CSV / XLSX files", "CSV- / XLSX-Dateien wählen oder ablegen")}</span></label>
         ${fileList ? `<ul class="money-import-files">${fileList}</ul>` : ""}
         <label class="money-field"><span>${t("粘贴 AI 结果", "Paste AI result", "KI-Ergebnis einfügen")}</span>
           <textarea class="money-textarea" rows="5" data-import-paste placeholder="${esc(t("可含 ``` 代码块与 ROWS=/TOTAL= 行", "May include a ``` fence and ROWS=/TOTAL=", "Darf ```-Block und ROWS=/TOTAL= enthalten"))}">${esc(imp.pasteText || "")}</textarea>
@@ -982,6 +978,11 @@
         ["skipped", t("已跳过", "Skipped", "Übersprungen"), counts.skipped],
       ];
       body = `<div class="money-import-summary">${chips.map(([k, label, n]) => `<span class="money-chip${k === "uncategorized" && n ? " money-chip-warn" : ""}" style="--c:var(--cat-${k === "uncategorized" && n ? "4" : "7"})">${esc(label)} <b>${n}</b></span>`).join("")}</div>`;
+      const proposals = [...new Map(imp.parsedFiles.filter(f => f.proposal).map(f => [f.proposal.id, f.proposal])).values()];
+      const accountOptions = (selected) => (ledger.accounts || []).filter(a => !a.archived).map(a =>
+        `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")
+        + proposals.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(t(`新建账户：${a.name}`, `Create account: ${a.name}`, `Konto anlegen: ${a.name}`))}</option>`).join("");
+      body += imp.parsedFiles.map((f, i) => `<label class="money-field"><span>${esc(f.name)} · ${esc(presetLabel(f.parsed.presetId))}</span><select class="money-select" data-import-account="${i}" aria-label="${esc(t(`${f.name} 的账户`, `Account for ${f.name}`, `Konto für ${f.name}`))}">${accountOptions(f.accountId)}</select></label>`).join("");
       for (const s of imp.sourceChecks || []) {
         body += `<p class="money-import-ai-check" data-import-rowcheck>${esc(t(
           `${s.name}：已解析 ${s.parsed} 行，合计 ${(s.total / 100).toFixed(2)}`,
@@ -1152,31 +1153,41 @@
       imp.mapping[f] = v >= 0 ? v : -1;
       imp.parsed.presetId = "generic";
     }));
+    root_.querySelectorAll("[data-import-account]").forEach(select => select.addEventListener("change", () => {
+      imp.parsedFiles[Number(select.dataset.importAccount)].accountId = select.value;
+      rebuildImportPlan();
+      mountImportSheet();
+    }));
     const fileInput = root_.querySelector("[data-import-file]");
     const ingestFiles = list => {
       const files = [...(list || [])].filter(Boolean);
       if (!files.length) return;
-      let left = files.length;
-      for (const file of files) {
+      const entries = files.map(file => ({ name: file.name, bytes: null, error: false }));
+      imp.files.push(...entries);
+      files.forEach((file, i) => {
         const reader = new FileReader();
-        reader.onload = () => {
-          imp.files.push({ name: file.name, bytes: new Uint8Array(reader.result) });
-          if (--left === 0) { imp.error = ""; mountImportSheet(); }
-        };
+        reader.onload = () => { entries[i].bytes = new Uint8Array(reader.result); if (ui.import === imp) mountImportSheet(); };
+        reader.onerror = reader.onabort = () => { entries[i].error = true; if (ui.import === imp) mountImportSheet(); };
         reader.readAsArrayBuffer(file);
-      }
+      });
+      mountImportSheet();
     };
     fileInput?.addEventListener("change", () => { ingestFiles(fileInput.files); fileInput.value = ""; });
     const drop = root_.querySelector(".money-import-drop");
     drop?.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("is-drag"); });
     drop?.addEventListener("dragleave", () => drop.classList.remove("is-drag"));
     drop?.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("is-drag"); ingestFiles(e.dataTransfer?.files); });
-    root_.querySelector("[data-import-next]")?.addEventListener("click", () => {
+    root_.querySelector("[data-import-next]")?.addEventListener("click", async () => {
       imp.error = "";
       const B = bank();
       if (imp.step === 1) {
         if (!imp.files.length && !imp.pasteText?.trim()) {
-          imp.error = t("请选择 CSV 或粘贴 AI 结果", "Choose a CSV or paste AI output", "CSV wählen oder KI-Ergebnis einfügen");
+          imp.error = t("请选择 CSV / XLSX 或粘贴 AI 结果", "Choose CSV / XLSX or paste AI output", "CSV / XLSX wählen oder KI-Ergebnis einfügen");
+          mountImportSheet();
+          return;
+        }
+        if (imp.files.some(f => f.error)) {
+          imp.error = t("文件读取失败，请移除后重新选择", "File reading failed. Remove the file and select it again.", "Datei nicht lesbar. Bitte entfernen und erneut wählen.");
           mountImportSheet();
           return;
         }
@@ -1187,27 +1198,34 @@
         }
         imp.parsedFiles = [];
         imp.pasteParsed = null;
-        const pushParsed = (name, sourceId, text) => {
-          const parsed = B.parseStatement(text);
+        const pushParsed = (name, sourceId, parsed) => {
           if (!parsed.unified && parsed.headerIndex < 0) return name;
-          if (parsed.unified) { imp.pasteParsed = parsed; return ""; }
+          if (parsed.unified && sourceId === "ai") { imp.pasteParsed = parsed; return ""; }
+          const suggestion = B.suggestAccount(ledgerState(), parsed, imp.parsedFiles.map(f => f.proposal).filter(Boolean));
           imp.parsedFiles.push({
-            name, sourceId, parsed,
+            name, sourceId, parsed, ...suggestion,
             mapping: { ...(parsed.guessedMapping || {}) },
             needsMap: parsed.presetId === "generic",
           });
           return "";
         };
-        for (const f of imp.files) {
-          const bad = pushParsed(f.name, f.name, B.decodeBytes(f.bytes));
-          if (bad) {
-            imp.error = t(`${bad}：无法识别表头`, `${bad}: could not find a header row`, `${bad}: keine Kopfzeile erkannt`);
-            mountImportSheet();
-            return;
+        const nextButton = root_.querySelector("[data-import-next]");
+        nextButton.disabled = true;
+        try {
+          for (const [i, f] of imp.files.entries()) {
+            const parsed = await B.parseFile(f.bytes, f.name);
+            if (ui.import !== imp) return;
+            const bad = pushParsed(f.name, `file:${i}:${f.name}`, parsed);
+            if (bad) throw new Error("header");
           }
+        } catch {
+          if (ui.import !== imp) return;
+          imp.error = t("无法读取账单。请使用含日期和金额列的 CSV，或未加密的 Amex XLSX（首个工作表）。", "Cannot read statement. Use CSV with date and amount columns, or an unencrypted Amex XLSX (first sheet).", "Auszug nicht lesbar. CSV mit Datum und Betrag oder unverschlüsselte Amex-XLSX (erstes Blatt) verwenden.");
+          mountImportSheet();
+          return;
         }
         if (imp.pasteText?.trim()) {
-          const bad = pushParsed(t("AI 粘贴", "AI paste", "KI-Einfügen"), "ai", imp.pasteText);
+          const bad = pushParsed(t("AI 粘贴", "AI paste", "KI-Einfügen"), "ai", B.parseStatement(imp.pasteText));
           if (bad) {
             imp.error = t("粘贴内容无法识别表头", "Could not find a header in the pasted text", "Keine Kopfzeile im eingefügten Text");
             mountImportSheet();
@@ -1285,6 +1303,7 @@
       const out = B.commitImport(ledgerState(), plan, {
         accountId: imp.accountId || defaultAccountId(ledgerState()), includeNew: true, newIndices, duplicateIndices, merges, transfers,
         possibleOwnIndices, categoryOverrides,
+        accounts: [...new Map(imp.parsedFiles.filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => [f.proposal.id, f.proposal])).values()],
       });
       let next = out.ledger;
       const batchId = out.batchId;

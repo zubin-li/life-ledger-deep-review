@@ -3,17 +3,90 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { performance } from "node:perf_hooks";
+import { deflateRawSync } from "node:zlib";
 
 const fixtures = new URL("./fixtures/bank/", import.meta.url);
 const readFixture = name => fs.readFileSync(new URL(name, fixtures));
 const readTextFixture = name => readFixture(name).toString("latin1");
+
+// Small, valid synthetic ZIPs, including Excel's optional data descriptors.
+function zipXml(entries, { stored = false, descriptor = false } = {}) {
+  const locals = [], directory = [];
+  let offset = 0;
+  for (const [path, xml] of Object.entries(entries)) {
+    const name = Buffer.from(path), raw = Buffer.from(xml);
+    const compressed = stored ? raw : deflateRawSync(raw);
+    let crc = 0xffffffff;
+    for (const byte of raw) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(descriptor ? 8 : 0, 6);
+    local.writeUInt16LE(stored ? 0 : 8, 8);
+    local.writeUInt16LE(name.length, 26);
+    if (!descriptor) {
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(compressed.length, 18);
+      local.writeUInt32LE(raw.length, 22);
+    }
+    const trailer = Buffer.alloc(descriptor ? 16 : 0);
+    if (descriptor) {
+      trailer.writeUInt32LE(0x08074b50);
+      trailer.writeUInt32LE(crc, 4);
+      trailer.writeUInt32LE(compressed.length, 8);
+      trailer.writeUInt32LE(raw.length, 12);
+    }
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(descriptor ? 8 : 0, 8);
+    central.writeUInt16LE(stored ? 0 : 8, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, compressed, trailer);
+    directory.push(central, name);
+    offset += local.length + name.length + compressed.length + trailer.length;
+  }
+  const end = Buffer.alloc(22), dir = Buffer.concat(directory);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(directory.length / 2, 8);
+  end.writeUInt16LE(directory.length / 2, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+
+function amexXlsx(options) {
+  const xmlEscape = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const csv = readFixture("amex-weitere-2026-10.csv").toString("utf8").trim().split("\n").map(r => r.split(","));
+  const rows = [["Transaktionsdetails"], ["Erstellt für"], ["Alex Beispiel"], ["Konto #"], ["XXXX-XXXXXX-71"], [], ...csv];
+  const strings = [];
+  const sheet = `<worksheet><sheetData>${rows.map((row, i) => `<row r="${i + 1}">${row.map((value, j) => {
+    const ref = `${String.fromCharCode(65 + j)}${i + 1}`;
+    if (i > 6 && j === 2) return `<c r="${ref}"><v>${Number(value)}</v></c>`;
+    strings.push(value);
+    return `<c t="s" r="${ref}"><v>${strings.length - 1}</v></c>`;
+  }).join("")}</row>`).join("")}</sheetData></worksheet>`;
+  return zipXml({
+    "xl/sharedStrings.xml": `<sst>${strings.map(s => `<si><t>${xmlEscape(s)}</t></si>`).join("")}</sst>`,
+    "xl/worksheets/sheet1.xml": sheet,
+  }, options);
+}
 
 function loadSandbox() {
   const root = {};
   let n = 0;
   const code = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
   vm.runInNewContext(code("ledger-core.js"), { window: root, globalThis: root, crypto: { randomUUID: () => `id-${++n}` } });
-  vm.runInNewContext(code("bank-import.js"), { window: root, globalThis: root, module: { exports: {} } });
+  vm.runInNewContext(code("bank-import.js"), { window: root, globalThis: root, module: { exports: {} }, TextDecoder, Blob, DecompressionStream });
   const plain = v => {
     // vm context: its Map is a different class, so instanceof fails
     if (Object.prototype.toString.call(v) === "[object Map]") return new Map(v);
@@ -21,10 +94,10 @@ function loadSandbox() {
     return JSON.parse(JSON.stringify(v));
   };
   const L = Object.fromEntries(
-    Object.entries(root.LifeLedgerLedger).map(([k, f]) => [k, typeof f === "function" ? (...a) => plain(f(...a)) : f]),
+    Object.entries(root.LifeLedgerLedger).map(([k, f]) => [k, typeof f === "function" ? (...a) => { const result = f(...a); return result?.then ? result.then(plain) : plain(result); } : f]),
   );
   const B = Object.fromEntries(
-    Object.entries(root.LifeLedgerBankImport).map(([k, f]) => [k, typeof f === "function" ? (...a) => plain(f(...a)) : f]),
+    Object.entries(root.LifeLedgerBankImport).map(([k, f]) => [k, typeof f === "function" ? (...a) => { const result = f(...a); return result?.then ? result.then(plain) : plain(result); } : f]),
   );
   return { L, B, root };
 }
@@ -954,4 +1027,198 @@ test("transfers never count as spending today", () => {
   led.transactions.push({ id: "t1", accountId: acc, categoryId: cat, amountMinor: -95000, currency: led.settings.defaultCurrency, date: "2026-10-14", note: "x", transfer: true });
   const d = L.spendingTodayDetail(L.normalize(led), "2026-10-14");
   assert.equal(d.totalMinor ?? d.total ?? 0, 0);
+});
+
+test("Sparkasse English Windows-1252 header maps amount, own IBAN and pending Info", async () => {
+  const { B, acc } = ledgerWithAccounts();
+  const parsed = await B.parseFile(readFixture("sparkasse-en-2026-10.csv"), "statement.csv");
+  assert.equal(parsed.presetId, "sparkasse");
+  assert.equal(parsed.meta.ownIban, "DE00000000000000000001");
+  const rows = B.applyMapping(parsed, {}, acc.sparkasse);
+  assert.equal(rows.length, 4);
+  assert.equal(B.sumBookedRows(rows), -97468);
+  assert.equal(rows[1].payee, "Bäckerei Beispiel");
+  assert.equal(rows[1].text, "Brot");
+  assert.equal(rows[1].date, "2026-10-06");
+  assert.equal(rows[1].counterpartyIban, "DE00000000000000000002");
+  assert.equal(rows[3].pending, true);
+});
+
+test("Amex Weitere Details and Kategorie CSV detects purchase and credit signs", () => {
+  const { B, acc } = ledgerWithAccounts();
+  const parsed = B.parseStatement(readFixture("amex-weitere-2026-10.csv").toString("utf8"));
+  assert.equal(parsed.presetId, "amex-de");
+  const rows = B.applyMapping(parsed, {}, acc.card);
+  assert.deepEqual(rows.map(r => r.amountMinor), [-1234, 234, 20183]);
+  assert.equal(rows[0].date, "2026-10-12");
+});
+
+test("native XLSX skips six title rows and matches Amex CSV, including ZIP descriptors", async () => {
+  const { B, acc } = ledgerWithAccounts();
+  const csv = await B.parseFile(readFixture("amex-weitere-2026-10.csv"), "activity.csv");
+  for (const options of [{}, { descriptor: true }, { stored: true }]) {
+    const parsed = await B.parseFile(amexXlsx(options), "aktivitäten.xlsx");
+    assert.equal(parsed.headerIndex, 6);
+    assert.equal(parsed.presetId, "amex-de");
+    assert.deepEqual(B.applyMapping(parsed, {}, acc.card), B.applyMapping(csv, {}, acc.card));
+  }
+});
+
+test("XLSX supports inline strings, rich shared text and sparse columns", async () => {
+  const { B, acc } = ledgerWithAccounts();
+  const data = zipXml({
+    "xl/sharedStrings.xml": "<sst><si><r><t>Café &amp; </t></r><r><t>Shop</t></r></si></sst>",
+    "xl/worksheets/sheet1.xml": `<worksheet><sheetData>
+      <row><c r="A1" t="inlineStr"><is><t>Datum</t></is></c><c r="B1" t="inlineStr"><is><t>Beschreibung</t></is></c><c r="C1" t="inlineStr"><is><t>Betrag</t></is></c><c r="D1" t="inlineStr"><is><t>Weitere Details</t></is></c><c r="E1" t="inlineStr"><is><t>Erscheint auf Ihrer Abrechnung als</t></is></c></row>
+      <row><c r="A2" t="inlineStr"><is><t>12/10/2026</t></is></c><c r="B2" t="s"><v>0</v></c><c r="C2"><v>12.34</v></c><c r="D2"/></row>
+      </sheetData></worksheet>`,
+  });
+  const parsed = await B.parseFile(data, "inline.xlsx");
+  const rows = B.applyMapping(parsed, {}, acc.card);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].amountMinor, -1234);
+  assert.equal(rows[0].text, "Café & Shop");
+});
+
+test("unreadable, unsupported, oversized and truncated XLSX fail clearly", async () => {
+  const { B } = ledgerWithAccounts();
+  const oversized = Buffer.from(amexXlsx());
+  const central = oversized.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  oversized.writeUInt32LE(20 * 1024 * 1024, central + 24);
+  const encrypted = Buffer.from(amexXlsx());
+  encrypted.writeUInt16LE(1, central + 8);
+  const wrongSharedIndex = zipXml({ "xl/worksheets/sheet1.xml": '<worksheet><sheetData><row><c r="A1" t="s"><v>999</v></c></row></sheetData></worksheet>' });
+  for (const bytes of [Buffer.from("not a zip"), amexXlsx().subarray(0, 40), oversized, encrypted, wrongSharedIndex,
+    zipXml({ "xl/worksheets/sheet2.xml": "<worksheet/>" }), zipXml({ "xl/worksheets/sheet1.xml": "<worksheet/>" })]) {
+    await assert.rejects(B.parseFile(bytes, "bad.xlsx"), /Unreadable XLSX/);
+  }
+});
+
+async function multiBankFiles(B, ledger) {
+  const proposals = [], files = [];
+  for (const [name, bytes] of [
+    ["sparkasse.csv", readFixture("sparkasse-en-2026-10.csv")],
+    ["n26.csv", Buffer.from(N26_CSV)],
+    ["amex.csv", readFixture("amex-weitere-2026-10.csv")],
+  ]) {
+    const parsed = await B.parseFile(bytes, name);
+    const suggestion = B.suggestAccount(ledger, parsed, proposals);
+    if (suggestion.proposal) proposals.push(suggestion.proposal);
+    files.push({ name, sourceId: name, parsed, mapping: parsed.guessedMapping, ...suggestion });
+  }
+  return files;
+}
+
+function allTransfers(plan) {
+  return plan.transfers.filter(t => t.kind === "withinFile").map(t => ({ rowAIndex: t.rowA._index, rowBIndex: t.rowB._index }));
+}
+
+test("per-file auto account matching prioritizes IBAN, recognizes Amex and proposes credit accounts", async () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  ledger.accounts.find(a => a.id === acc.ing).iban = "de00 0000 0000 0000 0000 01";
+  const files = await multiBankFiles(B, ledger);
+  assert.equal(files[0].accountId, acc.ing, "IBAN wins over the account named Sparkasse");
+  assert.equal(files[1].accountId, acc.n26);
+  assert.equal(files[2].proposal.name, "American Express");
+  assert.equal(files[2].proposal.kind, "credit");
+  assert.equal(new Set(files.map(f => f.accountId)).size, 3);
+  ledger.accounts.push({ ...files[2].proposal, id: "amex-existing", name: "Amex Gold" });
+  assert.equal(B.suggestAccount(ledger, files[2].parsed).accountId, "amex-existing");
+  ledger.accounts.find(a => a.id === acc.ing).archived = true;
+  assert.equal(B.suggestAccount(ledger, files[0].parsed).accountId, acc.sparkasse);
+  assert.equal(B.suggestAccount({ accounts: [] }, { presetId: "kreditkarte" }).proposal.kind, "credit");
+});
+
+test("three banks use the UI rebuild's per-file accounts, pair repayments and undo in one batch", async () => {
+  const { B, L, ledger, acc, root } = ledgerWithAccounts();
+  const files = await multiBankFiles(B, ledger);
+  // Exercise the real controller without opening a browser or adding production test APIs.
+  const source = fs.readFileSync(new URL("../public/money-ui.js", import.meta.url), "utf8")
+    .replace("root.LifeLedgerMoneyUI = {", "root.LifeLedgerMoneyUI = { setContext: value => { ctx = value; }, rebuildImportPlan,");
+  vm.runInNewContext(source, { globalThis: root });
+  const UI = root.LifeLedgerMoneyUI;
+  UI.setContext({ state: () => ({ ledger }), lang: () => "en" });
+  UI._ui.import = { accountId: acc.card, parsedFiles: files, skipPending: true };
+  UI.rebuildImportPlan();
+  const plan = UI._ui.import.plan;
+  const pairs = plan.transfers.filter(t => t.kind === "withinFile");
+  assert.equal(pairs.length, 2);
+  const repayment = pairs.find(t => t.amountMinor === 20183);
+  assert.equal(repayment.rowA.accountId, acc.n26);
+  assert.equal(repayment.rowB.accountId, files[2].accountId);
+  const out = B.commitImport(ledger, plan, {
+    includeNew: true, accounts: files.map(f => f.proposal).filter(Boolean), transfers: allTransfers(plan),
+  });
+  assert.equal(out.ledger.transactions.length, 9);
+  assert.equal(new Set(out.ledger.transactions.map(t => t.accountId)).size, 3);
+  assert.equal(out.ledger.transactions.filter(t => t.transfer).length, 4);
+  assert.equal(out.ledger.accounts.find(a => a.id === files[2].accountId).kind, "credit");
+  const undone = B.undoImport(out.ledger, out.batchId).ledger;
+  assert.deepEqual(undone.transactions, ledger.transactions);
+  assert.deepEqual(undone.accounts, L.normalize(ledger).accounts);
+  assert.deepEqual(undone.meta.importBatches || [], ledger.meta.importBatches || []);
+  files[0].accountId = acc.ing;
+  UI.rebuildImportPlan();
+  assert.ok(UI._ui.import.rows.filter(r => r.sourceId === "sparkasse.csv").every(r => r.accountId === acc.ing));
+});
+
+test("new-account proposals are shared across overlapping exports and only created on commit", async () => {
+  const { B, L, ledger } = bookkeepingLedger();
+  const parsed = await B.parseFile(readFixture("sparkasse-en-2026-10.csv"), "spark.csv");
+  const one = B.suggestAccount(ledger, parsed);
+  const two = B.suggestAccount(ledger, parsed, [one.proposal]);
+  assert.equal(two.accountId, one.accountId);
+  assert.equal(ledger.accounts.length, 1);
+  const rows = B.applyMapping(parsed, {}, one.accountId, { sourceId: "spark.csv" });
+  const out = B.commitImport(ledger, B.planImport(ledger, "", rows), { includeNew: true, accounts: [one.proposal] });
+  assert.equal(out.ledger.accounts.length, 2);
+  assert.equal(out.ledger.accounts.find(a => a.id === one.accountId).iban, parsed.meta.ownIban);
+  const undone = B.undoImport(out.ledger, out.batchId).ledger;
+  assert.deepEqual(undone.transactions, ledger.transactions);
+  assert.deepEqual(undone.accounts, L.normalize(ledger).accounts);
+  assert.deepEqual(undone.meta.importBatches || [], ledger.meta.importBatches || []);
+});
+
+test("overlapping Sparkasse and Amex CSV/XLSX dedupe before transfer pairing, preserving real same-day repeats", async () => {
+  const { B, ledger } = ledgerWithAccounts();
+  const files = await multiBankFiles(B, ledger);
+  const rows = files.flatMap(f => B.applyMapping(f.parsed, {}, f.accountId, { sourceId: f.sourceId }));
+  const spark = files[0], amex = files[2];
+  rows.push(...B.applyMapping(spark.parsed, {}, spark.accountId, { sourceId: "spark-overlap.csv" }));
+  rows.push(...B.applyMapping(await B.parseFile(amexXlsx(), "amex.xlsx"), {}, amex.accountId, { sourceId: "amex.xlsx" }));
+  const plan = B.planImport(ledger, "", rows);
+  assert.equal(plan.possibleDuplicates.length, 6);
+  assert.equal(plan.transfers.length, 2, "duplicate repayments cannot create a second transfer");
+  const out = B.commitImport(ledger, plan, {
+    includeNew: true, accounts: files.map(f => f.proposal).filter(Boolean), transfers: allTransfers(plan),
+  });
+  assert.equal(out.ledger.transactions.length, 9);
+  assert.equal(out.ledger.transactions.filter(t => t.accountId === spark.accountId && t.amountMinor === -1234).length, 2);
+  assert.equal(out.ledger.transactions.filter(t => t.transfer).length, 4);
+  const again = B.planImport(out.ledger, "", rows);
+  assert.equal(again.new.length, 0);
+  assert.equal(again.transfers.length, 0);
+  assert.equal(again.possibleDuplicates.length, 15);
+  assert.equal(B.commitImport(out.ledger, again, { includeNew: true }).ledger.transactions.length, 9);
+});
+
+test("account dedupe stays separate and cross-file multiplicity uses the largest single export", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const row = sourceRow(acc.n26, "small.csv", "2026-10-12", -100, "Shop");
+  const rows = [row, { ...row, sourceId: "large.csv" }, { ...row, sourceId: "large.csv" },
+    { ...row, sourceId: "third.csv" }, { ...row, sourceId: "third.csv" }, { ...row, accountId: acc.sparkasse }];
+  const plan = B.planImport(ledger, "", rows);
+  assert.equal(plan.new.length, 3);
+  assert.equal(plan.possibleDuplicates.length, 3);
+});
+
+test("re-exported booking with reworded payee from another file is a duplicate", () => {
+  const { B, acc, ledger } = ledgerWithAccounts();
+  const row = (payee, sourceId) => ({ date: "2026-03-02", bookingDate: "2026-03-02", amountMinor: -70000, currency: "EUR", payee, text: "Dauerauftrag Miete März", pending: false, accountId: acc.sparkasse, sourceId });
+  const plan = B.planImport(ledger, acc.sparkasse, [
+    row("Hausverwaltung Beispiel GmbH", "export-a"),
+    row("Hausverwaltung Beispiel GmbH Musterstr. 1 Berlin", "export-b"),
+  ], { skipPending: true });
+  assert.equal(plan.new.length, 1);
+  assert.equal(plan.possibleDuplicates.length, 1);
 });

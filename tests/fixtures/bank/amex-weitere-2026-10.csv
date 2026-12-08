@@ -1,0 +1,4 @@
+Datum,Beschreibung,Betrag,Weitere Details,Erscheint auf Ihrer Abrechnung als,Adresse,Stadt,PLZ,Land,Betreff,Kategorie
+12/10/2026,KAUF,12.34,Details,Café & Shop,,,,DE,,Shopping
+13/10/2026,ERSTATTUNG,-2.34,Details,Refund Shop,,,,DE,,Shopping
+28/10/2026,ZAHLUNG ERHALTEN,-201.83,Details,ZAHLUNG ERHALTEN,,,,DE,,Payment

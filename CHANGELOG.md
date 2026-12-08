@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Money: import multiple banks in one batch with per-file account matching or new-account proposals, Sparkasse English CSV and Amex German CSV/XLSX support. Overlapping exports are deduplicated before own transfers and card repayments are paired; one undo restores the entire batch.
+
 ## [2.1.2] - 2026-12-06
 
 Web 2.1.2 and Life Ledger for Mac 3.1.2.

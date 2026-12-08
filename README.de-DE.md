@@ -158,7 +158,7 @@ Vorherige Version nötig? Der Tag `v1.3.0` bleibt erhalten – siehe [Zurück zu
 <p align="center">
   <img src="docs/images/demo-preview/de-desktop/de-08-ledger-v21.png" width="78%" alt="Finanzen: Monatsüberblick, Kategorien und Schnellerfassung" />
 </p>
-<p align="center"><strong>Integrierte Finanzübersicht.</strong> Schnellerfassung, deutscher CSV-Import, Budgets – verbunden mit Heute und Monatsrückblick.</p>
+<p align="center"><strong>Integrierte Finanzübersicht.</strong> Schnellerfassung, CSV-Import mehrerer Banken und Amex-XLSX, Budgets – verbunden mit Heute und Monatsrückblick. Konto je Datei bestätigen, Überschneidungen und Umbuchungen prüfen und alles gemeinsam importieren oder rückgängig machen.</p>
 
 <p align="center">
   <img src="docs/images/demo-preview/de-mobile/de-01-today-v6.png" width="22%" alt="Heute-Karten auf dem Smartphone" />

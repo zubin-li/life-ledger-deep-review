@@ -339,6 +339,7 @@
             newTxIds: Array.isArray(b.newTxIds) ? b.newTxIds.filter(id => typeof id === "string") : [],
             merges: Array.isArray(b.merges) ? b.merges.filter(m => m && typeof m.txId === "string" && m.before) : [],
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
+            createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter(id => typeof id === "string") : [],
           }))
           .slice(-80);
       }
