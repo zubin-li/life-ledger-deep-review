@@ -1,5 +1,7 @@
 # Life Ledger Produktüberblick
 
+Optionales KI-Aufräumen nutzt einen nur lokal gespeicherten DeepSeek-Schlüssel: Vorschläge markieren und bestätigen, kurze Anzeigenamen und Kategorien übernehmen, Originalnotizen behalten und einmal rückgängig machen. Namen lassen sich in den Finanzeinstellungen separat aufräumen. Nur bereinigte Texte gehen an DeepSeek-Server in China; Schlüssel werden weder synchronisiert noch gesichert. Screenshots und Laufzeitprüfung für Batch 3 stehen bei Hermes noch aus.
+
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Zurück zur README](../README.de-DE.md)
 
 Life Ledger 2.1 ergänzt **Geld** (Finanzen) zum Karten-Arbeitsbereich von 2.0. Alle Screenshots stammen aus dem fiktiven dreimonatigen Beispiel-Arbeitsbereich der lokalen Version.

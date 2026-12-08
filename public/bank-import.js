@@ -705,6 +705,7 @@
       const row = { date, bookingDate, amountMinor, currency, payee, text, pending, accountId, sourceId: options.sourceId || "", bankId: bankId || undefined };
       const partnerIban = String(colVal(cols, m.iban) || "").replace(/\s/g, "");
       if (partnerIban) row.counterpartyIban = partnerIban;
+      if (partnerIban || /moneybeam/i.test(status)) row.bankTransfer = true;
       if (parsed.presetId === "n26") {
         const oa = parseDecimalAmount(colVal(cols, m.originalAmount));
         const oc = colVal(cols, m.originalCurrency);
@@ -1187,6 +1188,7 @@
       };
       applyBankFx(prev, next, row);
       next.bankFingerprint = item.fingerprint || fingerprint(row);
+      if (row.bankTransfer) next.bankTransfer = true;
       if (row.bankId) next.bankId = row.bankId;
       rememberBefore(prev, next.bankFingerprint);
       base.transactions[idx] = next;
@@ -1210,6 +1212,7 @@
       if (draft.recurringId) tx.recurringId = draft.recurringId;
       if (draft.bookingDate) tx.bookingDate = draft.bookingDate;
       if (draft.bankFingerprint) tx.bankFingerprint = draft.bankFingerprint;
+      if (draft.bankTransfer) tx.bankTransfer = true; // flag only, never the IBAN: AI tidy skips possible private payees
       if (draft.bankId) tx.bankId = draft.bankId;
       if (draft.importBatchId) tx.importBatchId = draft.importBatchId;
       if (Number.isInteger(draft.originalAmountMinor) && /^[A-Z]{3}$/.test(draft.originalCurrency || "")) {
@@ -1265,6 +1268,7 @@
         note,
         source: "import",
         bankFingerprint: fp,
+        bankTransfer: !!row.bankTransfer,
         bankId: row.bankId,
         importBatchId: batchId,
         sourceId: row.sourceId,
@@ -1313,6 +1317,7 @@
         note,
         source: "import",
         bankFingerprint: fingerprint(row),
+        bankTransfer: !!row.bankTransfer,
         bankId: row.bankId,
         importBatchId: batchId,
         sourceId: row.sourceId,

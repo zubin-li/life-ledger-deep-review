@@ -1,5 +1,7 @@
 # Life Ledger product showcase
 
+Optional AI tidy uses a device-only DeepSeek key: review a tickable preview before applying short display names and categories, preserve original notes, and undo once. Names-only tidying is available in Money Settings. Only redacted text is sent to DeepSeek servers in China; the key never enters sync or backups. Batch-3 Settings/preview screenshots and runtime acceptance are pending Hermes verification.
+
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Back to README](../README.md)
 
 Life Ledger 2.1 adds **Money** (bookkeeping) alongside the 2.0 card workspace. All screenshots use a fictional three-month sample workspace (the showcase link `?local-preview=demo-showcase-v1`); the app itself always opens blank.

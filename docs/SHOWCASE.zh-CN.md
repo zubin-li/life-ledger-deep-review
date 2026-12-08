@@ -1,5 +1,7 @@
 # Life Ledger 产品展示
 
+可选 AI 整理使用仅存本机的 DeepSeek 密钥：先预览并勾选，再应用短显示名与分类，保留原始备注，可撤销一次；记账设置支持仅整理名称。仅去敏文字发往位于中国的 DeepSeek 服务器，密钥不进入同步或备份。第 3 批设置/预览截图及真实运行验收待 Hermes 核验。
+
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [返回 README](../README.zh-CN.md)
 
 Life Ledger 2.1 在 2.0 卡片工作台之上新增 **记账**。所有截图都来自本地版自带的三个月虚构示例数据。

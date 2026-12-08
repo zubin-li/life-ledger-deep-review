@@ -23,6 +23,112 @@
   const css = name => getComputedStyle(document.querySelector("#ledgerView .money-page") || document.body).getPropertyValue(name).trim();
 
   const ACCOUNT_FILTER_KEY = "life-ledger-money-accounts";
+  // Deliberately outside app-state and the life-ledger* sample/backup key namespace.
+  const AI_KEY = "ll-device-deepseek-key";
+  let aiBusy = false, aiRun = 0, aiController = null;
+  function cancelAi() {
+    ++aiRun; aiController?.abort(); aiController = null; aiBusy = false;
+  }
+  function aiKey() { try { return root.localStorage?.getItem(AI_KEY) || ""; } catch { return ""; } }
+  function aiError(code) {
+    if (code === "key") return t("密钥无效，请在设置中检查。", "Check your API key in Settings.", "Bitte API-Schlüssel in den Einstellungen prüfen.");
+    if (code === "rate") return t("请求太频繁，请稍后再试。", "Too many requests. Please try again later.", "Zu viele Anfragen. Bitte später erneut versuchen.");
+    if (code === "response") return t("AI 返回的建议无法使用，请重试。", "The AI suggestions could not be read. Please try again.", "Die KI-Vorschläge konnten nicht gelesen werden. Bitte erneut versuchen.");
+    return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
+  }
+  function aiSettingsHtml() {
+    return `<section class="money-ios-group"><h4 class="money-ios-cap">${t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div class="money-ios-card money-ai-settings">
+      <p>DeepSeek · deepseek-chat</p><p class="money-hint">${t("仅发送去重、去敏后的商户/收款方与备注文字到位于中国的 DeepSeek 服务器；密钥只存在本机，建议经你确认才应用。", "Only deduplicated, redacted merchant/payee and note text is sent to DeepSeek servers in China; your key stays on this device and suggestions need your confirmation.", "Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an DeepSeek-Server in China; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <form data-ai-key-form><label class="money-field"><span>${t("API 密钥", "API key", "API-Schlüssel")}</span><input class="money-input" type="password" name="aiKey" data-ai-key autocomplete="off" spellcheck="false" maxlength="256" placeholder="${esc(aiKey() ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("未开启", "Off", "Aus"))}"></label>
+      <div class="money-sheet-actions"><button class="secondary-button" type="submit">${t("保存密钥", "Save key", "Schlüssel speichern")}</button><button class="secondary-button" type="button" data-ai-test>${t("测试连接", "Test connection", "Verbindung testen")}</button><button class="secondary-button" type="button" data-ai-forget ${aiKey() ? "" : "disabled"}>${t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
+      <p data-ai-status role="status" aria-live="polite"></p><button class="secondary-button" type="button" data-ai-tidy ${aiKey() ? "" : "disabled"}>${t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>`;
+  }
+  function bindAiSettings(host) {
+    const form = host.querySelector("[data-ai-key-form]");
+    const status = host.querySelector("[data-ai-status]");
+    form?.addEventListener("submit", e => {
+      e.preventDefault(); const key = form.elements.aiKey.value.trim();
+      if (!key || /\s/.test(key)) { status.textContent = aiError("key"); return; }
+      try { root.localStorage.setItem(AI_KEY, key); cancelAi(); form.reset(); openSettingsSheet(); }
+      catch { status.textContent = t("无法在本机保存密钥。", "Could not save the key on this device.", "Schlüssel konnte nicht gespeichert werden."); }
+    });
+    host.querySelector("[data-ai-forget]")?.addEventListener("click", () => {
+      try { root.localStorage.removeItem(AI_KEY); cancelAi(); form.reset(); openSettingsSheet(); } catch { status.textContent = aiError("network"); }
+    });
+    host.querySelector("[data-ai-test]")?.addEventListener("click", async e => {
+      const key = form.elements.aiKey.value.trim() || aiKey();
+      if (!key) { status.textContent = aiError("key"); return; }
+      cancelAi();
+      const run = aiRun, controller = aiController = new AbortController();
+      aiBusy = true; e.target.disabled = true;
+      controller.signal.addEventListener("abort", () => { e.target.disabled = false; }, { once: true });
+      status.textContent = t("正在连接…", "Connecting…", "Verbindung wird hergestellt…");
+      try {
+        await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal);
+        if (run === aiRun) status.textContent = t("连接成功。", "Connection successful.", "Verbindung erfolgreich.");
+      } catch (error) { if (run === aiRun) status.textContent = aiError(error.message); }
+      finally { if (run === aiRun) { aiBusy = false; aiController = null; e.target.disabled = false; } }
+    });
+    host.querySelector("[data-ai-tidy]")?.addEventListener("click", e => suggestAi(true, e.target));
+  }
+  async function suggestAi(namesOnly, button) {
+    const key = aiKey();
+    if (!key) return;
+    cancelAi();
+    const ledger = ledgerState(), host = ui.sheetHost, run = aiRun;
+    const flatten = groups => groups.flatMap(g => g.earlier ? flatten(g.groups) : g.rows);
+    const rows = namesOnly ? ledger.transactions : flatten(core().reviewQueue(ledger, selectedAccounts(ledger)));
+    let deviceName = "";
+    try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }
+    const batches = core().aiTidyBatches(ledger, rows, { namesOnly, holderNames: [ctx.state().profile?.name || "", deviceName] });
+    if (!batches.length) { ctx.toast?.(t("没有可整理的文字。", "No text to tidy.", "Keine Texte zum Aufräumen.")); return; }
+    const controller = aiController = new AbortController();
+    aiBusy = true; button.disabled = true;
+    const label = button.textContent;
+    controller.signal.addEventListener("abort", () => { button.disabled = false; button.textContent = label; }, { once: true });
+    button.textContent = t("正在生成建议…", "Preparing suggestions…", "Vorschläge werden erstellt…");
+    try {
+      const suggestions = [];
+      for (const batch of batches) {
+        if (run !== aiRun) return;
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal));
+      }
+      if (run === aiRun && ui.sheetHost === host && aiKey() === key) {
+        if (suggestions.length) openAiPreview(suggestions, namesOnly);
+        else ctx.toast?.(t("没有可应用的建议。", "No suggestions to apply.", "Keine Vorschläge zum Anwenden."));
+      }
+    } catch (error) { if (run === aiRun) ctx.toast?.(aiError(error.message)); }
+    finally { if (run === aiRun) { aiBusy = false; aiController = null; button.disabled = false; button.textContent = label; } }
+  }
+  function openAiPreview(suggestions, namesOnly) {
+    ui.sheetHost = "ai";
+    const ledger = ledgerState(), root_ = sheetEl();
+    beginPickers();
+    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div><div class="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyAiTitle" tabindex="-1"><header class="money-sheet-head"><h3 id="moneyAiTitle">${t("AI 建议预览", "AI suggestions preview", "KI-Vorschläge prüfen")}</h3><button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
+      <p class="money-hint">${t("勾选后应用；原始备注保留。", "Apply checked rows; original notes are preserved.", "Markierte Zeilen anwenden; Originalnotizen bleiben erhalten.")}</p>
+      <ul class="money-review-rows">${suggestions.map((item, i) => {
+        const tx = ledger.transactions.find(tx => tx.id === item.id);
+        if (!tx) return "";
+        const kind = tx.amountMinor < 0 ? "expense" : "income";
+        if (!ledger.categories.some(c => c.id === item.categoryId && c.kind === kind)) item.categoryId = "";
+        return `<li class="money-ai-row" data-ai-row="${esc(item.id)}"><label><input type="checkbox" data-ai-selected="${esc(item.id)}" checked><span>${esc(tx.displayName || tx.note)} → <strong>${esc(item.displayName)}</strong></span></label>${!namesOnly ? categoryPicker({ value: item.categoryId, kind, ledger, token: `ai-${i}`, onPick: id => { item.categoryId = id || ""; } }) : ""}</li>`;
+      }).join("")}</ul><div class="money-sheet-actions"><button class="secondary-button" type="button" data-close-sheet>${t("取消", "Cancel", "Abbrechen")}</button><button class="primary-button" type="button" data-ai-apply ${suggestions.length ? "" : "disabled"}>${t("应用所选", "Apply selected", "Auswahl anwenden")}</button></div></div>`;
+    bindCategoryPickers(root_);
+    root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
+    const applyButton = root_.querySelector("[data-ai-apply]");
+    applyButton.addEventListener("click", () => {
+      if (applyButton.disabled) return;
+      applyButton.disabled = true;
+      const ids = [...root_.querySelectorAll("[data-ai-selected]:checked")].map(el => el.dataset.aiSelected);
+      const result = core().applyAiTidy(ledgerState(), suggestions, ids);
+      if (!result.undo.rows.length) { applyButton.disabled = false; return; }
+      commit(result.ledger); closeSheet(); render();
+      ctx.toast?.(t("已应用 AI 建议", "AI suggestions applied", "KI-Vorschläge angewendet"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
+    });
+    root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
+    root_.querySelector(".money-sheet").focus();
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
   function selectedAccounts(ledger) {
     if (ui.accountIds === undefined) {
       try {
@@ -226,7 +332,7 @@
   function txRow(ledger, tx) {
     const cname = tx.transfer || tx.accountTransfer ? t("转账", "Transfer", "Umbuchung") : catName(ledger, tx.categoryId);
     const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId);
-    const title = mer.name || cname;
+    const title = tx.displayName || mer.name || cname;
     const subscription = core().isSubscriptionTx(ledger, tx);
     const sub = title !== cname || subscription ? `<span class="money-tx-sub">${esc(cname)}${subscription ? ` · ${t("订阅", "Subscription", "Abo")}` : ""}</span>` : "";
     const isIn = tx.amountMinor > 0;
@@ -476,7 +582,7 @@
     const apply = ui.reviewApply;
     const peerIds = (apply?.ids || []).filter(id => visibleIds.has(id));
     beginPickers();
-    const weekHtml = g => `<section class="money-day-group"><h4>${esc(dayLabel(g.start, false))} – ${esc(dayLabel(g.end, false))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}"><div><strong>${esc(core().cleanNote(tx.note) || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
+    const weekHtml = g => `<section class="money-day-group"><h4>${esc(dayLabel(g.start, false))} – ${esc(dayLabel(g.end, false))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}"><div><strong>${esc(tx.displayName || core().cleanNote(tx.note) || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
       ${categoryPicker({ value: tx.categoryId, kind: tx.amountMinor < 0 ? "expense" : "", ledger, token: `review-${tx.id}`, onPick: categoryId => {
         const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
         if (!result) return;
@@ -487,10 +593,12 @@
     root_.innerHTML = `<div class="money-scrim" data-close-sheet></div><div class="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyReviewTitle" tabindex="-1">
       <header class="money-sheet-head"><h3 id="moneyReviewTitle">${esc(reviewLabel(n))}</h3><button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
       <p class="money-hint">${t("按周回顾；选择类别后会记住这个商户。", "Review week by week. Choosing a category remembers this merchant.", "Woche für Woche prüfen. Die Kategorie wird für diesen Händler gespeichert.")}</p>
+      ${aiKey() && groups.length ? `<button type="button" class="secondary-button" data-ai-suggest>${t("用 AI 建议", "Suggest with AI", "Mit KI vorschlagen")}</button>` : ""}
       ${peerIds.length ? `<p class="money-review-apply"><button type="button" class="secondary-button" data-review-apply>${esc(t(`同样应用到 ${apply.label} 的另外 ${peerIds.length} 笔`, `Apply to ${peerIds.length} more from ${apply.label}`, `Auf ${peerIds.length} weitere von ${apply.label} anwenden`))}</button></p>` : ""}
       ${groups.length ? groups.map(g => g.earlier ? `<details data-review-earlier ${ui.reviewEarlier ? "open" : ""}><summary>${esc(t(`更早 · ${g.count}`, `Earlier · ${g.count}`, `Früher · ${g.count}`))}</summary>${g.groups.map(weekHtml).join("")}</details>` : weekHtml(g)).join("") : `<p class="money-empty">${t("全部分类完成。", "All reviewed.", "Alles geprüft.")}</p>`}
     </div>`;
     bindCategoryPickers(root_);
+    root_.querySelector("[data-ai-suggest]")?.addEventListener("click", e => suggestAi(false, e.target));
     root_.querySelector("[data-review-earlier]")?.addEventListener("toggle", e => { ui.reviewEarlier = e.target.open; });
     root_.querySelectorAll("[data-review-row]").forEach(row => row.addEventListener("click", e => { if (!e.target.closest("button")) row.querySelector("[data-picker-btn]")?.click(); }));
     root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
@@ -555,6 +663,7 @@
         </div>
       </section>
       ${moneySourcesSettingsHtml(ledger)}
+      ${aiSettingsHtml()}
       <section class="money-ios-group"><h4 class="money-ios-cap">${t("账户", "Accounts", "Konten")}</h4>
         <div class="money-ios-card">
           ${ledger.accounts.filter(a => !a.archived).map(a => {
@@ -1612,6 +1721,7 @@
 
   function closeSheet() {
     if (ui.sheetHost === "cats") return;
+    cancelAi();
     closeCategoryPicker(false);
     const el = document.getElementById("moneySheetRoot");
     if (!el) return;
@@ -1640,6 +1750,7 @@
       </div>`;
     root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
     bind(root_, ledger);
+    bindAiSettings(root_);
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 
@@ -1725,6 +1836,7 @@
           <label class="money-field"><span>${t("金额", "Amount", "Betrag")}</span><input name="amount" inputmode="decimal" value="${esc(amountDisplay)}" required></label>
           <label class="money-field"><span>${t("日期", "Date", "Datum")}</span><input name="date" type="date" value="${esc(tx.date)}"></label>
           <label class="money-field"><span>${t("备注", "Note", "Notiz")}</span><input name="note" value="${esc(tx.note || "")}"></label>
+          ${tx.displayName ? `<p class="money-hint">${t("显示名称：", "Display name: ", "Anzeigename: ")}${esc(tx.displayName)}</p>` : ""}
           <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="${esc(tx.categoryId)}">${categoryPicker({ value: tx.categoryId, kind: "", ledger, onPick: id => { const f = root_.querySelector("form"); if (f) { f.elements.category.value = id || ""; f.querySelector("[data-category-reason]")?.remove(); } } })}</label>
           ${tx.categoryReason ? `<p class="sub" data-category-reason>${esc(t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason))}</p>` : ""}
           ${s.perEntryCurrency ? `<label class="money-field"><span>${t("币种", "Currency", "Währung")}</span><select name="currency">${CURRENCIES.map(c => `<option ${(tx.originalCurrency || tx.currency) === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}

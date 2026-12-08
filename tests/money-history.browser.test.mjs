@@ -144,6 +144,8 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
           assert.ok(await page.locator(".main-nav").evaluate(el => el.getBoundingClientRect().top >= 0));
           await page.keyboard.press("m");
           await page.waitForSelector("#moneySheetRoot .money-sheet");
+          // Focus moves into the sheet one frame after it renders; Escape before that lands on <body>.
+          await page.waitForFunction(() => document.activeElement?.closest("#moneySheetRoot"));
           await page.keyboard.press("Escape");
           await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
         }
