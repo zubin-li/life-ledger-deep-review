@@ -46,7 +46,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
         const key = 'life-ledger-preview-demo-showcase-v1';
         const state = JSON.parse(localStorage.getItem(key)), L = window.LifeLedgerLedger;
         const ledger = L.normalize(null), categoryId = ledger.categories.find(c => c.defaultSlug === 'other').id;
-        ledger.transactions = ['a', 'b'].map(id => ({ id, note: 'PAYPAL *Example Cafe — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
+        ledger.transactions = ['a', 'b'].map(id => ({ id, note: id === 'a' ? 'PAYPAL *Example Cafe — ref 4029357733' : 'Example Bistro — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
         state.ledger = ledger; localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: 'load' });
@@ -62,11 +62,12 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       await page.locator('[data-ai-suggest]').click();
       await page.waitForSelector('[data-ai-apply]');
       assert.equal(await page.locator('[data-ai-row]').count(), 2);
-      await page.locator('[data-ai-selected="b"]').uncheck();
+      await page.locator('[data-ai-selected="1"]').uncheck();
       await page.locator('[data-ai-apply]').click();
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('life-ledger-preview-demo-showcase-v1')));
       assert.equal(state.ledger.transactions[0].displayName, 'Example Cafe');
       assert.equal(state.ledger.transactions[0].note, 'PAYPAL *Example Cafe — ref 4029357733');
+      assert.equal(Object.values(state.ledger.meta.merchantNames).length, 1);
       assert.equal(state.ledger.transactions[1].displayName, undefined);
       assert.ok(!JSON.stringify(state).includes('synthetic-device-key'));
       assert.ok(!(await page.evaluate(() => window.__aiSent)).includes('4029357733'));

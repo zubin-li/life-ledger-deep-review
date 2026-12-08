@@ -194,3 +194,26 @@ test('bank import flags rows with a partner IBAN or MoneyBeam as bank transfers 
   assert.match(src, /if \(partnerIban \|\| \/moneybeam\/i\.test\(status\)\) row\.bankTransfer = true;/);
   assert.doesNotMatch(src, /tx\.counterpartyIban\s*=/);
 });
+
+test('cost control: one request item per merchant, known brands and remembered names are not sent again', () => {
+  let ledger = L.normalize(null);
+  const other = ledger.categories.find(c => c.defaultSlug === 'other').id;
+  const tx = (id, note) => ({ id, note, amountMinor: -1000, currency: "EUR", date: "2026-11-02", categoryId: other, accountId: ledger.accounts[0].id, source: "import", createdAt: 1, updatedAt: 1 });
+  ledger.transactions = [
+    tx("a", "SATURN ZEIL             FRANKFURT"), tx("b", "SATURN ZEIL             BERLIN"),
+    tx("c", "LIDL 1216               BEISPIELSTADT"), tx("d", "Example Bistro — Kartenzahlung"),
+  ];
+  let items = L.aiTidyBatches(ledger, ledger.transactions, { namesOnly: true }).flatMap(b => b.items);
+  assert.equal(items.map(i => i.ids.length).join(","), "2,1");            // Saturn once for both branches, LIDL (brand) skipped
+  assert.ok(items.every(i => !/LIDL/i.test(i.text)));
+  const suggestions = L.parseAiTidy({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items: [{ id: 0, name: 'Saturn', category: '' }, { id: 1, name: "Example Bistro", category: '' }] }) } }] }, { items, categories: [], namesOnly: true });
+  const result = L.applyAiTidy(ledger, suggestions, ['a', 'b', 'd']);
+  ledger = result.ledger;
+  ledger.transactions.push(tx("e", "SATURN ZEIL             HAMBURG"));
+  assert.equal(L.rememberedName(ledger, ledger.transactions[4]), 'Saturn');  // future import named locally
+  assert.equal(L.aiTidyBatches(ledger, ledger.transactions, { namesOnly: true }).length, 0);
+  const merged = L.normalize(JSON.parse(JSON.stringify(ledger)));
+  assert.equal(merged.meta.merchantNames[L.aiMerchantKey('SATURN ZEIL  X')], 'Saturn');
+  const undone = L.undoAiTidy(ledger, result.undo);
+  assert.equal(Object.keys(undone.meta.merchantNames).length, 0);
+});
