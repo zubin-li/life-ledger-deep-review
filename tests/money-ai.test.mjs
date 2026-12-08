@@ -85,7 +85,10 @@ test('AI request sends only deduplicated sanitized text; strips holder, IBAN, da
 
 test('AI parser rejects unknown categories, duplicate/foreign IDs, long names and truncated or malformed responses', () => {
   const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
-  for (const items of [[{ id: 0, name: 'Cafe', category: 'invented' }], [{ id: 0, name: 'x'.repeat(61), category: 'dining' }], [{ id: 9, name: 'Cafe', category: '' }], [{ id: 0, name: 'Cafe', category: '' }, { id: 0, name: 'Cafe', category: '' }]]) assert.throws(() => L.parseAiTidy(reply(items), batch));
+  // One bad item is skipped, never applied; the rest of the paid batch survives.
+  for (const items of [[{ id: 0, name: 'Cafe', category: 'invented' }], [{ id: 0, name: 'x'.repeat(61), category: 'dining' }], [{ id: 9, name: 'Cafe', category: '' }]]) assert.equal(L.parseAiTidy(reply(items), batch).length, 0);
+  assert.throws(() => L.parseAiTidy(reply([{ id: 0, name: 'Cafe', category: '' }, { id: 0, name: 'Other', category: '' }]), batch)); // more items than sent: whole reply is suspect
+  assert.throws(() => L.parseAiTidy(reply(Array.from({ length: batch.items.length + 1 }, (_, id) => ({ id, name: 'Cafe', category: '' }))), batch));
   assert.throws(() => L.parseAiTidy({ choices: [{ finish_reason: 'length', message: { content: '{}' } }] }, batch));
   assert.throws(() => L.parseAiTidy({}, batch));
 });
@@ -177,13 +180,14 @@ test('private payees (bank transfers, MoneyBeam, person-shaped names) are never 
     tx("b", "ERIKA MUSTER"),
     tx("c", "Mr Beispiel"),
     tx("d", "PAYPAL *MUSTERMANN.MAX 4029357733"),
+    tx("d2", "PAYPAL *max_muster123 — -"),
     tx("e", "Landlord Example — Miete", { bankTransfer: true }),
     tx("f", "Beispiel Versicherung AG — Beitrag", { bankTransfer: true }),
     tx("g", "REWE MARKT              FRANKFURT"),
     tx("h", "Sushi Bar Beispiel"),
   ];
   const sent = L.aiTidyBatches(ledger, rows, {}).flatMap(b => b.items.map(i => i.text)).join(" | ");
-  for (const name of ["Mustermann", "ERIKA", "Beispiel —", "MUSTERMANN", "Landlord"]) assert.doesNotMatch(sent, new RegExp(name));
+  for (const name of ["Mustermann", "ERIKA", "Beispiel —", "MUSTERMANN", "Landlord", "max_muster", "— -"]) assert.doesNotMatch(sent, new RegExp(name));
   assert.match(sent, /Versicherung AG/);
   assert.match(sent, /REWE MARKT/);
   assert.match(sent, /Sushi Bar/);
