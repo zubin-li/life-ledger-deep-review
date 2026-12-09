@@ -15,13 +15,13 @@ function fixture() {
   return { ledger, cat, row };
 }
 const fallback = 'fallback: no matching category rule';
-test('review queue contains only fallback non-transfers, account scope, Mon–Sun and currency totals', () => {
+test('review queue contains only fallback non-transfers, account scope, calendar months and currency totals', () => {
   const { ledger, row } = fixture();
   ledger.accounts.push({ ...ledger.accounts[0], id: 'card', name: 'Card' });
   ledger.transactions = [row('2026-11-30', -100, 'Mystery', { categoryReason: fallback }), row('2026-12-06', -200, 'Mystery', { categoryReason: fallback }), row('2026-12-07', -300, 'Mystery', { categoryReason: fallback }), row('2026-12-07', -400, 'Dollar', { categoryReason: fallback, currency: 'USD' }), row('2026-12-01', -100, 'Transfer', { transfer: true, transferAccountId: 'card', categoryReason: fallback }), row('2026-12-01', -100, 'Manual'), row('2026-12-01', -100, 'Known', { categoryReason: "matched 'shop'" }), row('2026-12-01', -100, 'Card mystery', { accountId: 'card', categoryReason: fallback })];
   const groups = L.reviewQueue(ledger, [ledger.accounts[0].id]);
-  assert.deepEqual(plain(groups.map(g => [g.start, g.end, g.rows.length])), [['2026-12-07', '2026-12-13', 2], ['2026-11-30', '2026-12-06', 2]]);
-  assert.deepEqual(plain(groups[0].totals), [{ currency: 'EUR', amountMinor: -300 }, { currency: 'USD', amountMinor: -400 }]);
+  assert.deepEqual(plain(groups.map(g => [g.month, g.rows.length])), [['2026-12', 3], ['2026-11', 1]]);
+  assert.equal(groups[0].totals.find(t => t.currency === 'EUR').amountMinor, -500);
   assert.equal(L.reviewQueue(ledger).flatMap(g => g.rows).length, 5);
 });
 test('keeping Other clears review and learns the payer despite changing import purpose', () => {
@@ -287,4 +287,19 @@ test('salary stays fixed across truncated payer names and varying pay; non-salar
     assert.equal(mm.otherIncomeMinor, [5000, 25000, 90000][Number(ym.slice(5)) - 6], ym);
     assert.equal(mm.fixedIncomeMinor + mm.otherIncomeMinor, mm.incomeMinor);
   }
+});
+
+test('automatic AI pass asks each merchant once: uncategorized or unnamed rows only, brands and tried merchants skipped', () => {
+  const { ledger, row } = fixture();
+  ledger.transactions = [row('2026-12-01', -100, 'Mystery Halle GmbH', { categoryReason: fallback }), row('2026-12-02', -200, 'REWE MARKT 123', {}), row('2026-12-03', -300, 'Kleiner Laden GmbH', {})];
+  assert.deepEqual(L.aiAutoRows(ledger).map(tx => tx.note).sort(), ['Kleiner Laden GmbH', 'Mystery Halle GmbH']);
+  const tried = L.markAiTried(ledger, L.aiAutoRows(ledger).map(tx => L.aiTidyBatches(ledger, [tx])[0]?.items[0]?.key));
+  assert.equal(L.aiAutoRows(tried).length, 0);
+  assert.equal(L.normalize(JSON.parse(JSON.stringify(tried))).meta.aiTried.length, 2);
+});
+
+test('PayPal handles with dots stay on device', () => {
+  const { ledger, row } = fixture();
+  ledger.transactions = [row('2026-12-01', -100, 'PAYPAL *anna.lee8', { categoryReason: fallback })];
+  assert.equal(L.aiTidyBatches(ledger, ledger.transactions).length, 0);
 });

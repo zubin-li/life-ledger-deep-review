@@ -54,7 +54,7 @@
       transactions: [],
       budgets: [],
       recurring: [],
-      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, fxCache: {}, dismissedRecurringKeys: [] },
+      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, aiTried: [], fxCache: {}, dismissedRecurringKeys: [] },
     };
   }
   function defaultMoneySettings() {
@@ -339,6 +339,7 @@
           .filter(([k, v]) => typeof k === "string" && k.length <= 120 && typeof v === "string" && v.trim() && v.trim().length <= 60)
           .map(([k, v]) => [k, v.trim()]));
       }
+      if (Array.isArray(raw.meta.aiTried)) ledger.meta.aiTried = [...new Set(raw.meta.aiTried.filter(k => typeof k === "string" && k && k.length <= 120))].slice(-5000);
       if (raw.meta.fxCache && typeof raw.meta.fxCache === "object" && !Array.isArray(raw.meta.fxCache)) {
         ledger.meta.fxCache = Object.fromEntries(
           Object.entries(raw.meta.fxCache)
@@ -431,11 +432,11 @@
   const NOTE_INFERENCE_RULES = [
     { slug: "subscriptions", kind: "expense", words: ["netflix", "spotify", "apple.com", "google", "amazon prime", "amznprime", "disney", "icloud", "openai", "chatgpt", "anthropic", "claude.ai", "cursor", "microsoft", "linkedin", "youtube"] },
     { slug: "pets", kind: "expense", words: ["fressnapf", "zooplus", "tierarzt", "tierklinik", "kleintierpraxis", "tierkranken", "haustierversicherung"] },
-    { slug: "education", kind: "expense", words: ["universit", "hochschule", "volkshochschule", "sprachschule", "goethe", "telc", "testdaf", "semesterbeitrag", "stura"] },
+    { slug: "education", kind: "expense", words: ["universit", "hochschule", "volkshochschule", "sprachschule", "goethe", "telc", "testdaf", "semesterbeitrag", "stura", "tu dresden", "hk sachsen"] },
     { slug: "dining", kind: "expense", words: ["咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt", "asiagourmet", "uber eats", "uber *eats", "ubereats"] },
     // Before housing: a sports club's "Kaution" (locker deposit) is leisure, not rent.
     { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
-    { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "wohnheim", "kaution", "nebenkosten", "stadtwerke", "strom", "vattenfall", "deposit refund"] },
+    { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "wohnheim", "kaution", "nebenkosten", "stadtwerke", "strom", "vattenfall", "getec", "deposit refund"] },
     { slug: "groceries", kind: "expense", words: ["rewe", "edeka", "aldi", "lidl", "netto", "penny", "kaufland", "超市", "supermarket", "groceries", "go asia", "asia markt", "asiamarkt", "orient", "np-markt", "nah und gut", "nord west markt", "e aktiv markt", "tegut", "globus", "norma", "nordwestmarkt", "minimarkt", "mini markt", "cactus", "smatch", "scheck in", "scheck-in"] },
     { slug: "transport", kind: "expense", words: ["u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "deutschebahn", "bahn.de", "db vertrieb", "flixbus", "flixtrain", "navigo", "bvg", "mvg", "uber ", "tankstelle", "shell", "aral", "地铁", "公交", "bahnticket", "fahrkarte", "fahrschein", "deutschlandticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
     { slug: "health", kind: "expense", words: ["apotheke", "pharmacy", "arzt", "doctor", "klinik", "praxis", "dr. med", "physiotherap", "医院", "health"] },
@@ -2570,6 +2571,7 @@
       meta: { ...base.meta,
         noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
         merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
+        aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
       },
       accounts: mergeById(base.accounts, add.accounts),
@@ -2854,7 +2856,7 @@
     // Recurring payees whose statement names carry contract or branch text.
     [/\bALLIANZ\b/, "Allianz", ""], [/\bDKV\b/, "DKV", ""], [/\bAMERICAN EXPRESS\b/, "American Express", ""], [/\bIKEA\b/, "IKEA", ""],
     [/\bMEDIA ?MARKT\b/, "MediaMarkt", ""], [/\bDECATHLON\b/, "Decathlon", ""], [/\bH ?& ?M\b|HENNES ?& ?MAURITZ/, "H&M", ""],
-    [/\bMIETERBUND\b/, "Mieterbund", ""], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", ""],
+    [/\bMIETERBUND\b/, "Mieterbund", ""], [/\bGETEC\b/, "GETEC", ""], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", ""],
   ];
 
   /** Bank payee → readable name: brand table first, else drop processor prefix, store numbers and city tail. */
@@ -2991,23 +2993,41 @@
     return merchantKey(String(note || "").split(" — ")[0]);
   }
 
+  /** Owner's monthly routine: uncategorized rows grouped by calendar month; the two newest months open, older ones folded. */
   function reviewQueue(ledger, accountIds) {
     const base = scopeMoneyAccounts(ledger, accountIds);
     const months = new Set([...new Set(base.transactions.map(tx => tx.date.slice(0, 7)))].sort().reverse().slice(0, 2));
     const groups = new Map(), earlier = new Map();
     base.transactions.filter(tx => !tx.transfer && !tx.accountTransfer && tx.categoryReason === "fallback: no matching category rule")
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).forEach(tx => {
-        const day = new Date(`${tx.date}T12:00:00`).getDay() || 7;
-        const start = shiftIsoDate(tx.date, 1 - day);
-        const bucket = months.has(tx.date.slice(0, 7)) ? groups : earlier;
-        if (!bucket.has(start)) bucket.set(start, { start, end: shiftIsoDate(start, 6), rows: [], totals: [] });
-        const group = bucket.get(start);
+        const month = tx.date.slice(0, 7);
+        const bucket = months.has(month) ? groups : earlier;
+        if (!bucket.has(month)) bucket.set(month, { month, rows: [], totals: [] });
+        const group = bucket.get(month);
         group.rows.push(tx);
         let total = group.totals.find(t => t.currency === tx.currency);
         if (!total) { total = { currency: tx.currency, amountMinor: 0 }; group.totals.push(total); }
         total.amountMinor += tx.amountMinor;
       });
     return [...groups.values(), ...(earlier.size ? [{ earlier: true, rows: [], count: [...earlier.values()].reduce((n, g) => n + g.rows.length, 0), groups: [...earlier.values()] }] : [])];
+  }
+
+  /** Rows the automatic AI pass may still help with: uncategorized, or without a short name. A merchant is sent at most once ever (meta.aiTried). */
+  function aiAutoRows(ledger) {
+    const base = normalize(ledger), tried = new Set(base.meta.aiTried || []), known = base.meta.merchantNames || {};
+    return base.transactions.filter(tx => {
+      if (tx.transfer || tx.accountTransfer) return false;
+      const key = aiMerchantKey(tx.note);
+      if (!key || tried.has(key)) return false;
+      if (tx.categoryReason === "fallback: no matching category rule") return true;
+      return !tx.displayName && !known[key] && !MERCHANT_BRANDS.some(([re]) => re.test(cleanNote(tx.note).split(" — ")[0].toUpperCase()));
+    });
+  }
+
+  function markAiTried(ledger, keys) {
+    const base = normalize(ledger);
+    base.meta.aiTried = [...new Set([...(base.meta.aiTried || []), ...keys.filter(Boolean)])].slice(-5000);
+    return base;
   }
 
   function reviewCategory(ledger, id, categoryId) {
@@ -3048,7 +3068,7 @@
   function aiPersonLike(head) {
     if (/^(mr|mrs|ms|miss|dr|herr|frau)\.?\s+\p{L}/iu.test(head)) return true;
     if (/^paypal\s*\*\s*\p{L}+\.\p{L}+(\s+\d+)?$/iu.test(head)) return true; // PayPal to a person: PAYPAL *LASTNAME.FIRST
-    if (/^paypal\s*\*\s*/i.test(head) && /^[\p{Ll}\d_]+$/u.test(head.replace(/^paypal\s*\*\s*/i, ""))) return true; // lowercase PayPal handles (max_muster) are people; shops are uppercase
+    if (/^paypal\s*\*\s*/i.test(head) && /^[\p{Ll}\d_.-]+$/u.test(head.replace(/^paypal\s*\*\s*/i, ""))) return true; // lowercase PayPal handles (max_muster, anna.lee8) are people; shops are uppercase
     // Card rows are fixed-width ("REWE MARKT      FRANKFURT") or carry shop words; people are 2–3 plain name words.
     if (/[*\d&@\/.:',]| {2,}/.test(head) || AI_SHOP.test(head)) return false;
     const words = head.split(/\s+/).filter(Boolean);
@@ -3411,6 +3431,8 @@
     categoryFilterIds,
     reviewMerchantKey,
     reviewQueue,
+    aiAutoRows,
+    markAiTried,
     reviewCategory,
     fixedIncomeSources,
     configureMoneySource,

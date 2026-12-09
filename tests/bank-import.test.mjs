@@ -551,6 +551,8 @@ test("German statement merchants map to expected default categories", () => {
   const { L, ledger } = ledgerWithAccounts();
   const samples = [
     ["Techniker Krankenkasse", "health-insurance"],
+    ["GETEC PM MAGDEBURG", "housing"],
+    ["HK Sachsen TUD", "education"],
     ["DKV KRANKENVERS. AG", "health-insurance"],
     ["ALLIANZ PRIVATE KRANKENVERSICHERUNGS AG", "health-insurance"],
     ["ALLIANZ VERSICHERUNGS-AG MUNCHEN", "insurance"],
