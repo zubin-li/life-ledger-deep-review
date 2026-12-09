@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.3] - Unreleased
+
+- Money: bundled merchant PNG logos with statement aliases and name-based fallback; PWA assets/cache move to 2.1.3. Incoming owner living-expense payments count as other income, including repair of previously auto-marked transfers. Shopping, groceries and dining are excluded from subscription suggestions, with clearer unconfirmed wording. Short company names retain their legal form, and Edit entry can rename a merchant across past/future entries or clear the saved name.
+
 - Money: optional DeepSeek AI tidy on web/Mac, with a device-only key, redacted text-only requests, tickable name/category preview, explicit apply and one undo. Original bank notes are preserved; keys never enter ledger, sync or backups. Redaction covers reordered/accented holder names and all digits; requests cancel on close or key removal, stale rows and repeat applies are guarded, and oversized/empty suggestions are handled safely. No background AI requests.
 
 - Money: monthly imports link to an account-scoped, Monday–Sunday review queue for the latest two populated months; earlier rows stay under one collapsed count. Category choices remember merchants, replace older exact-note rules and can apply to queued peers of the same sign. Fixed income is judged per historical credit using similar payer/currency credits (±10%) in two other surrounding months; current Settings sources need activity in the latest four statement months. Fixed and other income preserve the full total. Bank subscription choices live in settings, separate by currency and amount, never in auto-posting templates; existing manual templates retain their posting flow. Backup merges preserve source choices, category hints and dismissals; dismissing suggestions never overrides fixed categories.

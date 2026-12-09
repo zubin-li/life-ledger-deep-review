@@ -189,7 +189,7 @@ test("categoryFilterIds expands expense groups to child leaves", () => {
 
 test("detectRecurringCandidates: monthly Netflix-like, ignores noise", () => {
   const { ledger, cat, acc } = base();
-  const dining = cat("dining");
+  const dining = cat("subscriptions");
   ledger.transactions = [
     tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-09-15", note: "NETFLIX.COM" }),
     tx({ accountId: acc, categoryId: dining, amountMinor: -1599, date: "2026-10-15", note: "NETFLIX.COM" }),
@@ -225,7 +225,7 @@ test("housing is flagged fixed by default until the owner edits the list", () =>
 
 test("detectRecurringCandidates: similar-priced subscriptions, PayPal merchants, late statements, supermarket", () => {
   const { ledger, cat, acc } = base();
-  const subs = cat("dining");
+  const subs = cat("subscriptions");
   const row = (date, amountMinor, note, extra = {}) => tx({ accountId: acc, categoryId: subs, amountMinor, date, note, ...extra });
   ledger.recurring = [{ id: "cur", label: "CURSOR, AI POWERED IDE  SAN FRANCISCO", amountMinor: -1790, categoryId: subs, dayOfMonth: 3, cadence: "monthly" }];
   ledger.transactions = [
@@ -259,8 +259,8 @@ test("merchantDisplay: bank payees become brand or readable names", () => {
   assert.deepEqual(d("PAYPAL *GOOGLE GOOGLE O 8558363987"), { name: "Google", brand: "google" });
   assert.deepEqual(d("CURSOR, AI POWERED IDE  SAN FRANCISCO"), { name: "Cursor", brand: "cursor" });
   assert.deepEqual(d("E AKTIV MARKT ROTHFUSS KARLSRUHE-GROET"), { name: "EDEKA", brand: "edeka" });
-  assert.deepEqual(d("PAYPAL *JOYBUY 10677029 13295270207"), { name: "Joybuy", brand: "" });
-  assert.deepEqual(d("PAYPAL *FRESSNAPF 215151911173"), { name: "Fressnapf", brand: "" });
+  assert.deepEqual(d("PAYPAL *JOYBUY 10677029 13295270207"), { name: "Joybuy", brand: "joybuy" });
+  assert.deepEqual(d("PAYPAL *FRESSNAPF 215151911173"), { name: "Fressnapf", brand: "fressnapf" });
   assert.deepEqual(d("YUE WEI FRANKFURT"), { name: "Yue Wei", brand: "" });
   assert.equal(d("MAX MUSTERMANN — Miete Dezember").name, "Max Mustermann — Miete Dezember");
   // Row titles: no contract numbers, dates, references or legal forms (they stay in the note).
@@ -393,4 +393,82 @@ test("a sports club deposit (Kaution) is leisure, not housing", () => {
   assert.equal(r.defaultSlug, "entertainment");
   const rent = L.inferCategoryFromNote("Max Mustermann — Kaution Wohnung", ledger, -50000, "en");
   assert.equal(rent.defaultSlug, "housing");
+});
+
+
+test("merchant logos resolve statement aliases and never choose the processor", () => {
+  vm.runInNewContext(fs.readFileSync(new URL("../public/brand-logos.js", import.meta.url), "utf8"), { globalThis: root });
+  const cases = {
+    "DBVERTRIEBG": "deutschebahn", "WWW.DEUTSCHEBAHN.COM": "deutschebahn",
+    "AMZNPRIME": "amazon", "AMZN PRIME": "amazon", "CKO JOYBUY": "joybuy",
+    "PAYPAL *JOYBUY": "joybuy", "PAYPAL *GOOGLE": "google", "GO ASIA": "goasia",
+    "FRESSNAPF": "fressnapf", "DM PAYBACK": "dm", "DM PB PAY": "dm", "DM DROGERIE": "dm",
+    "EDK 123": "edeka", "UNIQLOEUROP": "uniqlo", "TNF EMEA": "thenorthface",
+    "TECHNIKER KRANKENKASSE": "tk", "SERVICE NAVIGO": "ratp", "PROXY HAMILIUS": "delhaize",
+    "MEISTERBAECKEREI STEINECKE": "steinecke", "MEISTERBÄCKEREI STEINE": "steinecke",
+    "ALLIANZ": "allianz", "DKV": "dkv", "AMERICAN EXPRESS": "americanexpress", "IKEA": "ikea",
+    "MEDIAMARKT": "mediamarkt", "DECATHLON": "decathlon", "H&M": "hm", "MIETERBUND": "mieterbund",
+    "GETEC": "getec", "STUDENTENWERK DRESDEN": "studentenwerkdresden",
+  };
+  for (const [payee, brand] of Object.entries(cases)) {
+    assert.equal(L.merchantDisplay(payee).brand, brand, payee);
+    assert.ok(root.BRAND_LOGOS[brand], brand);
+  }
+  assert.equal(L.merchantDisplay("PAYPAL *SOMETHING").brand, "");
+  assert.equal(L.merchantDisplay("Unknown terminal", "Fressnapf").brand, "fressnapf");
+  assert.equal(L.merchantDisplay("Unknown terminal", "Fressnapf Store").brand, "fressnapf");
+  assert.equal(L.merchantDisplay("Unknown terminal", "H & M").brand, "hm");
+  assert.equal(L.merchantDisplay("Unknown terminal", "dm Store").brand, "");
+  assert.equal(L.merchantDisplay("Unknown terminal", "PayPal").brand, "");
+});
+
+test("company legal forms do not leave a stub or a stray Co", () => {
+  for (const name of ["WANG GMBH CO KG", "WANG GMBH & CO. KG", "Wang GmbH Co. KG"])
+    assert.equal(L.merchantDisplay(name).name, "Wang GmbH & Co. KG");
+  assert.equal(L.merchantDisplay("BEISPIEL GMBH & CO. KG").name, "Beispiel");
+});
+
+test("recurring candidates exclude shopping, groceries and dining even at a monthly cadence", () => {
+  const { ledger, cat, acc } = base();
+  ledger.transactions = ["shopping", "groceries", "dining", "subscriptions"].flatMap(slug =>
+    ["09", "10", "11"].map(month => tx({ accountId: acc, categoryId: cat(slug), amountMinor: -1500,
+      date: `2026-${month}-03`, note: slug === "shopping" ? "CKO JOYBUY" : `Example ${slug}` })));
+  const candidates = L.detectRecurringCandidates(ledger, { today: "2026-11-15" });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].categoryId, cat("subscriptions"));
+});
+
+test("merchant renaming persists across old and future rows, clearing restores the rule name", () => {
+  const { ledger, cat, acc } = base();
+  ledger.transactions = ["09", "10"].map(month => tx({ accountId: acc, categoryId: cat("shopping"),
+    date: `2026-${month}-03`, note: "EXAMPLE SHOP — Purchase", displayName: "Old AI title" }));
+  const original = JSON.stringify(ledger);
+  const key = L.aiMerchantKey(ledger.transactions[0].note);
+  const renamed = L.updateTransaction(ledger, ledger.transactions[0].id, { merchantName: "My shop" }).ledger;
+  assert.equal(JSON.stringify(ledger), original);
+  assert.equal(renamed.meta.merchantNames[key], "My shop");
+  for (const row of renamed.transactions) {
+    assert.equal(L.rememberedName(renamed, row), "My shop");
+    assert.equal(row.displayName, undefined);
+  }
+  const future = { note: "EXAMPLE SHOP — Next purchase" };
+  assert.equal(L.rememberedName(L.normalize(renamed), future), "My shop");
+  const cleared = L.updateTransaction(renamed, renamed.transactions[0].id, { merchantName: "  " }).ledger;
+  assert.equal(cleared.meta.merchantNames[key], undefined);
+  assert.equal(L.rememberedName(cleared, future), "");
+  for (const row of cleared.transactions) assert.equal(row.displayName, undefined);
+});
+
+test('owner frequent payees map to one short name with a logo', () => {
+  for (const [raw, name, brand] of [['OCHAMA.COM', 'Ochama', 'ochama'], ['Ochama.com Venlo', 'Ochama', 'ochama'], ['DAK-Gesundheit', 'DAK-Gesundheit', 'dak'], ['AGILA Haustierversicherung AG', 'AGILA', 'agila'], ['FitX Deutschland GmbH', 'FitX', 'fitx'], ['StuRa der TUD - AG DSN', 'StuRa TU Dresden', 'stura'], ['HK Sachsen TUD', 'TU Dresden', 'tudresden']]) {
+    const m = L.merchantDisplay(raw);
+    assert.equal(m.name, name, raw); assert.equal(m.brand, brand, raw);
+  }
+});
+
+test('code-only PayPal payees and bank statements get a readable name', () => {
+  assert.equal(L.merchantDisplay('PAYPAL *cc1272173327 — -').name, 'PayPal');
+  assert.equal(L.merchantDisplay('PAYPAL *EU              13916760131').name, 'PayPal');
+  assert.equal(L.merchantDisplay('Abrechnung 30.09.2026 siehe Anlage').name, 'Kontoabschluss');
+  assert.notEqual(L.merchantDisplay('PAYPAL *STEAM GAMES').name, 'PayPal');
 });

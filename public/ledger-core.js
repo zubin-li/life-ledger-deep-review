@@ -444,6 +444,7 @@
     { slug: "travel", kind: "expense", words: ["lufthansa", "ryanair", "easyjet", "eurowings", "hotel", "airbnb", "booking.com", "flug"] },
     { slug: "shopping", kind: "expense", words: ["amazon", "amzn", "amz*", "zalando", "ikea", "mediamarkt", "saturn", "otto", "woolworth", "tedi", "action", "dm-drogerie", "rossmann", "ochama", "joybuy", "temu", "shein", "aliexpress", "ebay", "vinted", "bestsecret", "deutsche post", "dhl", "uniqlo", "adidas", "nike", "levi's", "levistrauss", "h&m", "hennes", "primark", "decathlon", "c&a", "deichmann", "tk maxx", "zara", "snipes", "about you", "asos"] },
     { slug: "fees", kind: "expense", words: ["entgelt", "gebühr", "kontoführung", "finanzamt", "stadtkasse", "bürgeramt", "buergeramt", "ordnungsamt", "ausländerbehörde", "auslaenderbehoerde", "bundeskasse", "landratsamt", "rundfunk", "beitragsservice"] },
+    { slug: "other-income", kind: "income", words: ["living expense", "livingexpense", "lebenshaltung", "生活费"] },
     { slug: "salary", kind: "income", words: ["工资", "gehalt", "salary", "lohn", "payroll", "einkommen", "entgelt", "bezüge", "vergütung", "remuneration", "aufwandsentsch", "aufwandentsch", "honorar", "stipendium"] },
   ];
 
@@ -476,6 +477,10 @@
         && ["abrechnung", "ausgleich", "rechnungsbetrag", "statement", "bill payment", "saldo"].some(w => matchesCategoryWord(hay, w))));
   }
 
+  function isLivingExpenseIncome(row) {
+    return row?.amountMinor > 0 && /living\s*expenses?|lebenshaltung|生活费/i.test([row.payee, row.text, row.note].filter(Boolean).join(" "));
+  }
+
   function inferCategoryFromNote(note, ledger, amountMinor, lang, options = {}) {
     const base = normalize(ledger, { lang });
     const found = (cat, reason) => cat ? { ...cat, categoryReason: reason } : null;
@@ -493,6 +498,7 @@
     const explicitIncome = /^\+\s*\d/.test(rawText.trim());
     const kind = explicitIncome || amountMinor > 0 ? "income" : "expense";
     if (kind === "income" && options.bankImport) {
+      if (isLivingExpenseIncome({ note, amountMinor })) return bySlug("other-income", "income", "matched living expenses");
       const reward = ["payback", "cashback", "shopback"].find(w => matchesCategoryWord(hay, w));
       if (reward) return bySlug("other-income", "income", `matched '${reward}'`);
       const salary = NOTE_INFERENCE_RULES.find(r => r.slug === "salary").words.find(w => matchesCategoryWord(hay, w));
@@ -1017,6 +1023,16 @@
     if (!validTransaction(next)) return null;
     if (base.categories.some(c => c.id === next.categoryId && c.isGroup)) return null;
     base.transactions[index] = next;
+    if (typeof patch.merchantName === "string") {
+      const key = aiMerchantKey(next.note);
+      if (key && key.length <= 120) {
+        const name = patch.merchantName.trim().slice(0, 60);
+        if (name) base.meta.merchantNames[key] = name;
+        else delete base.meta.merchantNames[key];
+        // Clear row-level AI names so a merchant-wide rename/reset applies to every old row.
+        base.transactions.forEach(tx => { if (aiMerchantKey(tx.note) === key) delete tx.displayName; });
+      }
+    }
     return { ledger: base, transaction: next };
   }
 
@@ -2849,32 +2865,70 @@
   const MERCHANT_BRANDS = [
     [/\b(OPENAI|CHATGPT)\b/, "ChatGPT", "openai"], [/\b(ANTHROPIC|CLAUDE)\b/, "Claude", "claude"], [/\bCURSOR\b/, "Cursor", "cursor"],
     [/\bGOOGLE\b/, "Google", "google"], [/\bLIDL\b/, "Lidl", "lidl"], [/\bNETTO\b/, "Netto", "netto"], [/\bKAUFLAND\b/, "Kaufland", "kaufland"],
-    [/\b(EDEKA|E AKTIV MARKT|E CENTER)\b/, "EDEKA", "edeka"], [/\bREWE\b/, "REWE", "rewe"], [/\bALDI\b/, "ALDI", "aldinord"],
-    [/(^|\s)DM[ -](DROGERIE|FIL)/, "dm", "dm"], [/\bROSSMANN\b/, "Rossmann", "rossmann"], [/\b(AMAZON|AMZN)\b/, "Amazon", "amazon"],
+    [/\b(EDEKA|EDK|E AKTIV MARKT|E CENTER)\b/, "EDEKA", "edeka"], [/\bREWE\b/, "REWE", "rewe"], [/\bALDI\b/, "ALDI", "aldinord"],
+    [/(^|\s)DM[ -](DROGERIE|FIL|PAYBACK|PB PAY)/, "dm", "dm"], [/\bROSSMANN\b/, "Rossmann", "rossmann"], [/\b(AMAZON|AMZN(?: ?PRIME)?)\b/, "Amazon", "amazon"],
     [/\bSPOTIFY\b/, "Spotify", "spotify"], [/\bNETFLIX\b/, "Netflix", "netflix"], [/\bAPPLE\.COM|\bITUNES\b/, "Apple", "apple"],
-    [/\b(DB VERTRIEB|DEUTSCHE BAHN|DB FERNVERKEHR)\b/, "Deutsche Bahn", "deutschebahn"],
+    [/\b(DBVERTRIEBG|DB VERTRIEB|DEUTSCHE ?BAHN|DB FERNVERKEHR)\b/, "Deutsche Bahn", "deutschebahn"],
     // Recurring payees whose statement names carry contract or branch text.
-    [/\bALLIANZ\b/, "Allianz", ""], [/\bDKV\b/, "DKV", ""], [/\bAMERICAN EXPRESS\b/, "American Express", ""], [/\bIKEA\b/, "IKEA", ""],
-    [/\bMEDIA ?MARKT\b/, "MediaMarkt", ""], [/\bDECATHLON\b/, "Decathlon", ""], [/\bH ?& ?M\b|HENNES ?& ?MAURITZ/, "H&M", ""],
-    [/\bMIETERBUND\b/, "Mieterbund", ""], [/\bGETEC\b/, "GETEC", ""], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", ""],
+    [/\bALLIANZ\b/, "Allianz", "allianz"], [/\bOCHAMA\b/, "Ochama", "ochama"], [/\bDAK\b/, "DAK-Gesundheit", "dak"], [/\bAGILA\b/, "AGILA", "agila"], [/\bFITX\b/, "FitX", "fitx"], [/\bMDCC\b/, "MDCC", "mdcc"], [/\bSTURA\b/, "StuRa TU Dresden", "stura"], [/\bTU DRESDEN\b|\bTECHNISCHE UNIVERSIT(?:AE|Ä)T DRESDEN\b|\bHK SACHSEN TUD\b/, "TU Dresden", "tudresden"], [/\bDKV\b/, "DKV", "dkv"], [/\bAMERICAN EXPRESS\b/, "American Express", "americanexpress"], [/\bIKEA\b/, "IKEA", "ikea"],
+    [/\bMEDIA ?MARKT\b/, "MediaMarkt", "mediamarkt"], [/\bDECATHLON\b/, "Decathlon", "decathlon"], [/\bH ?& ?M\b|HENNES ?& ?MAURITZ/, "H&M", "hm"],
+    [/\bMIETERBUND\b/, "Mieterbund", "mieterbund"], [/\bGETEC\b/, "GETEC", "getec"], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", "studentenwerkdresden"],
+    [/\bJOYBUY\b/, "Joybuy", "joybuy"],
+    [/\bGO ASIA\b/, "Go Asia", "goasia"],
+    [/\bFRESSNAPF\b/, "Fressnapf", "fressnapf"],
+    [/\bWOOLWORTH\b/, "Woolworth", "woolworth"],
+    [/\bVODAFONE\b/, "Vodafone", "vodafone"],
+    [/\bADIDAS\b/, "Adidas", "adidas"],
+    [/\bDHL\b/, "DHL", "dhl"],
+    [/\bDEUTSCHE POST\b/, "Deutsche Post", "deutschepost"],
+    [/\bN26\b/, "N26", "n26"],
+    [/\bAIRBNB\b/, "Airbnb", "airbnb"],
+    [/\bUNIQLO(?:EUROP)?\b/, "Uniqlo", "uniqlo"],
+    [/\bNEXTBIKE\b/, "Nextbike", "nextbike"],
+    [/\bBESTSECRET\b/, "BestSecret", "bestsecret"],
+    [/\b(TNF EMEA|THE NORTH FACE)\b/, "The North Face", "thenorthface"],
+    [/\bLINKEDIN\b/, "LinkedIn", "linkedin"],
+    [/\bNP[ -]MARKT\b/, "NP-Markt", "npmarkt"],
+    [/\bINTERCITY HOTEL\b/, "IntercityHotel", "intercityhotel"],
+    [/\bCACTUS\b/, "Cactus", "cactus"],
+    [/\bAUCHAN\b/, "Auchan", "auchan"],
+    [/\bSERVICE NAVIGO\b/, "RATP", "ratp"],
+    [/\b(PROXY HAMILIUS|DELHAIZE)\b/, "Delhaize", "delhaize"],
+    [/\bMEISTERB(?:AE|Ä)CKEREI STEINE(?:CKE)?\b/, "Steinecke", "steinecke"],
+    [/\bTECHNIKER KRANKENKASSE\b/, "TK", "tk"],
+    [/\bFREENET\b/, "freenet", "freenet"],
+    [/\bTELEKOM\b/, "Telekom", "telekom"],
+    [/\bPENNY\b/, "Penny", "penny"],
+    [/\bSTARBUCKS\b/, "Starbucks", "starbucks"],
+    [/\bMCDONALD'?S\b/, "McDonald’s", "mcdonalds"],
+    [/\bBURGER KING\b/, "Burger King", "burgerking"],
   ];
 
   /** Bank payee → readable name: brand table first, else drop processor prefix, store numbers and city tail. */
   const CITY_TAIL = /(?:\s+(?:frankfurt|dresden|berlin|m[uü]nchen|munich|hamburg|k[oö]ln|leipzig|magdeburg|karlsruhe|mannheim|stuttgart|d[uü]sseldorf|hannover|eschborn|schwalbach|offenbach|wiesbaden|mainz|darmstadt|heidelberg|n[uü]rnberg|bremen|luxembourg|luxemburg|paris|z[uü]rich|wien|vienna|prag|prague|praha|budapest|london|amsterdam|izmir|istanbul|bascharage|interlaken|dublin|san francisco)(?:\s+(?:am|a\.?)(?:\s+m\p{L}*)?)?)+(?:\s+\S{1,3})?$/iu;
-  const LEGAL_FORM = /(?:[\s,]+(?:gmbh(?:\s*&\s*co\.?\s*kg)?|mbh|ag|kg|ohg|se|e\.\s?v\.?|aoer|a\.?\s?ö\.?\s?r\.?|s\.\s?a\.?|sarl|s\.à\s?r\.l\.?|ltd\.?|inc\.?|llc|kft\.?|b\.v\.?))+\.?$/iu;
-  function merchantDisplay(note) {
+  const LEGAL_FORM = /(?:[\s,]+(?:gmbh(?:\s*(?:&\s*)?co\.?\s*kg)?|mbh|ag|kg|ohg|se|e\.\s?v\.?|aoer|a\.?\s?ö\.?\s?r\.?|s\.\s?a\.?|sarl|s\.à\s?r\.l\.?|ltd\.?|inc\.?|llc|kft\.?|b\.v\.?))+\.?$/iu;
+  function merchantDisplay(note, shownTitle = "") {
     const [payee, ...purpose] = cleanNote(note).split(" — ");
     const raw = String(payee || "").trim();
     const up = raw.toUpperCase();
     const hit = MERCHANT_BRANDS.find(([re]) => re.test(up));
     let name;
     if (hit) name = hit[1];
+    // PayPal without a merchant (only an account code: "PAYPAL *cc1272173327", "PAYPAL *EU 13916760131").
+    else if (/^PAYPAL\s*\*\s*(?:[A-Z]{0,3}\d{6,}|EU)(?:\s+\d+)?$/i.test(raw)) name = "PayPal";
+    // Bank's quarterly account statement ("Abrechnung 30.09.2026 siehe Anlage"): interest/fees.
+    else if (/^(?:abrechnung|rechnungsabschluss)\b/i.test(raw) && /\d{2}\.\d{2}\.\d{4}/.test(raw)) name = "Kontoabschluss";
     else {
       let words = raw.replace(/\*/g, " ").split(/\s+/).filter(Boolean);
       if (words.length > 1 && PAYMENT_PROCESSORS.has(words[0].toLowerCase())) words = words.slice(1);
       const cut = words.findIndex(w => /\d/.test(w));
       if (cut > 0) words = words.slice(0, cut);
-      name = words.join(" ").replace(/\s*\([^)]*\)/g, "").replace(/\s+(gmbh|mbh|aoer)\b\.?/gi, "").replace(LEGAL_FORM, "").replace(/[,.;:\s]+$/, "");
+      const company = words.join(" ").replace(/\s*\([^)]*\)/g, "");
+      name = company.replace(LEGAL_FORM, "").replace(/\s+(gmbh|mbh|aoer)\b\.?/gi, "").replace(/[,.;:\s]+$/, "");
+      if (/^\p{L}{1,4}$/u.test(name) && name !== company) {
+        name = company.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+          .replace(/gmbh(?:\s*(?:&\s*)?co\.?\s*kg)?/gi, m => /co/i.test(m) ? "GmbH & Co. KG" : "GmbH");
+      }
       // Card rows end with the city (often cut off): "DECATHLON LUXEMBOURG LUXEMBOURG", "CC FRESH FOOD FRANKFURT AM".
       // Only card terminal lines (all caps); a named payee ("Studentenwerk Dresden") keeps its city.
       const cityCut = name === name.toUpperCase() ? name.replace(/(\s\S+)\1+$/i, "$1").replace(CITY_TAIL, "") : name;
@@ -2890,7 +2944,11 @@
       && !/^(lastschrift|notprovided|moneybeam|[uü]e?berweisung|gutschrift|sepa|dauerauftrag|zahlung|payment|transfer|die|der|das|schreibgeb\p{L}*|-)$/iu.test(w));
     const short = !hit && words.length && words.length <= 2 && words.join(" ").length <= 24 && !/[\d/]/.test(purpose.join(" ").replace(/\s+/g, ""))
       ? words.join(" ").replace(/\p{Lu}{2,}/gu, w => w[0] + w.slice(1).toLowerCase()) : "";
-    return { name: [name || raw, short].filter(Boolean).join(" — "), brand: hit ? hit[2] : "" };
+    const title = shownTitle || [name || raw, short].filter(Boolean).join(" — ");
+    const logoKey = value => String(value).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const exact = logoKey(title), first = logoKey(title.split(/\s+/)[0]);
+    const fallback = Object.hasOwn(root.BRAND_LOGOS || {}, exact) ? exact : first.length >= 4 && Object.hasOwn(root.BRAND_LOGOS || {}, first) ? first : "";
+    return { name: [name || raw, short].filter(Boolean).join(" — "), brand: hit ? hit[2] : fallback === "paypal" ? "" : fallback };
   }
 
   /** "X — X" (bank statements repeat payee as purpose) → "X"; "Payee — purpose" stays. */
@@ -2931,6 +2989,7 @@
     const byKey = new Map();
     base.transactions.forEach(tx => {
       if (!tx || tx.amountMinor >= 0 || tx.transfer || tx.accountTransfer || tx.recurringId) return;
+      if (["groceries", "dining", "shopping"].includes(base.categories.find(c => c.id === tx.categoryId)?.defaultSlug)) return;
       if (!yms.some(m => typeof tx.date === "string" && tx.date.startsWith(m))) return;
       const key = recurringMerchantGroupKey(tx.note || "");
       if (!key || dismissed.has(key) || sources.some(s => matchesSubscription(tx, s))) return;
@@ -3222,6 +3281,7 @@
 
   /** Same payer in ≥2 other months within ±2 months; Salary-category pay may vary in amount (hours, FX), others within 10%. */
   function recurringIncomeCredit(tx, credits, salaryId) {
+    if (isLivingExpenseIncome(tx)) return false;
     const key = reviewMerchantKey(tx.note);
     if (!key) return false;
     const salary = !!salaryId && tx.categoryId === salaryId;
@@ -3539,7 +3599,7 @@
     alignDemoFocusWithSpend,
     mergeLedgerForBackup,
     scopeLedgerForBackup,
-    aiTidyText, aiMerchantKey, rememberedName, aiTidyBatches, aiTidyRequest, parseAiTidy, requestAiTidy, applyAiTidy, undoAiTidy,
+    isLivingExpenseIncome, aiTidyText, aiMerchantKey, rememberedName, aiTidyBatches, aiTidyRequest, parseAiTidy, requestAiTidy, applyAiTidy, undoAiTidy,
     createId,
   };
 })(typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : global);
