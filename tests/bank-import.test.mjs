@@ -1521,3 +1521,28 @@ test("later matching card credit never pairs with a manually edited old bill", (
   const plan = B.planImport(ledger, card.id, [{ ...row, accountId: card.id, sourceId: "card", amountMinor: 10000, payee: "PAYMENT RECEIVED" }]);
   assert.ok(!plan.transfers.some(t => t.txId));
 });
+
+test("old ledgers: a checking-account card repayment becomes a transfer once the card's own rows exist", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const cc = ledger.categories.find(c => c.defaultSlug === "credit-card").id;
+  const row = (id, accountId, amountMinor, note, extra = {}) => ({ id, accountId, amountMinor, note, currency: "EUR", date: "2026-10-02", categoryId: cc, source: "import", createdAt: 1, updatedAt: 1, ...extra });
+  ledger.transactions = [row("bill", acc.n26, -24000, "VISA CARD SERVICES — Abrechnung"), row("shop", acc.card, -24000, "REWE", { categoryId: "" })];
+  const fixed = B.repairCardRepayments(ledger);
+  assert.equal(fixed.changed, 1);
+  const bill = fixed.ledger.transactions.find(t => t.id === "bill");
+  assert.equal(bill.transfer, true);
+  assert.equal(bill.categoryId, "");
+  // Without the card's own rows the repayment is the only record of that spending: keep it.
+  ledger.transactions = [ledger.transactions[0]];
+  assert.equal(B.repairCardRepayments(ledger).changed, 0);
+});
+
+test("old ledgers: rule-made categories follow improved rules; user-picked ones never change", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const slug = s => ledger.categories.find(c => c.defaultSlug === s).id;
+  const row = (id, categoryReason) => ({ id, accountId: acc.n26, amountMinor: -2500, note: "Beispiel Sportgemeinde e.V. — 0107620/Kaution", currency: "EUR", date: "2026-10-02", categoryId: slug("housing"), categoryReason, source: "import", createdAt: 1, updatedAt: 1 });
+  ledger.transactions = [row("auto", "matched 'kaution'"), row("user", "")];
+  const out = B.refreshImportedRows(ledger).ledger.transactions;
+  assert.equal(out.find(t => t.id === "auto").categoryId, slug("entertainment"));
+  assert.equal(out.find(t => t.id === "user").categoryId, slug("housing"));
+});

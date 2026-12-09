@@ -29,7 +29,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
           if (url !== 'https://api.deepseek.com/chat/completions') return nativeFetch(url, init);
           const sent = JSON.parse(JSON.parse(init.body).messages[1].content);
           window.__aiSent = init.body;
-          const items = sent.items.map(item => ({ id: item.id, name: 'Example Cafe', category: 'dining' }));
+          const items = sent.items.map(item => ({ id: item.id, name: 'Example Zentrum GmbH', category: 'dining' }));
           return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ items }) } }] }) };
         };
       });
@@ -46,7 +46,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
         const key = 'life-ledger-preview-demo-showcase-v1';
         const state = JSON.parse(localStorage.getItem(key)), L = window.LifeLedgerLedger;
         const ledger = L.normalize(null), categoryId = ledger.categories.find(c => c.defaultSlug === 'other').id;
-        ledger.transactions = ['a', 'b'].map(id => ({ id, note: id === 'a' ? 'PAYPAL *Example Cafe — ref 4029357733' : 'Example Bistro — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
+        ledger.transactions = ['a', 'b'].map(id => ({ id, note: id === 'a' ? 'PAYPAL *Example Zentrum GmbH — ref 4029357733' : 'Example Halle GmbH — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
         state.ledger = ledger; localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: 'load' });
@@ -65,8 +65,8 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       await page.locator('[data-ai-selected="1"]').uncheck();
       await page.locator('[data-ai-apply]').click();
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('life-ledger-preview-demo-showcase-v1')));
-      assert.equal(state.ledger.transactions[0].displayName, 'Example Cafe');
-      assert.equal(state.ledger.transactions[0].note, 'PAYPAL *Example Cafe — ref 4029357733');
+      assert.equal(state.ledger.transactions[0].displayName, 'Example Zentrum GmbH');
+      assert.equal(state.ledger.transactions[0].note, 'PAYPAL *Example Zentrum GmbH — ref 4029357733');
       assert.equal(Object.values(state.ledger.meta.merchantNames).length, 1);
       assert.equal(state.ledger.transactions[1].displayName, undefined);
       assert.ok(!JSON.stringify(state).includes('synthetic-device-key'));
