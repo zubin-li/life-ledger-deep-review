@@ -2907,6 +2907,32 @@
   /** Bank payee → readable name: brand table first, else drop processor prefix, store numbers and city tail. */
   const CITY_TAIL = /(?:\s+(?:frankfurt|dresden|berlin|m[uü]nchen|munich|hamburg|k[oö]ln|leipzig|magdeburg|karlsruhe|mannheim|stuttgart|d[uü]sseldorf|hannover|eschborn|schwalbach|offenbach|wiesbaden|mainz|darmstadt|heidelberg|n[uü]rnberg|bremen|luxembourg|luxemburg|paris|z[uü]rich|wien|vienna|prag|prague|praha|budapest|london|amsterdam|izmir|istanbul|bascharage|interlaken|dublin|san francisco)(?:\s+(?:am|a\.?)(?:\s+m\p{L}*)?)?)+(?:\s+\S{1,3})?$/iu;
   const LEGAL_FORM = /(?:[\s,]+(?:gmbh(?:\s*(?:&\s*)?co\.?\s*kg)?|mbh|ag|kg|ohg|se|e\.\s?v\.?|aoer|a\.?\s?ö\.?\s?r\.?|s\.\s?a\.?|sarl|s\.à\s?r\.l\.?|ltd\.?|inc\.?|llc|kft\.?|b\.v\.?))+\.?$/iu;
+  /** What a payment is, read from the bank text (insurance type, rent, deposit…), shown under the merchant name.
+   * Returns a slug; the UI translates it. "" when the text says nothing more specific than the category. */
+  const TX_KINDS = [
+    ["legal-insurance", /rechtsschutz/],
+    ["pet-insurance", /tierkranken|tier-?op|tierhalter|hundehaftpflicht|haustierversicherung|\bagila\b/],
+    ["dental-insurance", /zahn(?:zusatz|ersatz|versicherung|schutz)|dental/],
+    ["liability-insurance", /haftpflicht/],
+    ["contents-insurance", /hausrat/],
+    ["car-insurance", /\bkfz\b|autoversicherung|kraftfahrt/],
+    ["disability-insurance", /berufsunf[aä]hig/],
+    ["health-refund", /leistungsabrechnung|erstattung|\brechnung vom\b/, a => a > 0],
+    ["statutory-health", /techniker krankenkasse|\bdak\b|\baok\b|barmer|\bikk\b|\bbkk\b|\bhkk\b|knappschaft/, a => a < 0],
+    ["supplementary-health", /private krankenv|krankenzusatz|\bdkv\b|krankenvers\. ag/, a => a < 0 && a > -10000],
+    ["private-health", /private krankenv|\bdkv\b/, a => a < 0],
+    ["tenant-association", /mieterbund|mieterverein/],
+    ["deposit", /kaution/],
+    ["utilities", /nebenkosten|betriebskosten|\bgetec\b|stadtwerke|\bstrom\b|vattenfall|\bgas\b/],
+    ["broadcast-fee", /rundfunk/],
+    ["rent", /\bmiete\b|\bmiete[a-zäöü]|\bkaltmiete|\bwarmmiete|\brent\b/],
+  ];
+  function txKind(note, amountMinor = 0) {
+    const text = String(note || "").toLowerCase();
+    const hit = TX_KINDS.find(([, re, ok]) => re.test(text) && (!ok || ok(amountMinor)));
+    return hit ? hit[0] : "";
+  }
+
   function merchantDisplay(note, shownTitle = "") {
     const [payee, ...purpose] = cleanNote(note).split(" — ");
     const raw = String(payee || "").trim();
@@ -2936,6 +2962,7 @@
       if (name && name === name.toUpperCase()) name = name.toLowerCase().replace(/(^|[\s\-.'&])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
       // A title, not the statement line: cap long payees at a word boundary.
       if (name.length > 32) name = name.split(" ").reduce((s, w) => (s && (s + " " + w).length > 32 ? s : (s ? s + " " + w : w)), "");
+      name = name.replace(/\s+(?:und|and|&|\+|-)$/i, "");
     }
     // Keep a purpose only when it is a short human word ("Miete Dezember", "Rent"); contract numbers, dates and
     // references stay in the note (details sheet), never in the row title.
@@ -3504,6 +3531,7 @@
     recurringMerchantGroupKey,
     cleanNote,
     merchantDisplay,
+    txKind,
     filterMoneyRows,
     LEDGER_VERSION,
     emptyLedger,

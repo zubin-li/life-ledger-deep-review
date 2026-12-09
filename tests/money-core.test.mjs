@@ -472,3 +472,19 @@ test('code-only PayPal payees and bank statements get a readable name', () => {
   assert.equal(L.merchantDisplay('Abrechnung 30.09.2026 siehe Anlage').name, 'Kontoabschluss');
   assert.notEqual(L.merchantDisplay('PAYPAL *STEAM GAMES').name, 'PayPal');
 });
+
+test('row kind is read from the bank text: insurance type, statutory health, rent', () => {
+  const k = (note, a = -1000) => L.txKind(note, a);
+  assert.equal(k('ALLIANZ VERSICHERUNGS-AG — Vertrag AS-1 Rechtsschutzversicherung 18.12.26'), 'legal-insurance');
+  assert.equal(k('Allianz Versicherungs-AG — Vertrag AS-1 Tierkrankenversicherung Katze'), 'pet-insurance');
+  assert.equal(k('ALLIANZ PRIVATE KRANKENVERSICHERUNGS AG — Private Krankenversicherung', -1877), 'supplementary-health');
+  assert.equal(k('Techniker Krankenkasse — TK-BuchNr 1 Beitraege', -27540), 'statutory-health');
+  assert.equal(k('DKV KRANKENVERS. AG — Leistungsabrechnung vom 27.04.2026', 4500), 'health-refund');
+  assert.equal(k('Muster Immobilien GmbH — Dezember Miete', -70000), 'rent');
+  assert.equal(k('Mieterbund Frankfurt — Schreibgebuhr'), 'tenant-association');
+  assert.equal(k('REWE MARKT'), '');
+});
+
+test('a capped payee name never ends on a dangling "und"', () => {
+  assert.equal(L.merchantDisplay('Musterberg Grundinvest und Beispielverwaltung GmbH & Co. KG').name, 'Musterberg Grundinvest');
+});

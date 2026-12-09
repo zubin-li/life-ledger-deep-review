@@ -375,13 +375,39 @@
     return { name: title || (imported ? m.name : core().cleanNote(note)), icon: merchantIcon(ledger, m.brand, categoryId) };
   }
 
+  const TX_KIND_LABEL = {
+    "legal-insurance": ["律师险", "Legal insurance", "Rechtsschutz"],
+    "pet-insurance": ["宠物险", "Pet insurance", "Tierversicherung"],
+    "dental-insurance": ["牙齿附加险", "Dental insurance", "Zahnzusatz"],
+    "liability-insurance": ["责任险", "Liability insurance", "Haftpflicht"],
+    "contents-insurance": ["家财险", "Contents insurance", "Hausrat"],
+    "car-insurance": ["车险", "Car insurance", "Kfz-Versicherung"],
+    "disability-insurance": ["失能险", "Disability insurance", "Berufsunfähigkeit"],
+    "health-refund": ["医保报销", "Health refund", "Erstattung"],
+    "statutory-health": ["公保", "Statutory health insurance", "Gesetzliche KV"],
+    "supplementary-health": ["医疗附加险", "Supplementary health", "Zusatzversicherung"],
+    "private-health": ["私保", "Private health insurance", "Private KV"],
+    "tenant-association": ["租客协会", "Tenants' association", "Mieterverein"],
+    "deposit": ["押金", "Deposit", "Kaution"],
+    "utilities": ["水电能源", "Utilities", "Nebenkosten"],
+    "broadcast-fee": ["广播费", "Broadcast fee", "Rundfunkbeitrag"],
+    "rent": ["房租", "Rent", "Miete"],
+  };
+  function kindLabel(tx, ledger) {
+    // Candidates / templates carry a short label; the original bank text holds the insurance type.
+    const src = ledger && tx.transactionIds ? ledger.transactions.find(x => x.id === tx.transactionIds.at(-1)) : null;
+    const amount = src?.amountMinor ?? (tx.amountMinor > 0 && !src && tx.transactionIds ? -tx.amountMinor : tx.amountMinor);
+    const l = TX_KIND_LABEL[core().txKind(src?.note || tx.note || tx.label, amount)];
+    return l ? t(...l) : "";
+  }
   /* ---------- rows ---------- */
   function txRow(ledger, tx) {
     const cname = tx.transfer || tx.accountTransfer ? t("转账", "Transfer", "Umbuchung") : catName(ledger, tx.categoryId);
     const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId, tx.displayName);
     const title = mer.name || cname;
     const subscription = core().isSubscriptionTx(ledger, tx);
-    const sub = title !== cname || subscription ? `<span class="money-tx-sub">${esc(cname)}${subscription ? ` · ${t("订阅", "Subscription", "Abo")}` : ""}</span>` : "";
+    const kind = tx.transfer || tx.accountTransfer ? "" : kindLabel(tx);
+    const sub = title !== cname || subscription || kind ? `<span class="money-tx-sub">${esc(kind || cname)}${subscription ? ` · ${t("订阅", "Subscription", "Abo")}` : ""}</span>` : "";
     const isIn = tx.amountMinor > 0;
     const cur = tx.originalCurrency || tx.currency;
     const mag = Math.abs(tx.originalCurrency ? tx.originalAmountMinor : tx.amountMinor);
@@ -558,14 +584,14 @@
     return `<article class="module-card money-card" data-module="money-fixed">
       <header class="module-header"><div><span class="kicker">${t("订阅与固定开销", "Subscriptions & fixed costs", "Abos & Fixkosten")}</span><h3 class="module-title">${esc(title)}</h3></div><button type="button" class="money-link" data-money-settings>${t("管理", "Manage", "Verwalten")}</button></header>
       ${recs.length ? `<div class="money-subs">${recs.map(r => `<button type="button" class="money-sub" data-recurring-id="${esc(r.id)}" style="--c:${catColor(ledger, r.categoryId)}">
-        ${(m => `<span class="money-sub-head">${m.icon}<strong>${esc(m.name || catName(ledger, r.categoryId))}</strong></span>`)(merchantOf(ledger, r.label || r.note, r.categoryId))}
+        ${(m => `<span class="money-sub-head">${m.icon}<strong>${esc(m.name || catName(ledger, r.categoryId))}</strong></span>`)(merchantOf(ledger, r.label || r.note, r.categoryId))}${(k => k ? `<small>${esc(k)}</small>` : "")(kindLabel({ note: r.note || r.label, amountMinor: -Math.abs(r.amountMinor) }))}
         <p class="p money-num">${esc(money(-r.amountMinor, r.currency))}</p>
         <small>${r.cadence === "weekly" ? t("每周", "Weekly", "Wöchentlich") : t("每月", "Monthly", "Monatlich")} · ${t("下次", "next", "nächste")} ${esc(dayLabel(nextDue(r, today), false))}</small>
       </button>`).join("")}</div>
       <div class="money-sub-total"><span>${t("点开看收款方和每次扣款", "Open one to see who gets paid and every payment", "Antippen: Empfänger und alle Zahlungen")}</span><span>${t("一年合计", "Per year", "Pro Jahr")} <b class="money-num">${esc(totalLabel(12))}</b></span></div>`
       : `<p class="money-empty">${cands.length ? t("下面是账单里每月重复的扣款，点“添加”确认", "These payments repeat monthly on your statements. Tap “Add” to confirm.", "Diese Abbuchungen wiederholen sich monatlich. Mit „Hinzufügen“ bestätigen.") : t("导入银行账单后，这里会列出订阅和固定开销。", "Import a bank statement and your subscriptions and fixed costs show up here.", "Nach dem Import eines Kontoauszugs erscheinen hier Abos und Fixkosten.")}</p>`}
       ${cands.length ? `<div class="money-cand-block"><h4 class="money-cand-title">${t("可能的订阅", "Possible subscriptions", "Mögliche Abos")}</h4>
-        <ul class="money-cand-list">${cands.map(c => `<li class="money-cand">${(m => `${m.icon}<span><strong>${esc(m.name)}</strong>`)(merchantOf(ledger, c.label, c.categoryId))}<small class="money-num">${esc(money(-c.amountMinor, c.currency))}</small></span>
+        <ul class="money-cand-list">${cands.map(c => `<li class="money-cand">${(m => `${m.icon}<span><strong>${esc(m.name)}</strong>`)(merchantOf(ledger, c.label, c.categoryId))}<small class="money-num">${(k => k ? `${esc(k)} · ` : "")(kindLabel(c, ledger))}${esc(money(-c.amountMinor, c.currency))}</small></span>
           <span class="money-cand-actions"><button type="button" class="secondary-button" data-cand-add="${esc(c.id)}">${t("添加", "Add", "Hinzufügen")}</button>
           <button type="button" class="money-link" data-cand-dismiss="${esc(c.id)}">${t("忽略", "Dismiss", "Ignorieren")}</button></span></li>`).join("")}</ul></div>` : ""}
     </article>`;
