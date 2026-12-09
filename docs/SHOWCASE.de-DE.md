@@ -1,5 +1,6 @@
 # Life Ledger Produktüberblick
 
+Money zeigt integrierte Markenlogos und erkennt weitere Händlernamen aus Kontoauszügen. Eigene Gutschriften für Lebenshaltungskosten zählen als sonstige Einnahmen; frühere automatische Umbuchungszuordnungen werden korrigiert. Shopping, Lebensmittel und Gastronomie erscheinen nicht als Abo-Vorschläge. Eintrag bearbeiten → Anzeigename speichert den Händlernamen für frühere und künftige Einträge; Leeren stellt die automatische Benennung wieder her. Aktualisierte Desktop-/Mobilaufnahmen in zh/en/de stehen zur Browserprüfung durch Hermes aus; vorhandene Bilder zeigen diese Änderungen noch nicht.
 Optionales KI-Aufräumen nutzt einen nur lokal gespeicherten DeepSeek-Schlüssel: Vorschläge markieren und bestätigen, kurze Anzeigenamen und Kategorien übernehmen, Originalnotizen behalten und einmal rückgängig machen. Namen lassen sich in den Finanzeinstellungen separat aufräumen. Nur bereinigte Texte gehen an DeepSeek-Server in China; Schlüssel werden weder synchronisiert noch gesichert. Screenshots und Laufzeitprüfung für Batch 3 stehen bei Hermes noch aus.
 
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Zurück zur README](../README.de-DE.md)

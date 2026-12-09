@@ -41,7 +41,7 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
         const date = new Date();
         const ym = date.toISOString().slice(0, 7);
         const row = (id, note, amountMinor, day, categoryReason) => ({ id, note, amountMinor, date: `${ym}-${day}`, currency: 'EUR', accountId: ledger.accounts[0].id, categoryId: cat(amountMinor > 0 ? 'salary' : 'other'), source: 'import', ...(categoryReason ? { categoryReason } : {}) });
-        ledger.transactions = [row('review1', 'Example Zentrum — invoice 1', -1200, '01', 'fallback: no matching category rule'), row('review2', 'Example Zentrum — invoice 2', -1800, '02', 'fallback: no matching category rule'), row('known', 'Known store', -900, '03')];
+        ledger.transactions = [row('review1', 'Example Zentrum — invoice 1', -1200, '01', 'fallback: no matching category rule'), row('review2', 'Example Zentrum — invoice 2', -1800, '02', 'fallback: no matching category rule'), { ...row('known', 'PAYPAL *JOYBUY', -900, '03'), displayName: 'Old AI shop' }];
         ledger.transactions.push({ ...row('earlier', 'Earlier shop', -1000, '01', 'fallback: no matching category rule'), date: `${L.shiftYm(ym, -6)}-01` });
         for (let i = 0; i < 3; i++) {
           const month = L.shiftYm(ym, -i);
@@ -74,6 +74,18 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
       assert.match(await page.locator('[data-money-review]').first().textContent(), /0/);
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
+      const fixedCard = page.locator('[data-module="money-fixed"]');
+      assert.match(await fixedCard.textContent(), /No confirmed subscriptions yet/);
+      assert.ok(await page.locator('[data-tx-row][data-id="known"] .is-logo img').evaluate(img => img.complete && img.naturalWidth > 0));
+      await page.locator('[data-tx-row][data-id="known"]').click();
+      assert.equal(await page.locator('[name="merchantName"]').inputValue(), 'Old AI shop');
+      await page.locator('[name="merchantName"]').fill('My shop');
+      await page.locator('[data-edit-form] button[type="submit"]').click();
+      assert.match(await page.locator('[data-tx-row][data-id="known"]').textContent(), /My shop/);
+      await page.locator('[data-tx-row][data-id="known"]').click();
+      await page.locator('[name="merchantName"]').fill('');
+      await page.locator('[data-edit-form] button[type="submit"]').click();
+      assert.match(await page.locator('[data-tx-row][data-id="known"]').textContent(), /Joybuy/);
       await page.locator('[data-money-settings]').first().click();
       const income = page.locator('[data-source-toggle][data-source-kind="income"]');
       assert.equal(await income.getAttribute('aria-checked'), 'true');

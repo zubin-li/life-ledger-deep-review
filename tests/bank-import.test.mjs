@@ -1548,3 +1548,47 @@ test("old ledgers: rule-made categories follow improved rules; user-picked ones 
   assert.equal(out.find(t => t.id === "auto").categoryId, slug("entertainment"));
   assert.equal(out.find(t => t.id === "user").categoryId, slug("housing"));
 });
+
+
+test("living-expense owner credits import as other income in both owner-name paths", () => {
+  for (const savedOwner of [true, false]) {
+    const { L, B, ledger, acc } = ledgerWithAccounts();
+    ledger.settings.ownerNames = savedOwner ? ["Alex Beispiel"] : [];
+    const purposes = ["Living Expense", "living expenses", "Lebenshaltung", "生活费", "ordinary transfer"];
+    const rows = purposes.map((text, i) => ({ date: `2026-11-0${i + 1}`, amountMinor: 300000, currency: "EUR",
+      payee: "Alex Beispiel", text, accountId: acc.n26, sourceId: "fictional.csv", categoryId: ledger.categories.find(c => c.defaultSlug === "salary").id }));
+    const plan = B.planImport(ledger, acc.n26, rows);
+    assert.equal(plan.new.length, savedOwner ? 4 : 5);
+    const out = B.commitImport(ledger, plan, { accountId: acc.n26, includeNew: true,
+      ...(savedOwner ? { possibleOwnIndices: [4] } : { ownerName: "Alex Beispiel" }) }).ledger;
+    for (const row of out.transactions.filter(tx => L.isLivingExpenseIncome(tx))) {
+      assert.notEqual(row.transfer, true);
+      assert.equal(row.categoryId, out.categories.find(c => c.defaultSlug === "other-income").id);
+      assert.notEqual(row.categoryReason, "matched account owner: transfer");
+    }
+    assert.equal(out.transactions.filter(tx => L.isLivingExpenseIncome(tx)).length, 4);
+    assert.equal(out.transactions.find(tx => /ordinary transfer/.test(tx.note)).transfer, true);
+  }
+});
+
+test("refresh repairs only automatic owner living-expense credits, once, and never makes them fixed income", () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  ledger.settings.ownerNames = ["Alex Beispiel"];
+  const row = (id, note, amountMinor = 300000, extra = {}) => ({ id, note, amountMinor, date: "2026-11-02", currency: "EUR",
+    accountId: acc.n26, source: "import", transfer: true, categoryId: "", categoryReason: "matched account owner: transfer", ...extra });
+  ledger.transactions = [
+    ...["08", "09", "10", "11"].map(m => row(`living-${m}`, "Alex Beispiel — living expense", 300000, { date: `2026-${m}-02` })),
+    row("plain", "Alex Beispiel — ordinary transfer"), row("outgoing", "Alex Beispiel — Living Expense", -300000),
+    row("manual", "Alex Beispiel — Living Expense", 300000, { categoryReason: "" }),
+  ];
+  const repaired = B.refreshImportedRows(ledger);
+  assert.equal(repaired.changed, 4);
+  const income = repaired.ledger.categories.find(c => c.defaultSlug === "other-income").id;
+  for (const tx of repaired.ledger.transactions.filter(tx => tx.id.startsWith("living"))) {
+    assert.equal(tx.transfer, false); assert.equal(tx.categoryId, income);
+  }
+  for (const id of ["plain", "outgoing", "manual"]) assert.equal(repaired.ledger.transactions.find(tx => tx.id === id).transfer, true);
+  assert.equal(B.refreshImportedRows(repaired.ledger).changed, 0);
+  assert.equal(L.moneyMonth(repaired.ledger, "2026-11").fixedIncomeMinor, 0);
+  assert.equal(L.moneyMonth(repaired.ledger, "2026-11").otherIncomeMinor, 300000);
+});

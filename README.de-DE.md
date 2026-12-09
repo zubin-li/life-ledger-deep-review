@@ -101,6 +101,8 @@ KI soll Reflexion nicht ersetzen, sondern sie bedeutungsvoller machen.
 
 ## Funktionen
 
+- Money zeigt integrierte Markenlogos und erkennt weitere Händlernamen aus Kontoauszügen. Eigene Gutschriften für Lebenshaltungskosten zählen als sonstige Einnahmen; frühere automatische Umbuchungszuordnungen werden korrigiert. Shopping, Lebensmittel und Gastronomie erscheinen nicht als Abo-Vorschläge. Eintrag bearbeiten → Anzeigename speichert den Händlernamen für frühere und künftige Einträge; Leeren stellt die automatische Benennung wieder her.
+
 - Tägliche Gewohnheiten mit anpassbaren Zielen und Gültigkeitsdatum
 - Schreibgeschützter Tageskalender, Stimmung, Journal und Ereignisnotizen; in der **Tages**-Ansicht der Zeitleiste erscheint ein **Reflexions-Streak**, wenn an aufeinanderfolgenden Tagen Tagebuch oder Stimmungsgründe erfasst wurden; bei Finanz- und Stimmungsdaten optional ein **30-Tage Stimmung vs. Ausgaben**-Chip mit Link zum Stimmungs-Streudiagramm im **Rückblick**; leerer Feed mit Hairline-Leerzustand und **Heutige Reflexion schreiben** (Monatsfilter ohne Treffer: horizontale search-empty-Karte); **Kalender**-Modus bei leerem Monat mit gleichem Button, Seitenleistenliste mit Quiet-Karte bei Filter ohne Treffer
 - **Heute-Quer-Einblicke (Demo-Showcase):** Unter **Grundlagen** optional ein rollierender **30-Tage**-Vergleich der Ausgaben an Tagen mit hoher vs. niedriger Gewohnheits-Erfüllung plus Link zum Gewohnheits-vs.-Ausgaben-Streudiagramm im **Rückblick**; unter **Stimmung** bessere vs. niedrigere Stimmungstage mit Link zum Stimmung-vs.-Ausgaben-Streudiagramm (gleiche Datenbasis wie im Rückblick)

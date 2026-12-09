@@ -148,7 +148,7 @@
         const item = items[0], tx = ledger.transactions.find(tx => tx.id === item.id);
         const kind = tx.amountMinor < 0 ? "expense" : "income";
         if (!ledger.categories.some(c => c.id === item.categoryId && c.kind === kind)) items.forEach(x => { x.categoryId = ""; });
-        return `<li class="money-ai-row" data-ai-row="${esc(item.id)}"><label><input type="checkbox" data-ai-selected="${i}" checked><span>${esc(tx.displayName || core().merchantDisplay(tx.note).name || tx.note)} → <strong>${esc(item.displayName)}</strong>${items.length > 1 ? ` <span class="money-tx-sub">× ${items.length}</span>` : ""}</span></label>${!namesOnly ? categoryPicker({ value: item.categoryId, kind, ledger, token: `ai-${i}`, onPick: id => { items.forEach(x => { x.categoryId = id || ""; }); } }) : ""}</li>`;
+        return `<li class="money-ai-row" data-ai-row="${esc(item.id)}"><label><input type="checkbox" data-ai-selected="${i}" checked><span>${esc(core().rememberedName(ledger, tx) || tx.displayName || core().merchantDisplay(tx.note).name || tx.note)} → <strong>${esc(item.displayName)}</strong>${items.length > 1 ? ` <span class="money-tx-sub">× ${items.length}</span>` : ""}</span></label>${!namesOnly ? categoryPicker({ value: item.categoryId, kind, ledger, token: `ai-${i}`, onPick: id => { items.forEach(x => { x.categoryId = id || ""; }); } }) : ""}</li>`;
       }).join("")}</ul><div class="money-sheet-actions"><button class="secondary-button" type="button" data-close-sheet>${t("取消", "Cancel", "Abbrechen")}</button><button class="primary-button" type="button" data-ai-apply ${suggestions.length ? "" : "disabled"}>${t("应用所选", "Apply selected", "Auswahl anwenden")}</button></div></div>`;
     bindCategoryPickers(root_);
     root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
@@ -360,6 +360,8 @@
   const CAT_ICON_BY_ICON = { shopping: "shopping-bag", coffee: "utensils", car: "car", home: "house", heart: "heart-pulse",
     music: "ticket", sparkles: "sparkles", wallet: "wallet", more: "ellipsis", plus: "plus" };
   function merchantIcon(ledger, brand, categoryId) {
+    const logo = globalThis.BRAND_LOGOS?.[brand];
+    if (logo) return `<span class="money-ico is-logo" aria-hidden="true"><img src="${esc(logo)}" alt=""></span>`;
     const b = BRAND_ICONS[brand];
     if (b) return `<span class="money-ico is-brand" style="--b:${b[0]};--g:${b[1]}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${b[2]}"/></svg></span>`;
     const cat = ledger.categories.find(c => c.id === categoryId) || {};
@@ -367,16 +369,17 @@
     return `<span class="money-ico" style="--c:${catColor(ledger, categoryId)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CAT_ICONS[key]}</svg></span>`;
   }
   /** Display name + icon for a bank-imported payee; manual notes keep the user's words. */
-  function merchantOf(ledger, note, categoryId, imported = true) {
-    const m = core().merchantDisplay(note);
-    return { name: imported ? m.name : core().cleanNote(note), icon: merchantIcon(ledger, m.brand, categoryId) };
+  function merchantOf(ledger, note, categoryId, imported = true, displayName = "") {
+    const title = core().rememberedName(ledger, { note }) || displayName;
+    const m = core().merchantDisplay(note, title);
+    return { name: title || (imported ? m.name : core().cleanNote(note)), icon: merchantIcon(ledger, m.brand, categoryId) };
   }
 
   /* ---------- rows ---------- */
   function txRow(ledger, tx) {
     const cname = tx.transfer || tx.accountTransfer ? t("转账", "Transfer", "Umbuchung") : catName(ledger, tx.categoryId);
-    const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId);
-    const title = tx.displayName || core().rememberedName(ledger, tx) || mer.name || cname;
+    const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId, tx.displayName);
+    const title = mer.name || cname;
     const subscription = core().isSubscriptionTx(ledger, tx);
     const sub = title !== cname || subscription ? `<span class="money-tx-sub">${esc(cname)}${subscription ? ` · ${t("订阅", "Subscription", "Abo")}` : ""}</span>` : "";
     const isIn = tx.amountMinor > 0;
@@ -547,10 +550,11 @@
     recs.forEach(r => totals.set(r.currency, (totals.get(r.currency) || 0) + monthly(r)));
     const totalLabel = factor => [...totals].map(([currency, amount]) => money(amount * factor, currency)).join(" · ");
     const today = ctx.iso(new Date());
+    const cands = core().detectRecurringCandidates(ledger, { months: 3, today });
     const title = recs.length
       ? t(`${recs.length} 项，每月 ${totalLabel(1)}`, `${recs.length} items, ${totalLabel(1)} a month`, `${recs.length} Posten, ${totalLabel(1)} im Monat`)
-      : t("还没有订阅或固定开销", "No subscriptions or fixed costs yet", "Noch keine Abos oder Fixkosten");
-    const cands = core().detectRecurringCandidates(ledger, { months: 3, today });
+      : cands.length ? t("还没有确认的订阅", "No confirmed subscriptions yet", "Noch keine bestätigten Abos")
+        : t("还没有订阅或固定开销", "No subscriptions or fixed costs yet", "Noch keine Abos oder Fixkosten");
     return `<article class="module-card money-card" data-module="money-fixed">
       <header class="module-header"><div><span class="kicker">${t("订阅与固定开销", "Subscriptions & fixed costs", "Abos & Fixkosten")}</span><h3 class="module-title">${esc(title)}</h3></div><button type="button" class="money-link" data-money-settings>${t("管理", "Manage", "Verwalten")}</button></header>
       ${recs.length ? `<div class="money-subs">${recs.map(r => `<button type="button" class="money-sub" data-recurring-id="${esc(r.id)}" style="--c:${catColor(ledger, r.categoryId)}">
@@ -559,7 +563,7 @@
         <small>${r.cadence === "weekly" ? t("每周", "Weekly", "Wöchentlich") : t("每月", "Monthly", "Monatlich")} · ${t("下次", "next", "nächste")} ${esc(dayLabel(nextDue(r, today), false))}</small>
       </button>`).join("")}</div>
       <div class="money-sub-total"><span>${t("点开看收款方和每次扣款", "Open one to see who gets paid and every payment", "Antippen: Empfänger und alle Zahlungen")}</span><span>${t("一年合计", "Per year", "Pro Jahr")} <b class="money-num">${esc(totalLabel(12))}</b></span></div>`
-      : `<p class="money-empty">${t("导入银行账单后，这里会列出订阅和固定开销。", "Import a bank statement and your subscriptions and fixed costs show up here.", "Nach dem Import eines Kontoauszugs erscheinen hier Abos und Fixkosten.")}</p>`}
+      : `<p class="money-empty">${cands.length ? t("下面是账单里每月重复的扣款，点“添加”确认", "These payments repeat monthly on your statements. Tap “Add” to confirm.", "Diese Abbuchungen wiederholen sich monatlich. Mit „Hinzufügen“ bestätigen.") : t("导入银行账单后，这里会列出订阅和固定开销。", "Import a bank statement and your subscriptions and fixed costs show up here.", "Nach dem Import eines Kontoauszugs erscheinen hier Abos und Fixkosten.")}</p>`}
       ${cands.length ? `<div class="money-cand-block"><h4 class="money-cand-title">${t("可能的订阅", "Possible subscriptions", "Mögliche Abos")}</h4>
         <ul class="money-cand-list">${cands.map(c => `<li class="money-cand">${(m => `${m.icon}<span><strong>${esc(m.name)}</strong>`)(merchantOf(ledger, c.label, c.categoryId))}<small class="money-num">${esc(money(-c.amountMinor, c.currency))}</small></span>
           <span class="money-cand-actions"><button type="button" class="secondary-button" data-cand-add="${esc(c.id)}">${t("添加", "Add", "Hinzufügen")}</button>
@@ -626,7 +630,7 @@
     const apply = ui.reviewApply;
     const peerIds = (apply?.ids || []).filter(id => visibleIds.has(id));
     beginPickers();
-    const monthHtml = g => `<section class="money-day-group"><h4>${esc(monthLabel(g.month))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}"><div><strong>${esc(tx.displayName || core().cleanNote(tx.note) || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
+    const monthHtml = g => `<section class="money-day-group"><h4>${esc(monthLabel(g.month))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}">${merchantOf(ledger, tx.note, tx.categoryId, true, tx.displayName).icon}<div><strong>${esc(merchantOf(ledger, tx.note, tx.categoryId, true, tx.displayName).name || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
       ${categoryPicker({ value: tx.categoryId, kind: tx.amountMinor < 0 ? "expense" : "", ledger, token: `review-${tx.id}`, onPick: categoryId => {
         const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
         if (!result) return;
@@ -1881,7 +1885,7 @@
           <label class="money-field"><span>${t("金额", "Amount", "Betrag")}</span><input name="amount" inputmode="decimal" value="${esc(amountDisplay)}" required></label>
           <label class="money-field"><span>${t("日期", "Date", "Datum")}</span><input name="date" type="date" value="${esc(tx.date)}"></label>
           <label class="money-field"><span>${t("备注", "Note", "Notiz")}</span><input name="note" value="${esc(tx.note || "")}"></label>
-          ${tx.displayName ? `<p class="money-hint">${t("显示名称：", "Display name: ", "Anzeigename: ")}${esc(tx.displayName)}</p>` : ""}
+          <label class="money-field"><span>${t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxlength="60" value="${esc(merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name)}"></label>
           <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="${esc(tx.categoryId)}">${categoryPicker({ value: tx.categoryId, kind: "", ledger, onPick: id => { const f = root_.querySelector("form"); if (f) { f.elements.category.value = id || ""; f.querySelector("[data-category-reason]")?.remove(); } } })}</label>
           ${tx.categoryReason ? `<p class="sub" data-category-reason>${esc(t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason))}</p>` : ""}
           ${s.perEntryCurrency ? `<label class="money-field"><span>${t("币种", "Currency", "Währung")}</span><select name="currency">${CURRENCIES.map(c => `<option ${(tx.originalCurrency || tx.currency) === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}
@@ -1928,6 +1932,7 @@
     const res = core().updateTransaction(ledgerState(), tx.id, {
       amountMinor, date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
       accountId: form.elements.account?.value || tx.accountId,
+      ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
     if (!res) { err.textContent = t("保存失败", "Could not save", "Speichern fehlgeschlagen"); return; }
     commit(res.ledger);
@@ -1962,7 +1967,7 @@
     const root_ = sheetEl();
     root_.innerHTML = `<div class="money-scrim" data-close-sheet></div>
       <div class="money-sheet money-sheet--ios money-sheet--rec" role="dialog" aria-modal="true" aria-labelledby="moneyRecTitle">
-        <header class="money-sheet-head"><div><h3 id="moneyRecTitle">${esc(core().merchantDisplay(rec.label || rec.note).name || catName(ledger, rec.categoryId))}</h3>
+        <header class="money-sheet-head"><div><h3 id="moneyRecTitle">${esc(merchantOf(ledger, rec.label || rec.note, rec.categoryId).name || catName(ledger, rec.categoryId))}</h3>
           <p class="money-rec-amount money-num">${esc(money(-rec.amountMinor, rec.currency))}<small> / ${weekly ? t("周", "week", "Woche") : t("月", "month", "Monat")}</small></p></div>
         <button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
         <div class="money-ios-body">

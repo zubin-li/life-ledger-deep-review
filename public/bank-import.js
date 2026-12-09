@@ -496,6 +496,7 @@
   }
 
   function payeeMatchesOwner(row, ledger) {
+    if (core().isLivingExpenseIncome(row)) return false;
     const payeeKey = personKey(([row?.payee, row?.text, row?.note].find(s => typeof s === "string" && s.trim()) || "").split(/\s*[—–]\s*/)[0]);
     if (!payeeKey) return false;
     const owners = (ledger?.settings?.ownerNames || []).map(personKey).filter(Boolean);
@@ -538,6 +539,13 @@
     const lite = { categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] };
     let changed = 0;
     const transactions = ledger.transactions.map(tx => {
+      if (tx.source === "import" && tx.transfer && !tx.accountTransfer
+        && tx.categoryReason === "matched account owner: transfer" && core().isLivingExpenseIncome(tx)) {
+        const categoryId = fallbackCategoryId(ledger, tx.amountMinor);
+        if (!categoryId) return tx;
+        changed += 1;
+        return { ...tx, transfer: false, transferAccountId: "", categoryId, categoryReason: "matched living expenses" };
+      }
       if (tx.source !== "import" || tx.transfer || tx.accountTransfer || tx.recurringId
         || !/^(matched |fallback|student services|refund)/.test(tx.categoryReason || "")) return tx;
       const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true });
@@ -1116,6 +1124,7 @@
 
   function guessCategory(ledger, row) {
     const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.note || "Import";
+    if (core().isLivingExpenseIncome(row)) return { note, categoryId: fallbackCategoryId(ledger, row.amountMinor), categoryReason: "matched living expenses" };
     if (row.categoryId) return { note, categoryId: row.categoryId, categoryReason: "statement category" };
     const lite = {
       categories: ledger.categories,

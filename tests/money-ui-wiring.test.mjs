@@ -7,7 +7,8 @@ const read = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "u
 test("money page assets are loaded by index.html and precached by the service worker", () => {
   const html = read("index.html");
   const sw = read("sw.js");
-  for (const asset of ["vendor/echarts.min.js", "money-ui.js", "money.css"]) {
+  assert.ok(html.indexOf("./brand-logos.js") < html.indexOf("./money-ui.js"));
+  for (const asset of ["vendor/echarts.min.js", "brand-logos.js", "money-ui.js", "money.css"]) {
     assert.ok(html.includes(`./${asset}`), `index.html loads ${asset}`);
     assert.ok(sw.includes(`./${asset}`), `sw.js precaches ${asset}`);
     assert.ok(fs.existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} exists`);
@@ -134,4 +135,35 @@ test("wizard previews proposed-card unmatched rows and sends only checked old tr
   assert.equal(selections.possibleOwnIndices.length, 2);
   assert.ok(selections.possibleOwnIndices.includes(chosenId));
   assert.ok(!selections.possibleOwnIndices.includes(oldEntries[1].txId));
+});
+
+
+test("merchant rows prefer PNG, then SVG, then category icons and remember names on every surface", async () => {
+  const vm = await import("node:vm");
+  const sandbox = {}; sandbox.globalThis = sandbox;
+  for (const file of ["ledger-core.js", "brand-logos.js"]) vm.runInNewContext(read(file), sandbox);
+  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, merchantIcon, merchantOf, txRow, fixedHtml, setContext: value => { ctx = value; },"), sandbox);
+  const L = sandbox.LifeLedgerLedger, UI = sandbox.LifeLedgerMoneyUI;
+  const ledger = L.normalize(null);
+  UI.setContext({ state: () => ({ ledger }), text: (zh, en) => en, escape: s => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
+    iso: () => "2026-11-15", locale: () => "en-GB", lang: () => "en" });
+  const categoryId = ledger.categories.find(c => c.defaultSlug === "subscriptions").id;
+  assert.match(UI.merchantIcon(ledger, "joybuy", categoryId), /is-logo.*<img src="data:image\/png;base64,/);
+  assert.doesNotMatch(UI.merchantIcon(ledger, "joybuy", categoryId), /<svg/);
+  const logos = sandbox.BRAND_LOGOS;
+  sandbox.BRAND_LOGOS = {};
+  assert.match(UI.merchantIcon(ledger, "openai", categoryId), /is-brand.*<svg/);
+  assert.doesNotMatch(UI.merchantIcon(ledger, "unknown", categoryId), /is-brand|<img/);
+  sandbox.BRAND_LOGOS = logos;
+  const note = "Example terminal — Purchase";
+  ledger.meta.merchantNames[L.aiMerchantKey(note)] = "Fressnapf";
+  const row = { id: "sample", accountId: ledger.accounts[0].id, note, categoryId, amountMinor: -1500, currency: "EUR", source: "import", displayName: "Stale AI name" };
+  assert.equal(UI.merchantOf(ledger, note, categoryId, true, row.displayName).name, "Fressnapf");
+  assert.match(UI.txRow(ledger, row), /is-logo/);
+  assert.match(UI.txRow(ledger, row), /<strong>Fressnapf<\/strong>/);
+  ledger.transactions = ["09", "10", "11"].map(month => ({ ...row, id: month, date: `2026-${month}-03` }));
+  assert.match(UI.fixedHtml(ledger), /No confirmed subscriptions yet/);
+  assert.match(UI.fixedHtml(ledger), /Tap “Add” to confirm/);
+  assert.doesNotMatch(UI.fixedHtml(ledger), /No subscriptions or fixed costs yet/);
+  assert.match(UI.fixedHtml(ledger), /is-logo/);
 });
