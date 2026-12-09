@@ -71,6 +71,32 @@
     });
     host.querySelector("[data-ai-tidy]")?.addEventListener("click", e => suggestAi(true, e.target));
   }
+  /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
+  async function autoTidy() {
+    const key = aiKey();
+    if (!key || aiBusy) return;
+    const ledger = ledgerState();
+    let deviceName = "";
+    try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }
+    const batches = core().aiTidyBatches(ledger, core().aiAutoRows(ledger), { holderNames: [ctx.state().profile?.name || "", deviceName] });
+    if (!batches.length) return;
+    const run = aiRun, controller = aiController = new AbortController();
+    aiBusy = true;
+    try {
+      const suggestions = [];
+      for (const batch of batches) {
+        if (run !== aiRun) return;
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal));
+      }
+      if (run !== aiRun) return;
+      const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
+      const tried = core().markAiTried(result.ledger, batches.flatMap(b => b.items.map(item => item.key)));
+      commit(tried); render();
+      const merchants = new Set(result.undo.rows.map(r => core().merchantKey(String(r.before.note).split(" — ")[0]))).size;
+      if (result.undo.rows.length) ctx.toast?.(t(`AI 已整理 ${merchants} 个商户`, `AI tidied ${merchants} merchants`, `KI hat ${merchants} Händler aufgeräumt`), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
+    } catch (error) { if (run === aiRun && error?.name !== "AbortError") ctx.toast?.(aiError(error.message)); }
+    finally { if (run === aiRun) { aiBusy = false; aiController = null; } }
+  }
   async function suggestAi(namesOnly, button) {
     const key = aiKey();
     if (!key) return;
@@ -186,7 +212,7 @@
     return `${FX_API}${core().fxRequestDate(iso)}?base=${currency}&symbols=${target}`;
   }
 
-  let repaired = false;
+  let repaired = false, autoTidyQueued = false;
   function ledgerState() {
     const st = ctx.state();
     st.ledger = core().normalize(st.ledger || core().emptyLedger(), { lang: ctx.lang?.() || "en" });
@@ -195,6 +221,7 @@
       const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
       if (fix.changed) { st.ledger = fix.ledger; ctx.save(); }
     }
+    if (!autoTidyQueued && st.ledger.transactions.length) { autoTidyQueued = true; Promise.resolve().then(autoTidy); }
     return st.ledger;
   }
 
@@ -595,11 +622,11 @@
     const ledger = ledgerState();
     const groups = core().reviewQueue(ledger, selectedAccounts(ledger));
     const n = groups.reduce((sum, g) => sum + g.rows.length, 0);
-    const visibleIds = new Set(groups.flatMap(g => (g.earlier ? g.groups.flatMap(week => week.rows) : g.rows).map(tx => tx.id)));
+    const visibleIds = new Set(groups.flatMap(g => (g.earlier ? g.groups.flatMap(month => month.rows) : g.rows).map(tx => tx.id)));
     const apply = ui.reviewApply;
     const peerIds = (apply?.ids || []).filter(id => visibleIds.has(id));
     beginPickers();
-    const weekHtml = g => `<section class="money-day-group"><h4>${esc(dayLabel(g.start, false))} – ${esc(dayLabel(g.end, false))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}"><div><strong>${esc(tx.displayName || core().cleanNote(tx.note) || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
+    const monthHtml = g => `<section class="money-day-group"><h4>${esc(monthLabel(g.month))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}"><div><strong>${esc(tx.displayName || core().cleanNote(tx.note) || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
       ${categoryPicker({ value: tx.categoryId, kind: tx.amountMinor < 0 ? "expense" : "", ledger, token: `review-${tx.id}`, onPick: categoryId => {
         const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
         if (!result) return;
@@ -609,10 +636,10 @@
     const root_ = sheetEl();
     root_.innerHTML = `<div class="money-scrim" data-close-sheet></div><div class="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyReviewTitle" tabindex="-1">
       <header class="money-sheet-head"><h3 id="moneyReviewTitle">${esc(reviewLabel(n))}</h3><button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
-      <p class="money-hint">${t("按周回顾；选择类别后会记住这个商户。", "Review week by week. Choosing a category remembers this merchant.", "Woche für Woche prüfen. Die Kategorie wird für diesen Händler gespeichert.")}</p>
+      <p class="money-hint">${t("按月整理；选一次类别，以后这个商户自动归类。", "Month by month. Pick a category once and this merchant is sorted automatically from then on.", "Monat für Monat. Einmal gewählt, wird dieser Händler künftig automatisch einsortiert.")}</p>
       ${aiKey() && groups.length ? `<button type="button" class="secondary-button" data-ai-suggest>${t("用 AI 建议", "Suggest with AI", "Mit KI vorschlagen")}</button>` : ""}
       ${peerIds.length ? `<p class="money-review-apply"><button type="button" class="secondary-button" data-review-apply>${esc(t(`同样应用到 ${apply.label} 的另外 ${peerIds.length} 笔`, `Apply to ${peerIds.length} more from ${apply.label}`, `Auf ${peerIds.length} weitere von ${apply.label} anwenden`))}</button></p>` : ""}
-      ${groups.length ? groups.map(g => g.earlier ? `<details data-review-earlier ${ui.reviewEarlier ? "open" : ""}><summary>${esc(t(`更早 · ${g.count}`, `Earlier · ${g.count}`, `Früher · ${g.count}`))}</summary>${g.groups.map(weekHtml).join("")}</details>` : weekHtml(g)).join("") : `<p class="money-empty">${t("全部分类完成。", "All reviewed.", "Alles geprüft.")}</p>`}
+      ${groups.length ? groups.map(g => g.earlier ? `<details data-review-earlier ${ui.reviewEarlier ? "open" : ""}><summary>${esc(t(`更早 · ${g.count}`, `Earlier · ${g.count}`, `Früher · ${g.count}`))}</summary>${g.groups.map(monthHtml).join("")}</details>` : monthHtml(g)).join("") : `<p class="money-empty">${t("全部分类完成。", "All reviewed.", "Alles geprüft.")}</p>`}
     </div>`;
     bindCategoryPickers(root_);
     root_.querySelector("[data-ai-suggest]")?.addEventListener("click", e => suggestAi(false, e.target));
@@ -1619,6 +1646,7 @@
       closeImportWizard();
       if (latest && !latest.startsWith(nav.month)) nav.setMonth(latest.slice(0, 7));
       else render();
+      Promise.resolve().then(autoTidy);
       ctx.toast?.(t(`已导入 ${n} 笔`, `Imported ${n} entries`, `${n} Buchungen importiert`), {
         actionLabel: t("撤销", "Undo", "Rückgängig"),
         onAction: () => {
