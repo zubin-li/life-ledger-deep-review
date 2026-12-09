@@ -75,7 +75,7 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
       const fixedCard = page.locator('[data-module="money-fixed"]');
-      assert.match(await fixedCard.textContent(), /No confirmed subscriptions yet/);
+      assert.match(await fixedCard.textContent(), /No confirmed items yet/);
       assert.ok(await page.locator('[data-tx-row][data-id="known"] .is-logo img').evaluate(img => img.complete && img.naturalWidth > 0));
       await page.locator('[data-tx-row][data-id="known"]').click();
       assert.equal(await page.locator('[name="merchantName"]').inputValue(), 'Old AI shop');

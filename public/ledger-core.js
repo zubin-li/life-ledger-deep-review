@@ -54,7 +54,7 @@
       transactions: [],
       budgets: [],
       recurring: [],
-      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, aiTried: [], fxCache: {}, dismissedRecurringKeys: [] },
+      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, aiTried: [], recurringGroups: {}, fxCache: {}, dismissedRecurringKeys: [] },
     };
   }
   function defaultMoneySettings() {
@@ -327,6 +327,10 @@
       ledger.meta.recentCategoryIds = Array.isArray(raw.meta.recentCategoryIds)
         ? raw.meta.recentCategoryIds.filter(id => typeof id === "string").slice(0, 12)
         : [];
+      if (raw.meta.recurringGroups && typeof raw.meta.recurringGroups === "object" && !Array.isArray(raw.meta.recurringGroups)) {
+        ledger.meta.recurringGroups = Object.fromEntries(Object.entries(raw.meta.recurringGroups)
+          .filter(([k, v]) => k.length <= 160 && ["fixed", "subscription"].includes(v)));
+      }
       ledger.meta.lastEntryAt = Number(raw.meta.lastEntryAt) || 0;
       if (raw.meta.noteCategoryHints && typeof raw.meta.noteCategoryHints === "object" && !Array.isArray(raw.meta.noteCategoryHints)) {
         ledger.meta.noteCategoryHints = Object.fromEntries(
@@ -1054,6 +1058,7 @@
         ? Math.min(6, Math.max(0, Number.isInteger(raw.weekday) ? raw.weekday : new Date().getDay()))
         : undefined,
       note: typeof raw.note === "string" ? raw.note.slice(0, 500) : "",
+      ...(["fixed", "subscription"].includes(raw.expenseGroup) ? { expenseGroup: raw.expenseGroup } : {}),
       payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : "",
     };
   }
@@ -2587,6 +2592,7 @@
       meta: { ...base.meta,
         noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
         merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
+        recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
         aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
       },
@@ -2825,6 +2831,73 @@
       categories: [...totals].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor, averageMinor: Math.round(amountMinor / months.length) })).sort((a, b) => b.amountMinor - a.amountMinor) };
   }
 
+  /** Positive receipts, keeping merchant refunds separate from income and excluding transfers/foreign totals. */
+  function incomeBreakdown(ledger, ym) {
+    const base = normalize(ledger), groups = new Map();
+    for (const tx of transactionsInMonth(base, ym)) {
+      if (tx.amountMinor <= 0 || tx.transfer || tx.accountTransfer || !txInReportingCurrency(base, tx)) continue;
+      const categoryId = isExpenseTx(base, tx) ? "refunds" : tx.categoryId;
+      if (!groups.has(categoryId)) groups.set(categoryId, { categoryId, amountMinor: 0, payers: new Map() });
+      const group = groups.get(categoryId), key = reviewMerchantKey(tx.note);
+      const payer = group.payers.get(key) || { name: base.meta.merchantNames[aiMerchantKey(tx.note)] || tx.displayName || merchantDisplay(tx.note).name, amountMinor: 0 };
+      payer.amountMinor += tx.amountMinor;
+      group.payers.set(key, payer);
+      group.amountMinor += tx.amountMinor;
+    }
+    return [...groups.values()].map(g => ({ ...g, payers: [...g.payers.values()].sort((a, b) => b.amountMinor - a.amountMinor) }))
+      .sort((a, b) => b.amountMinor - a.amountMinor);
+  }
+
+  function moneyMonthComparison(ledger, ym, range = "12") {
+    const history = moneyHistory(ledger, range), month = moneyMonth(ledger, ym);
+    const amounts = new Map(month.categories.map(c => [c.categoryId, c.amountMinor]));
+    const averages = new Map(history.categories.map(c => [c.categoryId, c.averageMinor]));
+    return [...new Set([...amounts.keys(), ...averages.keys()])].map(categoryId => {
+      const amountMinor = amounts.get(categoryId) || 0, averageMinor = averages.get(categoryId) || 0;
+      return { categoryId, amountMinor, averageMinor, differenceMinor: amountMinor - averageMinor };
+    }).sort((a, b) => b.amountMinor - a.amountMinor || b.averageMinor - a.averageMinor);
+  }
+
+  function moneyAccounts(ledger) {
+    const used = new Set(ledger.transactions.map(tx => tx.accountId));
+    return ledger.accounts.filter(a => !a.archived && used.has(a.id));
+  }
+
+  function recurringGroupKey(item) {
+    return `${item.currency}:${item.merchantKey || recurringMerchantGroupKey(item.label || item.note)}`;
+  }
+
+  /** One shared rule for confirmed sources and candidates; an owner's override always wins. */
+  function recurringGroup(ledger, item) {
+    const override = item.expenseGroup || ledger.meta?.recurringGroups?.[recurringGroupKey(item)];
+    if (["fixed", "subscription"].includes(override)) return override;
+    const source = item.transactionIds ? ledger.transactions.find(tx => tx.id === item.transactionIds.at(-1)) : null;
+    const note = source?.note || item.note || item.label || "";
+    const kind = txKind(note, -Math.abs(item.amountMinor));
+    const slug = ledger.categories.find(c => c.id === item.categoryId)?.defaultSlug || "";
+    if (/deutschland.?ticket|db.*(?:monats|monthly)|(?:monats|monthly).*ticket/i.test(note)
+      || ["subscriptions", "telecom", "phone-internet"].includes(slug)) return "subscription";
+    if (/insurance|health/.test(kind) || ["rent", "tenant-association", "deposit-free"].includes(kind)
+      || /insurance/.test(slug) || ["housing", "rent", "utilities", "tenant-association", "deposit-free"].includes(slug)) return "fixed";
+    if (slug === "transport") {
+      const amounts = ledger.transactions.filter(tx => tx.amountMinor < 0 && !tx.transfer && !tx.accountTransfer
+        && tx.currency === item.currency && (item.transactionIds ? item.transactionIds.includes(tx.id)
+          : recurringMerchantGroupKey(tx.note) === (item.merchantKey || recurringMerchantGroupKey(item.label || item.note))))
+        .map(tx => Math.abs(tx.amountMinor));
+      if (amounts.length > 1 && Math.max(...amounts) > Math.min(...amounts) * 1.1) return "fixed";
+    }
+    return "subscription";
+  }
+
+  function setRecurringGroup(ledger, item, group) {
+    if (!["fixed", "subscription"].includes(group)) return null;
+    const base = normalize(ledger);
+    const sources = [...base.recurring, ...base.settings.subscriptionSources].filter(source => source.id === item.id);
+    if (sources.length) sources.forEach(source => { source.expenseGroup = group; });
+    else base.meta.recurringGroups[recurringGroupKey(item)] = group;
+    return base;
+  }
+
   /** Median variable spend of the last 3 full months; 0 unless ≥2 of them have spending. Never auto-applied. */
   function budgetHint(ledger, ym) {
     const vals = [1, 2, 3]
@@ -3025,7 +3098,8 @@
         return kind === "subscription" && currency === tx.currency && merchant === key && Number(amount) > 0
           && Math.abs(Math.abs(tx.amountMinor) - Number(amount)) <= Number(amount) * 0.1;
       })) return;
-      const id = `${tx.currency}:${key}`;
+      // One company can hold several contracts (Allianz: legal + pet insurance); each kind is its own candidate.
+      const id = `${tx.currency}:${key}:${txKind(tx.note, tx.amountMinor)}`;
       if (!byKey.has(id)) byKey.set(id, []);
       byKey.get(id).push(tx);
     });
@@ -3034,6 +3108,7 @@
       if (list.length < 2) return;
       let sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
       const monthSet = new Set(sorted.map(tx => tx.date.slice(0, 7)));
+      const variableEssential = recurringGroup(base, { ...sorted.at(-1), transactionIds: sorted.map(tx => tx.id) }) === "fixed";
       if (monthSet.size < 2) return;
       while (sorted.length >= 2) {
         // Any two payments ~a month apart with about the same amount (not only neighbours: a one-off
@@ -3045,11 +3120,11 @@
             if (days < 25 || days > 35) continue;
             const a0 = Math.abs(sorted[i].amountMinor);
             const ratio = a0 ? Math.abs(sorted[j].amountMinor) / a0 : 0;
-            if (ratio >= 0.9 && ratio <= 1.1) pair = sorted[i];
+            if (variableEssential || (ratio >= 0.9 && ratio <= 1.1)) pair = sorted[i];
           }
         }
         if (!pair) return;
-        const matching = sorted.filter(tx => Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
+        const matching = sorted.filter(tx => variableEssential || Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
         sorted = sorted.filter(tx => !matching.includes(tx));
         // A shop visited several times a month (supermarket) is not a subscription even if two visits cost the same.
         if (matching.length > new Set(matching.map(tx => tx.date.slice(0, 7))).size + 1) continue;
@@ -3414,6 +3489,8 @@
       if (filters.hideTransfers && tx.transfer) return false;
       if (catSet && catSet.size && !catSet.has(tx.categoryId)) return false;
       if (filters.date && tx.date !== filters.date) return false;
+      if (filters.txKind === "receipts" && (tx.transfer || tx.accountTransfer || tx.amountMinor <= 0)) return false;
+      if (filters.txKind === "refund" && (tx.transfer || tx.accountTransfer || tx.amountMinor <= 0 || !isExpenseTx(base, tx))) return false;
       if (filters.txKind === "income" && (tx.transfer || isExpenseTx(base, tx) || tx.amountMinor <= 0)) return false;
       if (filters.txKind === "expense" && !isExpenseTx(base, tx)) return false;
       if (filters.currency && (tx.originalCurrency || tx.currency) !== filters.currency) return false;
@@ -3513,6 +3590,11 @@
     scopeMoneyAccounts,
     moneyMonth,
     moneyHistory,
+    incomeBreakdown,
+    moneyMonthComparison,
+    moneyAccounts,
+    recurringGroup,
+    setRecurringGroup,
     isExpenseTx,
     budgetHint,
     categoryFilterIds,

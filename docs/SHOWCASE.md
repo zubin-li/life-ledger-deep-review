@@ -1,5 +1,7 @@
 # Life Ledger product showcase
 
+Money keeps a compact 12-month income/spending chart; choose a month to update the page. Spending and income breakdowns share a flip card, with income categories, top payers and separately labelled refunds. Empty accounts stay out of the account chips. Fixed costs use compact rows and subscriptions use tiles; each confirmed item or candidate can move between groups, with the preference saved in the synced ledger. Review holds the 12-month/all-time analysis, selected-month category amounts vs monthly averages and differences, and daily spending with labelled axes and an explained fixed-cost switch.
+
 Money shows bundled brand logos and recognises more statement aliases. Incoming owner payments marked as living expenses are other income, including older automatically classified transfers. Shopping, groceries and dining are excluded from subscription suggestions. Edit entry → Display name saves a merchant name for past and future entries; clear it to restore automatic naming. Updated zh/en/de desktop/mobile captures await Hermes browser verification; current images predate these changes.
 Optional AI tidy uses a device-only DeepSeek key: review a tickable preview before applying short display names and categories, preserve original notes, and undo once. Names-only tidying is available in Money Settings. Only redacted text is sent to DeepSeek servers in China; the key never enters sync or backups. Batch-3 Settings/preview screenshots and runtime acceptance are pending Hermes verification.
 

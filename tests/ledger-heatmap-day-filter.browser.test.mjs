@@ -21,7 +21,7 @@ function startStaticServer() {
 }
 
 test(
-  "Money heatmap day tap filters transaction list",
+  "Review daily amount opens Money with a day filter",
   { skip: !hasPlaywright },
   async () => {
     const server = await startStaticServer();
@@ -39,18 +39,12 @@ test(
         localStorage.setItem("life-ledger-language", "de");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await openView(page, "ledger");
-      await page.waitForSelector("#moneyDaily canvas", { timeout: 10000 });
-      const chart = page.locator("#moneyDaily canvas");
-      await chart.scrollIntoViewIfNeeded();
-      const box = await chart.boundingBox();
-      assert.ok(box, "daily chart visible");
-      let picked = false;
-      for (const x of [0.35, 0.5, 0.7]) {
-        await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.45);
-        if (await page.locator("[data-chip-clear=day]").count()) { picked = true; break; }
-      }
-      assert.equal(picked, true);
+      await openView(page, "review");
+      await page.waitForSelector('.money-review-daily-values summary');
+      await page.locator('.money-review-daily-values summary').click();
+      await page.locator('[data-review-money-day]').first().click();
+      await page.waitForSelector('#ledgerView.view.active');
+      await page.waitForSelector('[data-chip-clear=day]');
       await page.locator("[data-chip-clear=day]").click();
       await page.waitForSelector("[data-chip-clear=day]", { state: "detached", timeout: 3000 });
     } finally {

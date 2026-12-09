@@ -9648,6 +9648,14 @@ function openReviewScatterForMonth(ym, scatterId) {
   void switchToView("review");
 }
 
+window.addEventListener("money-open-analysis", event => {
+  const ym = event.detail?.month;
+  if (!/^\d{4}-\d{2}$/.test(ym || "")) return;
+  const [year, month] = ym.split("-").map(Number);
+  cursor = new Date(year, month - 1, 15, 12);
+  switchToView("review");
+});
+
 function openLedgerForReviewMonth(ym) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || ""))) return;
   window.LifeLedgerLedgerUI?.openToMonth?.(ym, { scrollToList: false, pulseMonth: true });
@@ -9930,6 +9938,7 @@ function renderReviewLedgerSummary() {
   const host = $("#reviewLedgerSummary");
   const L = globalThis.LifeLedgerLedger;
   if (!host || !L) return;
+  globalThis.LifeLedgerMoneyUI?.disposeReviewAnalysis(host.querySelector("[data-review-money-analysis]"));
   const ym = monthKey(cursor);
   const ledger = state.ledger ? L.normalize(state.ledger, { lang: currentLang }) : null;
   if (!ledger?.transactions?.length) {
@@ -10047,7 +10056,20 @@ function renderReviewLedgerSummary() {
       <span style="--stat-i:0"><small>${escapeHtml(languageText("支出", "Spending", "Ausgaben"))}</small>${statBtn(spendText, openMonthLabel)}<small class="review-ledger-spend-hint" id="reviewLedgerSpendHint"${spendHint ? "" : " hidden"}>${escapeHtml(spendHint)}</small></span>
       <span style="--stat-i:1"><small>${escapeHtml(languageText("收入", "Income", "Einnahmen"))}</small>${statBtn(incomeText, openMonthLabel)}</span>
       <span style="--stat-i:2"><small>${escapeHtml(languageText("结余", "Net", "Saldo"))}</small>${statBtn(netText, openMonthLabel)}</span>
-    </div>${recurringDueBlock}${topCategoryLine}${jumpNav}<p class="sr-only review-scatter-live" aria-live="polite" aria-atomic="true"></p>${scatterSection}${scatterEmptyBlock}${insightSection}</article>`;
+    </div>${recurringDueBlock}${topCategoryLine}<div data-review-money-analysis></div>${jumpNav}<p class="sr-only review-scatter-live" aria-live="polite" aria-atomic="true"></p>${scatterSection}${scatterEmptyBlock}${insightSection}</article>`;
+  globalThis.LifeLedgerMoneyUI?.renderReviewAnalysis(host.querySelector("[data-review-money-analysis]"), ledger, ym, {
+    text: languageText, escape: escapeHtml, lang: currentLang, locale, today: todayIso,
+    onMonth: month => {
+      const [year, value] = month.split("-").map(Number);
+      cursor = new Date(year, value - 1, 15, 12);
+      renderAll();
+      requestAnimationFrame(() => $("#reviewLedgerSummary")?.querySelector(`[data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
+    },
+    onDay: day => {
+      window.LifeLedgerLedgerUI?.openToDay?.(day);
+      switchToView("ledger");
+    },
+  });
   host.querySelector("[data-open-ledger]")?.addEventListener("click", event => {
     pulseReviewLedgerStatBtn(event.currentTarget);
     openLedgerForReviewMonth(ym);

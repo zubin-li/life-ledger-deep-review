@@ -20,6 +20,7 @@ for (let i = 0; i < 14; i++) {
   second.push(`${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)};AMAZON;-25,00;;`);
 }
 first.push('2026-02-11,2026-02-11,Alex Beispiel — Fintiba,,Income,,Sample account,500.00');
+first.push('2025-03-15,2025-03-15,REWE Markt,,Mastercard Payment,,Sample account,-40.00');
 first.push('2026-02-20,2026-02-20,American Express Europe,,Direct Debit,Card bill,Sample account,-200.00');
 second.push("20/02/2026;ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK;-200,00;;");
 
@@ -60,7 +61,7 @@ async function importHistory(page) {
   await page.waitForSelector(".money-history");
 }
 
-test("two-file history: refunds, preview, holder input, ranges and month/category navigation on web and Mac WebKit", { skip: !hasPlaywright }, async () => {
+test("two-file history: refunds, preview, holder input, compact history, Review analysis and month navigation on web and Mac WebKit", { skip: !hasPlaywright }, async () => {
   const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: join(repo, "public"), stdio: "ignore" });
   const pw = await import(join(playwrightRoot, "index.mjs"));
   await new Promise(resolve => setTimeout(resolve, 400));
@@ -81,8 +82,8 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
         }, { shell, shellCss });
         await openEmpty(page, "en");
         await importHistory(page);
-        assert.equal(await page.locator("[data-history-month]").count(), 14);
-        assert.equal(await page.locator('[data-history-range="all"]').getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator("[data-history-month]").count(), 12);
+        assert.equal(await page.locator("[data-history-range], [data-history-category], #moneyDaily").count(), 0);
         assert.equal(await page.locator('[data-history-month="2026-02"]').getAttribute("aria-current"), "true");
         const totals = await page.evaluate(() => {
           const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
@@ -99,7 +100,7 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
         assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /300/);
         assert.match(await page.locator("#moneyListCard .module-title").textContent(), /4 entries/);
         assert.match(await page.locator('[data-module="money-categories"] .amt').first().textContent(), /200/);
-        assert.equal(await page.locator("[data-history-month]").count(), 14);
+        assert.equal(await page.locator("[data-history-month]").count(), 12);
         await page.reload({ waitUntil: "load" });
         await openView(page, "ledger");
         assert.equal(await page.locator(`[data-money-account="${accountIds.bank}"]`).getAttribute("aria-pressed"), "true");
@@ -127,17 +128,26 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
         await page.locator('[data-money-account=""]').click();
         assert.match(await page.locator("#moneyListCard .module-title").textContent(), /3 entries/);
         assert.match(await page.locator('[data-list-kind="income"] dd').textContent(), /2,?000/);
-        await page.locator('[data-history-month="2025-01"]').click();
-        assert.equal(await page.locator('[data-history-month="2025-01"]').getAttribute("aria-current"), "true");
-        await page.locator("[data-history-category]").first().click();
-        assert.match(await page.locator("#moneyListCard .kicker").textContent(), /2025-01 — 2026-02/);
-        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /28 entries/);
-        await page.locator('[data-history-range="12"]').click();
-        assert.equal(await page.locator("[data-history-month]").count(), 12);
-        assert.match(await page.locator("#moneyListCard .module-title").textContent(), /24 entries/);
-        await page.locator('[data-month="1"]').click();
-        assert.equal(await page.locator('[data-history-month="2025-02"]').count(), 0); // range starts March
+        await page.locator('[data-list-kind="income"]').click();
+        assert.equal(await page.locator('[data-category-mode="income"]').getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator('[data-category-face="expense"]').getAttribute("inert"), "");
+        await page.locator('[data-list-kind="expense"]').focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await page.locator('[data-category-mode="expense"]').getAttribute("aria-pressed"), "true");
+        await page.locator('[data-history-month="2025-03"]').click();
+        assert.equal(await page.locator('[data-history-month="2025-03"]').getAttribute("aria-current"), "true");
         assert.equal(await page.locator("#moneyListCard .kicker").textContent(), "All entries");
+        await page.locator('[data-money-analysis]').click();
+        await page.waitForSelector('#reviewView.view.active');
+        await page.locator('[data-review-money-range="all"]').click();
+        assert.equal(await page.locator('[data-review-money-month]').count(), 14);
+        const marchAmounts = await page.locator('.money-comparison tbody').textContent();
+        await page.locator('[data-review-money-month="2026-02"]').click();
+        assert.match(await page.locator('[data-review-money-selected]').textContent(), /2026-02/);
+        assert.notEqual(await page.locator('.money-comparison tbody').textContent(), marchAmounts);
+        assert.ok(await page.locator('.money-review-daily-chart canvas').count());
+        await page.locator('[data-open-ledger]').click();
+        await page.waitForSelector('#ledgerView.view.active');
         if (mac) {
           assert.equal(await page.locator("html.ll-mac").count(), 1);
           assert.equal(await page.locator(".ll-drag").count(), 1);
@@ -149,7 +159,6 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
           await page.keyboard.press("Escape");
           await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
         }
-        await page.locator('[data-history-range="all"]').click();
         await page.locator('[data-history-month="2026-02"]').click();
         // Bounded 2,500-row render check in the real Mac engine; never touch owner's data.
         const duration = await page.evaluate(() => {
@@ -162,6 +171,8 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
           const t = performance.now(); window.LifeLedgerLedger.moneyHistory(ledger); return performance.now() - t;
         });
         assert.ok(duration < 1000, `history aggregate took ${duration}ms`);
+        assert.equal(await page.locator('[data-money-account]').filter({ hasText: 'Cash' }).count(), 0);
+        assert.ok(await page.locator('[data-module="money-history"]').evaluate(el => el.getBoundingClientRect().height < 380));
         assert.deepEqual(errors, []);
         if (!mac && process.env.LL_UPDATE_SHOWCASE === "1") {
           for (const lang of ["en", "zh", "de"]) for (const mobile of [false, true]) {
@@ -171,11 +182,18 @@ test("two-file history: refunds, preview, holder input, ranges and month/categor
             await openView(page, "ledger");
             await page.waitForSelector(".money-history");
             await page.locator('[data-history-month="2026-02"]').click();
-            // Every required control and label fits; chart alone scrolls horizontally by design.
+            // The compact chart and every required control fit at each language/viewport.
             assert.ok(await page.locator(".money-history").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            assert.equal(await page.locator('.money-category-flip').evaluate(el => getComputedStyle(el).transitionDuration), "0s");
             const folder = join(repo, "docs/images/demo-preview", `${lang}-${mobile ? "mobile" : "desktop"}`);
             mkdirSync(folder, { recursive: true });
             await page.locator("#ledgerView .money-page").screenshot({ path: join(folder, `${lang}-08-ledger-v21.png`), animations: "disabled" });
+            await page.locator('[data-money-analysis]').click();
+            await page.waitForSelector('#reviewView.view.active');
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+            await page.locator('#reviewView').screenshot({ path: join(folder, `${lang}-04-monthly-review-v6.png`), animations: "disabled" });
           }
         }
       } finally { await browser.close(); }

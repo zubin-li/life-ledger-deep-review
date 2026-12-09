@@ -90,7 +90,7 @@ test(
         assert.ok(ledgerTxRows >= 1 && dayGroups >= 1, `ledger list should render (${ledgerTxRows} txs, ${dayGroups} days)`);
         const summaryExpense = await page.locator(".money-overview").textContent();
         assert.match(summaryExpense || "", /\d/);
-        await page.waitForSelector("#moneyDonut canvas", { timeout: 45_000 });
+        await page.waitForSelector("#moneyDonut-expense canvas", { timeout: 45_000 });
       } finally {
         await context.close();
         await browser.close();

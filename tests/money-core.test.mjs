@@ -488,3 +488,14 @@ test('row kind is read from the bank text: insurance type, statutory health, ren
 test('a capped payee name never ends on a dangling "und"', () => {
   assert.equal(L.merchantDisplay('Musterberg Grundinvest und Beispielverwaltung GmbH & Co. KG').name, 'Musterberg Grundinvest');
 });
+
+test('two contracts from one insurer are two recurring candidates', () => {
+  const { ledger, cat, acc } = base();
+  const other = cat("other");
+  ledger.transactions = ["2026-09-01", "2026-10-01", "2026-11-01"].flatMap(date => [
+    tx({ accountId: acc, categoryId: other, amountMinor: -2460, date, note: "ALLIANZ VERSICHERUNGS-AG — Vertrag AS-1 Rechtsschutzversicherung" }),
+    tx({ accountId: acc, categoryId: other, amountMinor: -2128, date, note: "ALLIANZ VERSICHERUNGS-AG — Vertrag AS-2 Tierkrankenversicherung Katze" }),
+  ]);
+  const cands = L.detectRecurringCandidates(ledger, { months: 3, today: "2026-11-15" });
+  assert.deepEqual(cands.map(c => Math.abs(c.amountMinor)).sort(), [2128, 2460]);
+});
