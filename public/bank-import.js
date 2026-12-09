@@ -514,6 +514,42 @@
     return null;
   }
 
+  /** Ledgers imported before repayment linking still count a checking-account card repayment as spending
+   * (e.g. "American Express €240" under Finance) on top of the card's own detailed rows. Mark such rows as
+   * transfers once the card's details are in the ledger; rows without card details stay as spending. */
+  function repairCardRepayments(ledger) {
+    const withRows = new Set(ledger.transactions.map(t => t.accountId));
+    let changed = 0;
+    const transactions = ledger.transactions.map(tx => {
+      if (tx.transfer || tx.accountTransfer || tx.amountMinor >= 0 || tx.source !== "import") return tx;
+      const card = cardRepaymentAccount(tx, ledger);
+      if (!card || !withRows.has(card.id)) return tx;
+      const cat = ledger.categories.find(c => c.id === tx.categoryId);
+      if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx; // user or rule chose something else
+      changed += 1;
+      return { ...tx, transfer: true, transferAccountId: card.id, categoryId: "", categoryReason: "issuer: card repayment transfer" };
+    });
+    return changed ? { ledger: { ...ledger, transactions }, changed } : { ledger, changed };
+  }
+
+  /** Rules improve after rows were imported. Re-run them on rows a rule (not the user, not the statement) classified,
+   * then link card repayments. Rows the user edited have no rule reason and are never touched. */
+  function refreshImportedRows(ledger) {
+    const lite = { categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] };
+    let changed = 0;
+    const transactions = ledger.transactions.map(tx => {
+      if (tx.source !== "import" || tx.transfer || tx.accountTransfer || tx.recurringId
+        || !/^(matched |fallback|student services|refund)/.test(tx.categoryReason || "")) return tx;
+      const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true });
+      // Only a real rule hit moves a row; "no rule matched" keeps it where it is (review queue, user choice later).
+      if (!g?.categoryId || g.categoryId === tx.categoryId || /^fallback/.test(g.categoryReason || "")) return tx;
+      changed += 1;
+      return { ...tx, categoryId: g.categoryId, categoryReason: g.categoryReason || tx.categoryReason };
+    });
+    const cards = repairCardRepayments(changed ? { ...ledger, transactions } : ledger);
+    return { ledger: cards.ledger, changed: changed + cards.changed };
+  }
+
   function isCardPaymentCredit(row, ledger) {
     if (row.amountMinor <= 0 || !ledger.accounts.some(a => a.id === row.accountId && a.kind === "credit")) return false;
     const text = [row.payee, row.text, row.note].filter(Boolean).join(" ").normalize("NFD").replace(/\p{M}/gu, "");
@@ -1473,6 +1509,8 @@
     extractAiCsvPayload,
     tryUnifiedParse,
     isRepaymentTransferRow,
+    repairCardRepayments,
+    refreshImportedRows,
     resolveCategoryByLabel,
   };
 

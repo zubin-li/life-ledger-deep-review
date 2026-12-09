@@ -186,9 +186,15 @@
     return `${FX_API}${core().fxRequestDate(iso)}?base=${currency}&symbols=${target}`;
   }
 
+  let repaired = false;
   function ledgerState() {
     const st = ctx.state();
     st.ledger = core().normalize(st.ledger || core().emptyLedger(), { lang: ctx.lang?.() || "en" });
+    if (!repaired && root.LifeLedgerBankImport?.refreshImportedRows) {
+      repaired = true; // once per session: old imports get today's category and card-repayment rules
+      const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
+      if (fix.changed) { st.ledger = fix.ledger; ctx.save(); }
+    }
     return st.ledger;
   }
 

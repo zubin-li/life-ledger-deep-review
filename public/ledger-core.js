@@ -433,9 +433,10 @@
     { slug: "pets", kind: "expense", words: ["fressnapf", "zooplus", "tierarzt", "tierklinik", "kleintierpraxis", "tierkranken", "haustierversicherung"] },
     { slug: "education", kind: "expense", words: ["universit", "hochschule", "volkshochschule", "sprachschule", "goethe", "telc", "testdaf", "semesterbeitrag", "stura"] },
     { slug: "dining", kind: "expense", words: ["咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt", "asiagourmet", "uber eats", "uber *eats", "ubereats"] },
+    // Before housing: a sports club's "Kaution" (locker deposit) is leisure, not rent.
+    { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
     { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "wohnheim", "kaution", "nebenkosten", "stadtwerke", "strom", "vattenfall", "deposit refund"] },
     { slug: "groceries", kind: "expense", words: ["rewe", "edeka", "aldi", "lidl", "netto", "penny", "kaufland", "超市", "supermarket", "groceries", "go asia", "asia markt", "asiamarkt", "orient", "np-markt", "nah und gut", "nord west markt", "e aktiv markt", "tegut", "globus", "norma", "nordwestmarkt", "minimarkt", "mini markt", "cactus", "smatch", "scheck in", "scheck-in"] },
-    { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
     { slug: "transport", kind: "expense", words: ["u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "deutschebahn", "bahn.de", "db vertrieb", "flixbus", "flixtrain", "navigo", "bvg", "mvg", "uber ", "tankstelle", "shell", "aral", "地铁", "公交", "bahnticket", "fahrkarte", "fahrschein", "deutschlandticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
     { slug: "health", kind: "expense", words: ["apotheke", "pharmacy", "arzt", "doctor", "klinik", "praxis", "dr. med", "physiotherap", "医院", "health"] },
     { slug: "telecom", kind: "expense", words: ["freenet", "telekom", "vodafone", "telefonica", "o2", "1&1", "congstar", "1und1", "pyur", "netcologne", "m-net", "mdcc"] },
@@ -2850,9 +2851,15 @@
     [/(^|\s)DM[ -](DROGERIE|FIL)/, "dm", "dm"], [/\bROSSMANN\b/, "Rossmann", "rossmann"], [/\b(AMAZON|AMZN)\b/, "Amazon", "amazon"],
     [/\bSPOTIFY\b/, "Spotify", "spotify"], [/\bNETFLIX\b/, "Netflix", "netflix"], [/\bAPPLE\.COM|\bITUNES\b/, "Apple", "apple"],
     [/\b(DB VERTRIEB|DEUTSCHE BAHN|DB FERNVERKEHR)\b/, "Deutsche Bahn", "deutschebahn"],
+    // Recurring payees whose statement names carry contract or branch text.
+    [/\bALLIANZ\b/, "Allianz", ""], [/\bDKV\b/, "DKV", ""], [/\bAMERICAN EXPRESS\b/, "American Express", ""], [/\bIKEA\b/, "IKEA", ""],
+    [/\bMEDIA ?MARKT\b/, "MediaMarkt", ""], [/\bDECATHLON\b/, "Decathlon", ""], [/\bH ?& ?M\b|HENNES ?& ?MAURITZ/, "H&M", ""],
+    [/\bMIETERBUND\b/, "Mieterbund", ""], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", ""],
   ];
 
   /** Bank payee → readable name: brand table first, else drop processor prefix, store numbers and city tail. */
+  const CITY_TAIL = /(?:\s+(?:frankfurt|dresden|berlin|m[uü]nchen|munich|hamburg|k[oö]ln|leipzig|magdeburg|karlsruhe|mannheim|stuttgart|d[uü]sseldorf|hannover|eschborn|schwalbach|offenbach|wiesbaden|mainz|darmstadt|heidelberg|n[uü]rnberg|bremen|luxembourg|luxemburg|paris|z[uü]rich|wien|vienna|prag|prague|praha|budapest|london|amsterdam|izmir|istanbul|bascharage|interlaken|dublin|san francisco)(?:\s+(?:am|a\.?)(?:\s+m\p{L}*)?)?)+(?:\s+\S{1,3})?$/iu;
+  const LEGAL_FORM = /(?:[\s,]+(?:gmbh(?:\s*&\s*co\.?\s*kg)?|mbh|ag|kg|ohg|se|e\.\s?v\.?|aoer|a\.?\s?ö\.?\s?r\.?|s\.\s?a\.?|sarl|s\.à\s?r\.l\.?|ltd\.?|inc\.?|llc|kft\.?|b\.v\.?))+\.?$/iu;
   function merchantDisplay(note) {
     const [payee, ...purpose] = cleanNote(note).split(" — ");
     const raw = String(payee || "").trim();
@@ -2865,10 +2872,23 @@
       if (words.length > 1 && PAYMENT_PROCESSORS.has(words[0].toLowerCase())) words = words.slice(1);
       const cut = words.findIndex(w => /\d/.test(w));
       if (cut > 0) words = words.slice(0, cut);
-      name = words.join(" ").replace(/[,.;:]+$/, "");
+      name = words.join(" ").replace(/\s*\([^)]*\)/g, "").replace(/\s+(gmbh|mbh|aoer)\b\.?/gi, "").replace(LEGAL_FORM, "").replace(/[,.;:\s]+$/, "");
+      // Card rows end with the city (often cut off): "DECATHLON LUXEMBOURG LUXEMBOURG", "CC FRESH FOOD FRANKFURT AM".
+      // Only card terminal lines (all caps); a named payee ("Studentenwerk Dresden") keeps its city.
+      const cityCut = name === name.toUpperCase() ? name.replace(/(\s\S+)\1+$/i, "$1").replace(CITY_TAIL, "") : name;
+      if (cityCut.length >= 3) name = cityCut;
       if (name && name === name.toUpperCase()) name = name.toLowerCase().replace(/(^|[\s\-.'&])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+      // A title, not the statement line: cap long payees at a word boundary.
+      if (name.length > 32) name = name.split(" ").reduce((s, w) => (s && (s + " " + w).length > 32 ? s : (s ? s + " " + w : w)), "");
     }
-    return { name: [name || raw, ...purpose].join(" — "), brand: hit ? hit[2] : "" };
+    // Keep a purpose only when it is a short human word ("Miete Dezember", "Rent"); contract numbers, dates and
+    // references stay in the note (details sheet), never in the row title.
+    // Bank boilerplate ("Lastschrift", "MoneyBeam", "NOTPROVIDED") says nothing about the purchase.
+    const words = purpose.join(" ").split(/\s+/).filter(w => w && !/\d/.test(w) && /\p{L}{2}/u.test(w)
+      && !/^(lastschrift|notprovided|moneybeam|[uü]e?berweisung|gutschrift|sepa|dauerauftrag|zahlung|payment|transfer|die|der|das|schreibgeb\p{L}*|-)$/iu.test(w));
+    const short = !hit && words.length && words.length <= 2 && words.join(" ").length <= 24 && !/[\d/]/.test(purpose.join(" ").replace(/\s+/g, ""))
+      ? words.join(" ").replace(/\p{Lu}{2,}/gu, w => w[0] + w.slice(1).toLowerCase()) : "";
+    return { name: [name || raw, short].filter(Boolean).join(" — "), brand: hit ? hit[2] : "" };
   }
 
   /** "X — X" (bank statements repeat payee as purpose) → "X"; "Payee — purpose" stays. */
@@ -3056,7 +3076,7 @@
       if ((tx.bankTransfer || aiPersonLike(payee)) && !AI_COMPANY.test(payee)) continue;
       const key = aiMerchantKey(tx.note);
       // Already named (by the user or an earlier run) or a known brand the local rules name well: names-only runs skip it.
-      if (namesOnly && (tx.displayName || known[key] || merchantDisplay(tx.note).brand)) continue;
+      if (namesOnly && (tx.displayName || known[key] || MERCHANT_BRANDS.some(([re]) => re.test(cleanNote(tx.note).split(" — ")[0].toUpperCase())))) continue;
       if (!key) continue;
       if (!unique.has(key)) {
         const [head, ...rest] = String(tx.note).split(" — ");

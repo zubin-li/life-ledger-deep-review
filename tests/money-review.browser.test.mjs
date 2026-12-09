@@ -41,7 +41,7 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
         const date = new Date();
         const ym = date.toISOString().slice(0, 7);
         const row = (id, note, amountMinor, day, categoryReason) => ({ id, note, amountMinor, date: `${ym}-${day}`, currency: 'EUR', accountId: ledger.accounts[0].id, categoryId: cat(amountMinor > 0 ? 'salary' : 'other'), source: 'import', ...(categoryReason ? { categoryReason } : {}) });
-        ledger.transactions = [row('review1', 'Example Cafe — invoice 1', -1200, '01', 'fallback: no matching category rule'), row('review2', 'Example Cafe — invoice 2', -1800, '02', 'fallback: no matching category rule'), row('known', 'Known store', -900, '03')];
+        ledger.transactions = [row('review1', 'Example Zentrum — invoice 1', -1200, '01', 'fallback: no matching category rule'), row('review2', 'Example Zentrum — invoice 2', -1800, '02', 'fallback: no matching category rule'), row('known', 'Known store', -900, '03')];
         ledger.transactions.push({ ...row('earlier', 'Earlier shop', -1000, '01', 'fallback: no matching category rule'), date: `${L.shiftYm(ym, -6)}-01` });
         for (let i = 0; i < 3; i++) {
           const month = L.shiftYm(ym, -i);

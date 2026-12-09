@@ -261,8 +261,13 @@ test("merchantDisplay: bank payees become brand or readable names", () => {
   assert.deepEqual(d("E AKTIV MARKT ROTHFUSS KARLSRUHE-GROET"), { name: "EDEKA", brand: "edeka" });
   assert.deepEqual(d("PAYPAL *JOYBUY 10677029 13295270207"), { name: "Joybuy", brand: "" });
   assert.deepEqual(d("PAYPAL *FRESSNAPF 215151911173"), { name: "Fressnapf", brand: "" });
-  assert.deepEqual(d("YUE WEI FRANKFURT"), { name: "Yue Wei Frankfurt", brand: "" });
+  assert.deepEqual(d("YUE WEI FRANKFURT"), { name: "Yue Wei", brand: "" });
   assert.equal(d("MAX MUSTERMANN — Miete Dezember").name, "Max Mustermann — Miete Dezember");
+  // Row titles: no contract numbers, dates, references or legal forms (they stay in the note).
+  assert.equal(d("Beispiel Private Krankenv. — Vertrag AK-123456 Private Krankenversicherung 01.01.25 - 31.01.25").name, "Beispiel Private Krankenv");
+  assert.equal(d("Studentenwerk Musterstadt, AoeR — 4061646/12.22/....R3L00095541 261,23").name, "Studentenwerk Musterstadt");
+  assert.equal(d("Beispiel Turnverein Nordwest 1898 e.V. — 0107620/Kaution").name, "Beispiel Turnverein Nordwest");
+  assert.equal(d("BEISPIEL EUROPE S.A. (Germany branch)").name, "Beispiel Europe");
   assert.equal(d("").name, "");
 });
 
@@ -380,4 +385,12 @@ test("Money all excludes archived accounts and stale selections fall back to vis
     assert.equal(scoped.transactions.length, 1);
     assert.equal(L.moneyMonth(scoped, "2026-10").expenseMinor, 200);
   }
+});
+
+test("a sports club deposit (Kaution) is leisure, not housing", () => {
+  const { ledger } = base();
+  const r = L.inferCategoryFromNote("Turn- und Sportgemeinde Nordwest 1898 Ffm e.V. — 0107620/Kaution", ledger, -2500, "en");
+  assert.equal(r.defaultSlug, "entertainment");
+  const rent = L.inferCategoryFromNote("Max Mustermann — Kaution Wohnung", ledger, -50000, "en");
+  assert.equal(rent.defaultSlug, "housing");
 });
