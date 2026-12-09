@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Money: compact interactive 12-month history, spending/income flip breakdown with top payers and separate refunds, separate fixed-cost rows and subscription tiles, synced per-merchant grouping overrides, and hidden empty accounts. Review now owns monthly category comparisons against period averages and daily spending with labelled axes and an explained fixed-cost switch. Variable monthly essentials remain recurring candidates.
+
 ## [2.1.3] - Unreleased
 
 - Money: bundled merchant PNG logos with statement aliases and name-based fallback; PWA assets/cache move to 2.1.3. Incoming owner living-expense payments count as other income, including repair of previously auto-marked transfers. Shopping, groceries and dining are excluded from subscription suggestions, with clearer unconfirmed wording. Short company names retain their legal form, and Edit entry can rename a merchant across past/future entries or clear the saved name.

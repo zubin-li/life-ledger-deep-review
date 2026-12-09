@@ -36,20 +36,13 @@ test(
         localStorage.setItem("life-ledger-language", "en");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await openView(page, "ledger");
-      await page.waitForFunction(() => !document.documentElement.classList.contains("ll-view-transition"));
-      await page.waitForSelector("#moneyDaily canvas", { timeout: 10000 });
-      const chart = page.locator("#moneyDaily canvas");
-      await chart.evaluate(el => el.scrollIntoView({ block: "center" }));
-      const box = await chart.boundingBox();
-      assert.ok(box, "daily chart visible");
-      let picked = false;
-      for (const x of [0.35, 0.5, 0.7]) {
-        await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.45);
-        if (await page.locator("[data-chip-clear=day]").count()) { picked = true; break; }
-      }
-      assert.equal(picked, true);
-      await page.locator(".money-cat-row").first().click();
+      await openView(page, "review");
+      await page.waitForSelector('.money-review-daily-values summary');
+      await page.locator('.money-review-daily-values summary').click();
+      await page.locator('[data-review-money-day]').first().click();
+      await page.waitForSelector('#ledgerView.view.active');
+      await page.waitForSelector('[data-chip-clear=day]');
+      await page.locator('[data-category-face="expense"] .money-cat-row').first().click();
       await page.waitForSelector("[data-chip-clear=drill]", { timeout: 3000 });
       const head = await page.locator("#moneyListCard .module-title").textContent();
       assert.match(head || "", /\d/);
