@@ -512,3 +512,40 @@ test('Home group stops mixing rent with phone and pets; transit Abo stays a subs
   const item = { currency: "EUR", amountMinor: -6300, categoryId: transport, label: "DB Vertrieb GmbH", transactionIds: ledger.transactions.map(t => t.id) };
   assert.equal(L.recurringGroup(ledger, item), "subscription");
 });
+
+test('AI/software keywords stay subscriptions; recurrence windows follow each account, not the newest bank', () => {
+  const { ledger, cat, acc } = base();
+  for (const product of ['openai', 'chatgpt', 'anthropic', 'claude.ai', 'cursor', 'google one', 'gemini', 'github', 'perplexity']) {
+    assert.equal(L.guessCategory(ledger, `Example Software — ${product} plan`, -2000).categoryId, cat('subscriptions'));
+  }
+  ledger.accounts.push({ ...ledger.accounts[0], id: 'example-card', name: 'Example Card', kind: 'credit' });
+  ledger.transactions = ['2026-06-07', '2026-07-07', '2026-08-07'].map(date => tx({ accountId: 'example-card', categoryId: cat('subscriptions'), date, amountMinor: -2000, note: 'Example Software' }));
+  ledger.transactions.push(tx({ accountId: acc, categoryId: cat('other'), date: '2026-12-01', note: 'Example Bank Expense' }));
+  const candidates = L.detectRecurringCandidates(ledger, { today: '2026-12-10', months: 3 });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].transactionIds.length, 3);
+  assert.equal(L.recurringGroup(ledger, candidates[0]), 'subscription');
+});
+
+test('averages, budget hints and month comparisons exclude incomplete account periods', () => {
+  const { ledger, cat, acc } = base();
+  ledger.accounts.push({ ...ledger.accounts[0], id: 'late-card', name: 'Example Card', kind: 'credit' });
+  const row = (date, amountMinor, accountId = acc) => tx({ accountId, categoryId: cat('groceries'), date, amountMinor, source: 'import', note: 'Example Grocer' });
+  ledger.transactions = [row('2026-01-01', -90000), row('2026-02-01', -1000), row('2026-05-15', -1000), row('2026-03-10', -10000), row('2026-04-10', -29000), row('2026-04-12', -1000, 'late-card'), row('2026-06-30', -80000), row('2026-03-01', -2000, 'late-card'), row('2026-05-15', -500, 'late-card')];
+  assert.deepEqual(L.moneyCoverage(ledger), { start: '2026-03-01', end: '2026-05-15', months: ['2026-03', '2026-04'] });
+  const h = L.moneyHistory(ledger);
+  assert.equal(h.completeMonths, 2);
+  assert.equal(h.categories[0].averageMinor, 21000);
+  assert.equal(L.budgetHint(ledger, '2026-06'), 21000);
+  const missingMonth = { ...ledger, transactions: ledger.transactions.filter(t => t.accountId !== 'late-card' || !t.date.startsWith('2026-04')) };
+  assert.equal(L.moneyHistory(missingMonth).completeMonths, 2);
+  assert.equal(L.budgetHint(missingMonth, '2026-06'), 20500);
+  assert.equal(L.alignedMonthSpendCompare(ledger, '2026-05', '2026-12-10'), null);
+  const cmp = L.moneyMonthComparison(ledger, '2026-05')[0];
+  assert.equal(cmp.amountMinor, 1500);
+  assert.equal(cmp.averageMinor, 21000);
+  const empty = { ...ledger, transactions: [row('2026-03-10', -10000)] };
+  assert.equal(L.moneyMonthComparison(empty, '2026-03')[0].averageMinor, null);
+  const withManual = { ...ledger, transactions: [...ledger.transactions, { ...row('2026-06-30', -1000, 'late-card'), source: 'manual' }] };
+  assert.deepEqual(L.moneyCoverage(withManual), L.moneyCoverage(ledger));
+});

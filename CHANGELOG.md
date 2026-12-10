@@ -4,6 +4,12 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Money: count card repayments as spending when the preceding 45-day statement window has no imported card rows, automatically switch back after statement import, and preserve manual categories and import undo. Private receipts use other income while merchant refunds still offset purchases. Review uses Ledger category groups, omits unavailable difference columns, and labels net-refund averages.
+
+- Money polish: infer coverage from imported bank boundaries without treating sparse interior months as missing, distinguish the running month, surface single-charge known subscriptions/fixed costs for confirmation, use whole-euro nonnegative chart axes, align monthly line segments, hide empty category comparisons, correct spending signs, and keep small bars and narrow-screen names readable.
+
+- Money: refresh legacy uncategorized imports with merchant rules while preserving saved/manual choices; detect recurring patterns per account, keep fixed/subscription row labels aligned, wrap long names at words, separate candidate totals by currency, and exclude incomplete account periods from averages, budget suggestions and month comparisons. Historical recurring cards identify configured amounts and omit today-based due dates.
+
 - Money: compact interactive 12-month history, spending/income flip breakdown with top payers and separate refunds, separate fixed-cost rows and subscription tiles, synced per-merchant grouping overrides, and hidden empty accounts. Review now owns monthly category comparisons against period averages and daily spending with labelled axes and an explained fixed-cost switch. Variable monthly essentials remain recurring candidates.
 
 ## [2.1.3] - Unreleased
