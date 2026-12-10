@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-10
+
 - Money: a single-account view shows every real movement of that account; money to or from the owner's other accounts (card repayments, top-ups) is listed as "To own accounts" / "From own accounts" with the counterpart named, while the all-accounts view still nets these transfers out. History overview has a year picker (default this year, remembered). Review drops the daily-spending chart and the habit-score table, and the category comparison starts collapsed.
 
 - Money: reconcile income, net refunds, spending slices, history and actual fixed/subscription charges through shared calculations; show missing card-statement periods with import access. Merchant icons can use a bundled brand, category glyph or initials and persist across backup/import (backup schema 4). Historical contract price changes remain fixed costs, refund rows are unsigned, and category names wrap.
@@ -15,8 +17,6 @@ All notable changes are documented here.
 - Money: refresh legacy uncategorized imports with merchant rules while preserving saved/manual choices; detect recurring patterns per account, keep fixed/subscription row labels aligned, wrap long names at words, separate candidate totals by currency, and exclude incomplete account periods from averages, budget suggestions and month comparisons. Historical recurring cards identify configured amounts and omit today-based due dates.
 
 - Money: compact interactive 12-month history, spending/income flip breakdown with top payers and separate refunds, separate fixed-cost rows and subscription tiles, synced per-merchant grouping overrides, and hidden empty accounts. Review now owns monthly category comparisons against period averages and daily spending with labelled axes and an explained fixed-cost switch. Variable monthly essentials remain recurring candidates.
-
-## [2.1.3] - Unreleased
 
 - Money: bundled merchant PNG logos with statement aliases and name-based fallback; PWA assets/cache move to 2.1.3. Incoming owner living-expense payments count as other income, including repair of previously auto-marked transfers. Shopping, groceries and dining are excluded from subscription suggestions, with clearer unconfirmed wording. Short company names retain their legal form, and Edit entry can rename a merchant across past/future entries or clear the saved name.
 
