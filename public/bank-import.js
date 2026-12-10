@@ -570,7 +570,7 @@
    * then re-evaluate card repayments. Explicit manual categories are preserved; legacy private receipts
    * without provenance are repaired only when the person-name rule identifies other income. */
   function refreshImportedRows(ledger) {
-    const lite = { categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] };
+    const lite = ruleLedger(ledger);
     let changed = 0;
     const transactions = ledger.transactions.map(tx => {
       if (tx.source === "import" && tx.transfer && !tx.accountTransfer
@@ -586,7 +586,7 @@
         || tx.categorySource === "manual") return tx;
       const auto = legacyOther || /^(matched |fallback|student services|refund)/.test(tx.categoryReason || "");
       if (!auto && (tx.categoryReason || tx.amountMinor <= 0)) return tx;
-      const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true });
+      const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true, normalized: true });
       if (!auto && g?.categoryReason !== "matched private income") return tx;
       // Only a real rule hit moves a row; "no rule matched" keeps it where it is (review queue, user choice later).
       if (!g?.categoryId || g.categoryId === tx.categoryId || /^fallback/.test(g.categoryReason || "")) return tx;
@@ -1161,18 +1161,16 @@
     return result;
   }
 
-  function guessCategory(ledger, row) {
+  /** Rules only need categories/settings/meta/accounts; normalize them once per import, not once per row. */
+  function ruleLedger(ledger) {
+    return core().normalize({ categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] });
+  }
+
+  function guessCategory(ledger, row, lite = null) {
     const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.note || "Import";
     if (core().isLivingExpenseIncome(row)) return { note, categoryId: fallbackCategoryId(ledger, row.amountMinor), categoryReason: "matched living expenses" };
     if (row.categoryId) return { note, categoryId: row.categoryId, categoryReason: "statement category" };
-    const lite = {
-      categories: ledger.categories,
-      settings: ledger.settings,
-      meta: ledger.meta,
-      accounts: ledger.accounts,
-      transactions: [],
-    };
-    const g = core()?.guessCategory?.(lite, note, row.amountMinor, { bankImport: true });
+    const g = core()?.guessCategory?.(lite || ruleLedger(ledger), note, row.amountMinor, { bankImport: true, normalized: true });
     return { note, categoryId: g?.categoryId || "", categoryReason: g?.categoryReason || "fallback: no matching category rule" };
   }
 
@@ -1193,6 +1191,8 @@
       if (!base.accounts.some(a => a.id === account.id)) base.accounts.push(clone(account));
     }
     base = ensureImportMeta(base);
+    let ruleCache = null;
+    const rules = () => (ruleCache ||= ruleLedger(base));
     const batchId = selections.batchId || createId();
     const batch = {
       id: batchId,
@@ -1336,7 +1336,7 @@
     const categoryOverrides = selections.categoryOverrides || {};
     for (const item of importItems) {
       const row = item.row;
-      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row);
+      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row, rules());
       let categoryId = categoryOverrides[item.index] ?? guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
       const fp = item.fingerprint || fingerprint(row);
@@ -1385,7 +1385,7 @@
       if (rowIndexToTxId.has(index)) return rowIndexToTxId.get(index);
       const row = rowFromPlan(index);
       if (!row) return null;
-      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row);
+      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row, rules());
       let categoryId = categoryOverrides[index] || opts.categoryId || guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
       const asTransfer = opts.asTransfer === true && !Object.hasOwn(categoryOverrides, index);
