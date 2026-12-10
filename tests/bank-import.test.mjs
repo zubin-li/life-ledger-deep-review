@@ -638,8 +638,8 @@ test("ownerNames pre-check a one-sided payee match and ignore account names and 
 test("AI account column pairs two sources onto the selected account", () => {
   const { B, ledger, acc } = ledgerWithAccounts();
   const csv = `date,amount,currency,payee,description,category,type,account
-2026-10-02,-950.00,EUR,Zubin Li,to n26,,expense,Sparkasse
-2026-10-02,950.00,EUR,Zubin Li,from main,,income,N26`;
+2026-10-02,-950.00,EUR,Alex Muster,to n26,,expense,Sparkasse
+2026-10-02,950.00,EUR,Alex Muster,from main,,income,N26`;
   const rows = B.applyMapping(B.parseStatement(csv), {}, acc.ing, { ledger, lang: "en" });
   assert.equal(rows[0].accountId, acc.ing);
   assert.equal(rows[1].accountId, acc.ing);
@@ -691,7 +691,7 @@ test("AI account column is only a source; rows stay on the selected account", ()
 
 test("AI prompt asks for every statement and leaves pairing to the app", () => {
   const { B, ledger } = ledgerWithAccounts();
-  ledger.settings.ownerNames = ["Zubin Li"];
+  ledger.settings.ownerNames = ["Alex Muster"];
   const zh = B.buildAiImportPrompt(ledger, { lang: "zh" });
   assert.match(zh, /这个月的全部账单/);
   assert.match(zh, /不要自行判断转账/);
@@ -1267,9 +1267,9 @@ for (const order of ["card-first", "bank-first", "together"]) {
   test(`card repayment is a linked transfer in ${order} imports, with ten-day offset`, () => {
     const { L, B, ledger: initial, accountId } = bookkeepingLedger();
     const card = { id: "amex-test", name: "American Express", kind: "credit", currency: "EUR" };
-    const bankRow = { accountId, sourceId: "bank", date: "2026-10-01", amountMinor: -12345, currency: "EUR", payee: "American Express Europe", text: "Lastschrift" };
+    const bankRow = { accountId, sourceId: "bank", date: "2026-10-10", amountMinor: -12345, currency: "EUR", payee: "American Express Europe", text: "Lastschrift" };
     const cardRows = [
-      { accountId: card.id, sourceId: "card", date: "2026-10-11", amountMinor: 12345, currency: "EUR", payee: "ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK", text: "" },
+      { accountId: card.id, sourceId: "card", date: "2026-10-20", amountMinor: 12345, currency: "EUR", payee: "ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK", text: "" },
       { accountId: card.id, sourceId: "card", date: "2026-10-03", amountMinor: -2345, currency: "EUR", payee: "REWE", text: "Purchase" },
     ];
     let ledger = initial, second, beforeSecond;
@@ -1300,10 +1300,11 @@ for (const order of ["card-first", "bank-first", "together"]) {
 test("bank-first repayment with an existing card account can choose its later credit partner", () => {
   const { B, ledger, acc } = ledgerWithAccounts();
   ledger.accounts.find(a => a.id === acc.card).name = "Amex";
-  const bank = { accountId: acc.n26, sourceId: "bank", date: "2026-10-01", amountMinor: -10000, currency: "EUR", payee: "Amex" };
+  const bank = { accountId: acc.n26, sourceId: "bank", date: "2026-10-03", amountMinor: -10000, currency: "EUR", payee: "Amex" };
   const bankPlan = B.planImport(ledger, acc.n26, [bank]);
   const first = B.commitImport(ledger, bankPlan, { accountId: acc.n26, includeNew: true, possibleOwnIndices: [0] }).ledger;
-  assert.equal(first.transactions[0].transferAccountId, acc.card);
+  assert.equal(first.transactions[0].transfer, false);
+  assert.equal(first.transactions[0].categoryReason, "issuer: card statement missing");
   const credit = { accountId: acc.card, sourceId: "card", date: "2026-10-02", amountMinor: 10000, currency: "EUR", payee: "PAYMENT RECEIVED" };
   const plan = B.planImport(first, acc.card, [credit]);
   assert.equal(plan.transfers[0]?.kind, "ledger");
@@ -1461,8 +1462,11 @@ for (const together of [false, true]) {
     assert.equal(ledger.accounts.some(a => a.id === card.id), false, "planning never persists accounts");
     const out = B.commitImport(ledger, plan, { accountId, includeNew: true, accounts: [card], possibleOwnIndices: rows.map((_, i) => i) });
     assert.equal(out.ledger.transactions.length, rows.length);
-    assert.ok(out.ledger.transactions.every(tx => tx.transfer && !tx.categoryId));
-    if (together) assert.equal(out.ledger.transactions[0].transferAccountId, card.id);
+    assert.ok(out.ledger.transactions.filter(tx => tx.amountMinor > 0).every(tx => tx.transfer && !tx.categoryId));
+    if (together) {
+      assert.equal(out.ledger.transactions[0].transfer, false);
+      assert.equal(out.ledger.transactions[0].categoryReason, "issuer: card statement missing");
+    }
     assert.deepEqual(B.undoImport(out.ledger, out.batchId).ledger.transactions, ledger.transactions);
     const declined = B.commitImport(ledger, plan, { accountId, includeNew: true, accounts: [card], possibleOwnIndices: [] });
     assert.ok(declined.ledger.transactions.every(tx => !tx.transfer && tx.categoryId));
@@ -1470,7 +1474,7 @@ for (const together of [false, true]) {
 }
 
 for (const existingCard of [false, true]) {
-  test(`later card import previews only automatic old bills and undoes selected conversions: existing=${existingCard}`, () => {
+  test(`later preceding card import automatically repairs old bills and supports undo: existing=${existingCard}`, () => {
     const { L, B, ledger: initial, accountId } = bookkeepingLedger();
     initial.settings.ownerNames = ["Alex Beispiel"];
     const card = { id: "new-amex", name: "American Express", kind: "credit", currency: "EUR" };
@@ -1483,7 +1487,7 @@ for (const existingCard of [false, true]) {
     Object.assign(before.transactions[5], { transfer: true, transferAccountId: "keep-peer" });
     if (existingCard) before.accounts.push(card);
     before = L.normalize(before);
-    const creditRows = [{ accountId: card.id, sourceId: "card", date: "2026-12-01", amountMinor: 30000, currency: "EUR", payee: "PAYMENT RECEIVED" }];
+    const creditRows = [{ accountId: card.id, sourceId: "card", date: "2026-09-30", amountMinor: 30000, currency: "EUR", payee: "PAYMENT RECEIVED" }];
     const accounts = existingCard ? [] : [card];
     const plan = B.planImport(before, card.id, creditRows, { accounts });
     const old = plan.transfers.filter(t => t.txId);
@@ -1495,20 +1499,23 @@ for (const existingCard of [false, true]) {
     assert.equal(changed.transferAccountId, card.id);
     assert.equal(changed.categoryId, "");
     assert.equal(changed.categoryReason, "issuer: card repayment transfer");
-    assert.deepEqual(out.ledger.transactions.slice(1, before.transactions.length), before.transactions.slice(1));
+    assert.equal(out.ledger.transactions[1].transfer, true);
+    assert.deepEqual(out.ledger.transactions.slice(2, before.transactions.length), before.transactions.slice(2));
     assert.equal(out.ledger.transactions.length, before.transactions.length + 1, "old proposals never create rows");
     const batch = out.ledger.meta.importBatches.at(-1);
-    assert.deepEqual(batch.merges.map(m => m.txId), [selected]);
+    assert.deepEqual(batch.merges.map(m => m.txId), before.transactions.slice(0, 2).map(tx => tx.id));
     assert.deepEqual(batch.merges[0].before, before.transactions[0]);
     assert.deepEqual(batch.transferLinks.map(link => link.txIds), [[selected]]);
     const undone = B.undoImport(out.ledger, out.batchId).ledger;
     assert.deepEqual(undone.transactions, before.transactions);
     assert.deepEqual(undone.accounts, before.accounts);
     const declined = B.commitImport(before, plan, { accountId: card.id, accounts, includeNew: true, possibleOwnIndices: [0] }).ledger;
-    assert.deepEqual(declined.transactions.slice(0, before.transactions.length), before.transactions);
+    assert.ok(declined.transactions.slice(0, 2).every(tx => tx.transfer));
+    assert.deepEqual(declined.transactions.slice(2, before.transactions.length), before.transactions.slice(2));
     const edited = L.updateTransaction(before, selected, { note: "American Express — changed after preview" }).ledger;
     const stale = B.commitImport(edited, plan, { accountId: card.id, accounts, includeNew: true, possibleOwnIndices: [0, selected] }).ledger;
-    assert.deepEqual(stale.transactions.slice(0, edited.transactions.length), edited.transactions);
+    assert.deepEqual(stale.transactions[0], edited.transactions[0]);
+    assert.equal(stale.transactions[1].transfer, true);
     assert.ok(!B.planImport({ ...before, accounts: [...before.accounts, ...(existingCard ? [] : [card])] }, accountId, [bankRows[4]]).transfers.some(t => t.txId), "unrelated imports never propose older bills");
   });
 }
@@ -1524,11 +1531,11 @@ test("later matching card credit never pairs with a manually edited old bill", (
   assert.ok(!plan.transfers.some(t => t.txId));
 });
 
-test("old ledgers: a checking-account card repayment becomes a transfer once the card's own rows exist", () => {
+test("old ledgers: a checking-account card repayment becomes a transfer once the card's preceding statement rows exist", () => {
   const { B, ledger, acc } = ledgerWithAccounts();
   const cc = ledger.categories.find(c => c.defaultSlug === "credit-card").id;
   const row = (id, accountId, amountMinor, note, extra = {}) => ({ id, accountId, amountMinor, note, currency: "EUR", date: "2026-10-02", categoryId: cc, source: "import", createdAt: 1, updatedAt: 1, ...extra });
-  ledger.transactions = [row("bill", acc.n26, -24000, "VISA CARD SERVICES — Abrechnung"), row("shop", acc.card, -24000, "REWE", { categoryId: "" })];
+  ledger.transactions = [row("bill", acc.n26, -24000, "VISA CARD SERVICES — Abrechnung"), row("shop", acc.card, -24000, "REWE", { categoryId: "", date: "2026-10-01" })];
   const fixed = B.repairCardRepayments(ledger);
   assert.equal(fixed.changed, 1);
   const bill = fixed.ledger.transactions.find(t => t.id === "bill");
@@ -1536,7 +1543,7 @@ test("old ledgers: a checking-account card repayment becomes a transfer once the
   assert.equal(bill.categoryId, "");
   // Without the card's own rows the repayment is the only record of that spending: keep it.
   ledger.transactions = [ledger.transactions[0]];
-  assert.equal(B.repairCardRepayments(ledger).changed, 0);
+  assert.equal(B.repairCardRepayments(ledger).ledger.transactions[0].transfer, false);
 });
 
 test("old ledgers: rule-made categories follow improved rules; user-picked ones never change", () => {
@@ -1591,4 +1598,86 @@ test("refresh repairs only automatic owner living-expense credits, once, and nev
   assert.equal(B.refreshImportedRows(repaired.ledger).changed, 0);
   assert.equal(L.moneyMonth(repaired.ledger, "2026-11").fixedIncomeMinor, 0);
   assert.equal(L.moneyMonth(repaired.ledger, "2026-11").otherIncomeMinor, 300000);
+});
+
+test('legacy Other imports pick up merchant rules without overriding saved/manual categories or opaque payees', () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  const cat = s => ledger.categories.find(c => c.defaultSlug === s).id;
+  const row = (id, note, extra = {}) => ({ id, accountId: acc.n26, categoryId: cat('other'), amountMinor: -2500, currency: 'EUR', date: '2026-10-10', note, source: 'import', ...extra });
+  ledger.transactions = [row('legacy', 'Example Fahrschule'), row('manual', 'Sample Fahrschule', { categorySource: 'manual' }), row('saved', 'Fictional Fahrschule'), row('opaque', 'Example Payment Processor'), row('inferred', 'Example Bakery', { categoryReason: 'fallback: no matching category rule' })];
+  const saved = L.rememberCategoryHint(ledger, 'Fictional Fahrschule', cat('other'));
+  const out = B.refreshImportedRows(saved);
+  assert.equal(out.ledger.transactions.find(t => t.id === 'legacy').categoryId, cat('education'));
+  assert.equal(out.ledger.transactions.find(t => t.id === 'inferred').categoryId, cat('dining'));
+  for (const id of ['manual', 'saved', 'opaque']) assert.equal(out.ledger.transactions.find(t => t.id === id).categoryId, cat('other'));
+  assert.equal(B.refreshImportedRows(out.ledger).changed, 0);
+  const edited = L.updateTransaction(ledger, 'legacy', { categoryId: cat('other') }).ledger;
+  assert.equal(B.refreshImportedRows(edited).ledger.transactions[0].categoryId, cat('other'));
+});
+
+test('Round 3 missing card statements count repayments as expenses until the preceding statement is imported', () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  ledger.accounts.find(a => a.id === acc.card).name = 'American Express';
+  const cc = ledger.categories.find(c => c.defaultSlug === 'credit-card').id;
+  const payment = { accountId: acc.n26, sourceId: 'bank', date: '2026-06-22', amountMinor: -45000, currency: 'EUR', payee: 'American Express' };
+  const plan = B.planImport(ledger, acc.n26, [payment]);
+  const first = B.commitImport(ledger, plan, { accountId: acc.n26, includeNew: true, possibleOwnIndices: [0] }).ledger;
+  assert.equal(first.transactions[0].transfer, false);
+  assert.equal(first.transactions[0].categoryId, cc);
+  assert.equal(first.transactions[0].categoryReason, 'issuer: card statement missing');
+  assert.equal(L.moneyMonth(first, '2026-06').expenseMinor, 45000);
+  const row = { accountId: acc.card, sourceId: 'card', date: '2026-06-01', amountMinor: -45000, currency: 'EUR', payee: 'REWE' };
+  const next = B.commitImport(first, B.planImport(first, acc.card, [row]), { accountId: acc.card, includeNew: true });
+  assert.equal(next.ledger.transactions[0].transfer, true);
+  assert.equal(next.ledger.transactions[0].categoryReason, 'issuer: card repayment transfer');
+  assert.equal(L.moneyMonth(next.ledger, '2026-06').expenseMinor, 45000, 'statement purchases replace the repayment without double counting');
+  assert.equal(B.refreshImportedRows(next.ledger).changed, 0);
+  assert.deepEqual(B.undoImport(next.ledger, next.batchId).ledger.transactions, first.transactions);
+  const manual = B.commitImport(ledger, plan, { accountId: acc.n26, includeNew: true, possibleOwnIndices: [0], categoryOverrides: { 0: cc } }).ledger;
+  assert.equal(manual.transactions[0].categorySource, 'manual');
+  const manualNext = B.commitImport(manual, B.planImport(manual, acc.card, [row]), { accountId: acc.card, includeNew: true }).ledger;
+  assert.notEqual(manualNext.transactions[0].transfer, true, 'an explicit category wins over automatic repayment repair');
+  assert.equal(manualNext.transactions[0].categoryId, cc);
+});
+
+test('Round 3 repayment coverage uses imported rows of that card from payment minus 45 through minus 1 days', () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  ledger.accounts.find(a => a.id === acc.card).name = 'Amex';
+  const cc = ledger.categories.find(c => c.defaultSlug === 'credit-card').id;
+  const payment = { id: 'repayment', accountId: acc.n26, date: '2026-06-22', amountMinor: -10000, currency: 'EUR', note: 'American Express', source: 'import', transfer: true, transferAccountId: acc.card, categoryId: '', categoryReason: 'issuer: card repayment transfer' };
+  const cardRow = { id: 'purchase', accountId: acc.card, date: '2026-05-08', amountMinor: -10000, currency: 'EUR', note: 'REWE', source: 'import', categoryId: cc };
+  for (const [extra, expected] of [
+    [{ date: '2026-05-08' }, true], [{ date: '2026-06-21' }, true],
+    [{ date: '2026-05-07' }, false], [{ date: '2026-06-22' }, false],
+    [{ date: '2026-06-23' }, false], [{ source: 'manual' }, false],
+    [{ accountId: acc.ing }, false], [{ currency: 'USD' }, false],
+  ]) {
+    const result = B.refreshImportedRows({ ...ledger, transactions: [payment, { ...cardRow, ...extra }] });
+    const tx = result.ledger.transactions[0];
+    assert.equal(tx.transfer, expected, JSON.stringify(extra));
+    assert.equal(tx.categoryId, expected ? '' : cc);
+    assert.equal(B.refreshImportedRows(result.ledger).changed, 0);
+  }
+  const manual = { ...payment, categoryId: cc, transfer: false, categorySource: 'manual', categoryReason: '' };
+  assert.deepEqual(B.refreshImportedRows({ ...ledger, transactions: [manual, cardRow] }).ledger.transactions[0], manual);
+});
+
+test('Round 3 private receipts use other income while merchant refunds and manual categories keep netting', () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  const cat = slug => ledger.categories.find(c => c.defaultSlug === slug).id;
+  const row = (payee, text, amountMinor = 100000) => ({ accountId: acc.sparkasse, sourceId: 'bank', date: '2026-06-16', amountMinor, currency: 'EUR', payee, text });
+  const rows = [row('Alex Muster', 'Teilrueckzahlung'), row('Kim Beispiel', 'Miete zurueck'), row('REWE', 'Refund', 1000), row('Amazon', 'Refund', 2000)];
+  const imported = B.commitImport(ledger, B.planImport(ledger, acc.sparkasse, rows), { accountId: acc.sparkasse, includeNew: true }).ledger;
+  assert.deepEqual(imported.transactions.map(t => t.categoryId), [cat('other-income'), cat('other-income'), cat('groceries'), cat('shopping')]);
+  ledger.transactions = [
+    { ...imported.transactions[0], categoryId: cat('housing'), categoryReason: '' },
+    { ...imported.transactions[1], categoryId: cat('housing'), categoryReason: "refund of rent: matched 'miete'" },
+    { ...imported.transactions[2] }, { ...imported.transactions[3] },
+    { ...imported.transactions[0], id: 'manual', categoryId: cat('housing'), categorySource: 'manual', categoryReason: '' },
+  ];
+  const refreshed = B.refreshImportedRows(ledger).ledger;
+  assert.deepEqual(refreshed.transactions.map(t => t.categoryId), [cat('other-income'), cat('other-income'), cat('groceries'), cat('shopping'), cat('housing')]);
+  const saved = L.rememberCategoryHint(ledger, ledger.transactions[0].note, cat('housing'));
+  assert.equal(B.refreshImportedRows(saved).ledger.transactions[0].categoryId, cat('housing'));
+  assert.equal(B.refreshImportedRows(refreshed).changed, 0);
 });

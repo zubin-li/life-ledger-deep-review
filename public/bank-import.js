@@ -515,26 +515,38 @@
     return null;
   }
 
-  /** Ledgers imported before repayment linking still count a checking-account card repayment as spending
-   * (e.g. "American Express €240" under Finance) on top of the card's own detailed rows. Mark such rows as
-   * transfers once the card's details are in the ledger; rows without card details stay as spending. */
+  /** Re-evaluate automatic repayments against this card's preceding 45-day statement window.
+   * Missing statements leave an expense; importing their rows later replaces it with a transfer. */
   function repairCardRepayments(ledger) {
-    const withRows = new Set(ledger.transactions.map(t => t.accountId));
+    const cardRows = new Map();
+    for (const tx of ledger.transactions) {
+      if (tx.source !== "import") continue;
+      if (!cardRows.has(tx.accountId)) cardRows.set(tx.accountId, []);
+      cardRows.get(tx.accountId).push(tx);
+    }
     let changed = 0;
     const transactions = ledger.transactions.map(tx => {
-      if (tx.transfer || tx.accountTransfer || tx.amountMinor >= 0 || tx.source !== "import") return tx;
+      if (tx.accountTransfer || tx.amountMinor >= 0 || tx.source !== "import" || tx.categorySource === "manual") return tx;
       const card = cardRepaymentAccount(tx, ledger);
-      if (!card || !withRows.has(card.id)) return tx;
+      if (!card || (!tx.transfer && !tx.categoryReason && tx.importBatchId)) return tx;
       const cat = ledger.categories.find(c => c.id === tx.categoryId);
-      if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx; // user or rule chose something else
+      if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx;
+      if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
+      const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
+      const categoryId = covered ? "" : ledger.categories.find(c => !c.archived && c.defaultSlug === "credit-card")?.id;
+      if (categoryId === undefined) return tx;
+      const categoryReason = covered ? "issuer: card repayment transfer" : "issuer: card statement missing";
+      const transferAccountId = covered ? card.id : "";
+      if (!!tx.transfer === covered && tx.categoryId === categoryId && tx.categoryReason === categoryReason && (tx.transferAccountId || "") === transferAccountId) return tx;
       changed += 1;
-      return { ...tx, transfer: true, transferAccountId: card.id, categoryId: "", categoryReason: "issuer: card repayment transfer" };
+      return { ...tx, transfer: covered, transferAccountId, categoryId, categoryReason };
     });
     return changed ? { ledger: { ...ledger, transactions }, changed } : { ledger, changed };
   }
 
   /** Rules improve after rows were imported. Re-run them on rows a rule (not the user, not the statement) classified,
-   * then link card repayments. Rows the user edited have no rule reason and are never touched. */
+   * then re-evaluate card repayments. Explicit manual categories are preserved; legacy private receipts
+   * without provenance are repaired only when the person-name rule identifies other income. */
   function refreshImportedRows(ledger) {
     const lite = { categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] };
     let changed = 0;
@@ -546,9 +558,14 @@
         changed += 1;
         return { ...tx, transfer: false, transferAccountId: "", categoryId, categoryReason: "matched living expenses" };
       }
+      const legacyOther = !tx.categoryReason && tx.categorySource !== "manual"
+        && ledger.categories.some(c => c.id === tx.categoryId && c.defaultSlug === "other");
       if (tx.source !== "import" || tx.transfer || tx.accountTransfer || tx.recurringId
-        || !/^(matched |fallback|student services|refund)/.test(tx.categoryReason || "")) return tx;
+        || tx.categorySource === "manual") return tx;
+      const auto = legacyOther || /^(matched |fallback|student services|refund)/.test(tx.categoryReason || "");
+      if (!auto && (tx.categoryReason || tx.amountMinor <= 0)) return tx;
       const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true });
+      if (!auto && g?.categoryReason !== "matched private income") return tx;
       // Only a real rule hit moves a row; "no rule matched" keeps it where it is (review queue, user choice later).
       if (!g?.categoryId || g.categoryId === tx.categoryId || /^fallback/.test(g.categoryReason || "")) return tx;
       changed += 1;
@@ -1254,6 +1271,7 @@
         updatedAt: now,
       };
       if (typeof draft.categoryReason === "string" && draft.categoryReason) tx.categoryReason = draft.categoryReason.slice(0, 500);
+      if (draft.categorySource === "manual") tx.categorySource = "manual";
       if (draft.recurringId) tx.recurringId = draft.recurringId;
       if (draft.bookingDate) tx.bookingDate = draft.bookingDate;
       if (draft.bankFingerprint) tx.bankFingerprint = draft.bankFingerprint;
@@ -1300,10 +1318,11 @@
       let categoryId = categoryOverrides[item.index] ?? guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
       const fp = item.fingerprint || fingerprint(row);
-      const own = !!selections.ownerName && payeeMatchesOwner(row, base);
+      const own = !Object.hasOwn(categoryOverrides, item.index) && !!selections.ownerName && payeeMatchesOwner(row, base);
       const tx = addTx({
         accountId: row.accountId || selections.accountId,
         categoryId: own ? "" : categoryId,
+        categorySource: Object.hasOwn(categoryOverrides, item.index) ? "manual" : "",
         categoryReason: own ? "matched account owner: transfer" : Object.hasOwn(categoryOverrides, item.index) ? "" : categoryReason,
         transfer: own,
         amountMinor: row.amountMinor,
@@ -1347,14 +1366,16 @@
       const { note, categoryId: guessed, categoryReason } = guessCategory(base, row);
       let categoryId = categoryOverrides[index] || opts.categoryId || guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
-      const card = opts.asTransfer && cardRepaymentAccount(row, base);
+      const asTransfer = opts.asTransfer === true && !Object.hasOwn(categoryOverrides, index);
+      const card = asTransfer && cardRepaymentAccount(row, base);
       const transferReason = card ? "issuer: card repayment transfer"
         : isCardPaymentCredit(row, base) ? "card payment received: transfer"
         : payeeMatchesOwner(row, base) ? "matched account owner: transfer" : "";
       const tx = addTx({
         accountId: row.accountId || selections.accountId,
-        categoryId: opts.asTransfer && transferReason ? "" : categoryId,
-        categoryReason: opts.asTransfer && transferReason ? transferReason : Object.hasOwn(categoryOverrides, index) ? "" : categoryReason,
+        categoryId: asTransfer && transferReason ? "" : categoryId,
+        categorySource: Object.hasOwn(categoryOverrides, index) ? "manual" : "",
+        categoryReason: asTransfer && transferReason ? transferReason : Object.hasOwn(categoryOverrides, index) ? "" : categoryReason,
         amountMinor: row.amountMinor,
         currency: row.currency || base.settings?.defaultCurrency || "EUR",
         date: row.date,
@@ -1366,7 +1387,7 @@
         bankId: row.bankId,
         importBatchId: batchId,
         sourceId: row.sourceId,
-        transfer: opts.asTransfer === true,
+        transfer: asTransfer,
         transferAccountId: opts.transferAccountId || card?.id,
         ...(row.originalCurrency ? {
           originalAmountMinor: row.originalAmountMinor,
@@ -1397,6 +1418,7 @@
         const i = txById.get(id);
         if (i !== undefined) {
           const tx = base.transactions[i];
+          if (tx.categorySource === "manual") continue;
           rememberBefore(tx);
           const peer = base.transactions[txById.get(ids.find(other => other !== id))];
           base.transactions[i] = { ...tx, transfer: true, transferAccountId: peer?.accountId || cardRepaymentAccount(tx, base)?.id || "" };
@@ -1425,6 +1447,14 @@
       }
     }
 
+    const repaired = repairCardRepayments(base);
+    if (repaired.changed) {
+      const newIds = new Set(batch.newTxIds);
+      repaired.ledger.transactions.forEach((tx, i) => {
+        if (tx !== base.transactions[i] && !newIds.has(tx.id)) rememberBefore(base.transactions[i]);
+      });
+      base = repaired.ledger;
+    }
     batch.accountId = batch.accountId || selections.accountId;
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);

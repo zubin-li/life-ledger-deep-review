@@ -196,6 +196,8 @@
     if (reason === "saved category rule") return t("按已保存的分类规则", "saved category rule", "gespeicherte Kategorieregel");
     if (reason.startsWith("fallback:")) return t("未匹配到分类规则", "no matching category rule", "keine passende Kategorieregel");
     if (reason === "issuer: card bill") return t("识别为发卡行账单", "issuer: card bill", "Kartenanbieter: Abrechnung");
+    if (reason === "issuer: card statement missing") return t("信用卡还款（该卡账单未导入，按支出计）", "Card repayment (statement not imported; counted as spending)", "Kartenrückzahlung (Abrechnung nicht importiert; als Ausgabe gezählt)");
+    if (reason === "matched private income") return t("私人转入：其他收入", "Private receipt: other income", "Private Gutschrift: sonstige Einnahmen");
     if (reason === "issuer: card repayment transfer") return t("信用卡还款：账户间转账", "card repayment: transfer", "Kartenrückzahlung: Umbuchung");
     if (reason === "card payment received: transfer") return t("收到信用卡还款：转账", "card payment received: transfer", "Kartenrückzahlung erhalten: Umbuchung");
     if (reason === "matched account owner: transfer") return t("匹配账户持有人：转账", "matched account owner: transfer", "Kontoinhaber erkannt: Umbuchung");
@@ -261,15 +263,17 @@
   }
 
   /** Leaf rows rolled up to their group. A leaf with no group stays itself. */
-  function spendRollup(ledger, leafRows) {
+  function spendRollup(ledger, leafRows, fields = ["amountMinor"]) {
     const map = new Map();
     for (const row of leafRows || []) {
       const cat = ledger.categories.find(c => c.id === row.categoryId);
       const parent = cat?.parentId ? ledger.categories.find(c => c.id === cat.parentId && c.isGroup) : null;
       const id = parent ? parent.id : row.categoryId;
-      map.set(id, (map.get(id) || 0) + row.amountMinor);
+      if (!map.has(id)) map.set(id, { categoryId: id, ...Object.fromEntries(fields.map(key => [key, 0])) });
+      const group = map.get(id);
+      for (const key of fields) group[key] = group[key] === null || row[key] === null ? null : group[key] + row[key];
     }
-    return [...map].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
+    return [...map.values()].sort((a, b) => b.amountMinor - a.amountMinor);
   }
 
   /** Filter bar keeps a native select. Groups are optgroup labels; leaves are the options. */
@@ -392,6 +396,7 @@
   };
   function kindLabel(tx, ledger) {
     // Candidates / templates carry a short label; the original bank text holds the insurance type.
+    if (tx.categoryReason === "issuer: card statement missing") return categoryReasonText(tx.categoryReason);
     const src = ledger && tx.transactionIds ? ledger.transactions.find(x => x.id === tx.transactionIds.at(-1)) : null;
     const amount = src?.amountMinor ?? (tx.amountMinor > 0 && !src && tx.transactionIds ? -tx.amountMinor : tx.amountMinor);
     const l = TX_KIND_LABEL[core().txKind(src?.note || tx.note || tx.label, amount)];
@@ -437,6 +442,10 @@
   function overviewHtml(ledger, mm, prev, ym) {
     const net = mm.incomeMinor - mm.expenseMinor;
     const budget = ledger.settings.monthlyBudgetMinor;
+    const coverage = core().moneyCoverage(ledger);
+    const monthEndDate = `${ym}-${String(mm.days.length).padStart(2, "0")}`;
+    const comparable = coverage.months.includes(ym) && coverage.months.includes(core().shiftYm(ym, -1)) && coverage.start <= `${core().shiftYm(ym, -1)}-01`
+      && coverage.end >= monthEndDate && monthEndDate < ctx.iso(new Date());
     let budgetHtml = "";
     if (budget > 0) {
       const used = mm.variableMinor / budget;
@@ -445,30 +454,29 @@
       const pace = today.startsWith(ym) ? Number(today.slice(8, 10)) / days : (today > ym ? 1 : 0);
       const left = budget - mm.variableMinor;
       budgetHtml = `<div class="money-budget">
-        <div class="money-budget-track ${used > 1 ? "is-over" : ""}"><i style="transform:scaleX(${Math.min(1, used).toFixed(3)})"></i><s style="left:${(pace * 100).toFixed(1)}%"></s></div>
+        <div class="money-budget-track ${used > 1 ? "is-over" : ""}"><i style="transform:scaleX(${Math.max(0, Math.min(1, used)).toFixed(3)})"></i><s style="left:${(pace * 100).toFixed(1)}%"></s></div>
         <div class="money-budget-meta"><span>${left >= 0
           ? t(`可变支出预算 ${money(budget, null, 0)}，还剩 <b>${money(left, null, 0)}</b>`, `Variable budget ${money(budget, null, 0)}, <b>${money(left, null, 0)}</b> left`, `Budget ${money(budget, null, 0)}, noch <b>${money(left, null, 0)}</b>`)
           : t(`已超出预算 <b>${money(-left, null, 0)}</b>`, `<b>${money(-left, null, 0)}</b> over budget`, `<b>${money(-left, null, 0)}</b> über Budget`)}</span><span>${t(`已用 ${Math.round(used * 100)}% · 时间过去 ${Math.round(pace * 100)}%`, `${Math.round(used * 100)}% used · ${Math.round(pace * 100)}% of month`, `${Math.round(used * 100)} % genutzt · ${Math.round(pace * 100)} % des Monats`)}</span></div>
       </div>`;
     }
-    // An account whose statement stops before this month ends makes the month look cheaper than it was; say so.
-    const monthEnd = `${ym}-${String(mm.days.length).padStart(2, "0")}`;
-    const until = Math.min(Date.parse(monthEnd), Date.now());
-    const gaps = ledger.accounts.filter(a => !a.archived).map(a => {
-      const last = ledger.transactions.reduce((max, tx) => tx.accountId === a.id && tx.date > max ? tx.date : max, "");
-      return { a, last };
-    }).filter(({ last }) => last && Date.parse(last) < until - 3 * 864e5 && Date.parse(last) > Date.parse(`${ym}-01`) - 45 * 864e5);
-    const gapHtml = gaps.map(({ a, last }) => {
-      const day = new Date(`${last}T12:00:00`).toLocaleDateString(t("zh-CN", "en-US", "de-DE"), { month: "short", day: "numeric" });
-      return `<p class="money-coverage">${esc(t(`${a.name} 的记录只导入到 ${day}，之后的消费还没算进来。导入新账单后会补上。`, `${a.name} is only imported up to ${day}; later spending isn't counted yet. Import the next statement to fill it in.`, `${a.name} ist nur bis ${day} importiert; spätere Ausgaben fehlen noch. Nächsten Auszug importieren.`))}</p>`;
-    }).join("");
+    const today = ctx.iso(new Date());
+    const gaps = ym < today.slice(0, 7) ? ledger.accounts.filter(a => a.kind !== "cash").flatMap(a => {
+      const dates = ledger.transactions.filter(tx => tx.accountId === a.id && tx.source === "import" && tx.currency === ledger.settings.defaultCurrency).map(tx => tx.date).sort();
+      if (!dates.length || (dates[0] <= `${ym}-01` && dates.at(-1) >= monthEndDate)) return [];
+      return [{ a, first: dates[0], last: dates.at(-1) }];
+    }) : [];
+    const gapHtml = gaps.map(({ a, first, last }) => `<p class="money-coverage">${esc(t(
+      `${a.name} 的导入记录范围为 ${first} 至 ${last}，未覆盖所选整月；这里仅统计已记录金额。`,
+      `${a.name} imports cover ${first} to ${last}, not the whole selected month; totals reflect recorded entries.`,
+      `${a.name}: Importierte Einträge von ${first} bis ${last} decken den gewählten Monat nicht vollständig ab; Summen zeigen erfasste Einträge.`))}</p>`).join("");
     return `<article class="module-card money-card" data-module="money-overview">
       <header class="module-header"><div><span class="kicker">${t("本月概览", "This month", "Monatsüberblick")}</span><h3 class="module-title">${t("这个月，钱是怎么流动的", "How money moved this month", "So floss das Geld diesen Monat")}</h3></div></header>
       <dl class="money-overview">
-        <div><dt>${t("结余", "Net", "Saldo")}</dt><dd class="money-num">${esc(money(net, null, 0))}</dd>${deltaHtml(net, prev.incomeMinor - prev.expenseMinor, false)}</div>
-        <div class="money-stat-hit" data-list-kind="income" role="button" tabindex="0"><dt>${t("收入", "Income", "Einnahmen")}</dt><dd class="money-num">${esc(money(mm.incomeMinor, null, 0))}</dd>${deltaHtml(mm.incomeMinor, prev.incomeMinor, false)}<span class="money-split" data-income-split><span data-income-kind="fixed">${t("固定收入", "Fixed income", "Feste Einnahmen")} ${esc(money(mm.fixedIncomeMinor))}</span><br><span data-income-kind="other">${t("其他收入", "Other income", "Sonstige Einnahmen")} ${esc(money(mm.otherIncomeMinor))}</span></span></div>
-        <div class="money-stat-hit" data-list-kind="expense" role="button" tabindex="0"><dt>${t("总支出", "Total spending", "Ausgaben gesamt")}</dt><dd class="money-num">${esc(money(mm.expenseMinor, null, 0))}</dd>${deltaHtml(mm.expenseMinor, prev.expenseMinor, true)}
-          <span class="money-split">${t(`可变 ${money(mm.variableMinor, null, 0)} · 固定 ${money(mm.fixedMinor, null, 0)}`, `Variable ${money(mm.variableMinor, null, 0)} · fixed ${money(mm.fixedMinor, null, 0)}`, `Variabel ${money(mm.variableMinor, null, 0)} · fix ${money(mm.fixedMinor, null, 0)}`)}</span></div>
+        <div><dt>${t("结余", "Net", "Saldo")}</dt><dd class="money-num">${esc(money(net, null, 0))}</dd>${comparable ? deltaHtml(net, prev.incomeMinor - prev.expenseMinor, false) : ""}</div>
+        <div class="money-stat-hit" data-list-kind="income" role="button" tabindex="0"><dt>${t("收入", "Income", "Einnahmen")}</dt><dd class="money-num">${esc(money(mm.incomeMinor, null, 0))}</dd>${comparable ? deltaHtml(mm.incomeMinor, prev.incomeMinor, false) : ""}<span class="money-split" data-income-split><span data-income-kind="fixed">${t("固定收入", "Fixed income", "Feste Einnahmen")} ${esc(money(mm.fixedIncomeMinor))}</span><br><span data-income-kind="other">${t("其他收入", "Other income", "Sonstige Einnahmen")} ${esc(money(mm.otherIncomeMinor))}</span></span></div>
+        <div class="money-stat-hit" data-list-kind="expense" role="button" tabindex="0"><dt>${t("总支出", "Total spending", "Ausgaben gesamt")}</dt><dd class="money-num">${esc(money(mm.expenseMinor, null, 0))}</dd>${comparable ? deltaHtml(mm.expenseMinor, prev.expenseMinor, true) : ""}
+          <span class="money-split">${t(`可变 ${money(mm.variableMinor, null, 0)} · 固定与订阅 ${money(mm.fixedMinor, null, 0)}`, `Variable ${money(mm.variableMinor, null, 0)} · fixed & subscriptions ${money(mm.fixedMinor, null, 0)}`, `Variabel ${money(mm.variableMinor, null, 0)} · fix & Abos ${money(mm.fixedMinor, null, 0)}`)}</span></div>
       </dl>
       ${budgetHtml}
       ${gapHtml}
@@ -478,12 +486,13 @@
   function catBar(ledger, c, i, max, total) {
     const cat = ledger.categories.find(x => x.id === c.categoryId);
     const on = ui.drill === c.categoryId ? " is-on" : "";
+    const share = total > 0 && c.amountMinor >= 0 && c.amountMinor <= total ? `${Math.round(c.amountMinor / total * 100)}%` : "—";
     const chev = c.payers ? `<span class="chev-spacer" aria-hidden="true"></span>` : cat?.isGroup ? `<span role="button" tabindex="0" class="money-chev" data-chart-drill="${esc(c.categoryId)}" aria-label="${esc(t("子类别", "Subcategories", "Unterkategorien"))}">›</span>` : `<span class="chev-spacer" aria-hidden="true"></span>`;
     return `<li><button class="money-cat-row${on}" type="button" data-drill="${esc(c.categoryId)}" data-idx="${i}" style="--c:${catColor(ledger, c.categoryId)}">
           <span class="money-cat-name"><i class="money-dot"></i>${esc(catName(ledger, c.categoryId))}${c.payers?.length ? `<small>${esc(c.payers.slice(0, 3).map(p => `${p.name} · ${money(p.amountMinor, null, 0)}`).join(" · "))}</small>` : ""}</span>
-          <span class="money-cat-bar"><i style="transform:scaleX(${(c.amountMinor / max).toFixed(3)})"></i></span>
+          <span class="money-cat-bar"><i style="width:${c.amountMinor > 0 ? `max(6px, ${(Math.min(1, c.amountMinor / Math.max(1, max)) * 100).toFixed(3)}%)` : "0"}"></i></span>
           <span class="amt money-num">${esc(money(c.amountMinor, null, 0))}</span>
-          <span class="pct money-num">${total ? Math.round((c.amountMinor / total) * 100) : 0}%</span>
+          <span class="pct money-num">${share}</span>
           ${chev}</button></li>`;
   }
 
@@ -508,7 +517,7 @@
       body = `<div class="money-drill" style="--c:${catColor(ledger, chartGroup.id)}">
         <div class="money-drill-head">
           <button class="secondary-button money-back" type="button" data-chart-drill-back>‹ ${t("全部分组", "All groups", "Alle Gruppen")}</button>
-          <div><h4>${esc(catName(ledger, chartGroup.id))}</h4><p>${esc(money(sum))} · ${total ? Math.round((sum / total) * 100) : 0}%</p></div>
+          <div><h4>${esc(catName(ledger, chartGroup.id))}</h4><p>${esc(money(sum))} · ${total > 0 && sum >= 0 && sum <= total ? `${Math.round(sum / total * 100)}%` : "—"}</p></div>
         </div>
         <ul class="money-cat-list money-cat-list--dim">${cats.map((c, i) => catBar(ledger, c, i, max, sum)).join("")}</ul>
       </div>`;
@@ -522,7 +531,7 @@
     }
     return `<section class="money-category-face money-category-face--${mode}" data-category-face="${mode}" aria-hidden="${ui.categoryMode !== mode}" ${ui.categoryMode !== mode ? "inert" : ""}>
       <header class="module-header"><div><span class="kicker">${income ? t("收入构成", "Where it came from", "Woher es kam") : t("支出构成", "Where it went", "Wohin es ging")}</span><h3 class="module-title">${esc(title)}</h3></div></header>
-      ${body}${income && cats.some(c => c.categoryId === "refunds") ? `<p class="money-hint">${t("退款单独列出，仍用于抵减支出，不计入收入总额。", "Refunds are shown separately; they reduce spending and are not part of income totals.", "Erstattungen stehen separat; sie mindern Ausgaben und zählen nicht zu den Einnahmen.")}</p>` : ""}
+      ${body}${!income && cats.some(c => c.amountMinor < 0) ? `<p class="money-hint">${t("退款可能超过当月消费；保留净额，环图只显示净支出为正的类别，不显示占比。", "Refunds may exceed purchases this month. Signed net amounts remain in the list; the ring shows positive net spending without percentages.", "Erstattungen können Monatskäufe übersteigen. Nettobeträge bleiben in der Liste; der Ring zeigt positive Nettoausgaben ohne Prozentwerte.")}</p>` : ""}${income && cats.some(c => c.categoryId === "refunds") ? `<p class="money-hint">${t("退款单独列出，仍用于抵减支出，不计入收入总额。", "Refunds are shown separately; they reduce spending and are not part of income totals.", "Erstattungen stehen separat; sie mindern Ausgaben und zählen nicht zu den Einnahmen.")}</p>` : ""}
     </section>`;
   }
 
@@ -544,35 +553,36 @@
     Object.values(charts).forEach(chart => chart?.resize?.());
   }
 
-  // Shared compact bars: grow away from zero, using the full available height, including net refunds.
   /** Monthly trend as two lines (spending, income). Each month column draws its own segment, so the strip can scroll. */
-  function monthChartHtml(history, ym, { text, escape, format, review = false, currency = "EUR" }) {
+  function monthChartHtml(history, ym, { text, escape, format, axisFormat, review = false, currency = "EUR" }) {
     const months = history.months;
     const values = months.flatMap(m => [m.expenseMinor, m.incomeMinor]);
-    const hi = Math.max(1, ...values), lo = Math.min(0, ...values);
-    const y = v => (hi - v) / (hi - lo) * 100; // svg y, 0 = top
+    const hi = Math.max(100, ...values);
+    const y = v => (hi - Math.max(0, v)) / hi * 100; // svg y, 0 = top
     const spendLabel = text("支出（已扣退款）", "Spending (net of refunds)", "Ausgaben (abzüglich Erstattungen)");
     const incomeLabel = text("收入", "Income", "Einnahmen");
     const seg = (i, key, cls) => {
-      const v = months[i][key], prev = months[i - 1]?.[key], next = months[i + 1]?.[key];
+      const v = Math.max(0, months[i][key]);
+      const prev = !months[i - 1] || months[i - 1].hasData === false ? undefined : Math.max(0, months[i - 1][key]);
+      const next = !months[i + 1] || months[i + 1].hasData === false ? undefined : Math.max(0, months[i + 1][key]);
       const d = `${prev === undefined ? `M50 ${y(v).toFixed(2)}` : `M0 ${y((prev + v) / 2).toFixed(2)} L50 ${y(v).toFixed(2)}`}${next === undefined ? "" : ` L100 ${y((v + next) / 2).toFixed(2)}`}`;
       return `<path class="${cls}" d="${d}" vector-effect="non-scaling-stroke"/>`;
     };
     const dot = (v, cls) => `<i class="money-trend-dot ${cls}" style="bottom:${(100 - y(v)).toFixed(2)}%"></i>`;
-    const zero = lo < 0 ? `<s class="money-trend-zero" style="bottom:${(100 - y(0)).toFixed(2)}%"></s>` : "";
+    const incomplete = m => m.complete === false && !m.running;
     return `<p class="money-history-legend"><span><i class="money-dot" style="background:var(--cat-4)"></i>${spendLabel}</span><span><i class="money-dot" style="background:var(--cat-1)"></i>${incomeLabel}</span></p>
-      <div class="money-month-plot"><span class="money-month-axis"><span>${escape(format(hi))}</span><span>${lo < 0 ? escape(format(lo)) : `0 ${escape(currency)}`}</span></span>
+      <div class="money-month-plot"><span class="money-month-axis"><span>${escape(axisFormat(hi))}</span><span>${escape(axisFormat(0))}</span></span>
       <div class="money-history-months" aria-label="${escape(text("月份", "Month", "Monat"))}">${months.map((m, i) => {
-        const label = `${m.ym} · ${spendLabel}: ${format(m.expenseMinor)} · ${incomeLabel}: ${format(m.incomeMinor)}`;
-        return `<button type="button" class="money-history-month" ${review ? "data-review-money-month" : "data-history-month"}="${m.ym}" aria-current="${m.ym === ym}" aria-label="${escape(label)}" title="${escape(label)}"><span class="money-history-pair">${zero}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${seg(i, "incomeMinor", "income")}${seg(i, "expenseMinor", "spend")}</svg>${dot(m.incomeMinor, "income")}${dot(m.expenseMinor, "spend")}</span>${m.ym.slice(5)}${i === 0 || m.ym.endsWith("-01") ? `<small>${m.ym.slice(0, 4)}</small>` : ""}</button>`;
-      }).join("")}</div></div>`;
+        const label = `${m.ym}${incomplete(m) ? ` · ${text("记录不完整", "Incomplete records", "Unvollständige Einträge")}` : m.running ? ` · ${text("进行中", "Running", "Laufend")}` : ""} · ${spendLabel}: ${format(m.expenseMinor)} · ${incomeLabel}: ${format(m.incomeMinor)}`;
+        return `<button type="button" class="money-history-month" ${review ? "data-review-money-month" : "data-history-month"}="${m.ym}" aria-current="${m.ym === ym}" aria-label="${escape(label)}" title="${escape(label)}"><span class="money-history-pair">${m.hasData === false ? "" : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${seg(i, "incomeMinor", "income")}${seg(i, "expenseMinor", "spend")}</svg>${dot(m.incomeMinor, "income")}${dot(m.expenseMinor, "spend")}`}</span>${m.ym.slice(5)}${incomplete(m) ? "*" : ""}${i === 0 || m.ym.endsWith("-01") ? `<small>${m.ym.slice(0, 4)}</small>` : ""}</button>`;
+      }).join("")}</div></div>${months.some(m => m.running) ? `<p class="money-hint">${text("本月进行中，不参与月均。", "Current month is running and excluded from averages.", "Der laufende Monat zählt nicht zum Durchschnitt.")}</p>` : ""}${months.some(incomplete) ? `<p class="money-hint">${text("* 记录不完整；图表显示已记录金额，缺失月份不连线，也不参与平均。", "* Incomplete records: recorded amounts only; missing months have gaps and are excluded from averages.", "* Unvollständige Einträge: nur erfasste Beträge; fehlende Monate haben Lücken und zählen nicht zum Durchschnitt.")}</p>` : ""}`;
   }
 
   function historyHtml(ledger, history) {
     if (!history.months.length) return "";
     return `<article class="module-card money-card money-history" data-module="money-history">
       <header class="module-header"><div><span class="kicker">${t("历史总览", "History", "Verlauf")}</span><h3 class="module-title">${esc(history.startMonth)} — ${esc(history.endMonth)}</h3></div></header>
-      ${monthChartHtml(history, nav.month, { text: t, escape: esc, format: v => money(v, null, 0), currency: ledger.settings.defaultCurrency })}
+      ${monthChartHtml(history, nav.month, { text: t, escape: esc, format: v => money(v), axisFormat: v => money(v, null, 0), currency: ledger.settings.defaultCurrency })}
     </article>`;
   }
 
@@ -591,22 +601,29 @@
     const L = core(), { text, escape, lang, locale, today, onMonth, onDay } = options;
     const currency = ledger.settings.defaultCurrency;
     const format = v => L.formatMoney(v, currency, locale);
+    const axisFormat = v => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.max(0, v) / 100);
     const history = L.moneyHistory(ledger, reviewAnalysis.range);
     const mm = L.moneyMonth(ledger, ym);
-    const comparison = L.moneyMonthComparison(ledger, ym, reviewAnalysis.range);
+    const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, reviewAnalysis.range), ["amountMinor", "averageMinor", "differenceMinor"])
+      .filter(c => c.amountMinor !== 0 || (c.averageMinor !== null && c.averageMinor !== 0));
+    const showDifference = comparison.some(c => c.differenceMinor !== null);
+    const averageText = value => value < 0 ? `${text("退款", "Refund", "Erstattung")} ${format(Math.abs(value))}` : format(value);
+    const coverage = L.moneyCoverage(ledger);
+    const end = `${ym}-${String(mm.days.length).padStart(2, "0")}`;
+    const complete = coverage.months.includes(ym) && coverage.start <= `${ym}-01` && coverage.end >= end && end < today;
     const name = id => L.localizedCategoryName(ledger.categories.find(c => c.id === id), lang);
     const label = text("每日支出", "Daily spending", "Tägliche Ausgaben");
     host.innerHTML = `<section class="money-review-analysis">
       <header class="module-header"><div><span class="kicker">${text("历史分析", "History analysis", "Verlaufsanalyse")}</span><h3>${escape(history.startMonth)} — ${escape(history.endMonth)}</h3></div>
       <div class="money-history-ranges" role="group" aria-label="${escape(text("分析范围", "Analysis period", "Analysezeitraum"))}">${[["12", text("最近12个月", "Last 12 months", "Letzte 12 Monate")], ["all", text("全部历史", "All time", "Gesamter Zeitraum")]].map(([range, title]) => `<button type="button" class="secondary-button" data-review-money-range="${range}" aria-pressed="${reviewAnalysis.range === range}">${title}</button>`).join("")}</div></header>
-      ${monthChartHtml(history, ym, { text, escape, format, review: true, currency })}
+      ${monthChartHtml(history, ym, { text, escape, format, axisFormat, review: true, currency })}
       <h4 data-review-money-selected>${escape(ym)} · ${text("分类对比", "Category comparison", "Kategorievergleich")}</h4>
-      <p class="money-hint">${text("所选月与上方范围内的月均比较，包含没有支出的月份。", "Selected month vs the monthly average over the period above, including months without spending.", "Gewählter Monat gegenüber dem Monatsdurchschnitt im obigen Zeitraum, einschließlich Monaten ohne Ausgaben.")}</p>
-      <div class="money-comparison-wrap"><table class="money-comparison"><thead><tr>${[text("类别", "Category", "Kategorie"), text("当月金额", "Month amount", "Monatsbetrag"), text("月均", "Monthly average", "Monatsdurchschnitt"), text("差额", "Difference", "Differenz")].map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead><tbody>${comparison.map(c => `<tr data-review-category="${escape(c.categoryId)}"><th scope="row">${escape(name(c.categoryId))}</th><td>${escape(format(c.amountMinor))}</td><td>${escape(format(c.averageMinor))}</td><td>${c.differenceMinor > 0 ? "+" : ""}${escape(format(c.differenceMinor))}</td></tr>`).join("")}</tbody></table></div>
+      <p class="money-hint">${text(`月均仅计各账户记录均覆盖的已结束月份（${history.completeMonths} 个月）；缺失或不完整月份不参与平均。`, `Averages use ${history.completeMonths} finished months within every account’s recorded range; missing or partial months are excluded.`, `Durchschnitt aus ${history.completeMonths} abgeschlossenen Monaten im erfassten Zeitraum aller Konten; fehlende oder unvollständige Monate zählen nicht mit.`)}</p>
+      <div class="money-comparison-wrap"><table class="money-comparison"><thead><tr>${[text("类别", "Category", "Kategorie"), text("当月金额", "Month amount", "Monatsbetrag"), text("月均", "Monthly average", "Monatsdurchschnitt"), ...(showDifference ? [text("差额", "Difference", "Differenz")] : [])].map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead><tbody>${comparison.map(c => `<tr data-review-category="${escape(c.categoryId)}"><th scope="row">${escape(name(c.categoryId))}</th><td>${escape(format(c.amountMinor))}</td><td>${c.averageMinor === null ? "—" : escape(averageText(c.averageMinor))}</td>${showDifference ? `<td>${c.differenceMinor === null ? "—" : `${c.differenceMinor > 0 ? "+" : ""}${escape(format(c.differenceMinor))}`}</td>` : ""}</tr>`).join("")}</tbody></table></div>
       <section class="money-review-daily"><header class="module-header"><h4>${escape(ym)} · ${label}</h4><label class="money-toggle"><span>${text("包含固定开销", "Include fixed costs", "Fixkosten einbeziehen")}</span><button type="button" class="money-switch" role="switch" aria-checked="${reviewAnalysis.includeFixed}" data-review-toggle-fixed></button></label></header>
       <p class="money-hint">${text("开启后计入账本中标为固定类别的支出，以及已确认的固定开销和订阅；关闭时仅显示可变支出。", "Include expenses in fixed categories and confirmed recurring costs and subscriptions; turn off to show variable spending only.", "Bezieht Ausgaben fester Kategorien sowie bestätigte Fixkosten und Abos ein; ausgeschaltet werden nur variable Ausgaben angezeigt.")}</p>
       <div class="money-review-daily-chart" role="img" aria-label="${escape(label)}"></div>
-      <details class="money-review-daily-values"><summary>${text("查看每日金额", "Daily amounts", "Tagesbeträge")}</summary><ul>${mm.days.map(d => `<li><button type="button" class="money-link" data-review-money-day="${d.date}">${escape(d.date)} · ${escape(format(d.variableMinor + (reviewAnalysis.includeFixed ? d.fixedMinor : 0)))}</button></li>`).join("")}</ul></details></section></section>`;
+      <details class="money-review-daily-values"><summary>${text("查看每日金额", "Daily amounts", "Tagesbeträge")}</summary><ul>${mm.days.filter(d => d.date <= today).map(d => `<li><button type="button" class="money-link" data-review-money-day="${d.date}">${escape(d.date)} · ${!complete && d.variableMinor + (reviewAnalysis.includeFixed ? d.fixedMinor : 0) === 0 ? "—" : escape(format(d.variableMinor + (reviewAnalysis.includeFixed ? d.fixedMinor : 0)))}</button></li>`).join("")}</ul></details></section></section>`;
     host.querySelectorAll("[data-review-money-month]").forEach(button => button.addEventListener("click", () => onMonth(button.dataset.reviewMoneyMonth)));
     host.querySelectorAll("[data-review-money-range]").forEach(button => button.addEventListener("click", () => {
       reviewAnalysis.range = button.dataset.reviewMoneyRange;
@@ -625,16 +642,19 @@
     const chartEl = host.querySelector(".money-review-daily-chart");
     if (!root.echarts || !chartEl) return;
     const style = getComputedStyle(host), color = key => style.getPropertyValue(key).trim();
-    const values = mm.days.map(d => (d.variableMinor + (reviewAnalysis.includeFixed ? d.fixedMinor : 0)) / 100);
-    const average = values.reduce((a, b) => a + b, 0) / (today?.startsWith(ym) ? Number(today.slice(8, 10)) : mm.days.length);
+    const values = mm.days.map(d => {
+      const amount = (d.variableMinor + (reviewAnalysis.includeFixed ? d.fixedMinor : 0)) / 100;
+      return d.date > today || (!complete && amount === 0) ? null : amount;
+    });
+    const average = complete ? values.reduce((a, b) => a + b, 0) / mm.days.length : 0;
     const chart = root.echarts.init(chartEl);
     const ticks = [0, 6, 13, 20, 27, mm.days.length - 1].filter(i => i === mm.days.length - 1 || mm.days.length - 1 - i >= 3);
     chart.setOption({
       animationDuration: root.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("motion-reduced") ? 0 : 350,
       grid: { left: 80, right: 12, top: 28, bottom: 52 },
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: p => `${escape(mm.days[p[0].dataIndex].date)}<br>${escape(format(Math.round(p[0].value * 100)))}` },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: p => p.length && p[0].value != null ? `${escape(mm.days[p[0].dataIndex].date)}<br>${escape(format(Math.round(p[0].value * 100)))}` : "" },
       xAxis: { type: "category", data: mm.days.map(d => String(Number(d.date.slice(8)))), name: text("日", "Day of month", "Tag im Monat"), nameLocation: "middle", nameGap: 30, nameTextStyle: { color: color("--desk-muted") }, axisLabel: { color: color("--desk-muted"), interval: i => ticks.includes(i) }, axisTick: { show: false } },
-      yAxis: { type: "value", name: currency, splitNumber: 3, minInterval: 1, axisLabel: { color: color("--desk-muted"), formatter: v => format(v * 100) }, nameTextStyle: { color: color("--desk-muted") }, splitLine: { lineStyle: { color: color("--desk-border"), type: "dashed" } } },
+      yAxis: { type: "value", name: currency, min: 0, splitNumber: 3, minInterval: 1, axisLabel: { color: color("--desk-muted"), formatter: v => axisFormat(v * 100) }, nameTextStyle: { color: color("--desk-muted") }, splitLine: { lineStyle: { color: color("--desk-border"), type: "dashed" } } },
       series: [{ type: "bar", barWidth: "62%", data: values.map(v => ({ value: v, itemStyle: { color: color(v > average * 2.2 ? "--cat-5" : "--cat-1"), borderRadius: [4, 4, 0, 0] } })),
         markLine: average ? { silent: true, symbol: "none", lineStyle: { color: color("--desk-muted"), type: "dashed" }, label: { formatter: `${text("日均", "avg", "Ø")} ${format(Math.round(average * 100))}`, position: "insideEndTop" }, data: [{ yAxis: +average.toFixed(2) }] } : undefined }],
     });
@@ -669,6 +689,8 @@
       const totals = new Map();
       confirmed.forEach(r => totals.set(r.currency, (totals.get(r.currency) || 0) + (r.cadence === "weekly" ? Math.round(-r.amountMinor * 52 / 12) : -r.amountMinor)));
       const total = [...totals].map(([currency, amount]) => money(amount, currency)).join(" · ");
+      const candidateTotals = new Map();
+      cands.forEach(c => candidateTotals.set(c.currency, (candidateTotals.get(c.currency) || 0) - c.amountMinor));
       const nameAndKind = item => {
         const merchant = merchantOf(ledger, item.label || item.note, item.categoryId);
         const kind = kindLabel(item, ledger) || catName(ledger, item.categoryId);
@@ -676,9 +698,10 @@
       };
       return `<article class="module-card money-card" data-module="${fixed ? "money-fixed" : "money-subscriptions"}">
         <header class="module-header"><div><span class="kicker">${fixed ? t("每月必付", "Monthly essentials", "Monatlich notwendig") : t("可取消或暂停", "Cancel or pause", "Kündbar oder pausierbar")}</span><h3 class="module-title">${fixed ? t("固定开销", "Fixed costs", "Fixkosten") : t("订阅", "Subscriptions", "Abos")}</h3></div><button type="button" class="money-link" data-money-settings>${t("管理", "Manage", "Verwalten")}</button></header>
-        <div class="${fixed ? "money-fixed-rows" : "money-subs"}">${confirmed.map(r => `<div class="${fixed ? "money-fixed-row" : "money-sub-wrap"}" style="--c:${catColor(ledger, r.categoryId)}"><button type="button" class="${fixed ? "money-fixed-open" : "money-sub"}" data-recurring-id="${esc(r.id)}">${nameAndKind(r)}<span class="money-num">${esc(money(-r.amountMinor, r.currency))}</span>${fixed ? "" : `<small>${r.cadence === "weekly" ? t("每周", "Weekly", "Wöchentlich") : t("每月", "Monthly", "Monatlich")} · ${esc(dayLabel(nextDue(r, today), false))}</small>`}</button>${moveControl(r, group)}</div>`).join("")}</div>
+        <p class="money-hint">${t("已确认的每期金额；实际扣款见所选月份的记录。", "Confirmed amounts per billing period; actual charges are in the selected month’s entries.", "Bestätigte Beträge je Abrechnungszeitraum; tatsächliche Abbuchungen stehen in den Einträgen des gewählten Monats.")}</p>
+        <div class="money-fixed-rows">${confirmed.map(r => `<div class="money-fixed-row" style="--c:${catColor(ledger, r.categoryId)}"><button type="button" class="money-fixed-open${fixed ? "" : " money-sub"}" data-recurring-id="${esc(r.id)}">${nameAndKind(r)}${fixed ? "" : `<small class="money-sub-when">${r.cadence === "weekly" ? t("每周", "Weekly", "Wöchentlich") : t("每月", "Monthly", "Monatlich")}${nav.month === today.slice(0, 7) ? ` · ${esc(dayLabel(nextDue(r, today), false))}` : ""}</small>`}<span class="money-num">${esc(money(-r.amountMinor, r.currency))}</span></button>${moveControl(r, group)}</div>`).join("")}</div>
         ${confirmed.length ? `<p class="money-sub-total"><span>${fixed ? t("每月固定开销合计", "Monthly fixed costs total", "Fixkosten pro Monat gesamt") : t("每月订阅合计", "Monthly subscriptions total", "Abos pro Monat gesamt")}</span><b class="money-num">${esc(total)}</b></p>` : `<p class="money-empty">${t("尚无已确认项目", "No confirmed items yet", "Noch keine bestätigten Posten")}</p>`}
-        ${cands.length ? `<div class="money-cand-block"><h4 class="money-cand-title">${fixed ? t("可能的固定开销", "Possible fixed costs", "Mögliche Fixkosten") : t("可能的订阅", "Possible subscriptions", "Mögliche Abos")}</h4><ul class="money-cand-list">${cands.map(c => `<li class="money-cand">${nameAndKind(c)}<span class="money-num">${esc(money(-c.amountMinor, c.currency))}</span><span class="money-cand-actions"><button type="button" class="secondary-button" data-cand-add="${esc(c.id)}">${t("添加", "Add", "Hinzufügen")}</button><button type="button" class="money-link" data-cand-dismiss="${esc(c.id)}">${t("忽略", "Dismiss", "Ignorieren")}</button>${moveControl(c, group)}</span></li>`).join("")}</ul>${cands.length > 1 ? `<p class="money-sub-total"><span>${fixed ? t("可能的固定开销合计", "Possible fixed costs total", "Mögliche Fixkosten gesamt") : t("可能的订阅合计", "Possible subscriptions total", "Mögliche Abos gesamt")}</span><b class="money-num">${esc(money(cands.reduce((sum, c) => sum - c.amountMinor, 0), cands[0].currency))}</b></p>` : ""}</div>` : ""}
+        ${cands.length ? `<div class="money-cand-block"><h4 class="money-cand-title">${fixed ? t("固定开销 · 待确认", "Fixed costs · To confirm", "Fixkosten · Zu bestätigen") : t("订阅 · 待确认", "Subscriptions · To confirm", "Abos · Zu bestätigen")}</h4><ul class="money-cand-list">${cands.map(c => `<li class="money-cand">${nameAndKind(c)}<span class="money-num">${esc(money(-c.amountMinor, c.currency))}</span><span class="money-cand-actions"><button type="button" class="secondary-button" data-cand-add="${esc(c.id)}">${t("确认", "Confirm", "Bestätigen")}</button><button type="button" class="money-link" data-cand-dismiss="${esc(c.id)}">${t("忽略", "Dismiss", "Ignorieren")}</button>${moveControl(c, group)}</span></li>`).join("")}</ul>${cands.length > 1 ? `<p class="money-sub-total"><span>${fixed ? t("可能的固定开销合计", "Possible fixed costs total", "Mögliche Fixkosten gesamt") : t("可能的订阅合计", "Possible subscriptions total", "Mögliche Abos gesamt")}</span><b class="money-num">${esc([...candidateTotals].map(([currency, amount]) => money(amount, currency)).join(" · "))}</b></p>` : ""}</div>` : ""}
       </article>`;
     }).join("");
   }
@@ -886,14 +909,15 @@
       const chart = charts[mode] = ec.init(donutEl);
       const slices = mode === "income" ? core().incomeBreakdown(ledger, mm.ym) : spendRollup(ledger, mm.categories);
       const total = mode === "income" ? slices.reduce((sum, c) => sum + c.amountMinor, 0) : mm.expenseMinor;
+      const validShares = total > 0 && slices.every(c => c.amountMinor >= 0);
       chart.setOption({
         ...chartBase(),
-        tooltip: { ...chartBase().tooltip, trigger: "item", formatter: p => `<b>${esc(p.name)}</b><br>${esc(money(p.value * 100))} · ${Math.round(p.percent)}%` },
+        tooltip: { ...chartBase().tooltip, trigger: "item", formatter: p => `<b>${esc(p.name)}</b><br>${esc(money(slices[p.dataIndex].amountMinor))} · ${validShares ? `${Math.round(p.percent)}%` : "—"}` },
         series: [{
-          type: "pie", radius: ["58%", "86%"], padAngle: slices.length > 1 ? 2 : 0, itemStyle: { borderRadius: 6 },
+          type: "pie", stillShowZeroSum: false, radius: ["58%", "86%"], padAngle: slices.length > 1 ? 2 : 0, itemStyle: { borderRadius: 6 },
           label: { show: true, position: "center", formatter: () => `{a|${mode === "income" ? t("实收", "Received", "Zuflüsse") : t("总支出", "Spending", "Ausgaben")}}\n{b|${money(total, null, 0)}}`, rich: { a: { color: css("--desk-muted"), fontSize: 12, lineHeight: 20 }, b: { color: css("--desk-text"), fontSize: 22, fontWeight: 650, lineHeight: 30 } } },
           emphasis: { scale: true, scaleSize: 6, label: { show: true } }, labelLine: { show: false },
-          data: slices.map(c => ({ name: catName(ledger, c.categoryId), value: c.amountMinor / 100, itemStyle: { color: resolveColor(catColor(ledger, c.categoryId)) }, categoryId: c.categoryId })),
+          data: slices.map(c => ({ name: catName(ledger, c.categoryId), value: Math.max(0, c.amountMinor) / 100, itemStyle: { color: resolveColor(catColor(ledger, c.categoryId)) }, categoryId: c.categoryId })),
         }],
       });
       chart.on("click", p => { ui.categoryMode = mode; ui.listKind = mode === "income" ? "receipts" : "expense"; ui.drill = p.data.categoryId; ui.chartDrill = ""; ui.scrollList = window.matchMedia("(max-width: 650px)").matches; render(); });

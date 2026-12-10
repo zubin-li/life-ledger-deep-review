@@ -9794,9 +9794,9 @@ function buildReviewLedgerInsightLines({
   if (moodCompare) {
     const { greatAvg, lowAvg } = moodCompare;
     const moodBody = languageText(
-      `心情较好日平均支出 ${L.formatMoney(-greatAvg, cur, locale)}，较低落日 ${L.formatMoney(-lowAvg, cur, locale)}。`,
-      `On great-mood days you spent ${L.formatMoney(-greatAvg, cur, locale)} on average vs ${L.formatMoney(-lowAvg, cur, locale)} on low-mood days.`,
-      `An sehr guten Tagen im Schnitt ${L.formatMoney(-greatAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(-lowAvg, cur, locale)}.`,
+      `心情较好日平均支出 ${L.formatMoney(greatAvg, cur, locale)}，较低落日 ${L.formatMoney(lowAvg, cur, locale)}。`,
+      `On great-mood days you spent ${L.formatMoney(greatAvg, cur, locale)} on average vs ${L.formatMoney(lowAvg, cur, locale)} on low-mood days.`,
+      `An sehr guten Tagen im Schnitt ${L.formatMoney(greatAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(lowAvg, cur, locale)}.`,
     );
     const moodDeltaPct = L.spendInsightDeltaPercent(Math.max(greatAvg, lowAvg), Math.min(greatAvg, lowAvg));
     const moodDelta = moodDeltaPct
@@ -9811,9 +9811,9 @@ function buildReviewLedgerInsightLines({
   if (focusCompare) {
     const { highFocusAvg, lowFocusAvg } = focusCompare;
     const focusBody = languageText(
-      `专注较多日平均支出 ${L.formatMoney(-highFocusAvg, cur, locale)}，专注较少日 ${L.formatMoney(-lowFocusAvg, cur, locale)}。`,
-      `On your most focused days you spent ${L.formatMoney(-highFocusAvg, cur, locale)} on average vs ${L.formatMoney(-lowFocusAvg, cur, locale)} when focus was lighter.`,
-      `An fokussierten Tagen im Schnitt ${L.formatMoney(-highFocusAvg, cur, locale)} Ausgaben, an ruhigeren ${L.formatMoney(-lowFocusAvg, cur, locale)}.`,
+      `专注较多日平均支出 ${L.formatMoney(highFocusAvg, cur, locale)}，专注较少日 ${L.formatMoney(lowFocusAvg, cur, locale)}。`,
+      `On your most focused days you spent ${L.formatMoney(highFocusAvg, cur, locale)} on average vs ${L.formatMoney(lowFocusAvg, cur, locale)} when focus was lighter.`,
+      `An fokussierten Tagen im Schnitt ${L.formatMoney(highFocusAvg, cur, locale)} Ausgaben, an ruhigeren ${L.formatMoney(lowFocusAvg, cur, locale)}.`,
     );
     const focusDeltaPct = L.spendInsightDeltaPercent(Math.max(highFocusAvg, lowFocusAvg), Math.min(highFocusAvg, lowFocusAvg));
     const focusDelta = focusDeltaPct
@@ -9828,9 +9828,9 @@ function buildReviewLedgerInsightLines({
   if (habitCompare) {
     const { highCompletionAvg, lowCompletionAvg } = habitCompare;
     const habitBody = languageText(
-      `习惯完成度较高日平均支出 ${L.formatMoney(-highCompletionAvg, cur, locale)}，完成度较低日 ${L.formatMoney(-lowCompletionAvg, cur, locale)}。`,
-      `On days you completed more habits you spent ${L.formatMoney(-highCompletionAvg, cur, locale)} on average vs ${L.formatMoney(-lowCompletionAvg, cur, locale)} when completion was lower.`,
-      `An Tagen mit hoher Gewohnheitsquote im Schnitt ${L.formatMoney(-highCompletionAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(-lowCompletionAvg, cur, locale)}.`,
+      `习惯完成度较高日平均支出 ${L.formatMoney(highCompletionAvg, cur, locale)}，完成度较低日 ${L.formatMoney(lowCompletionAvg, cur, locale)}。`,
+      `On days you completed more habits you spent ${L.formatMoney(highCompletionAvg, cur, locale)} on average vs ${L.formatMoney(lowCompletionAvg, cur, locale)} when completion was lower.`,
+      `An Tagen mit hoher Gewohnheitsquote im Schnitt ${L.formatMoney(highCompletionAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(lowCompletionAvg, cur, locale)}.`,
     );
     const habitDeltaPct = L.spendInsightDeltaPercent(Math.max(highCompletionAvg, lowCompletionAvg), Math.min(highCompletionAvg, lowCompletionAvg));
     const habitDelta = habitDeltaPct
@@ -9847,7 +9847,7 @@ function buildReviewLedgerInsightLines({
     const worst = overs[0];
     const worstCat = ledger.categories.find(c => c.id === worst.categoryId);
     const worstName = L.localizedCategoryName(worstCat, currentLang);
-    const overText = L.formatMoney(-totalOver, cur, locale);
+    const overText = L.formatMoney(totalOver, cur, locale);
     const budgetBody = languageText(
       `${overs.length} 个分类超预算，共超出 ${overText}；最多的是 ${worstName}。`,
       `${overs.length} ${overs.length === 1 ? "category" : "categories"} over budget (${overText} total); ${worstName} led.`,
@@ -9955,7 +9955,12 @@ function renderReviewLedgerSummary() {
   const summary = L.monthSummary(ledger, ym);
   const locale = i18n[currentLang]?.locale || "de-DE";
   const cur = ledger.settings.defaultCurrency;
-  const dailyRows = buildLedgerMonthDailyRows(ym) || [];
+  const todayIso = effectiveDemoTodayIso();
+  const coverage = L.moneyCoverage(ledger);
+  const monthEnd = `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()).padStart(2, "0")}`;
+  const analysisEnd = todayIso.startsWith(ym) ? todayIso : monthEnd;
+  const analysisCovered = coverage.months.includes(ym) && coverage.start <= `${ym}-01` && coverage.end >= analysisEnd;
+  const dailyRows = analysisCovered ? (buildLedgerMonthDailyRows(ym) || []) : [];
   const moodCompare = L.moodSpendComparison(dailyRows);
   const moodScatter = L.moodSpendScatter(dailyRows);
   const habitScatter = L.habitCompletionSpendScatter(dailyRows);
@@ -9971,7 +9976,7 @@ function renderReviewLedgerSummary() {
     ? `<div class="review-scatter-grid is-retargeting is-scatter-pending" aria-busy="true"><div class="review-scatter-pending-skeleton ll-skeleton" aria-hidden="true"></div></div>`
     : "";
   let scatterEmptyBlock = "";
-  if (!scatterHasCharts && summary.expenseMinor < 0) {
+  if (analysisCovered && !scatterHasCharts && summary.expenseMinor < 0) {
     const scatterEmptyCta = languageText("去 Today 记录", "Log on Today", "Auf Heute erfassen");
     const scatterStepLabels = [
       languageText("记录心情", "Log mood", "Stimmung notieren"),
@@ -9994,10 +9999,9 @@ function renderReviewLedgerSummary() {
   const insightSection = hasInsightContent
     ? `<div class="review-ledger-insights is-retargeting is-insights-pending" id="review-ledger-insights" tabindex="-1" aria-busy="true"><div class="review-insights-pending-skeleton ll-skeleton" aria-hidden="true"></div></div>`
     : "";
-  const spendText = L.formatMoney(summary.expenseMinor, cur, locale);
+  const spendText = L.formatMoney(-summary.expenseMinor, cur, locale);
   const incomeText = L.formatMoney(summary.incomeMinor, cur, locale);
   const netText = L.formatMoney(summary.netMinor, cur, locale);
-  const todayIso = effectiveDemoTodayIso();
   let spendHint = "";
   const spendCmp = L.alignedMonthSpendCompare(ledger, ym, todayIso);
   spendHint = temporalSpendCompareHint(spendCmp, {
@@ -10031,7 +10035,7 @@ function renderReviewLedgerSummary() {
   if (topBreakdown[0]?.amountMinor) {
     const topCat = ledger.categories.find(c => c.id === topBreakdown[0].categoryId);
     const topName = L.localizedCategoryName(topCat, currentLang);
-    const topAmt = L.formatMoney(-topBreakdown[0].amountMinor, cur, locale);
+    const topAmt = L.formatMoney(topBreakdown[0].amountMinor, cur, locale);
     topCategoryLine = `<p class="review-ledger-topcat">${escapeHtml(languageText(
       `本月最大支出：${topName} · ${topAmt}`,
       `Top category: ${topName} · ${topAmt}`,
@@ -10056,7 +10060,7 @@ function renderReviewLedgerSummary() {
       <span style="--stat-i:0"><small>${escapeHtml(languageText("支出", "Spending", "Ausgaben"))}</small>${statBtn(spendText, openMonthLabel)}<small class="review-ledger-spend-hint" id="reviewLedgerSpendHint"${spendHint ? "" : " hidden"}>${escapeHtml(spendHint)}</small></span>
       <span style="--stat-i:1"><small>${escapeHtml(languageText("收入", "Income", "Einnahmen"))}</small>${statBtn(incomeText, openMonthLabel)}</span>
       <span style="--stat-i:2"><small>${escapeHtml(languageText("结余", "Net", "Saldo"))}</small>${statBtn(netText, openMonthLabel)}</span>
-    </div>${recurringDueBlock}${topCategoryLine}<div data-review-money-analysis></div>${jumpNav}<p class="sr-only review-scatter-live" aria-live="polite" aria-atomic="true"></p>${scatterSection}${scatterEmptyBlock}${insightSection}</article>`;
+    </div>${!analysisCovered && !reviewIsCurrentMonth ? `<p class="money-coverage">${escapeHtml(languageText("所选月的账户记录不完整；这里只显示已记录金额，暂不做支出与心情、习惯或专注的对比。", "Account records are incomplete for this month. Amounts reflect recorded entries; spending comparisons with mood, habits and focus are paused.", "Die Kontoeinträge für diesen Monat sind unvollständig. Beträge zeigen erfasste Einträge; Ausgabenvergleiche mit Stimmung, Gewohnheiten und Fokus pausieren."))}</p>` : ""}${recurringDueBlock}${topCategoryLine}<div data-review-money-analysis></div>${jumpNav}<p class="sr-only review-scatter-live" aria-live="polite" aria-atomic="true"></p>${scatterSection}${scatterEmptyBlock}${insightSection}</article>`;
   globalThis.LifeLedgerMoneyUI?.renderReviewAnalysis(host.querySelector("[data-review-money-analysis]"), ledger, ym, {
     text: languageText, escape: escapeHtml, lang: currentLang, locale, today: todayIso,
     onMonth: month => {
