@@ -83,7 +83,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         await openEmpty(page, "en");
         await importHistory(page);
         assert.equal(await page.locator("[data-history-month]").count(), 12);
-        assert.equal(await page.locator("[data-history-range], [data-history-category], #moneyDaily").count(), 0);
+        assert.equal(await page.locator("[data-history-category], #moneyDaily").count(), 0);
         assert.equal(await page.locator('[data-history-month="2026-02"]').getAttribute("aria-current"), "true");
         const totals = await page.evaluate(() => {
           const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
@@ -119,7 +119,8 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         await page.locator("[data-picker-item]").first().click();
         assert.equal(await page.locator("[data-category-reason]").count(), 0);
         await page.locator('#moneySheetRoot button[type="submit"]').click();
-        assert.match(await page.locator('[data-list-kind="expense"] dd').textContent(), /[-−].*25/);
+        // Net refunds are labelled as such and shown unsigned.
+        assert.match(await page.locator('[data-list-kind="expense"]').textContent(), /Net refunds.*25/s);
         assert.match(await page.locator("[data-tx-row]").filter({ hasText: "Amazon" }).first().locator(".money-tx-amt").textContent(), /^\+/);
         await page.locator("[data-tx-row]").filter({ hasText: "Amazon" }).first().click();
         assert.equal(await page.locator("[data-category-reason]").count(), 0);
@@ -134,6 +135,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         await page.locator('[data-list-kind="expense"]').focus();
         await page.keyboard.press("Enter");
         assert.equal(await page.locator('[data-category-mode="expense"]').getAttribute("aria-pressed"), "true");
+        await page.locator("[data-history-range]").selectOption("2025");
         await page.locator('[data-history-month="2025-03"]').click();
         assert.equal(await page.locator('[data-history-month="2025-03"]').getAttribute("aria-current"), "true");
         assert.equal(await page.locator("#moneyListCard .kicker").textContent(), "All entries");
@@ -145,7 +147,8 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         await page.locator('[data-review-money-month="2026-02"]').click();
         assert.match(await page.locator('[data-review-money-selected]').textContent(), /2026-02/);
         assert.notEqual(await page.locator('.money-comparison tbody').textContent(), marchAmounts);
-        assert.ok(await page.locator('.money-review-daily-chart canvas').count());
+        assert.equal(await page.locator('.money-review-daily-chart, [data-review-money-day]').count(), 0);
+        assert.equal(await page.locator('details.money-review-compare[open]').count(), 0);
         await page.locator('[data-open-ledger]').click();
         await page.waitForSelector('#ledgerView.view.active');
         if (mac) {
@@ -159,6 +162,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
           await page.keyboard.press("Escape");
           await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
         }
+        await page.locator("[data-history-range]").selectOption("2026");
         await page.locator('[data-history-month="2026-02"]').click();
         // Bounded 2,500-row render check in the real Mac engine; never touch owner's data.
         const duration = await page.evaluate(() => {

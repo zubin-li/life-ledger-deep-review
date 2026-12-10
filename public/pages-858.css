@@ -2921,9 +2921,9 @@ html:not([data-workspace]) #timelineDetail .tl-habit > span { white-space: nowra
 #reviewTitle .rv-month-step:hover:not(:disabled) { transform: translateY(-1px); background: color-mix(in srgb, var(--desk-accent, #167dce) 14%, transparent); }
 #reviewTitle .rv-month-step:disabled { opacity: .3; cursor: default; }
 #reviewView .rv-range { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
-#reviewView .rv-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+#reviewView .rv-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 14px; }
 #reviewView .rv-metrics > article { min-height: 0; padding: 16px 18px; border-radius: 22px; display: grid; gap: 4px; align-content: start; }
-#reviewView .rv-metrics > article > span { font-size: 12px; color: var(--muted); }
+#reviewView .rv-metrics > article > span { font-size: 12px; color: var(--muted); hyphens: auto; overflow-wrap: break-word; }
 #reviewView .rv-metrics strong { display: flex; align-items: baseline; gap: 4px; font: 600 28px/1.1 var(--font-body); letter-spacing: -.02em; }
 #reviewView .rv-metrics strong em { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 500; }
 #reviewView .rv-metrics small { font-size: 11.5px; color: var(--muted); }

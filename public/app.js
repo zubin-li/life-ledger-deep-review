@@ -41,7 +41,7 @@ function removeDemoWallPhotos() {
 }
 const FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
 const BACKUP_FORMAT = "life-ledger-backup";
-const BACKUP_SCHEMA_VERSION = 3;
+const BACKUP_SCHEMA_VERSION = 4;
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const CLOUD_API = "./api/state";
 const colors = {
@@ -11169,11 +11169,9 @@ setText("#journalModeTimeline", languageText("日度", "Daily", "Täglich"));
 setText("#journalModeMonths", languageText("月度", "Monthly", "Monatlich"));
 setText("#journalModePhotos", languageText("照片", "Photos", "Fotos"));
 setText("#journalModeCalendar", languageText("日历", "Calendar", "Kalender"));
-setText("#reviewScoreSummary", languageText("习惯分数", "Habit scores", "Gewohnheitswerte"));
 setText("#insightViewTrend", tr("review.viewTrend"));
 setText("#insightViewHeatmap", tr("review.viewCalendar"));
 setText("#insightViewHabits", tr("review.viewHabits"));
-setText("#insightViewTable", tr("review.viewTable"));
 setAria("#insightViewSwitch", languageText("报表视图", "Report view", "Berichtansicht"));
 setPlaceholder("#journalQuickNote", languageText("这一天想记下什么？", "Any thoughts for this day?", "Was möchtest du zu diesem Tag notieren?"));
 setAria("#journalComposerLabel", languageText("日志", "Note", "Notiz"));

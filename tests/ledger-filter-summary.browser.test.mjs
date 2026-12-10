@@ -36,11 +36,19 @@ test(
         localStorage.setItem("life-ledger-language", "en");
       });
       await page.goto(base, { waitUntil: "networkidle" });
-      await openView(page, "review");
-      await page.waitForSelector('.money-review-daily-values summary');
-      await page.locator('.money-review-daily-values summary').click();
-      await page.locator('[data-review-money-day]').first().click();
+      // Review no longer lists daily amounts; the day filter is still reached through openToDay (Today widgets).
+      await openView(page, "ledger");
       await page.waitForSelector('#ledgerView.view.active');
+      const day = await page.evaluate(() => {
+        for (let back = 0; back < 120; back++) {
+          const d = new Date(); d.setDate(d.getDate() - back);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          window.LifeLedgerLedgerUI.openToDay(iso);
+          if (document.querySelectorAll("#ledgerView .money-tx").length) return iso;
+        }
+        return "";
+      });
+      assert.ok(day, "a demo day with transactions");
       await page.waitForSelector('[data-chip-clear=day]');
       await page.locator('[data-category-face="expense"] .money-cat-row').first().click();
       await page.waitForSelector("[data-chip-clear=drill]", { timeout: 3000 });

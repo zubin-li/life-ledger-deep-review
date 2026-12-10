@@ -20,6 +20,37 @@ function setup() {
 }
 const plain = value => JSON.parse(JSON.stringify(value));
 
+test('Round 4 April and October render unsigned refund rows, exact totals and actual fixed charges in zh/en/de', () => {
+  for (const [index, lang, locale] of [[0, 'zh', 'zh-CN'], [1, 'en', 'en-GB'], [2, 'de', 'de-DE']]) {
+    const { L, UI, ledger, row, host, escape } = setup();
+    ledger.transactions = ['04', '10'].flatMap(month => [
+      row(`2026-${month}-01`, 'housing', -70000, 'Example Homes — Miete'),
+      row(`2026-${month}-02`, 'salary', 100003, 'Alex Muster'),
+      row(`2026-${month}-03`, 'health', 7500, 'Example Clinic — reimbursement'),
+      row(`2026-${month}-03`, 'education', 33800, 'Example University — refund'),
+      row(`2026-${month}-03`, 'shopping', -10000, 'Kim Beispiel'),
+    ]);
+    const saved = L.configureMoneySource(ledger, { kind: 'subscription', transactionId: ledger.transactions[0].id });
+    const state = { ledger: saved }, text = (...words) => words[index];
+    for (const month of ['04', '10']) {
+      UI.render(host, { state: () => state, text, escape, lang: () => lang, locale: () => locale, iso: () => '2026-12-10', monthName: () => `2026-${month}`, save() {} }, { month: `2026-${month}`, setMonth() {} });
+      const monthData = L.moneyMonth(saved, `2026-${month}`);
+      const overview = host.innerHTML.split('data-module="money-overview"')[1].split('</article>')[0];
+      const face = host.innerHTML.split('data-category-face="income"')[1].split('</section>')[0];
+      const fixed = host.innerHTML.split('data-module="money-fixed"')[1].split('</article>')[0];
+      for (const amount of [100003, 38700, 61303, 41300, 70000, 10000]) assert.ok(overview.includes(L.formatMoney(amount, 'EUR', locale)), `${lang}: ${amount}`);
+      assert.equal(monthData.expenseMinor, 38700);
+      assert.ok(face.includes(L.formatMoney(100003, 'EUR', locale)));
+      assert.doesNotMatch(face, /data-drill="refunds"/);
+      assert.ok(fixed.includes(L.formatMoney(70000, 'EUR', locale)));
+      const refunds = [...host.innerHTML.matchAll(/<li class="money-refund-row">(.*?)<\/li>/g)].map(m => m[1]);
+      assert.equal(refunds.length, 2);
+      assert.ok(refunds.every(html => !html.includes('money-cat-bar') && !html.includes('data-idx') && !html.includes('-€')));
+      assert.match(fixed, /aria-haspopup="dialog"/);
+    }
+  }
+});
+
 test('one recurring group rule covers essentials, cancellable subscriptions and overrides', () => {
   const { L, ledger, id } = setup();
   for (const [slug, note, expected] of [
@@ -66,7 +97,7 @@ test('candidate preference survives confirmation, template normalization and bac
   assert.equal(moved.recurring[0].expenseGroup, 'fixed');
 });
 
-test('income breakdown groups categories, ranks fictional payers and isolates refunds and transfers', () => {
+test('income breakdown excludes refunds and matches overview including scoped account movements', () => {
   const { L, ledger, row, id } = setup();
   ledger.transactions = [
     row('2026-11-10', 'salary', 200000, 'Sample Employer'),
@@ -79,11 +110,12 @@ test('income breakdown groups categories, ranks fictional payers and isolates re
     row('2026-11-14', 'salary', 99999, 'Foreign', { currency: 'USD' }),
   ];
   const groups = L.incomeBreakdown(ledger, '2026-11');
-  assert.equal(groups.length, 3);
+  assert.equal(groups.length, 2);
   assert.equal(groups[0].categoryId, id('salary'));
   assert.equal(groups[0].amountMinor, 210000);
   assert.deepEqual(plain(groups[0].payers.map(p => p.name)), ['Sample Employer', 'Example Employer']);
-  assert.equal(groups.find(g => g.categoryId === 'refunds').amountMinor, 3000);
+  assert.equal(groups.some(g => g.categoryId === 'refunds'), false);
+  assert.equal(groups.reduce((sum, g) => sum + g.amountMinor, 0), L.moneyMonth(ledger, '2026-11').incomeMinor);
   assert.equal(L.moneyMonth(ledger, '2026-11').expenseMinor, -3000);
 });
 
@@ -107,7 +139,8 @@ test('Money renders compact history, both breakdown faces and separate recurring
   const context = { state: () => state, text, escape, lang: () => 'en', locale: () => 'en-GB', monthName: () => 'November 2026', iso: () => '2026-11-20', save() {} };
   UI.render(host, context, { month: '2026-11', setMonth() {} });
   assert.equal(L.moneyAccounts(ledger).length, 1);
-  assert.doesNotMatch(host.innerHTML, /data-money-account|money-daily|moneyDaily|data-history-category|data-history-range/);
+  assert.doesNotMatch(host.innerHTML, /data-money-account|money-daily|moneyDaily|data-history-category/);
+  assert.match(host.innerHTML, /data-history-range/);
   for (const module of ['money-overview', 'money-history', 'money-categories', 'money-fixed', 'money-subscriptions', 'money-list']) assert.ok(host.innerHTML.includes(`data-module="${module}"`), module);
   assert.match(host.innerHTML, /data-category-face="income"/);
   assert.doesNotMatch(host.innerHTML, /data-money-analysis|money-budget-off|Reference median/);
@@ -116,29 +149,6 @@ test('Money renders compact history, both breakdown faces and separate recurring
   UI.render(host);
   assert.match(host.innerHTML, /data-money-account="used"/);
   assert.doesNotMatch(host.innerHTML, /data-money-account="empty"/);
-});
-
-test('Review daily chart uses labelled axes and the fixed-cost switch changes the series', () => {
-  const { UI, ledger, row, host, text, escape } = setup();
-  ledger.transactions = [row('2026-11-10', 'housing', -60000, 'Example Homes'), row('2026-11-11', 'groceries', -2500, 'Sample Grocer')];
-  const listeners = new Map(), chartOptions = [];
-  const chartEl = {};
-  const toggle = { addEventListener(name, fn) { listeners.set(name, fn); }, focus() {} };
-  host.querySelector = selector => selector === '.money-review-daily-chart' ? chartEl : selector === '[data-review-toggle-fixed]' ? toggle : null;
-  const root = UI._testRoot;
-  // The VM sandbox receives only the browser surfaces the renderer needs.
-  root.echarts = { init: () => ({ setOption(value) { chartOptions.push(value); }, on() {}, dispose() {} }) };
-  root.getComputedStyle = () => ({ getPropertyValue: () => '#123456' });
-  root.matchMedia = () => ({ matches: true });
-  root.document.documentElement = { classList: { contains: () => false } };
-  UI.renderReviewAnalysis(host, ledger, '2026-11', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-09' });
-  assert.equal(chartOptions[0].xAxis.name, 'Day of month');
-  assert.equal(chartOptions[0].yAxis.name, 'EUR');
-  assert.equal(chartOptions[0].animationDuration, 0);
-  assert.equal(chartOptions[0].series[0].data[9].value, 0);
-  listeners.get('click')();
-  assert.equal(chartOptions[1].series[0].data[9].value, 600);
-  assert.equal(chartOptions[1].series[0].data[10].value, 25);
 });
 
 test('Review analysis renders the selected category amounts and translated axes controls without Money initialization', () => {
@@ -152,8 +162,8 @@ test('Review analysis renders the selected category amounts and translated axes 
   assert.match(host.innerHTML, /900[.,]00/);
   assert.match(host.innerHTML, /Monthly average/);
   assert.match(host.innerHTML, /Difference/);
-  assert.match(host.innerHTML, /data-review-toggle-fixed/);
-  assert.match(host.innerHTML, /data-review-money-day="2026-11-30"/);
+  assert.match(host.innerHTML, /<details class="money-review-compare">/);
+  assert.doesNotMatch(host.innerHTML, /data-review-toggle-fixed|data-review-money-day|money-review-daily/);
 });
 
 test('confirmed fixed and subscription row tags agree with columns, including transit and phone overrides', () => {
@@ -176,11 +186,11 @@ test('confirmed fixed and subscription row tags agree with columns, including tr
   UI.render(host, { state: () => state, text, escape, lang: () => 'en', locale: () => 'en-GB', iso: () => '2026-12-10', monthName: () => 'November 2026', save() {} }, { month: '2026-11', setMonth() {} });
   assert.match(host.innerHTML, /Rent · Fixed cost/);
   assert.match(host.innerHTML, /Phone &amp; internet · Subscription|Phone & internet · Subscription/);
-  assert.match(host.innerHTML, /actual charges are in the selected month/);
+  assert.match(host.innerHTML, /Actual charges in the selected month/);
   assert.doesNotMatch(host.innerHTML, /Monthly · Dec/);
   const css = readFileSync(new URL('../public/money.css', import.meta.url), 'utf8');
   assert.match(css, /\.money-recurring-name \{[^}]*overflow-wrap: normal; word-break: normal/);
-  assert.match(css, /\.money-fixed-open \{[^}]*flex: 1 1 260px/);
+  assert.match(css, /\.money-fixed-open \{[^}]*flex: 1 1 0/);
 });
 
 test('Round 2 coverage uses bank boundaries, preserves sparse months and marks the current month running', () => {
@@ -254,23 +264,16 @@ test('Round 2 Ledger and Review axes use nonnegative whole euros while tooltips 
   const assertPlot = html => {
     const axis = html.match(/class="money-month-axis">([\s\S]*?)<\/span><\/span>/)[1];
     assert.match(axis, /3,229/); assert.doesNotMatch(axis, /\.\d\d|-/);
-    assert.match(html, /title="2026-01[^\"]*-€100\.14[^\"]*€3,228\.97/);
+    assert.match(html, /title="2026-01[^\"]*Net refunds: €100\.14[^\"]*€3,228\.97/);
     const paths = [...html.matchAll(/<path class="income" d="([^"]+)"/g)].map(m => m[1]);
     assert.equal(paths[0].match(/L100 ([\d.]+)/)[1], paths[1].match(/M0 ([\d.]+)/)[1]);
     for (const m of html.matchAll(/style="bottom:([\d.-]+)%"/g)) assert.ok(+m[1] >= 0 && +m[1] <= 100);
   };
   UI.render(host, { state: () => ({ ledger }), text, escape, lang: () => 'en', locale: () => 'en-GB', iso: () => '2026-12-10', monthName: () => 'January 2026', save() {} }, { month: '2026-01', setMonth() {} });
   assertPlot(host.innerHTML);
-  const root = UI._testRoot, chartOptions = [];
-  root.echarts = { init: () => ({ setOption(o) { chartOptions.push(o); }, on() {}, dispose() {} }) };
-  root.getComputedStyle = () => ({ getPropertyValue: () => '#123456' }); root.matchMedia = () => ({ matches: true });
-  host.querySelector = s => s === '.money-review-daily-chart' ? {} : null;
+  host.querySelector = () => null;
   UI.renderReviewAnalysis(host, ledger, '2026-01', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10' });
   assertPlot(host.innerHTML);
-  assert.equal(chartOptions[0].yAxis.min, 0);
-  assert.equal(chartOptions[0].yAxis.axisLabel.formatter(3228.97), '€3,229');
-  assert.equal(chartOptions[0].series[0].data[10].value, -100.14);
-  assert.match(chartOptions[0].tooltip.formatter([{ value: -100.14, dataIndex: 10 }]), /-€100.14/);
   const css = readFileSync(new URL('../public/money.css', import.meta.url), 'utf8');
   assert.match(css, /\.money-history-month \{[^}]*display: flex; flex-direction: column;[^}]*justify-content: flex-start/);
   assert.match(css, /\.money-history-pair \{[^}]*flex: none; width: 100%/);
@@ -301,14 +304,17 @@ test('Round 2 short category bars have a six-pixel floor without stretching thei
   const bars = [...host.innerHTML.matchAll(/class="money-cat-bar"><i style="([^"]+)"/g)].map(m => m[1]);
   assert.ok(bars.includes('width:max(6px, 3.857%)'));
   assert.ok(bars.includes('width:max(6px, 3.000%)'));
-  assert.ok(bars.includes('width:0'));
+  assert.ok(bars.every(b => b !== 'width:0'));
+  assert.match(host.innerHTML, /money-refund-row/);
+  assert.match(host.innerHTML, /Refunds €10.00/);
   assert.ok(bars.every(b => !b.includes('scaleX')));
 });
 
 test('Round 2 narrow CSS keeps readable month targets and gives long names and amounts separate rows', () => {
   const css = readFileSync(new URL('../public/money.css', import.meta.url), 'utf8');
-  const mobile = css.slice(css.indexOf('@media (max-width: 650px)', css.indexOf('.money-review-daily-values')));
-  assert.match(mobile, /\.money-history-month, \.money-review-analysis \.money-history-month \{ flex-basis: 28px/);
+  const mobile = css.slice(css.indexOf('@media (max-width: 650px)', css.indexOf('.money-review-compare')));
+  // A chosen year always has 12 months; on a phone they share the row instead of hiding January behind a scroll.
+  assert.match(mobile, /\.money-history-month, \.money-review-analysis \.money-history-month \{ flex: 1 1 0/);
   assert.match(mobile, /\.money-tx--calm \{ grid-template-columns: 36px minmax\(0, 1fr\)/);
   assert.match(mobile, /\.money-tx--calm \.money-tx-amt \{ grid-column: 2/);
   assert.match(mobile, /\.money-cand > \.money-num \{ grid-column: 2/);

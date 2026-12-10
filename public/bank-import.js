@@ -515,6 +515,28 @@
     return null;
   }
 
+  function missingCardStatements(ledger) {
+    const gaps = new Map();
+    for (const tx of ledger.transactions) {
+      if (tx.source !== "import") continue;
+      const card = cardRepaymentAccount(tx, ledger);
+      if (!card) continue;
+      const month = tx.date.slice(0, 7);
+      if (ledger.transactions.some(row => row.accountId === card.id && row.source === "import" && moneyCurrency(row) === moneyCurrency(tx) && row.date.startsWith(month))) continue;
+      if (!gaps.has(card.id)) gaps.set(card.id, { accountId: card.id, name: card.name, months: new Set() });
+      gaps.get(card.id).months.add(month);
+    }
+    return [...gaps.values()].flatMap(gap => {
+      const ranges = [];
+      for (const month of [...gap.months].sort()) {
+        const previous = ranges.at(-1);
+        if (previous && core().shiftYm(previous.end, 1) === month) previous.end = month;
+        else ranges.push({ accountId: gap.accountId, name: gap.name, start: month, end: month });
+      }
+      return ranges;
+    });
+  }
+
   /** Re-evaluate automatic repayments against this card's preceding 45-day statement window.
    * Missing statements leave an expense; importing their rows later replaces it with a transfer. */
   function repairCardRepayments(ledger) {
@@ -1549,6 +1571,7 @@
     tryUnifiedParse,
     isRepaymentTransferRow,
     repairCardRepayments,
+    missingCardStatements,
     refreshImportedRows,
     resolveCategoryByLabel,
   };
