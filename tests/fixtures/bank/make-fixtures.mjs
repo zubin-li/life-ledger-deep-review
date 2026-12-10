@@ -177,7 +177,7 @@ function amexDeFile(rows) {
   const slash = iso => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
   return [
     head.map(q).join(","),
-    ...rows.map(r => [r.dot ? dmy(r.d) : slash(r.d), r.t, de(r.a), "Zubin Li", "XXXX-12345", "", r.t, "", "Berlin", "10115", "Deutschland", ""].map(q).join(",")),
+    ...rows.map(r => [r.dot ? dmy(r.d) : slash(r.d), r.t, de(r.a), "Alex Muster", "XXXX-12345", "", r.t, "", "Berlin", "10115", "Deutschland", ""].map(q).join(",")),
   ];
 }
 write("amex-de-2026-10.csv", amexDeFile(amexDe));

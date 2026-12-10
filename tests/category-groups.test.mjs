@@ -114,9 +114,14 @@ test("category groups migrate once, keep ids, and do not change month totals", (
     assert.equal(g.parentId, "");
   }
   assert.equal(parent("groceries").parentId, food.id);
-  assert.equal(parent("dining").parentId, food.id);
-  assert.equal(parent("housing").parentId, home.id);
-  assert.equal(parent("telecom").parentId, home.id);
+  assert.equal(parent("dining").parentId, "");
+  assert.equal(parent("shopping").parentId, food.id);
+  assert.equal(food.nameZh, "购物与超市");
+  // V2: "Home" no longer mixes rent with the phone bill and pets (owner 2026-12-10).
+  assert.equal(parent("housing").parentId, "");
+  assert.equal(parent("telecom").parentId, leisure.id);
+  assert.equal(home.archived, true);
+  assert.equal(out.meta.categoryGroupsV2, true);
   assert.equal(parent("health").parentId, health.id);
   assert.equal(parent("health-insurance").parentId, health.id);
   assert.equal(parent("insurance").parentId, health.id);
@@ -124,7 +129,7 @@ test("category groups migrate once, keep ids, and do not change month totals", (
   assert.equal(parent("subscriptions").parentId, leisure.id);
   assert.equal(parent("fees").parentId, finance.id);
   assert.equal(parent("credit-card").parentId, finance.id);
-  for (const slug of ["transport", "shopping", "travel", "education", "other"]) assert.equal(parent(slug).parentId, "");
+  for (const slug of ["transport", "travel", "education", "other"]) assert.equal(parent(slug).parentId, "");
   assert.equal(out.categories.find(c => c.id === "id-custom").parentId, "");
   assert.equal(out.categories.find(c => c.id === "id-archived").parentId, "");
   assert.equal(out.categories.find(c => c.id === "id-custom").name, "Pet");

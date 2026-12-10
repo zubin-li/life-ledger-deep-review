@@ -23,16 +23,12 @@
 
   function decodeBytes(uint8) {
     const u8 = uint8 instanceof Uint8Array ? uint8 : new Uint8Array(uint8 || []);
-    let utf8 = "";
+    // Valid UTF-8 is UTF-8: a real Windows-1252 export with any umlaut or € fails the strict decode.
     try {
-      utf8 = new TextDecoder("utf-8", { fatal: true }).decode(u8);
+      return new TextDecoder("utf-8", { fatal: true }).decode(u8);
     } catch {
       return decodeCp1252(u8);
     }
-    if (!/[\uFFFD\uEFBFBD]/.test(utf8) && looksUtf8(u8)) return utf8;
-    const alt = decodeCp1252(u8);
-    if (scoreGerman(alt) > scoreGerman(utf8)) return alt;
-    return utf8;
   }
 
   function decodeCp1252(u8) {
@@ -44,31 +40,98 @@
     return out;
   }
 
-  function looksUtf8(u8) {
-    let i = 0;
-    while (i < u8.length) {
-      const c = u8[i];
-      if (c <= 0x7f) i++;
-      else if (c >= 0xc2 && c <= 0xdf) {
-        if (i + 1 >= u8.length || u8[i + 1] < 0x80 || u8[i + 1] > 0xbf) return false;
-        i += 2;
-      } else if (c >= 0xe0 && c <= 0xef) {
-        if (i + 2 >= u8.length) return false;
-        const c1 = u8[i + 1]; const c2 = u8[i + 2];
-        if (c1 < 0x80 || c1 > 0xbf || c2 < 0x80 || c2 > 0xbf) return false;
-        i += 3;
-      } else if (c >= 0xf0 && c <= 0xf4) {
-        if (i + 3 >= u8.length) return false;
-        i += 4;
-      } else return false;
+  async function parseFile(bytes, name = "") {
+    if (!/\.xlsx$/i.test(name)) return parseStatement(decodeBytes(bytes));
+    // Read the ZIP directory so files written with data descriptors also work.
+    const data = new Uint8Array(bytes);
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const fail = () => { throw new Error("Unreadable XLSX: expected an unencrypted bank statement in sheet1 with date and amount columns."); };
+    const limit = 16 * 1024 * 1024;
+    if (data.length < 22 || data.length > 32 * 1024 * 1024) return fail();
+    let end = data.length - 22;
+    while (end >= Math.max(0, data.length - 65557) && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < Math.max(0, data.length - 65557)) return fail();
+    if (end + 22 + view.getUint16(end + 20, true) !== data.length) return fail();
+    if (view.getUint16(end + 4, true) || view.getUint16(end + 6, true)) return fail();
+    const count = view.getUint16(end + 10, true);
+    let at = view.getUint32(end + 16, true);
+    if (count > 4096 || at + view.getUint32(end + 12, true) > end) return fail();
+    const xml = {};
+    for (let i = 0; i < count; i++) {
+      if (at + 46 > end || view.getUint32(at, true) !== 0x02014b50) return fail();
+      const flags = view.getUint16(at + 8, true);
+      const method = view.getUint16(at + 10, true);
+      const size = view.getUint32(at + 20, true);
+      const expanded = view.getUint32(at + 24, true);
+      const nameSize = view.getUint16(at + 28, true);
+      const next = at + 46 + nameSize + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+      if (next > end) return fail();
+      const path = new TextDecoder().decode(data.subarray(at + 46, at + 46 + nameSize));
+      if (path === "xl/sharedStrings.xml" || path === "xl/worksheets/sheet1.xml") {
+        const local = view.getUint32(at + 42, true);
+        if (flags & 1 || ![0, 8].includes(method) || expanded > limit || local + 30 > data.length
+          || view.getUint32(local, true) !== 0x04034b50) return fail();
+        const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        if (start + size > at) return fail();
+        let content = data.subarray(start, start + size);
+        if (method === 8) {
+          try {
+            const reader = new Blob([content]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+            const chunks = [];
+            let length = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              length += value.length;
+              if (length > expanded || length > limit) { await reader.cancel(); return fail(); }
+              chunks.push(value);
+            }
+            content = new Uint8Array(length);
+            let offset = 0;
+            for (const chunk of chunks) { content.set(chunk, offset); offset += chunk.length; }
+          } catch { return fail(); }
+        }
+        if (content.length !== expanded) return fail();
+        let crc = 0xffffffff;
+        for (const byte of content) {
+          crc ^= byte;
+          for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+        if (((crc ^ 0xffffffff) >>> 0) !== view.getUint32(at + 16, true)) return fail();
+        xml[path] = new TextDecoder().decode(content);
+      }
+      at = next;
     }
-    return true;
-  }
-
-  function scoreGerman(text) {
-    const re = /[äöüÄÖÜß€–]/g;
-    const m = String(text || "").match(re);
-    return m ? m.length : 0;
+    const sheet = xml["xl/worksheets/sheet1.xml"];
+    if (!sheet || !/<worksheet\b/.test(sheet)) return fail();
+    const unescapeXml = s => s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, entity) => {
+      if (entity[0] !== "#") return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[entity.toLowerCase()];
+      const n = entity[1].toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
+    });
+    const texts = s => [...s.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m => unescapeXml(m[1])).join("");
+    const shared = [...(xml["xl/sharedStrings.xml"] || "").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => texts(m[1]));
+    const records = [];
+    for (const row of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const cells = [];
+      for (const cell of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = cell[1].match(/\br=["']([A-Z]+)\d+["']/);
+        if (!ref) return fail();
+        let col = 0;
+        for (const letter of ref[1]) col = col * 26 + letter.charCodeAt(0) - 64;
+        if (col > 256) return fail();
+        const type = cell[1].match(/\bt=["']([^"']+)["']/)?.[1];
+        const body = cell[2] || "";
+        const value = body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/)?.[1] || "";
+        if (type === "s" && (!/^\d+$/.test(value) || shared[Number(value)] === undefined)) return fail();
+        cells[col - 1] = type === "s" ? shared[Number(value)] : type === "inlineStr" ? texts(body) : unescapeXml(value);
+      }
+      records.push(Array.from({ length: cells.length }, (_, i) => `"${String(cells[i] || "").replace(/"/g, '""')}"`).join(";"));
+    }
+    const parsed = parseStatement(records.join("\n"));
+    const m = parsed.guessedMapping;
+    if (parsed.headerIndex < 0 || !(m.date >= 0 && (m.amount >= 0 || m.soll >= 0 || m.haben >= 0))) return fail();
+    return parsed;
   }
 
   function parseGermanDate(value) {
@@ -159,19 +222,48 @@
     return String(c || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/\s+/g, " ");
   }
 
+  const BANK_LABELS = {
+    sparkasse: "Sparkasse", ing: "ING", dkb: "DKB", n26: "N26", comdirect: "comdirect",
+    commerzbank: "Commerzbank", deutsche: "Deutsche Bank", postbank: "Postbank",
+    kreditkarte: "Kreditkarte", "amex-de": "American Express",
+  };
+
+  function suggestAccount(ledger, parsed, proposals = []) {
+    const iban = String(parsed.meta?.ownIban || "").replace(/\s/g, "").toUpperCase();
+    const name = BANK_LABELS[parsed.presetId] || "Bank";
+    const accounts = (ledger.accounts || []).filter(a => !a.archived);
+    const ibanOf = a => String(a.iban || "").replace(/\s/g, "").toUpperCase();
+    const nameMatches = a => {
+      const key = personKey(a.name);
+      return (` ${key} `).includes(` ${personKey(name)} `)
+        || (parsed.presetId === "amex-de" && /\bamex\b/.test(key));
+    };
+    const match = (iban && accounts.find(a => ibanOf(a) === iban))
+      || accounts.find(a => nameMatches(a) && !(iban && ibanOf(a) && ibanOf(a) !== iban));
+    if (match) return { accountId: match.id, proposal: null };
+    const proposal = proposals.find(a => a.name === name && ibanOf(a) === iban) || {
+      id: createId(), name, currency: "EUR", kind: /amex|kreditkarte/.test(parsed.presetId) ? "credit" : "checking",
+      icon: "wallet", color: "sage", archived: false, openingBalanceMinor: 0, openingDate: "",
+      ...(iban ? { iban } : {}),
+    };
+    return { accountId: proposal.id, proposal };
+  }
+
   const PRESETS = [
     {
       id: "sparkasse",
-      detect: cols => cols.some(c => /auftragskonto/i.test(c)) && cols.some(c => /buchungstag/i.test(c)),
+      detect: cols => cols.some(c => /^(auftragskonto|order account)$/i.test(c)) && cols.some(c => /^(buchungstag|day of entry)$/i.test(c)),
       guess: cols => {
         const ix = name => cols.findIndex(c => name.test(c));
         return {
-          date: ix(/buchungstag/i),
-          bookingDate: ix(/valutadatum/i),
-          payee: ix(/beguenstigter|zahlungspflichtiger/i),
-          text: ix(/verwendungszweck/i),
-          amount: ix(/^betrag$/i),
-          currency: ix(/waehrung|währung/i),
+          date: ix(/buchungstag|day of entry/i),
+          bookingDate: ix(/valutadatum|value date/i),
+          payee: ix(/beguenstigter|begünstigter|zahlungspflichtiger|beneficiary\/payer/i),
+          text: ix(/verwendungszweck|^purpose$/i),
+          text2: ix(/buchungstext|posting text/i),
+          iban: ix(/account number \/ iban|kontonummer\/iban/i),
+          amount: ix(/^(betrag|amount)$/i),
+          currency: ix(/waehrung|währung|currency/i),
           status: ix(/^info$/i),
         };
       },
@@ -256,7 +348,7 @@
         const has = re => cells.some(c => re.test(c));
         if (!has(/^datum$/i) || !has(/^beschreibung$/i) || !has(/^betrag$/i)) return false;
         if (has(/^soll$/i) || has(/^haben$/i)) return false;
-        return cells.every(c => /^(datum|beschreibung|betrag|karteninhaber|konto #|erweiterte details|erscheint auf ihrer abrechnung als|adresse|stadt|plz|land|betreff)$/i.test(c));
+        return cells.every(c => /^(datum|beschreibung|betrag|karteninhaber|konto #|erweiterte details|weitere details|kategorie|erscheint auf ihrer abrechnung als|adresse|stadt|plz|land|betreff)$/i.test(c));
       },
       guess: cols => ({
         date: cols.findIndex(c => /^datum$/i.test(c)),
@@ -303,6 +395,11 @@
     for (let i = 0; i < headerIndex && i < records.length; i++) {
       const line = records[i].join(";");
       const low = line.toLowerCase();
+      if (/^erstellt für\s*;*$/i.test(line.trim())) {
+        const next = records.slice(i + 1, headerIndex).find(r => r.some(c => String(c).trim()));
+        const name = next?.map(c => String(c).trim()).filter(Boolean).join(" ");
+        if (name && name.length <= 160 && !/konto|datum|betrag|transaktion/i.test(name)) meta.ownerName = name;
+      }
       if (/kontostand|neuer saldo/.test(low)) {
         for (const cell of records[i]) {
           const amt = parseGermanAmount(cell);
@@ -399,10 +496,111 @@
   }
 
   function payeeMatchesOwner(row, ledger) {
-    const payeeKey = personKey(row?.payee);
+    if (core().isLivingExpenseIncome(row)) return false;
+    const payeeKey = personKey(([row?.payee, row?.text, row?.note].find(s => typeof s === "string" && s.trim()) || "").split(/\s*[—–]\s*/)[0]);
     if (!payeeKey) return false;
     const owners = (ledger?.settings?.ownerNames || []).map(personKey).filter(Boolean);
     return owners.includes(payeeKey);
+  }
+
+  function cardRepaymentAccount(row, ledger) {
+    if (row.amountMinor >= 0 || !core().isCreditCardBill([row.payee, row.text, row.note].filter(Boolean).join(" "))) return null;
+    const cards = ledger.accounts.filter(a => a.kind === "credit" && !a.archived && a.id !== row.accountId && moneyCurrency(a) === moneyCurrency(row));
+    const text = [row.payee, row.text, row.note].filter(Boolean).join(" ").toLowerCase();
+    const issuers = [/american express|\bamex\b/, /barclay/, /advanzia/, /\bvisa\b/, /mastercard/];
+    const issuer = issuers.find(re => re.test(text));
+    const matches = issuer ? cards.filter(a => issuer.test(a.name.toLowerCase())) : [];
+    if (matches.length === 1) return matches[0];
+    if (!issuer && cards.length === 1) return cards[0];
+    return null;
+  }
+
+  function missingCardStatements(ledger) {
+    const gaps = new Map();
+    for (const tx of ledger.transactions) {
+      if (tx.source !== "import") continue;
+      const card = cardRepaymentAccount(tx, ledger);
+      if (!card) continue;
+      const month = tx.date.slice(0, 7);
+      if (ledger.transactions.some(row => row.accountId === card.id && row.source === "import" && moneyCurrency(row) === moneyCurrency(tx) && row.date.startsWith(month))) continue;
+      if (!gaps.has(card.id)) gaps.set(card.id, { accountId: card.id, name: card.name, months: new Set() });
+      gaps.get(card.id).months.add(month);
+    }
+    return [...gaps.values()].flatMap(gap => {
+      const ranges = [];
+      for (const month of [...gap.months].sort()) {
+        const previous = ranges.at(-1);
+        if (previous && core().shiftYm(previous.end, 1) === month) previous.end = month;
+        else ranges.push({ accountId: gap.accountId, name: gap.name, start: month, end: month });
+      }
+      return ranges;
+    });
+  }
+
+  /** Re-evaluate automatic repayments against this card's preceding 45-day statement window.
+   * Missing statements leave an expense; importing their rows later replaces it with a transfer. */
+  function repairCardRepayments(ledger) {
+    const cardRows = new Map();
+    for (const tx of ledger.transactions) {
+      if (tx.source !== "import") continue;
+      if (!cardRows.has(tx.accountId)) cardRows.set(tx.accountId, []);
+      cardRows.get(tx.accountId).push(tx);
+    }
+    let changed = 0;
+    const transactions = ledger.transactions.map(tx => {
+      if (tx.accountTransfer || tx.amountMinor >= 0 || tx.source !== "import" || tx.categorySource === "manual") return tx;
+      const card = cardRepaymentAccount(tx, ledger);
+      if (!card || (!tx.transfer && !tx.categoryReason && tx.importBatchId)) return tx;
+      const cat = ledger.categories.find(c => c.id === tx.categoryId);
+      if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx;
+      if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
+      const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
+      const categoryId = covered ? "" : ledger.categories.find(c => !c.archived && c.defaultSlug === "credit-card")?.id;
+      if (categoryId === undefined) return tx;
+      const categoryReason = covered ? "issuer: card repayment transfer" : "issuer: card statement missing";
+      const transferAccountId = covered ? card.id : "";
+      if (!!tx.transfer === covered && tx.categoryId === categoryId && tx.categoryReason === categoryReason && (tx.transferAccountId || "") === transferAccountId) return tx;
+      changed += 1;
+      return { ...tx, transfer: covered, transferAccountId, categoryId, categoryReason };
+    });
+    return changed ? { ledger: { ...ledger, transactions }, changed } : { ledger, changed };
+  }
+
+  /** Rules improve after rows were imported. Re-run them on rows a rule (not the user, not the statement) classified,
+   * then re-evaluate card repayments. Explicit manual categories are preserved; legacy private receipts
+   * without provenance are repaired only when the person-name rule identifies other income. */
+  function refreshImportedRows(ledger) {
+    const lite = ruleLedger(ledger);
+    let changed = 0;
+    const transactions = ledger.transactions.map(tx => {
+      if (tx.source === "import" && tx.transfer && !tx.accountTransfer
+        && tx.categoryReason === "matched account owner: transfer" && core().isLivingExpenseIncome(tx)) {
+        const categoryId = fallbackCategoryId(ledger, tx.amountMinor);
+        if (!categoryId) return tx;
+        changed += 1;
+        return { ...tx, transfer: false, transferAccountId: "", categoryId, categoryReason: "matched living expenses" };
+      }
+      const legacyOther = !tx.categoryReason && tx.categorySource !== "manual"
+        && ledger.categories.some(c => c.id === tx.categoryId && c.defaultSlug === "other");
+      if (tx.source !== "import" || tx.transfer || tx.accountTransfer || tx.recurringId
+        || tx.categorySource === "manual") return tx;
+      const auto = legacyOther || /^(matched |fallback|student services|refund)/.test(tx.categoryReason || "");
+      if (!auto && (tx.categoryReason || tx.amountMinor <= 0)) return tx;
+      const g = core()?.guessCategory?.(lite, tx.note, tx.amountMinor, { bankImport: true, normalized: true });
+      if (!auto && g?.categoryReason !== "matched private income") return tx;
+      // Only a real rule hit moves a row; "no rule matched" keeps it where it is (review queue, user choice later).
+      if (!g?.categoryId || g.categoryId === tx.categoryId || /^fallback/.test(g.categoryReason || "")) return tx;
+      changed += 1;
+      return { ...tx, categoryId: g.categoryId, categoryReason: g.categoryReason || tx.categoryReason };
+    });
+    const cards = repairCardRepayments(changed ? { ...ledger, transactions } : ledger);
+    return { ledger: cards.ledger, changed: changed + cards.changed };
+  }
+
+  function isCardPaymentCredit(row, ledger) {
+    if (row.amountMinor <= 0 || !ledger.accounts.some(a => a.id === row.accountId && a.kind === "credit")) return false;
+    const text = [row.payee, row.text, row.note].filter(Boolean).join(" ").normalize("NFD").replace(/\p{M}/gu, "");
+    return /(?:zahlung|uberweisung)(?:\s*\/\s*(?:zahlung|uberweisung))?\s+erhalten|payment\s+received/i.test(text);
   }
 
   function isRepaymentTransferRow(row, ledger) {
@@ -491,6 +689,9 @@
     const presetId = preset?.id || "generic";
     const guessedMapping = preset ? preset.guess(columns) : guessGenericMapping(columns);
     const meta = extractMeta(records, headerIndex);
+    const ownColumn = columns.findIndex(c => /^(auftragskonto|order account)$/i.test(c));
+    const ownIbans = [...new Set(rows.map(r => String(r[ownColumn] || "").replace(/\s/g, "").toUpperCase()).filter(Boolean))];
+    if (ownIbans.length === 1) meta.ownIban = ownIbans[0];
     return { headerIndex, delimiter, columns, rows, guessedMapping, presetId, meta };
   }
 
@@ -587,6 +788,7 @@
       const row = { date, bookingDate, amountMinor, currency, payee, text, pending, accountId, sourceId: options.sourceId || "", bankId: bankId || undefined };
       const partnerIban = String(colVal(cols, m.iban) || "").replace(/\s/g, "");
       if (partnerIban) row.counterpartyIban = partnerIban;
+      if (partnerIban || /moneybeam/i.test(status)) row.bankTransfer = true;
       if (parsed.presetId === "n26") {
         const oa = parseDecimalAmount(colVal(cols, m.originalAmount));
         const oc = colVal(cols, m.originalCurrency);
@@ -734,6 +936,15 @@
   // ponytail: O(n^2) pair scan; index by amount if a month of statements gets large
   function detectTransfers(rows, ledger) {
     const WINDOW = 4;
+    const info = new Map([...rows, ...(ledger.transactions || [])].map(row => [row, {
+      card: cardRepaymentAccount(row, ledger), credit: isCardPaymentCredit(row, ledger),
+    }]));
+    const linked = new Set((ledger.meta?.importBatches || []).flatMap(b => (b.transferLinks || []).flatMap(link => link.txIds || [])));
+    const pairWindow = (a, b) => {
+      const x = info.get(a), y = info.get(b);
+      if (!x.card && !y.card && !x.credit && !y.credit) return WINDOW;
+      return (x.card?.id === b.accountId && y.credit) || (y.card?.id === a.accountId && x.credit) ? 10 : -1;
+    };
     const candidates = [];
     for (let i = 0; i < rows.length; i++) {
       const a = rows[i];
@@ -745,7 +956,7 @@
         if (Math.abs(a.amountMinor) !== Math.abs(b.amountMinor)) continue;
         if (Math.sign(a.amountMinor) === Math.sign(b.amountMinor)) continue;
         const days = dayDiff(a.date, b.date);
-        if (days > WINDOW) continue;
+        if (days > pairWindow(a, b)) continue;
         candidates.push({ rowA: i, rowB: j, days, amountMinor: Math.abs(a.amountMinor), dateA: a.date, dateB: b.date });
       }
     }
@@ -763,7 +974,10 @@
       const row = rows[i];
       if (used.has(i) || row.pending || !row.sourceId) continue;
       for (const tx of ledger.transactions || []) {
-        if (tx.transfer === true) continue;
+        const old = info.get(tx);
+        if (old.card && !tx.transfer && !tx.categoryReason) continue;
+        if (tx.transfer === true && (linked.has(tx.id)
+          || (tx.transferAccountId && tx.transferAccountId !== old.card?.id) || (!old.card && !old.credit))) continue;
         if (tx.source !== "import" && !tx.importBatchId) continue;
         const key = txSourceKey(tx);
         if (!key || key === row.sourceId) continue;
@@ -771,7 +985,7 @@
         if (Math.sign(tx.amountMinor) !== -Math.sign(row.amountMinor)) continue;
         if (Math.abs(tx.amountMinor) !== Math.abs(row.amountMinor)) continue;
         const days = dayDiff(tx.date, row.date);
-        if (days > WINDOW) continue;
+        if (days > pairWindow(row, tx)) continue;
         ledgerCands.push({ rowIndex: i, txId: tx.id, days, amountMinor: Math.abs(row.amountMinor) });
       }
     }
@@ -789,8 +1003,11 @@
 
   function planImport(ledger, accountId, rows, options = {}) {
     const base = core()?.normalize ? core().normalize(ledger) : clone(ledger);
+    for (const account of options.accounts || []) {
+      if (!base.accounts.some(a => a.id === account.id)) base.accounts.push(clone(account));
+    }
     const skipPending = options.skipPending !== false;
-    const fpInFile = new Map();
+
     const countsCache = new Map();
     const countsFor = accId => {
       if (!countsCache.has(accId)) {
@@ -817,7 +1034,62 @@
       sourceId: row.sourceId || "",
       _index: index,
     }));
-    const xfer = detectTransfers(annotated, base);
+    const sourceSlots = new Map();
+    const seenSlots = new Set();
+    const duplicates = new Set();
+    // Exports of the same account taken on different days word the same booking differently
+    // (Sparkasse adds/drops the payee address). Same account+date+amount from another source
+    // with mostly the same words = the same booking; each one can absorb one row per source.
+    const loose = new Map();
+    const looseSeeded = new Set();
+    const words = text => new Set(String(text || "").split(" ").filter(w => w.length > 1));
+    const looseAdd = (key, fp, text, sourceId) => {
+      if (!loose.has(key)) loose.set(key, []);
+      loose.get(key).push({ fp, words: words(text), sourceId, claimed: new Set() });
+    };
+    const seedLoose = accId => {
+      if (looseSeeded.has(accId)) return;
+      looseSeeded.add(accId);
+      for (const [fp, list] of collectFingerprints(base, accId).entries()) {
+        const [, date, amount, text] = fp.split("\u241e");
+        // only bank-imported rows; manual entries go through the manual-match flow below
+        list.filter(tx => tx.bankFingerprint).forEach(() => looseAdd(`${accId}|${date}|${amount}`, fp, text, "\u0000ledger"));
+      }
+    };
+    const similar = (a, b) => {
+      const [s, l] = a.size <= b.size ? [a, b] : [b, a];
+      if (!s.size) return false;
+      let hit = 0;
+      for (const w of s) if (l.has(w)) hit++;
+      return hit / s.size >= 0.6;
+    };
+    for (const row of annotated) {
+      if (row.pending && skipPending) continue;
+      const fp = fingerprint(row);
+      const key = JSON.stringify([fp, row.sourceId]);
+      const slot = (sourceSlots.get(key) || 0) + 1;
+      sourceSlots.set(key, slot);
+      const slotKey = JSON.stringify([fp, slot]);
+      seedLoose(row.accountId);
+      const lk = `${row.accountId}|${row.date}|${row.amountMinor}`;
+      const text = normalizeFingerprintText(row);
+      const others = (loose.get(lk) || []).filter(e => e.sourceId !== row.sourceId && !e.claimed.has(row.sourceId));
+      const exactDup = slot <= (countsFor(row.accountId).get(fp) || 0) || seenSlots.has(slotKey);
+      const twin = others.find(e => e.fp === fp) || (exactDup ? null : others.find(e => similar(e.words, words(text))));
+      if (exactDup || twin) {
+        if (twin) twin.claimed.add(row.sourceId);
+        duplicates.add(row._index);
+        result.possibleDuplicates.push({ row, index: row._index, fingerprint: fp, slot });
+      } else {
+        looseAdd(lk, fp, text, row.sourceId);
+      }
+      seenSlots.add(slotKey);
+    }
+    const eligible = annotated.filter(r => !duplicates.has(r._index));
+    // Pairing uses compact positions; restore the original review indices below.
+    const xfer = detectTransfers(eligible, base);
+    xfer.withinFile = xfer.withinFile.map(p => ({ ...p, rowA: eligible[p.rowA]._index, rowB: eligible[p.rowB]._index }));
+    xfer.withLedger = xfer.withLedger.map(p => ({ ...p, rowIndex: eligible[p.rowIndex]._index }));
     const paired = new Set();
     for (const p of xfer.withinFile) {
       paired.add(p.rowA);
@@ -826,25 +1098,18 @@
     for (const p of xfer.withLedger) paired.add(p.rowIndex);
     const ownIdx = new Set();
     for (const row of annotated) {
-      if (paired.has(row._index) || row.pending) continue;
-      if (payeeMatchesOwner(row, base)) ownIdx.add(row._index);
+      if (duplicates.has(row._index) || paired.has(row._index) || row.pending) continue;
+      if (payeeMatchesOwner(row, base) || cardRepaymentAccount(row, base) || isCardPaymentCredit(row, base)) ownIdx.add(row._index);
     }
     const claimedManual = new Set();
 
     for (const row of annotated) {
-      if (paired.has(row._index) || ownIdx.has(row._index)) continue;
+      if (duplicates.has(row._index) || paired.has(row._index) || ownIdx.has(row._index)) continue;
       if (row.pending && skipPending) {
         result.skipped.push({ row, index: row._index, reason: "pending" });
         continue;
       }
       const fp = fingerprint(row);
-      const seen = (fpInFile.get(fp) || 0) + 1;
-      fpInFile.set(fp, seen);
-      const exists = countsFor(row.accountId).get(fp) || 0;
-      if (seen <= exists) {
-        result.possibleDuplicates.push({ row, index: row._index, fingerprint: fp, slot: seen });
-        continue;
-      }
 
       const exact = findManualCandidates(base, row.accountId, row, options).filter(t => !claimedManual.has(t.id));
       if (exact.length === 1) {
@@ -885,21 +1150,28 @@
       kind: "ledger",
     }))));
 
+    const importedAccounts = new Set(annotated.filter(row => !row.pending).map(row => row.accountId));
+    const pairedTxIds = new Set(xfer.withLedger.map(p => p.txId));
+    for (const tx of base.transactions) {
+      if (tx.transfer || !tx.categoryReason || pairedTxIds.has(tx.id)) continue;
+      const card = cardRepaymentAccount(tx, base);
+      if (card && importedAccounts.has(card.id)) result.transfers.push({ kind: "possible-own", row: tx, txId: tx.id });
+    }
+
     return result;
   }
 
-  function guessCategory(ledger, row) {
-    const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.payee || row.text || "Import";
-    if (row.categoryId) return { note, categoryId: row.categoryId };
-    const lite = {
-      categories: ledger.categories,
-      settings: ledger.settings,
-      meta: ledger.meta,
-      accounts: ledger.accounts,
-      transactions: [],
-    };
-    const g = core()?.guessCategory?.(lite, note, row.amountMinor);
-    return { note, categoryId: g?.categoryId || "" };
+  /** Rules only need categories/settings/meta/accounts; normalize them once per import, not once per row. */
+  function ruleLedger(ledger) {
+    return core().normalize({ categories: ledger.categories, settings: ledger.settings, meta: ledger.meta, accounts: ledger.accounts, transactions: [] });
+  }
+
+  function guessCategory(ledger, row, lite = null) {
+    const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.note || "Import";
+    if (core().isLivingExpenseIncome(row)) return { note, categoryId: fallbackCategoryId(ledger, row.amountMinor), categoryReason: "matched living expenses" };
+    if (row.categoryId) return { note, categoryId: row.categoryId, categoryReason: "statement category" };
+    const g = core()?.guessCategory?.(lite || ruleLedger(ledger), note, row.amountMinor, { bankImport: true, normalized: true });
+    return { note, categoryId: g?.categoryId || "", categoryReason: g?.categoryReason || "fallback: no matching category rule" };
   }
 
   function ensureImportMeta(ledger) {
@@ -911,7 +1183,16 @@
   function commitImport(ledger, plan, selections = {}) {
     const L = core();
     let base = L?.normalize ? L.normalize(ledger) : clone(ledger);
+    if (!base.settings.ownerNames.length && typeof selections.ownerName === "string" && selections.ownerName.trim()) {
+      base.settings.ownerNames = [selections.ownerName.trim().slice(0, 80)];
+    }
+    const selectedAccounts = selections.accounts || [];
+    for (const account of selectedAccounts) {
+      if (!base.accounts.some(a => a.id === account.id)) base.accounts.push(clone(account));
+    }
     base = ensureImportMeta(base);
+    let ruleCache = null;
+    const rules = () => (ruleCache ||= ruleLedger(base));
     const batchId = selections.batchId || createId();
     const batch = {
       id: batchId,
@@ -920,9 +1201,15 @@
       newTxIds: [],
       merges: [],
       transferLinks: [],
+      createdAccountIds: selectedAccounts.filter(a => !(ledger.accounts || []).some(old => old.id === a.id)).map(a => a.id),
     };
 
     const txById = new Map((base.transactions || []).map((t, i) => [t.id, i]));
+    const rememberBefore = (tx, fingerprint) => {
+      if (!batch.newTxIds.includes(tx.id) && !batch.merges.some(m => m.txId === tx.id)) {
+        batch.merges.push({ txId: tx.id, before: clone(tx), ...(fingerprint ? { fingerprint } : {}) });
+      }
+    };
 
     if (selections.linkTransfersOnly && (selections.transfers || []).length) {
       for (const link of selections.transfers) {
@@ -935,7 +1222,12 @@
           batch.transferLinks.push({ txIds: ids, hadTransfer });
           for (const id of ids) {
             const i = txById.get(id);
-            if (i !== undefined) base.transactions[i] = { ...base.transactions[i], transfer: true };
+            if (i !== undefined) {
+              const tx = base.transactions[i];
+              rememberBefore(tx);
+              const peer = base.transactions[txById.get(ids.find(other => other !== id))];
+              base.transactions[i] = { ...tx, transfer: true, transferAccountId: peer?.accountId || "" };
+            }
           }
         }
       }
@@ -975,13 +1267,14 @@
         ...prev,
         amountMinor: row.amountMinor,
         bookingDate: row.bookingDate,
-        accountId: prev.accountId || selections.accountId || row.accountId,
+        accountId: prev.accountId || row.accountId || selections.accountId,
         updatedAt: Date.now(),
       };
       applyBankFx(prev, next, row);
       next.bankFingerprint = item.fingerprint || fingerprint(row);
+      if (row.bankTransfer) next.bankTransfer = true;
       if (row.bankId) next.bankId = row.bankId;
-      batch.merges.push({ txId, before: prev, fingerprint: next.bankFingerprint });
+      rememberBefore(prev, next.bankFingerprint);
       base.transactions[idx] = next;
     };
 
@@ -999,9 +1292,12 @@
         createdAt: now,
         updatedAt: now,
       };
+      if (typeof draft.categoryReason === "string" && draft.categoryReason) tx.categoryReason = draft.categoryReason.slice(0, 500);
+      if (draft.categorySource === "manual") tx.categorySource = "manual";
       if (draft.recurringId) tx.recurringId = draft.recurringId;
       if (draft.bookingDate) tx.bookingDate = draft.bookingDate;
       if (draft.bankFingerprint) tx.bankFingerprint = draft.bankFingerprint;
+      if (draft.bankTransfer) tx.bankTransfer = true; // flag only, never the IBAN: AI tidy skips possible private payees
       if (draft.bankId) tx.bankId = draft.bankId;
       if (draft.importBatchId) tx.importBatchId = draft.importBatchId;
       if (Number.isInteger(draft.originalAmountMinor) && /^[A-Z]{3}$/.test(draft.originalCurrency || "")) {
@@ -1040,13 +1336,17 @@
     const categoryOverrides = selections.categoryOverrides || {};
     for (const item of importItems) {
       const row = item.row;
-      const { note, categoryId: guessed } = guessCategory(base, row);
+      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row, rules());
       let categoryId = categoryOverrides[item.index] ?? guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
       const fp = item.fingerprint || fingerprint(row);
+      const own = !Object.hasOwn(categoryOverrides, item.index) && !!selections.ownerName && payeeMatchesOwner(row, base);
       const tx = addTx({
         accountId: row.accountId || selections.accountId,
-        categoryId,
+        categoryId: own ? "" : categoryId,
+        categorySource: Object.hasOwn(categoryOverrides, item.index) ? "manual" : "",
+        categoryReason: own ? "matched account owner: transfer" : Object.hasOwn(categoryOverrides, item.index) ? "" : categoryReason,
+        transfer: own,
         amountMinor: row.amountMinor,
         currency: row.currency || base.settings?.defaultCurrency || "EUR",
         date: row.date,
@@ -1054,6 +1354,7 @@
         note,
         source: "import",
         bankFingerprint: fp,
+        bankTransfer: !!row.bankTransfer,
         bankId: row.bankId,
         importBatchId: batchId,
         sourceId: row.sourceId,
@@ -1084,12 +1385,19 @@
       if (rowIndexToTxId.has(index)) return rowIndexToTxId.get(index);
       const row = rowFromPlan(index);
       if (!row) return null;
-      const { note, categoryId: guessed } = guessCategory(base, row);
+      const { note, categoryId: guessed, categoryReason } = guessCategory(base, row, rules());
       let categoryId = categoryOverrides[index] || opts.categoryId || guessed;
       if (!categoryId) categoryId = fallbackCategoryId(base, row.amountMinor);
+      const asTransfer = opts.asTransfer === true && !Object.hasOwn(categoryOverrides, index);
+      const card = asTransfer && cardRepaymentAccount(row, base);
+      const transferReason = card ? "issuer: card repayment transfer"
+        : isCardPaymentCredit(row, base) ? "card payment received: transfer"
+        : payeeMatchesOwner(row, base) ? "matched account owner: transfer" : "";
       const tx = addTx({
         accountId: row.accountId || selections.accountId,
-        categoryId,
+        categoryId: asTransfer && transferReason ? "" : categoryId,
+        categorySource: Object.hasOwn(categoryOverrides, index) ? "manual" : "",
+        categoryReason: asTransfer && transferReason ? transferReason : Object.hasOwn(categoryOverrides, index) ? "" : categoryReason,
         amountMinor: row.amountMinor,
         currency: row.currency || base.settings?.defaultCurrency || "EUR",
         date: row.date,
@@ -1097,11 +1405,12 @@
         note,
         source: "import",
         bankFingerprint: fingerprint(row),
+        bankTransfer: !!row.bankTransfer,
         bankId: row.bankId,
         importBatchId: batchId,
         sourceId: row.sourceId,
-        transfer: opts.asTransfer === true,
-        transferAccountId: opts.transferAccountId,
+        transfer: asTransfer,
+        transferAccountId: opts.transferAccountId || card?.id,
         ...(row.originalCurrency ? {
           originalAmountMinor: row.originalAmountMinor,
           originalCurrency: row.originalCurrency,
@@ -1129,12 +1438,25 @@
       batch.transferLinks.push({ txIds: ids, hadTransfer });
       for (const id of ids) {
         const i = txById.get(id);
-        if (i !== undefined) base.transactions[i] = { ...base.transactions[i], transfer: true };
+        if (i !== undefined) {
+          const tx = base.transactions[i];
+          if (tx.categorySource === "manual") continue;
+          rememberBefore(tx);
+          const peer = base.transactions[txById.get(ids.find(other => other !== id))];
+          base.transactions[i] = { ...tx, transfer: true, transferAccountId: peer?.accountId || cardRepaymentAccount(tx, base)?.id || "" };
+          if (cardRepaymentAccount(tx, base) || isCardPaymentCredit(tx, base)) {
+            base.transactions[i].categoryId = "";
+            base.transactions[i].categoryReason = tx.amountMinor < 0 ? "issuer: card repayment transfer" : "card payment received: transfer";
+          }
+        }
       }
     };
     for (const item of plan.transfers || []) {
       if (item.kind === "possible-own") {
-        ensureImportedTx(item.index, { asTransfer: ownOn.has(item.index) });
+        if (item.txId) {
+          const tx = base.transactions[txById.get(item.txId)];
+          if (ownOn.has(item.txId) && tx && !tx.transfer && tx.categoryReason && cardRepaymentAccount(tx, base)) linkIds([item.txId]);
+        } else ensureImportedTx(item.index, { asTransfer: ownOn.has(item.index) });
       } else if (item.kind === "withinFile") {
         const on = pairOn(item);
         const a = ensureImportedTx(item.rowA._index, { asTransfer: on });
@@ -1147,6 +1469,14 @@
       }
     }
 
+    const repaired = repairCardRepayments(base);
+    if (repaired.changed) {
+      const newIds = new Set(batch.newTxIds);
+      repaired.ledger.transactions.forEach((tx, i) => {
+        if (tx !== base.transactions[i] && !newIds.has(tx.id)) rememberBefore(base.transactions[i]);
+      });
+      base = repaired.ledger;
+    }
     batch.accountId = batch.accountId || selections.accountId;
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);
@@ -1168,6 +1498,7 @@
     for (const link of batch.transferLinks || []) {
       const had = link.hadTransfer || {};
       for (const id of link.txIds || []) {
+        if (batch.merges.some(m => m.txId === id)) continue;
         const txi = base.transactions.findIndex(t => t.id === id);
         if (txi >= 0) {
           const tx = { ...base.transactions[txi] };
@@ -1178,6 +1509,9 @@
       }
     }
     base.transactions = base.transactions.filter(t => !removeIds.has(t.id));
+    base.accounts = base.accounts.filter(a => !(batch.createdAccountIds || []).includes(a.id)
+      || base.transactions.some(t => t.accountId === a.id || t.transferAccountId === a.id)
+      || base.recurring?.some(r => r.accountId === a.id));
     base.meta.importBatches = base.meta.importBatches.filter(b => b.id !== batchId);
     if (L?.normalize) base = L.normalize(base);
     return { ledger: base, undone: true };
@@ -1216,6 +1550,9 @@
   }
 
   const exported = {
+    BANK_LABELS,
+    suggestAccount,
+    parseFile,
     decodeBytes,
     parseStatement,
     applyMapping,
@@ -1233,6 +1570,9 @@
     extractAiCsvPayload,
     tryUnifiedParse,
     isRepaymentTransferRow,
+    repairCardRepayments,
+    missingCardStatements,
+    refreshImportedRows,
     resolveCategoryByLabel,
   };
 

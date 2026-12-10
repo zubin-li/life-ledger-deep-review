@@ -1,5 +1,10 @@
 # Life Ledger Produktüberblick
 
+Die Finanzseite zeigt einen kompakten Einnahmen-/Ausgabenverlauf über zwölf Monate; ein Monatsklick aktualisiert die Seite. Die drehbare Verteilungskarte zeigt Ausgaben oder Einnahmekategorien, wichtigste Zahler und separat gekennzeichnete Erstattungen. Leere Konten erscheinen nicht in der Auswahl. Fixkosten stehen in kompakten Zeilen, Abos in Kacheln; bestätigte Posten und Vorschläge lassen sich umgruppieren, die Auswahl wird mit dem Kontobuch gespeichert und synchronisiert. Im Rückblick stehen zwölf Monate oder der gesamte Verlauf, Kategoriebeträge des gewählten Monats mit Monatsdurchschnitt und Differenz sowie Tagesausgaben mit beschrifteten Achsen und erklärtem Fixkostenschalter.
+
+Money zeigt integrierte Markenlogos und erkennt weitere Händlernamen aus Kontoauszügen. Eigene Gutschriften für Lebenshaltungskosten zählen als sonstige Einnahmen; frühere automatische Umbuchungszuordnungen werden korrigiert. Shopping, Lebensmittel und Gastronomie erscheinen nicht als Abo-Vorschläge. Eintrag bearbeiten → Anzeigename speichert den Händlernamen für frühere und künftige Einträge; Leeren stellt die automatische Benennung wieder her. Aktualisierte Desktop-/Mobilaufnahmen in zh/en/de stehen zur Browserprüfung durch Hermes aus; vorhandene Bilder zeigen diese Änderungen noch nicht.
+Optionales KI-Aufräumen nutzt einen nur lokal gespeicherten DeepSeek-Schlüssel: Vorschläge markieren und bestätigen, kurze Anzeigenamen und Kategorien übernehmen, Originalnotizen behalten und einmal rückgängig machen. Namen lassen sich in den Finanzeinstellungen separat aufräumen. Nur bereinigte Texte gehen an DeepSeek-Server in China; Schlüssel werden weder synchronisiert noch gesichert. Screenshots und Laufzeitprüfung für Batch 3 stehen bei Hermes noch aus.
+
 [English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Zurück zur README](../README.de-DE.md)
 
 Life Ledger 2.1 ergänzt **Geld** (Finanzen) zum Karten-Arbeitsbereich von 2.0. Alle Screenshots stammen aus dem fiktiven dreimonatigen Beispiel-Arbeitsbereich der lokalen Version.
@@ -53,6 +58,10 @@ Ziele, Farben, Symbole und Häufigkeit (täglich, wöchentlich, monatlich) für 
 <img src="images/demo-preview/de-desktop/de-08-ledger-v21.png" alt="Geld: Schnellerfassung, Diagramme und Budgets" />
 
 In der Seitenleiste **Geld** wählen (zwischen Rückblick und Gewohnheiten): Schnellerfassung, Kategoriediagramme, Budgets sowie CSV-Import/-Export; die lokale Vorschau lädt fiktive Beispielbuchungen.
+
+Oberhalb der Finanzseite ein, mehrere oder alle Konten auswählen; die Auswahl bleibt auf diesem Gerät und gilt für Monatssummen, Kategorien, Verlauf und Buchungen. Interne Umbuchungen werden ausgeblendet, Geld über die Auswahlgrenze als Zu- oder Abfluss gezeigt. Bei einem importierten Kreditkartenkonto sind Rückzahlungen Umbuchungen; Einkäufe zählen einmal. Bestätigte Inhabernamen bleiben über Importe erhalten. Buchungsdetails zeigen den Grund der automatischen Kategorie; manuelle Änderungen löschen ihn.
+
+Nach dem monatlichen Auszugsimport zeigt **Zu prüfen** für die gewählten Konten Montag–Sonntag-Wochen aus den letzten zwei Monaten mit Buchungen. Ältere Buchungen stehen unter einer eingeklappten Zeile **Früher · N** und zählen nicht zur Zahl am Einstieg. Eine Kategorie wählen (auch Sonstiges) entfernt die Buchung und merkt sich den Händler; die gemeinsame Zuordnung gilt nur für weitere Ausgaben bzw. Einnahmen desselben Händlers. **Feste Einnahmen** und **Sonstige Einnahmen** ergeben zusammen die Gesamteinnahmen. Jede historische Gutschrift gilt als fest, wenn derselbe Zahler in derselben Währung in zwei weiteren Monaten innerhalb von je zwei Monaten davor oder danach ähnliche Beträge (±10 %) überweist. **Einstellungen → Feste Einnahmen & Abos** zeigt in den letzten vier Auszugsmonaten aktive Quellen und eigene Ergänzungen, mit Schaltern, Händlerauswahl und Entfernen/Ignorieren. Bankabos werden nach Währung und Betrag getrennt in den Einstellungen gespeichert und erzeugen keine Buchungsvorlagen; vorhandene manuelle Vorlagen behalten ihren Buchungsablauf.
 
 ## Smartphone
 

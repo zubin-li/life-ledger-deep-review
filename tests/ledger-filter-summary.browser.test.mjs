@@ -36,20 +36,21 @@ test(
         localStorage.setItem("life-ledger-language", "en");
       });
       await page.goto(base, { waitUntil: "networkidle" });
+      // Review no longer lists daily amounts; the day filter is still reached through openToDay (Today widgets).
       await openView(page, "ledger");
-      await page.waitForFunction(() => !document.documentElement.classList.contains("ll-view-transition"));
-      await page.waitForSelector("#moneyDaily canvas", { timeout: 10000 });
-      const chart = page.locator("#moneyDaily canvas");
-      await chart.evaluate(el => el.scrollIntoView({ block: "center" }));
-      const box = await chart.boundingBox();
-      assert.ok(box, "daily chart visible");
-      let picked = false;
-      for (const x of [0.35, 0.5, 0.7]) {
-        await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.45);
-        if (await page.locator("[data-chip-clear=day]").count()) { picked = true; break; }
-      }
-      assert.equal(picked, true);
-      await page.locator(".money-cat-row").first().click();
+      await page.waitForSelector('#ledgerView.view.active');
+      const day = await page.evaluate(() => {
+        for (let back = 0; back < 120; back++) {
+          const d = new Date(); d.setDate(d.getDate() - back);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          window.LifeLedgerLedgerUI.openToDay(iso);
+          if (document.querySelectorAll("#ledgerView .money-tx").length) return iso;
+        }
+        return "";
+      });
+      assert.ok(day, "a demo day with transactions");
+      await page.waitForSelector('[data-chip-clear=day]');
+      await page.locator('[data-category-face="expense"] .money-cat-row').first().click();
       await page.waitForSelector("[data-chip-clear=drill]", { timeout: 3000 });
       const head = await page.locator("#moneyListCard .module-title").textContent();
       assert.match(head || "", /\d/);

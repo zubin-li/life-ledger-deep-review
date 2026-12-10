@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const coreRoot = {};
+vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
+const L = coreRoot.LifeLedgerLedger;
+const source = fs.readFileSync(new URL('../public/money-ui.js', import.meta.url), 'utf8');
+
+// Run the actual sheet handlers with a minimal DOM; no browser launch or owner data.
+function fixture() {
+  let ledger = L.normalize(null), commits = 0;
+  const categoryId = ledger.categories.find(c => c.defaultSlug === 'other').id;
+  ledger.transactions = [{ id: 'a', note: 'Example Cafe', categoryId, accountId: ledger.accounts[0].id, date: '2026-12-01', amountMinor: -1500, currency: 'EUR', categoryReason: 'fallback: no matching category rule' }];
+  const storage = new Map([['ll-device-deepseek-key', 'synthetic-key']]);
+  const elements = new Map(), toasts = [];
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector, { disabled: false, textContent: '', handlers: {}, focus() {},
+      addEventListener(type, fn) { this.handlers[type] = fn; },
+      click() { if (!this.disabled) return this.handlers.click?.({ target: this }); },
+    });
+    return elements.get(selector);
+  };
+  element('[data-ai-key-form]').elements = { aiKey: { value: '' } };
+  element('[data-ai-key-form]').reset = () => {};
+  const host = { innerHTML: '', classList: { add() {}, remove() {} }, querySelector: element,
+    querySelectorAll: selector => selector === '[data-ai-selected]:checked' ? [{ dataset: { aiSelected: '0' } }] : [],
+  };
+  const core = { ...L };
+  const context = {
+    AbortController, setTimeout: () => 0, requestAnimationFrame: fn => fn(),
+    core: () => core, root: { localStorage: { getItem: key => storage.get(key) || null, removeItem: key => storage.delete(key), setItem: (key, value) => storage.set(key, value) } },
+    ui: { sheetHost: 'settings' }, ctx: { state: () => ({}), toast: (...args) => toasts.push(args) },
+    t: (_zh, en) => en, esc: String, ledgerState: () => ledger, sheetEl: () => host,
+    commit: next => { ledger = next; commits++; }, render() {}, selectedAccounts: () => null,
+    beginPickers() {}, bindCategoryPickers() {}, categoryPicker: () => '', pickerOpen: false, closeCategoryPicker() {},
+    document: { getElementById: () => host, querySelector: () => null },
+    openSettingsSheet() { context.ui.sheetHost = 'settings'; },
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  const AI_KEY ='), source.indexOf('  function selectedAccounts('))
+    + source.slice(source.indexOf('  function closeSheet()'), source.indexOf('  function openSettingsSheet()')), context);
+  const api = vm.runInContext('({ bindAiSettings, suggestAi, openAiPreview, closeSheet, busy: () => aiBusy })', context);
+  api.bindAiSettings(host);
+  return { api, core, context, element, storage, toasts, ledger: () => ledger, commits: () => commits };
+}
+
+test('AI Apply selected ignores a second click during sheet close and keeps the original undo', () => {
+  const f = fixture();
+  const batch = L.aiTidyBatches(f.ledger(), f.ledger().transactions)[0];
+  const suggestions = L.parseAiTidy({ choices: [{ finish_reason: 'stop', message: { content: '{"items":[{"id":0,"name":"Cafe","category":"dining"}]}' } }] }, batch);
+  f.api.openAiPreview(suggestions, false);
+  const apply = f.element('[data-ai-apply]');
+  apply.click();
+  assert.equal(apply.disabled, true);
+  // Dispatch directly as well: guard against an already queued click event.
+  apply.handlers.click({ target: apply });
+  assert.equal(f.commits(), 1);
+  assert.equal(f.toasts.length, 1);
+  f.toasts[0][1].onAction();
+  assert.equal(f.ledger().transactions[0].displayName, undefined);
+  assert.equal(f.ledger().transactions[0].categoryId, batch.categories.find(c => c.slug === 'other').id);
+});
+
+test('AI close, forget and replacement runs abort immediately; old completions cannot reopen a preview or clear a newer busy state', async () => {
+  const f = fixture(), requests = [];
+  f.core.requestAiTidy = (_batch, _key, _fetch, signal) => new Promise(resolve => requests.push({ signal, resolve }));
+  const button = f.element('[data-ai-tidy]');
+  const first = f.api.suggestAi(true, button);
+  f.api.closeSheet();
+  assert.equal(requests[0].signal.aborted, true);
+  assert.equal(f.api.busy(), false);
+  f.context.ui.sheetHost = 'settings';
+  const second = f.api.suggestAi(true, button);
+  const third = f.api.suggestAi(true, button);
+  assert.equal(requests[1].signal.aborted, true);
+  requests[0].resolve([]); requests[1].resolve([]);
+  await Promise.all([first, second]);
+  assert.equal(f.api.busy(), true);
+  f.element('[data-ai-forget]').click();
+  assert.equal(requests[2].signal.aborted, true);
+  assert.equal(f.api.busy(), false);
+  requests[2].resolve([{ id: 'a', displayName: 'Cafe' }]);
+  await third;
+  assert.equal(f.context.ui.sheetHost, 'settings');
+  assert.equal(f.toasts.length, 0);
+
+  // A key removed elsewhere (e.g. another tab) must also block a completed preview.
+  f.storage.set('ll-device-deepseek-key', 'synthetic-key');
+  const fourth = f.api.suggestAi(true, button);
+  f.storage.delete('ll-device-deepseek-key');
+  requests[3].resolve([{ id: 'a', displayName: 'Cafe' }]);
+  await fourth;
+  assert.equal(f.context.ui.sheetHost, 'settings');
+
+  f.storage.set('ll-device-deepseek-key', 'synthetic-key');
+  const connection = f.element('[data-ai-test]').click();
+  f.api.closeSheet();
+  assert.equal(requests[4].signal.aborted, true);
+  assert.equal(f.api.busy(), false);
+  requests[4].resolve([]);
+  await connection;
+});
+
+test('AI non-empty batches with no suggestions show a friendly message and leave the sheet and ledger intact', async () => {
+  const f = fixture(), before = JSON.stringify(f.ledger());
+  f.core.requestAiTidy = async () => [];
+  await f.api.suggestAi(true, f.element('[data-ai-tidy]'));
+  assert.equal(f.context.ui.sheetHost, 'settings');
+  assert.equal(f.toasts[0][0], 'No suggestions to apply.');
+  assert.equal(f.api.busy(), false);
+  assert.equal(f.commits(), 0);
+  assert.equal(JSON.stringify(f.ledger()), before);
+});

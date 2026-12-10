@@ -4,6 +4,30 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-10
+
+- Money: a single-account view shows every real movement of that account; money to or from the owner's other accounts (card repayments, top-ups) is listed as "To own accounts" / "From own accounts" with the counterpart named, while the all-accounts view still nets these transfers out. History overview has a year picker (default this year, remembered). Review drops the daily-spending chart and the habit-score table, and the category comparison starts collapsed.
+
+- Money: reconcile income, net refunds, spending slices, history and actual fixed/subscription charges through shared calculations; show missing card-statement periods with import access. Merchant icons can use a bundled brand, category glyph or initials and persist across backup/import (backup schema 4). Historical contract price changes remain fixed costs, refund rows are unsigned, and category names wrap.
+
+- Money: count card repayments as spending when the preceding 45-day statement window has no imported card rows, automatically switch back after statement import, and preserve manual categories and import undo. Private receipts use other income while merchant refunds still offset purchases. Review uses Ledger category groups, omits unavailable difference columns, and labels net-refund averages.
+
+- Money polish: infer coverage from imported bank boundaries without treating sparse interior months as missing, distinguish the running month, surface single-charge known subscriptions/fixed costs for confirmation, use whole-euro nonnegative chart axes, align monthly line segments, hide empty category comparisons, correct spending signs, and keep small bars and narrow-screen names readable.
+
+- Money: refresh legacy uncategorized imports with merchant rules while preserving saved/manual choices; detect recurring patterns per account, keep fixed/subscription row labels aligned, wrap long names at words, separate candidate totals by currency, and exclude incomplete account periods from averages, budget suggestions and month comparisons. Historical recurring cards identify configured amounts and omit today-based due dates.
+
+- Money: compact interactive 12-month history, spending/income flip breakdown with top payers and separate refunds, separate fixed-cost rows and subscription tiles, synced per-merchant grouping overrides, and hidden empty accounts. Review now owns monthly category comparisons against period averages and daily spending with labelled axes and an explained fixed-cost switch. Variable monthly essentials remain recurring candidates.
+
+- Money: bundled merchant PNG logos with statement aliases and name-based fallback; PWA assets/cache move to 2.1.3. Incoming owner living-expense payments count as other income, including repair of previously auto-marked transfers. Shopping, groceries and dining are excluded from subscription suggestions, with clearer unconfirmed wording. Short company names retain their legal form, and Edit entry can rename a merchant across past/future entries or clear the saved name.
+
+- Money: optional DeepSeek AI tidy on web/Mac, with a device-only key, redacted text-only requests, tickable name/category preview, explicit apply and one undo. Original bank notes are preserved; keys never enter ledger, sync or backups. Redaction covers reordered/accented holder names and all digits; requests cancel on close or key removal, stale rows and repeat applies are guarded, and oversized/empty suggestions are handled safely. No background AI requests.
+
+- Money: monthly imports link to an account-scoped, Monday–Sunday review queue for the latest two populated months; earlier rows stay under one collapsed count. Category choices remember merchants, replace older exact-note rules and can apply to queued peers of the same sign. Fixed income is judged per historical credit using similar payer/currency credits (±10%) in two other surrounding months; current Settings sources need activity in the latest four statement months. Fixed and other income preserve the full total. Bank subscription choices live in settings, separate by currency and amount, never in auto-posting templates; existing manual templates retain their posting flow. Backup merges preserve source choices, category hints and dismissals; dismissing suggestions never overrides fixed categories.
+
+- Money: confirmed credit-card repayments and owner-name movements stay transfers across import sessions; repayments pair by exact amount and up to ten days without dropping purchase rows. Imports recognise selected new card accounts, respect unchecked proposals, and can propose earlier automatically categorised card bills when that card is imported later; manual edits stay untouched and undo keeps the original snapshot. Device-local account selection scopes monthly totals, categories, history and entries to visible accounts, with in/out shown for transfers crossing the selection and stale choices falling back to all. Automatic categories retain an explanation in transaction details; manual edits clear it, and only known ambiguous keywords require whole-word matches so German compounds and numbered merchants keep matching.
+
+- Money: import multiple banks in one batch with per-file account matching or new-account proposals, Sparkasse English CSV and Amex German CSV/XLSX support. Overlapping exports are deduplicated before own transfers and card repayments are paired; one undo restores the entire batch.
+
 ## [2.1.2] - 2026-12-06
 
 Web 2.1.2 and Life Ledger for Mac 3.1.2.
