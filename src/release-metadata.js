@@ -2,7 +2,7 @@
 export const APP_NAME = "life-ledger-deep-review";
 export const APP_VERSION = "2.1.3";
 export const D1_SCHEMA_REVISION = 6;
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 export const SYNC_PROTOCOL_VERSION = 2;
 export const DEPLOYMENT_MODE = "cloudflare";
 export const WORKER_TOPOLOGY = Object.freeze({

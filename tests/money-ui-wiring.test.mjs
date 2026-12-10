@@ -162,8 +162,8 @@ test("merchant rows prefer PNG, then SVG, then category icons and remember names
   assert.match(UI.txRow(ledger, row), /is-logo/);
   assert.match(UI.txRow(ledger, row), /<strong>Fressnapf<\/strong>/);
   ledger.transactions = ["09", "10", "11"].map(month => ({ ...row, id: month, date: `2026-${month}-03` }));
-  assert.match(UI.fixedHtml(ledger), /No confirmed items yet/);
-  assert.match(UI.fixedHtml(ledger), /data-cand-add=/);
-  assert.doesNotMatch(UI.fixedHtml(ledger), /No subscriptions or fixed costs yet/);
-  assert.match(UI.fixedHtml(ledger), /is-logo/);
+  assert.match(UI.fixedHtml(ledger, L.fixedMonth(ledger, "2026-11")), /No confirmed items yet/);
+  assert.match(UI.fixedHtml(ledger, L.fixedMonth(ledger, "2026-11")), /data-cand-add=/);
+  assert.doesNotMatch(UI.fixedHtml(ledger, L.fixedMonth(ledger, "2026-11")), /No subscriptions or fixed costs yet/);
+  assert.match(UI.fixedHtml(ledger, L.fixedMonth(ledger, "2026-11")), /is-logo/);
 });

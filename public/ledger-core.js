@@ -54,7 +54,7 @@
       transactions: [],
       budgets: [],
       recurring: [],
-      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, aiTried: [], recurringGroups: {}, fxCache: {}, dismissedRecurringKeys: [] },
+      meta: { recentCategoryIds: [], lastEntryAt: 0, noteCategoryHints: {}, merchantNames: {}, merchantIcons: {}, aiTried: [], recurringGroups: {}, fxCache: {}, dismissedRecurringKeys: [] },
     };
   }
   function defaultMoneySettings() {
@@ -366,6 +366,10 @@
           .filter(([k, v]) => typeof k === "string" && k.length <= 120 && typeof v === "string" && v.trim() && v.trim().length <= 60)
           .map(([k, v]) => [k, v.trim()]));
       }
+      if (raw.meta.merchantIcons && typeof raw.meta.merchantIcons === "object" && !Array.isArray(raw.meta.merchantIcons)) {
+        ledger.meta.merchantIcons = Object.fromEntries(Object.entries(raw.meta.merchantIcons)
+          .filter(([k, v]) => k && k.length <= 120 && typeof v === "string" && /^(brand|glyph):[a-z0-9-]{1,60}$|^initials$/u.test(v)));
+      }
       if (Array.isArray(raw.meta.aiTried)) ledger.meta.aiTried = [...new Set(raw.meta.aiTried.filter(k => typeof k === "string" && k && k.length <= 120))].slice(-5000);
       if (raw.meta.fxCache && typeof raw.meta.fxCache === "object" && !Array.isArray(raw.meta.fxCache)) {
         ledger.meta.fxCache = Object.fromEntries(
@@ -529,15 +533,15 @@
       const reward = ["payback", "cashback", "shopback"].find(w => matchesCategoryWord(hay, w));
       if (reward) return bySlug("other-income", "income", `matched '${reward}'`);
       const salary = NOTE_INFERENCE_RULES.find(r => r.slug === "salary").words.find(w => matchesCategoryWord(hay, w));
-      if (salary && !/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) {
+      if (salary && !/erstattung|gutschrift|refund|rückerstattung|retoure|reimburse|报销|退款|退费/.test(hay)) {
         return bySlug("salary", "income", `matched '${salary}'`);
       }
       const payee = String(note).split(/\s*[—–]\s*/)[0].trim();
-      if (aiPersonLike(payee) && !AI_COMPANY.test(payee) && !/erstattung|gutschrift|refund|rückerstattung|retoure/i.test(payee)
+      if (aiPersonLike(payee) && !AI_COMPANY.test(payee) && !/reimburse|报销|退款|退费|erstattung|refund|rückerstattung|retoure/.test(hay) && !/erstattung|gutschrift|refund|rückerstattung|retoure|reimburse|报销|退款|退费/i.test(payee)
         && !inferCategoryFromNote(payee, base, -Math.abs(amountMinor), lang, { rawText: payee })) return bySlug("other-income", "income", "matched private income");
       const refund = inferCategoryFromNote(note, base, -Math.abs(amountMinor), lang, { rawText: note });
       if (refund) return found(refund, `refund of ${hay}: ${refund.categoryReason}`);
-      if (/erstattung|gutschrift|refund|rückerstattung|retoure/.test(hay)) return bySlug("other", "expense", "refund: no matching merchant");
+      if (/erstattung|gutschrift|refund|rückerstattung|retoure|reimburse|报销|退款|退费/.test(hay)) return bySlug("other", "expense", "refund: no matching merchant");
     }
     if (kind === "expense" && /studentenwerk|studierendenwerk/.test(hay)) {
       const housing = ["miete", "wohnheim", "kaution", "rent"].find(w => matchesCategoryWord(hay, w));
@@ -2621,6 +2625,7 @@
       meta: { ...base.meta,
         noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
         merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
+        merchantIcons: { ...base.meta.merchantIcons, ...add.meta.merchantIcons },
         recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
         aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
@@ -2778,18 +2783,24 @@
     return isExpenseTx(ledger, tx) && txInReportingCurrency(ledger, tx);
   }
 
+  const OWN_OUT_ID = "own-accounts-out", OWN_IN_ID = "own-accounts-in";
+
   function scopeMoneyAccounts(ledger, accountIds) {
     const base = normalize(ledger);
     const visible = base.accounts.filter(a => !a.archived);
     const selected = new Set(visible.filter(a => !Array.isArray(accountIds) || accountIds.includes(a.id)).map(a => a.id));
     if (!selected.size) visible.forEach(a => selected.add(a.id));
     const all = visible.every(a => selected.has(a.id));
-    const fallback = kind => base.categories.find(c => c.defaultSlug === (kind === "income" ? "other-income" : "other") && !c.archived)?.id || "";
+    // A single-account view shows every real movement of that account: money to/from the owner's other
+    // accounts (card repayments, top-ups) gets its own category instead of disappearing or hiding in "Other".
+    if (!all) base.categories.push(
+      { id: OWN_OUT_ID, name: "To own accounts", nameZh: "转到自己账户", nameDe: "An eigene Konten", kind: "expense", icon: "wallet", color: "sage", parentId: "", archived: false, defaultSlug: OWN_OUT_ID, isGroup: false },
+      { id: OWN_IN_ID, name: "From own accounts", nameZh: "来自自己账户", nameDe: "Von eigenen Konten", kind: "income", icon: "wallet", color: "sage", parentId: "", archived: false, defaultSlug: OWN_IN_ID, isGroup: false });
     base.transactions = base.transactions.flatMap(tx => {
       if (!selected.has(tx.accountId)) return [];
       if (!tx.transfer) return [tx];
       if (all || (tx.transferAccountId && selected.has(tx.transferAccountId))) return [];
-      return [{ ...tx, transfer: false, categoryId: fallback(tx.amountMinor > 0 ? "income" : "expense"), accountTransfer: true }];
+      return [{ ...tx, transfer: false, categoryId: tx.amountMinor > 0 ? OWN_IN_ID : OWN_OUT_ID, accountTransfer: true }];
     });
     return base;
   }
@@ -2805,8 +2816,9 @@
     let fixedIncomeMinor = 0;
     const credits = base.transactions.filter(tx => !tx.transfer && !tx.accountTransfer && tx.amountMinor > 0 && !isExpenseTx(base, tx)
       && (!options.today || tx.date <= options.today));
-    let fixedMinor = 0;
-    let variableMinor = 0;
+    const fixedCosts = fixedMonth(base, ym);
+    const fixedMinor = fixedCosts.actualMinor;
+    let variableMinor = 0, refundMinor = 0;
     const byCat = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (tx.transfer || !txInReportingCurrency(base, tx)) return;
@@ -2820,14 +2832,15 @@
       }
       const mag = -tx.amountMinor;
       const day = days[Number(tx.date.slice(8, 10)) - 1];
-      if (isFixedTx(base, tx)) { fixedMinor += mag; if (day) day.fixedMinor += mag; }
-      else { variableMinor += mag; if (day) day.variableMinor += mag; }
+      if (mag < 0) refundMinor -= mag;
+      else if (!isFixedTx(base, tx)) variableMinor += mag;
+      if (day) { if (isFixedTx(base, tx)) day.fixedMinor += mag; else day.variableMinor += mag; }
       byCat.set(tx.categoryId, (byCat.get(tx.categoryId) || 0) + mag);
     });
     const categories = [...byCat.entries()]
       .map(([categoryId, amountMinor]) => ({ categoryId, amountMinor }))
       .sort((a, b) => b.amountMinor - a.amountMinor);
-    return { ym, incomeMinor, fixedIncomeMinor, otherIncomeMinor: incomeMinor - fixedIncomeMinor, fixedMinor, variableMinor, expenseMinor: fixedMinor + variableMinor, days, categories };
+    return { ym, incomeMinor, fixedIncomeMinor, otherIncomeMinor: incomeMinor - fixedIncomeMinor, fixedMinor, variableMinor, refundMinor, expenseMinor: fixedMinor + variableMinor - refundMinor, fixedCosts, days, categories };
   }
 
   /** Imported bank boundaries constrain coverage; sparse interior months and manual/cash accounts do not. */
@@ -2877,6 +2890,8 @@
         b.categories.set(tx.categoryId, (b.categories.get(tx.categoryId) || 0) - tx.amountMinor);
       } else b.incomeMinor += tx.amountMinor;
     }
+    const year = /^\d{4}$/.test(String(range)) ? String(range) : "";
+    if (year && first) { first = `${year}-01`; last = `${year}-12`; } // a chosen calendar year shows Jan–Dec; an empty ledger shows none
     const start = range === "12" && first < shiftYm(last || "2000-01", -11) ? shiftYm(last, -11) : first;
     const months = [], totals = new Map(), coveredTotals = new Map();
     const coverage = moneyCoverage(base), today = isoDateFromDate(new Date());
@@ -2899,8 +2914,8 @@
   function incomeBreakdown(ledger, ym) {
     const base = normalize(ledger), groups = new Map();
     for (const tx of transactionsInMonth(base, ym)) {
-      if (tx.amountMinor <= 0 || tx.transfer || tx.accountTransfer || !txInReportingCurrency(base, tx)) continue;
-      const categoryId = isExpenseTx(base, tx) ? "refunds" : tx.categoryId;
+      if (tx.amountMinor <= 0 || tx.transfer || isExpenseTx(base, tx) || !txInReportingCurrency(base, tx)) continue;
+      const categoryId = tx.categoryId;
       if (!groups.has(categoryId)) groups.set(categoryId, { categoryId, amountMinor: 0, payers: new Map() });
       const group = groups.get(categoryId), key = reviewMerchantKey(tx.note);
       const payer = group.payers.get(key) || { name: base.meta.merchantNames[aiMerchantKey(tx.note)] || tx.displayName || merchantDisplay(tx.note).name, amountMinor: 0 };
@@ -2910,6 +2925,53 @@
     }
     return [...groups.values()].map(g => ({ ...g, payers: [...g.payers.values()].sort((a, b) => b.amountMinor - a.amountMinor) }))
       .sort((a, b) => b.amountMinor - a.amountMinor);
+  }
+
+  function spendingBreakdown(ledger, rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      const cat = ledger.categories.find(c => c.id === row.categoryId);
+      const id = cat?.parentId && ledger.categories.some(c => c.id === cat.parentId && c.isGroup) ? cat.parentId : row.categoryId;
+      groups.set(id, (groups.get(id) || 0) + row.amountMinor);
+    }
+    const categories = [...groups].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
+    const positive = categories.filter(c => c.amountMinor > 0);
+    const refunds = categories.filter(c => c.amountMinor <= 0).map(c => ({ categoryId: c.categoryId, amountMinor: -c.amountMinor }));
+    const positiveMinor = positive.reduce((sum, c) => sum + c.amountMinor, 0);
+    const refundMinor = refunds.reduce((sum, c) => sum + c.amountMinor, 0);
+    return { categories, positive, refunds, positiveMinor, refundMinor, totalMinor: positiveMinor - refundMinor };
+  }
+
+  /** A charge belongs to exactly one source, including historical price changes of a unique contract. */
+  function fixedSourceForTx(ledger, tx) {
+    if (tx.transfer || tx.accountTransfer || tx.amountMinor >= 0) return null;
+    const sources = subscriptionSources(ledger).filter(r => r.enabled !== false);
+    const exact = sources.find(r => tx.recurringId === r.id);
+    if (exact) return exact;
+    const kind = txKind(tx.note, tx.amountMinor), key = recurringMerchantGroupKey(tx.note);
+    const possible = sources.filter(r => r.currency === tx.currency && key && key === (r.merchantKey || recurringMerchantGroupKey(r.label || r.note))
+      && (!kind || !txKind(r.note || r.label, r.amountMinor) || kind === txKind(r.note || r.label, r.amountMinor)));
+    if (possible.length === 1 && aiMerchantKey(tx.note) === aiMerchantKey(possible[0].note || possible[0].label)) return possible[0];
+    return possible.filter(r => matchesSubscription(tx, r)).sort((a, b) => Math.abs(tx.amountMinor - a.amountMinor) - Math.abs(tx.amountMinor - b.amountMinor))[0] || null;
+  }
+
+  /** Actual monthly debits; unmatched category-based fixed charges are retained, never silently dropped. */
+  function fixedMonth(ledger, ym) {
+    const base = normalize(ledger);
+    const items = subscriptionSources(base).filter(r => r.enabled !== false).map(r => ({ ...r, actualMinor: 0, transactionIds: [], group: recurringGroup(base, r), configuredMinor: r.cadence === "weekly" ? Math.round(-r.amountMinor * 52 / 12) : -r.amountMinor }));
+    for (const tx of transactionsInMonth(base, ym)) {
+      if (tx.transfer || tx.amountMinor >= 0 || !txInReportingCurrency(base, tx) || !isFixedTx(base, tx)) continue;
+      const source = fixedSourceForTx(base, tx);
+      let item = source && items.find(r => r.id === source.id);
+      if (!item) {
+        const key = aiMerchantKey(tx.note), id = `actual:${tx.currency}:${key}:${tx.categoryId}`;
+        item = items.find(r => r.id === id);
+        if (!item) { item = { id, note: tx.note, label: tx.note, categoryId: tx.categoryId, currency: tx.currency, group: "fixed", actualMinor: 0, configuredMinor: 0, transactionIds: [], actualOnly: true }; items.push(item); }
+      }
+      item.actualMinor -= tx.amountMinor;
+      item.transactionIds.push(tx.id);
+    }
+    return { items, actualMinor: items.reduce((sum, r) => sum + r.actualMinor, 0) };
   }
 
   function moneyMonthComparison(ledger, ym, range = "12") {
@@ -3016,7 +3078,7 @@
     [/\bSPOTIFY\b/, "Spotify", "spotify"], [/\bNETFLIX\b/, "Netflix", "netflix"], [/\bAPPLE\.COM|\bITUNES\b/, "Apple", "apple"],
     [/\b(DBVERTRIEBG|DB VERTRIEB|DEUTSCHE ?BAHN|DB FERNVERKEHR)\b/, "Deutsche Bahn", "deutschebahn"],
     // Recurring payees whose statement names carry contract or branch text.
-    [/\bALLIANZ\b/, "Allianz", "allianz"], [/\bOCHAMA\b/, "Ochama", "ochama"], [/\bDAK\b/, "DAK-Gesundheit", "dak"], [/\bAGILA\b/, "AGILA", "agila"], [/\bFITX\b/, "FitX", "fitx"], [/\bMDCC\b/, "MDCC", "mdcc"], [/\bSTURA\b/, "StuRa TU Dresden", "stura"], [/\bTU DRESDEN\b|\bTECHNISCHE UNIVERSIT(?:AE|Ä)T DRESDEN\b|\bHK SACHSEN TUD\b/, "TU Dresden", "tudresden"], [/\bDKV\b/, "DKV", "dkv"], [/\bAMERICAN EXPRESS\b/, "American Express", "americanexpress"], [/\bIKEA\b/, "IKEA", "ikea"],
+    [/\bALLIANZ\b/, "Allianz", "allianz"], [/\bOCHAMA\b/, "Ochama", "ochama"], [/\bDAK\b/, "DAK-Gesundheit", "dak"], [/\bROBERT BOSCH\b|\bBOSCH\b/, "Robert Bosch", "bosch"], [/\bAGILA\b/, "AGILA", "agila"], [/\bFITX\b/, "FitX", "fitx"], [/\bMDCC\b/, "MDCC", "mdcc"], [/\bSTURA\b/, "StuRa TU Dresden", "stura"], [/\bTU DRESDEN\b|\bTECHNISCHE UNIVERSIT(?:AE|Ä)T DRESDEN\b|\bHK SACHSEN TUD\b/, "TU Dresden", "tudresden"], [/\bDKV\b/, "DKV", "dkv"], [/\bAMERICAN EXPRESS\b/, "American Express", "americanexpress"], [/\bIKEA\b/, "IKEA", "ikea"],
     [/\bMEDIA ?MARKT\b/, "MediaMarkt", "mediamarkt"], [/\bDECATHLON\b/, "Decathlon", "decathlon"], [/\bH ?& ?M\b|HENNES ?& ?MAURITZ/, "H&M", "hm"],
     [/\bMIETERBUND\b/, "Mieterbund", "mieterbund"], [/\bGETEC\b/, "GETEC", "getec"], [/\bSTUDENTE?N?WERK DRESDEN\b/, "Studentenwerk Dresden", "studentenwerkdresden"],
     [/\bJOYBUY\b/, "Joybuy", "joybuy"],
@@ -3320,6 +3382,19 @@
     return ledger?.meta?.merchantNames?.[aiMerchantKey(tx?.note)] || "";
   }
 
+  function rememberedIcon(ledger, tx) {
+    const icon = ledger?.meta?.merchantIcons?.[aiMerchantKey(tx?.note)];
+    return typeof icon === "string" ? icon : "";
+  }
+
+  function setMerchantIcon(ledger, note, icon) {
+    const base = normalize(ledger), key = aiMerchantKey(note);
+    if (!key) return base;
+    if (!icon) delete base.meta.merchantIcons[key];
+    else if (/^(brand|glyph):[a-z0-9-]{1,60}$|^initials$/u.test(icon)) base.meta.merchantIcons[key] = icon;
+    return base;
+  }
+
   // Cost control: rules first, AI only for what rules cannot do, and never the same merchant twice.
   function aiTidyBatches(ledger, rows, { namesOnly = false, holderNames = [] } = {}) {
     const base = normalize(ledger), unique = new Map(), known = base.meta.merchantNames || {};
@@ -3508,13 +3583,12 @@
   /** "fixed" / "subscription" for a payment that belongs to a confirmed recurring item, else "". */
   function recurringTxGroup(ledger, tx) {
     if (tx.transfer || tx.accountTransfer || tx.amountMinor >= 0) return "";
-    const rec = subscriptionSources(ledger).find(r => r.enabled !== false && (tx.recurringId === r.id || matchesSubscription(tx, r)));
+    const rec = fixedSourceForTx(ledger, tx);
     return rec ? recurringGroup(ledger, rec) : "";
   }
 
   function isSubscriptionTx(ledger, tx) {
-    return !tx.transfer && !tx.accountTransfer && tx.amountMinor < 0 && subscriptionSources(ledger).some(rec => rec.enabled !== false
-      && (tx.recurringId === rec.id || matchesSubscription(tx, rec)));
+    return !!fixedSourceForTx(ledger, tx);
   }
 
   /** Bank selections are settings, never instructions that an older app could auto-post. */
@@ -3676,6 +3750,7 @@
     moneyCoverage,
     incomeBreakdown,
     moneyMonthComparison,
+    spendingBreakdown, fixedMonth, fixedSourceForTx, rememberedIcon, setMerchantIcon,
     moneyAccounts,
     recurringGroup,
     setRecurringGroup,

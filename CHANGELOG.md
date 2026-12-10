@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Money: a single-account view shows every real movement of that account; money to or from the owner's other accounts (card repayments, top-ups) is listed as "To own accounts" / "From own accounts" with the counterpart named, while the all-accounts view still nets these transfers out. History overview has a year picker (default this year, remembered). Review drops the daily-spending chart and the habit-score table, and the category comparison starts collapsed.
+
+- Money: reconcile income, net refunds, spending slices, history and actual fixed/subscription charges through shared calculations; show missing card-statement periods with import access. Merchant icons can use a bundled brand, category glyph or initials and persist across backup/import (backup schema 4). Historical contract price changes remain fixed costs, refund rows are unsigned, and category names wrap.
+
 - Money: count card repayments as spending when the preceding 45-day statement window has no imported card rows, automatically switch back after statement import, and preserve manual categories and import undo. Private receipts use other income while merchant refunds still offset purchases. Review uses Ledger category groups, omits unavailable difference columns, and labels net-refund averages.
 
 - Money polish: infer coverage from imported bank boundaries without treating sparse interior months as missing, distinguish the running month, surface single-charge known subscriptions/fixed costs for confirmation, use whole-euro nonnegative chart axes, align monthly line segments, hide empty category comparisons, correct spending signs, and keep small bars and narrow-screen names readable.
