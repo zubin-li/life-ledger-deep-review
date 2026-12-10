@@ -1,0 +1,5 @@
+"Order account";"Day of entry";"Value date";"Posting text";"Purpose";"Creditor ID";"Mandate reference";"Customer reference (End-to-End)";"Collective order reference";"Original direct debit amount";"Reimbursement of expenses for returning a direct debit";"Beneficiary/payer";"Account number / IBAN";"BIC (SWIFT code)";"Amount";"Currency";"Info"
+"DE00000000000000000001";"02.10.26";"02.10.26";"CARD";"to N26";"";"";"";"";"";"";"Own transfer";"DE00000000000000000002";"TESTDE00";"-950,00";"EUR";"Umsatz gebucht"
+"DE00000000000000000001";"06.10.26";"06.10.26";"CARD";"Brot";"";"";"";"";"";"";"Bäckerei Beispiel";"DE00000000000000000002";"TESTDE00";"-12,34";"EUR";"Umsatz gebucht"
+"DE00000000000000000001";"06.10.26";"06.10.26";"CARD";"Brot";"";"";"";"";"";"";"Bäckerei Beispiel";"DE00000000000000000002";"TESTDE00";"-12,34";"EUR";"Umsatz gebucht"
+"DE00000000000000000001";"31.10.26";"31.10.26";"CARD";"Card";"";"";"";"";"";"";"Pending Shop";"DE00000000000000000002";"TESTDE00";"-9,99";"EUR";"Umsatz vorgemerkt"

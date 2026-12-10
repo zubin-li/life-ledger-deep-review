@@ -19,6 +19,10 @@
 - Provision or bind D1 and R2 before the first full deployment. Never remove `PHOTOS` merely to make deployment pass, and never duplicate an existing database, bucket, Worker, Pages project, or OAuth client.
 - Only account-owner actions may pause the workflow: login, persistent authorization, R2 billing acceptance, Google security consent, or destructive data changes. Everything else should proceed through evidence-based acceptance checks.
 
+# Money / ledger requirements
+
+- Before any Money/ledger change, and again after any context compaction, read `.hermes/context/OWNER_NEEDS.md` (local only; the owner's verbatim needs, real goal and current status). The owner's words outrank every summary, plan or UNDERSTANDING file; give it to any delegated worker.
+
 # Web Today requirements
 
 - Before any Web Today change, read `.hermes/requirements/REQUIREMENTS.md` in the single working copy `/Users/ashan/Developer/life-ledger` (the single requirements ledger, every row cites the user's words). New user feedback is added there first; every delivery reports the whole table, not only the latest item.

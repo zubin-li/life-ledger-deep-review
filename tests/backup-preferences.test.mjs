@@ -63,6 +63,12 @@ function loadApp() {
 }
 const api = loadApp();
 
+test("DeepSeek device key is excluded from actual complete backup export and preferences", () => {
+  const { storage, backup } = backupWith({ "ll-device-deepseek-key": "synthetic-device-secret" });
+  assert.ok(!JSON.stringify(backup).includes("synthetic-device-secret"));
+  assert.ok(!storage.reads.includes("ll-device-deepseek-key"));
+});
+
 // A storage that can only be read key by key: any attempt to enumerate it throws.
 function makeStorage(entries) {
   const reads = [];
@@ -146,8 +152,8 @@ const FORBIDDEN = {
   "life-ledger-v1": "SECRET-records",
 };
 
-test("schema version is 3 and the codec exposes exactly the approved settings", () => {
-  assert.equal(api.schemaVersion, 3);
+test("schema version is 4 and the codec exposes exactly the approved settings", () => {
+  assert.equal(api.schemaVersion, 4);
   assert.deepEqual(plain(api.fields.map(field => field.key)), SAFE_KEYS);
   assert.deepEqual(plain(api.fields.map(field => field.name)), [
     "language", "languageExplicit", "theme", "font", "sidebarCollapsed", "calendarView", "reminder", "deviceProfile",
@@ -190,9 +196,9 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.deepEqual(plain(Object.keys(sizes)).sort(), ["calendar", "dayplan", "focus", "freq", "habits", "heatmap", "photos", "rhythm", "spending", "tools", "wall", "wall2", "wall3", "weather"]);
 });
 
-test("full v3 backup encodes safe preferences and decodes them back on import", () => {
+test("full v4 backup encodes safe preferences and decodes them back on import", () => {
   const { backup } = backupWith({ ...STORED, ...FORBIDDEN });
-  assert.equal(backup.schemaVersion, 3);
+  assert.equal(backup.schemaVersion, 4);
   assert.equal(backup.scope, "all");
   assert.deepEqual(backup.preferences, { version: 1, values: EXPECTED_VALUES });
   assert.equal("preferences" in backup.data, false, "preferences live beside data, never inside it");
@@ -225,7 +231,7 @@ test("preview workspaces read their own suffixed widget keys, never the shared o
 test("partial month, week and day backups omit preferences and never read storage for them", () => {
   for (const scope of ["month", "week", "day"]) {
     const { storage, backup } = backupWith({ ...STORED, ...FORBIDDEN }, scope);
-    assert.equal(backup.schemaVersion, 3);
+    assert.equal(backup.schemaVersion, 4);
     assert.equal(backup.scope, scope);
     assert.equal(Object.hasOwn(backup, "preferences"), false, scope);
     assert.deepEqual(storage.reads, [], scope);
@@ -267,9 +273,9 @@ test("v3 preferences are only honoured on a full backup; partial scopes and unkn
   assert.equal(api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope: "all", data }).preferences, null, "v3 without an envelope");
 });
 
-test("backup versions above 3 are rejected", () => {
+test("backup versions above 4 are rejected", () => {
   const data = { habits: [], logs: {} };
-  assert.throws(() => api.importedPayload({ format: "life-ledger-backup", schemaVersion: 4, scope: "all", data }), /unsupported-backup-version/);
+  assert.throws(() => api.importedPayload({ format: "life-ledger-backup", schemaVersion: 5, scope: "all", data }), /unsupported-backup-version/);
   assert.throws(() => api.importedPayload({ format: "life-ledger-backup", schemaVersion: "99", scope: "all", data }), /unsupported-backup-version/);
 });
 

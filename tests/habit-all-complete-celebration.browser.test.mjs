@@ -74,25 +74,30 @@ test(
         const left = await remaining.count();
         if (left === 0) break;
         const habitId = await remaining.first().getAttribute("data-id");
+        if (left === 1) {
+          // Orbit and celebration are short pulses; a slow CI engine can render one after another has ended.
+          // Record each one as it appears instead of requiring all three in the same frame.
+          await page.evaluate(() => {
+            const seen = (window.__allDoneSeen = { celebration: false, orbit: false, card: false });
+            const check = () => {
+              seen.celebration ||= Boolean(document.querySelector("#celebration.show"));
+              seen.orbit ||= Boolean(document.querySelector("#progressOrbit.is-all-complete-orbit"));
+              seen.card ||= Boolean(document.querySelector('[data-card="habits"].is-all-complete'));
+            };
+            new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+          });
+        }
         await remaining.first().click();
         // The celebration class only stays up for a short pulse. Settle every
         // earlier check, then assert as soon as the last scored habit is clicked.
         if (left === 1) break;
         await waitForHabitSettled(page, habitId);
       }
-      await page.waitForFunction(
-        () =>
-          document.querySelector("#celebration.show")
-          && document.querySelector("#progressOrbit.is-all-complete-orbit")
-          && document.querySelector('[data-card="habits"].is-all-complete'),
-        null,
-        { timeout: 20_000 },
-      );
-      const flags = await page.evaluate(() => ({
-        celebration: document.querySelector("#celebration")?.classList.contains("show"),
-        orbit: document.querySelector("#progressOrbit")?.classList.contains("is-all-complete-orbit"),
-        card: document.querySelector('[data-card="habits"]')?.classList.contains("is-all-complete"),
-      }));
+      await page.waitForFunction(() => {
+        const seen = window.__allDoneSeen;
+        return seen && seen.celebration && seen.orbit && seen.card;
+      }, null, { timeout: 20_000 });
+      const flags = await page.evaluate(() => window.__allDoneSeen);
       assert.equal(flags.celebration, true);
       assert.equal(flags.orbit, true);
       assert.equal(flags.card, true);

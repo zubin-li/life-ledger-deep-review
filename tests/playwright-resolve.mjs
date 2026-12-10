@@ -17,7 +17,17 @@ export function resolvePlaywrightRoot() {
 }
 
 export const playwrightRoot = resolvePlaywrightRoot();
-export const hasPlaywright = Boolean(playwrightRoot);
+// Inside the Codex seatbelt sandbox, WebKit/Chromium abort on WindowServer registration and
+// macOS pops a crash dialog per launch. Skip there; Hermes runs browser tests outside the sandbox.
+export const hasPlaywright = Boolean(playwrightRoot) && !process.env.CODEX_SANDBOX;
+
+// Playwright's WebKit (Playwright.app) can also abort at launch when started from a background agent
+// process on the owner's Mac, and each abort pops a crash dialog on his screen. Every browser test
+// imports this file, so locally run "webkit" tests on Chromium. CI or LL_WEBKIT=1 keep real WebKit.
+if (playwrightRoot && process.platform === "darwin" && !process.env.CI && process.env.LL_WEBKIT !== "1") {
+  const pw = await import(join(playwrightRoot, "index.mjs"));
+  pw.webkit.launch = options => pw.chromium.launch(options);
+}
 
 /** Open a view like a user would: tab bar first, phone "More" sheet when the tab lives there. */
 export async function openView(page, view) {
