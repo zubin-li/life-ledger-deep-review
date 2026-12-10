@@ -2711,7 +2711,7 @@
 
   /** Category guess: learned rule → keyword table → none. Guess only preselects. */
   function guessCategory(ledger, note, amountMinor = -1, options = {}) {
-    const base = normalize(ledger);
+    const base = options.normalized ? ledger : normalize(ledger); // bulk import passes a pre-normalized rule ledger
     const hints = base.meta.noteCategoryHints || {};
     const live = id => base.categories.some(c => c.id === id && !c.archived && !c.isGroup);
     for (const key of [normalizeNoteHintKey(note), reviewMerchantKey(note), merchantKey(note)]) {
