@@ -110,8 +110,8 @@ test('Money renders compact history, both breakdown faces and separate recurring
   assert.doesNotMatch(host.innerHTML, /data-money-account|money-daily|moneyDaily|data-history-category|data-history-range/);
   for (const module of ['money-overview', 'money-history', 'money-categories', 'money-fixed', 'money-subscriptions', 'money-list']) assert.ok(host.innerHTML.includes(`data-module="${module}"`), module);
   assert.match(host.innerHTML, /data-category-face="income"/);
-  assert.match(host.innerHTML, /data-money-analysis/);
-  assert.match(host.innerHTML, /height:100.00%/);
+  assert.doesNotMatch(host.innerHTML, /data-money-analysis|money-budget-off|Reference median/);
+  assert.match(host.innerHTML, /<path class="spend" d="M/);
   state.ledger.transactions.push(row('2026-11-11', 'salary', 200000, 'Sample Employer'));
   UI.render(host);
   assert.match(host.innerHTML, /data-money-account="used"/);
