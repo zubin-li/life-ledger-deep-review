@@ -337,10 +337,12 @@
 
   function deltaHtml(cur, prev, goodWhenDown) {
     if (!prev) return `<span class="money-delta">${t("上月无数据", "No data last month", "Kein Vormonat")}</span>`;
-    const pct = Math.round(((cur - prev) / prev) * 100);
-    const up = pct > 0;
-    const cls = pct === 0 ? "" : (up === goodWhenDown ? "up" : "down");
-    return `<span class="money-delta"><b class="${cls}">${up ? "+" : ""}${pct}%</b> ${t("比上月", "vs last month", "ggü. Vormonat")}</span>`;
+    // Amounts, not %: a percent change of a negative net (or from a tiny base) reads as nonsense like "-173%".
+    const diff = cur - prev;
+    if (Math.abs(diff) < 100) return `<span class="money-delta">${t("与上月持平", "Same as last month", "Wie im Vormonat")}</span>`;
+    const up = diff > 0;
+    const cls = up === goodWhenDown ? "up" : "down";
+    return `<span class="money-delta"><b class="${cls}">${up ? "+" : "−"}${esc(money(Math.abs(diff), null, 0))}</b> ${t("比上月", "vs last month", "ggü. Vormonat")}</span>`;
   }
 
   /* ---------- merchant icons ----------
@@ -400,9 +402,11 @@
     const cname = tx.transfer || tx.accountTransfer ? t("转账", "Transfer", "Umbuchung") : catName(ledger, tx.categoryId);
     const mer = merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import" || !!tx.recurringId, tx.displayName);
     const title = mer.name || cname;
-    const subscription = core().isSubscriptionTx(ledger, tx);
+    const group = core().recurringTxGroup(ledger, tx);
+    const subscription = !!group;
     const kind = tx.transfer || tx.accountTransfer ? "" : kindLabel(tx);
-    const sub = title !== cname || subscription || kind ? `<span class="money-tx-sub">${esc(kind || cname)}${subscription ? ` · ${t("订阅", "Subscription", "Abo")}` : ""}</span>` : "";
+    const groupLabel = group === "fixed" ? t("固定开销", "Fixed cost", "Fixkosten") : t("订阅", "Subscription", "Abo");
+    const sub = title !== cname || subscription || kind ? `<span class="money-tx-sub">${esc(kind || cname)}${subscription ? ` · ${groupLabel}` : ""}</span>` : "";
     const isIn = tx.amountMinor > 0;
     const cur = tx.originalCurrency || tx.currency;
     const mag = Math.abs(tx.originalCurrency ? tx.originalAmountMinor : tx.amountMinor);
@@ -433,7 +437,7 @@
   function overviewHtml(ledger, mm, prev, ym) {
     const net = mm.incomeMinor - mm.expenseMinor;
     const budget = ledger.settings.monthlyBudgetMinor;
-    let budgetHtml;
+    let budgetHtml = "";
     if (budget > 0) {
       const used = mm.variableMinor / budget;
       const today = ctx.iso(new Date());
@@ -446,12 +450,18 @@
           ? t(`可变支出预算 ${money(budget, null, 0)}，还剩 <b>${money(left, null, 0)}</b>`, `Variable budget ${money(budget, null, 0)}, <b>${money(left, null, 0)}</b> left`, `Budget ${money(budget, null, 0)}, noch <b>${money(left, null, 0)}</b>`)
           : t(`已超出预算 <b>${money(-left, null, 0)}</b>`, `<b>${money(-left, null, 0)}</b> over budget`, `<b>${money(-left, null, 0)}</b> über Budget`)}</span><span>${t(`已用 ${Math.round(used * 100)}% · 时间过去 ${Math.round(pace * 100)}%`, `${Math.round(used * 100)}% used · ${Math.round(pace * 100)}% of month`, `${Math.round(used * 100)} % genutzt · ${Math.round(pace * 100)} % des Monats`)}</span></div>
       </div>`;
-    } else {
-      const hint = core().budgetHint(ledger, ym);
-      budgetHtml = `<p class="money-budget-off">${t("还没有设月度预算。", "No monthly budget set.", "Kein Monatsbudget gesetzt.")}${hint
-        ? ` ${t(`参考中位数 ${money(hint, null, 0)}`, `Reference median ${money(hint, null, 0)}`, `Referenz-Median ${money(hint, null, 0)}`)}`
-        : ""} <button class="money-link" type="button" data-money-settings>${t("去设置", "Set one", "Festlegen")}</button></p>`;
     }
+    // An account whose statement stops before this month ends makes the month look cheaper than it was; say so.
+    const monthEnd = `${ym}-${String(mm.days.length).padStart(2, "0")}`;
+    const until = Math.min(Date.parse(monthEnd), Date.now());
+    const gaps = ledger.accounts.filter(a => !a.archived).map(a => {
+      const last = ledger.transactions.reduce((max, tx) => tx.accountId === a.id && tx.date > max ? tx.date : max, "");
+      return { a, last };
+    }).filter(({ last }) => last && Date.parse(last) < until - 3 * 864e5 && Date.parse(last) > Date.parse(`${ym}-01`) - 45 * 864e5);
+    const gapHtml = gaps.map(({ a, last }) => {
+      const day = new Date(`${last}T12:00:00`).toLocaleDateString(t("zh-CN", "en-US", "de-DE"), { month: "short", day: "numeric" });
+      return `<p class="money-coverage">${esc(t(`${a.name} 的记录只导入到 ${day}，之后的消费还没算进来。导入新账单后会补上。`, `${a.name} is only imported up to ${day}; later spending isn't counted yet. Import the next statement to fill it in.`, `${a.name} ist nur bis ${day} importiert; spätere Ausgaben fehlen noch. Nächsten Auszug importieren.`))}</p>`;
+    }).join("");
     return `<article class="module-card money-card" data-module="money-overview">
       <header class="module-header"><div><span class="kicker">${t("本月概览", "This month", "Monatsüberblick")}</span><h3 class="module-title">${t("这个月，钱是怎么流动的", "How money moved this month", "So floss das Geld diesen Monat")}</h3></div></header>
       <dl class="money-overview">
@@ -461,6 +471,7 @@
           <span class="money-split">${t(`可变 ${money(mm.variableMinor, null, 0)} · 固定 ${money(mm.fixedMinor, null, 0)}`, `Variable ${money(mm.variableMinor, null, 0)} · fixed ${money(mm.fixedMinor, null, 0)}`, `Variabel ${money(mm.variableMinor, null, 0)} · fix ${money(mm.fixedMinor, null, 0)}`)}</span></div>
       </dl>
       ${budgetHtml}
+      ${gapHtml}
     </article>`;
   }
 
@@ -534,18 +545,27 @@
   }
 
   // Shared compact bars: grow away from zero, using the full available height, including net refunds.
+  /** Monthly trend as two lines (spending, income). Each month column draws its own segment, so the strip can scroll. */
   function monthChartHtml(history, ym, { text, escape, format, review = false, currency = "EUR" }) {
-    const max = Math.max(1, ...history.months.flatMap(m => [Math.abs(m.expenseMinor), Math.abs(m.incomeMinor)]));
-    const negative = history.months.some(m => m.expenseMinor < 0 || m.incomeMinor < 0);
+    const months = history.months;
+    const values = months.flatMap(m => [m.expenseMinor, m.incomeMinor]);
+    const hi = Math.max(1, ...values), lo = Math.min(0, ...values);
+    const y = v => (hi - v) / (hi - lo) * 100; // svg y, 0 = top
     const spendLabel = text("支出（已扣退款）", "Spending (net of refunds)", "Ausgaben (abzüglich Erstattungen)");
     const incomeLabel = text("收入", "Income", "Einnahmen");
-    const bar = (value, type) => `<span class="money-history-track"><i class="${type}${value < 0 ? " is-negative" : ""}" style="height:${(Math.abs(value) / max * (negative ? 48 : 100)).toFixed(2)}%"></i></span>`;
+    const seg = (i, key, cls) => {
+      const v = months[i][key], prev = months[i - 1]?.[key], next = months[i + 1]?.[key];
+      const d = `${prev === undefined ? `M50 ${y(v).toFixed(2)}` : `M0 ${y((prev + v) / 2).toFixed(2)} L50 ${y(v).toFixed(2)}`}${next === undefined ? "" : ` L100 ${y((v + next) / 2).toFixed(2)}`}`;
+      return `<path class="${cls}" d="${d}" vector-effect="non-scaling-stroke"/>`;
+    };
+    const dot = (v, cls) => `<i class="money-trend-dot ${cls}" style="bottom:${(100 - y(v)).toFixed(2)}%"></i>`;
+    const zero = lo < 0 ? `<s class="money-trend-zero" style="bottom:${(100 - y(0)).toFixed(2)}%"></s>` : "";
     return `<p class="money-history-legend"><span><i class="money-dot" style="background:var(--cat-4)"></i>${spendLabel}</span><span><i class="money-dot" style="background:var(--cat-1)"></i>${incomeLabel}</span></p>
-      <div class="money-month-plot"><span class="money-month-axis"><span>${escape(format(max))}</span><span>0 ${escape(currency)}</span>${negative ? `<span>−${escape(format(max))}</span>` : ""}</span>
-      <div class="money-history-months${negative ? " has-negative" : ""}" aria-label="${escape(text("月份", "Month", "Monat"))}">${history.months.map(m => {
+      <div class="money-month-plot"><span class="money-month-axis"><span>${escape(format(hi))}</span><span>${lo < 0 ? escape(format(lo)) : `0 ${escape(currency)}`}</span></span>
+      <div class="money-history-months" aria-label="${escape(text("月份", "Month", "Monat"))}">${months.map((m, i) => {
         const label = `${m.ym} · ${spendLabel}: ${format(m.expenseMinor)} · ${incomeLabel}: ${format(m.incomeMinor)}`;
-        return `<button type="button" class="money-history-month" ${review ? "data-review-money-month" : "data-history-month"}="${m.ym}" aria-current="${m.ym === ym}" aria-label="${escape(label)}" title="${escape(label)}"><span class="money-history-pair">${bar(m.expenseMinor, "spend")}${bar(m.incomeMinor, "income")}</span><span>${m.ym.slice(5)}${m.ym.endsWith("-01") ? `<small>${m.ym.slice(0, 4)}</small>` : ""}</span></button>`;
-      }).join("")}</div></div><p class="money-month-caption">${text("月份", "Month", "Monat")}</p>`;
+        return `<button type="button" class="money-history-month" ${review ? "data-review-money-month" : "data-history-month"}="${m.ym}" aria-current="${m.ym === ym}" aria-label="${escape(label)}" title="${escape(label)}"><span class="money-history-pair">${zero}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${seg(i, "incomeMinor", "income")}${seg(i, "expenseMinor", "spend")}</svg>${dot(m.incomeMinor, "income")}${dot(m.expenseMinor, "spend")}</span>${m.ym.slice(5)}${i === 0 || m.ym.endsWith("-01") ? `<small>${m.ym.slice(0, 4)}</small>` : ""}</button>`;
+      }).join("")}</div></div>`;
   }
 
   function historyHtml(ledger, history) {
@@ -553,7 +573,6 @@
     return `<article class="module-card money-card money-history" data-module="money-history">
       <header class="module-header"><div><span class="kicker">${t("历史总览", "History", "Verlauf")}</span><h3 class="module-title">${esc(history.startMonth)} — ${esc(history.endMonth)}</h3></div></header>
       ${monthChartHtml(history, nav.month, { text: t, escape: esc, format: v => money(v, null, 0), currency: ledger.settings.defaultCurrency })}
-      <button type="button" class="money-link" data-money-analysis>${t("在回顾里看详细分析 →", "Detailed analysis in Review →", "Ausführliche Analyse im Rückblick →")}</button>
     </article>`;
   }
 
@@ -795,7 +814,7 @@
       </section>
       <section class="money-ios-group"><h4 class="money-ios-cap">${t("预算", "Budget", "Budget")}</h4>
         <div class="money-ios-card">
-          ${setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), `<span class="money-budget-wrap"><input class="money-input money-budget-input" inputmode="decimal" data-setting="monthlyBudgetMinor" value="${s.monthlyBudgetMinor ? esc((s.monthlyBudgetMinor / 100).toFixed(0)) : ""}" placeholder="${esc(t("未设置", "Off", "Aus"))}"><span class="money-budget-suf">€</span></span>`, hint ? t(`参考中位数 ${money(hint, null, 0)}`, `Reference median ${money(hint, null, 0)}`, `Referenz-Median ${money(hint, null, 0)}`) : "")}
+          ${setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), `<span class="money-budget-wrap"><input class="money-input money-budget-input" inputmode="decimal" data-setting="monthlyBudgetMinor" value="${s.monthlyBudgetMinor ? esc((s.monthlyBudgetMinor / 100).toFixed(0)) : ""}" placeholder="${esc(t("未设置", "Off", "Aus"))}"><span class="money-budget-suf">€</span></span>`, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
         </div>
       </section>
       <section class="money-ios-group"><h4 class="money-ios-cap">${t("类别", "Categories", "Kategorien")}</h4>
@@ -2303,9 +2322,6 @@
       nav.setMonth(d === 0 ? today : core().shiftYm(nav.month, d));
     }));
     host.querySelectorAll("[data-category-mode]").forEach(b => b.addEventListener("click", () => setCategoryMode(b.dataset.categoryMode, host)));
-    host.querySelector("[data-money-analysis]")?.addEventListener("click", () => {
-      root.dispatchEvent(new CustomEvent("money-open-analysis", { detail: { month: nav.month } }));
-    });
     const strip = host.querySelector(".money-history-months");
     if (strip) { const cur = strip.querySelector('[aria-current="true"]'); strip.scrollLeft = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth; }
     host.querySelectorAll("[data-history-month]").forEach(b => b.addEventListener("click", () => {

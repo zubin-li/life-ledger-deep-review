@@ -29,10 +29,10 @@
   ];
   /** Headings only. Leaves keep their ids; parentId points here. */
   const DEFAULT_CATEGORY_GROUPS = [
-    { slug: "grp-food", name: "Food", zh: "饮食", de: "Essen", icon: "shopping", color: "cat-1", children: ["groceries", "dining"] },
-    { slug: "grp-home", name: "Home", zh: "居住", de: "Wohnen", icon: "home", color: "cat-2", children: ["housing", "telecom", "pets"] },
+    { slug: "grp-food", name: "Shopping & groceries", zh: "购物与超市", de: "Einkauf & Lebensmittel", icon: "shopping", color: "cat-1", children: ["groceries", "shopping"] },
+    { slug: "grp-home", name: "Home", zh: "居住", de: "Wohnen", icon: "home", color: "cat-2", children: [] },
     { slug: "grp-health", name: "Health & insurance", zh: "健康与保险", de: "Gesundheit & Versicherung", icon: "heart", color: "cat-3", children: ["health", "health-insurance", "insurance"] },
-    { slug: "grp-leisure", name: "Leisure & subscriptions", zh: "休闲与订阅", de: "Freizeit & Abos", icon: "music", color: "cat-4", children: ["entertainment", "subscriptions"] },
+    { slug: "grp-leisure", name: "Leisure & subscriptions", zh: "休闲与订阅", de: "Freizeit & Abos", icon: "music", color: "cat-4", children: ["entertainment", "subscriptions", "telecom"] },
     { slug: "grp-finance", name: "Finance", zh: "金融", de: "Finanzen", icon: "wallet", color: "cat-5", children: ["fees", "credit-card"] },
   ];
 
@@ -206,6 +206,29 @@
         }
       }
       ledger.meta.categoryGroupsV1 = true;
+    }
+    // V2 (owner 2026-12-10): "Home" mixed rent with the phone bill and pet insurance. Housing and pets stand alone,
+    // phone & internet joins subscriptions; the empty heading is archived. Owner-made groupings are left alone.
+    if (ledger.meta.categoryGroupsV2 !== true) {
+      const home = ledger.categories.find(c => c.isGroup && c.defaultSlug === "grp-home");
+      const leisure = ledger.categories.find(c => c.isGroup && c.defaultSlug === "grp-leisure");
+      for (const leaf of ledger.categories) {
+        if (!home || leaf.isGroup || leaf.parentId !== home.id) continue;
+        if (leaf.defaultSlug === "telecom") leaf.parentId = leisure?.id || "";
+        else if (["housing", "pets"].includes(leaf.defaultSlug)) leaf.parentId = "";
+      }
+      if (home && !ledger.categories.some(c => !c.isGroup && !c.archived && c.parentId === home.id)) home.archived = true;
+      // Supermarket vs online-shop baskets can't be told apart (Joybuy sells food too): one group; restaurants stand alone.
+      const food = ledger.categories.find(c => c.isGroup && c.defaultSlug === "grp-food");
+      if (food) {
+        for (const leaf of ledger.categories) {
+          if (leaf.isGroup) continue;
+          if (leaf.defaultSlug === "shopping" && !leaf.parentId) leaf.parentId = food.id;
+          if (leaf.defaultSlug === "dining" && leaf.parentId === food.id) leaf.parentId = "";
+        }
+        if (food.name === "Food") Object.assign(food, { name: "Shopping & groceries", nameZh: "购物与超市", nameDe: "Einkauf & Lebensmittel" });
+      }
+      ledger.meta.categoryGroupsV2 = true;
     }
     ledger.categories = sanitizeCategoryParents(ledger.categories);
     return ledger;
@@ -434,16 +457,16 @@
   }
 
   const NOTE_INFERENCE_RULES = [
-    { slug: "subscriptions", kind: "expense", words: ["netflix", "spotify", "apple.com", "google", "amazon prime", "amznprime", "disney", "icloud", "openai", "chatgpt", "anthropic", "claude.ai", "cursor", "microsoft", "linkedin", "youtube"] },
+    { slug: "subscriptions", kind: "expense", words: ["telegram premium", "netflix", "spotify", "apple.com", "google", "amazon prime", "amznprime", "disney", "icloud", "openai", "chatgpt", "anthropic", "claude.ai", "cursor", "microsoft", "linkedin", "youtube"] },
     { slug: "pets", kind: "expense", words: ["fressnapf", "zooplus", "tierarzt", "tierklinik", "kleintierpraxis", "tierkranken", "haustierversicherung"] },
     { slug: "education", kind: "expense", words: ["universit", "hochschule", "volkshochschule", "sprachschule", "goethe", "telc", "testdaf", "semesterbeitrag", "stura", "tu dresden", "hk sachsen"] },
-    { slug: "dining", kind: "expense", words: ["咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt", "asiagourmet", "uber eats", "uber *eats", "ubereats"] },
+    { slug: "dining", kind: "expense", words: ["mcdonald", "mc donald", "kfc ", "burger king", "grill", "crepes", "dining", "imbiss", "kiosk", "vending", "losteria", "l'osteria", "pizzeria", "bistro", "brasserie", "咖啡", "kaffee", "coffee", "restaurant", "café", "cafe", "午餐", "晚餐", "外卖", "essen", "lunch", "dinner", "breakfast", "frühstück", "bäckerei", "bakery", "lieferando", "wolt", "asiagourmet", "uber eats", "uber *eats", "ubereats"] },
     // Before housing: a sports club's "Kaution" (locker deposit) is leisure, not rent.
-    { slug: "entertainment", kind: "expense", words: ["kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
+    { slug: "entertainment", kind: "expense", words: ["yoga", "badminton", "pop mart", "monnaie de paris", "kino", "cinema", "theater", "konzert", "concert", "eventim", "电影", "fitx", "mcfit", "rsg group", "urban sports", "sportgemeinde", "hochschulsport"] },
     { slug: "housing", kind: "expense", words: ["miete", "rent", "房租", "wohnung", "wohnheim", "kaution", "nebenkosten", "stadtwerke", "strom", "vattenfall", "getec", "deposit refund"] },
     { slug: "groceries", kind: "expense", words: ["rewe", "edeka", "aldi", "lidl", "netto", "penny", "kaufland", "超市", "supermarket", "groceries", "go asia", "asia markt", "asiamarkt", "orient", "np-markt", "nah und gut", "nord west markt", "e aktiv markt", "tegut", "globus", "norma", "nordwestmarkt", "minimarkt", "mini markt", "cactus", "smatch", "scheck in", "scheck-in"] },
-    { slug: "transport", kind: "expense", words: ["u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "deutschebahn", "bahn.de", "db vertrieb", "flixbus", "flixtrain", "navigo", "bvg", "mvg", "uber ", "tankstelle", "shell", "aral", "地铁", "公交", "bahnticket", "fahrkarte", "fahrschein", "deutschlandticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
-    { slug: "health", kind: "expense", words: ["apotheke", "pharmacy", "arzt", "doctor", "klinik", "praxis", "dr. med", "physiotherap", "医院", "health"] },
+    { slug: "transport", kind: "expense", words: ["dbvertrieb", "sncf", "ratp", "blablacar", "navigo", "u-bahn", "ubahn", "s-bahn", "sbahn", "deutsche bahn", "deutschebahn", "bahn.de", "db vertrieb", "flixbus", "flixtrain", "navigo", "bvg", "mvg", "uber ", "tankstelle", "shell", "aral", "地铁", "公交", "bahnticket", "fahrkarte", "fahrschein", "deutschlandticket", "tanken", "benzin", "fuel", "mvv", "hvv"] },
+    { slug: "health", kind: "expense", words: ["pharmacie", "pharmacia", "apotheke", "pharmacy", "arzt", "doctor", "klinik", "praxis", "dr. med", "physiotherap", "医院", "health"] },
     { slug: "telecom", kind: "expense", words: ["freenet", "telekom", "vodafone", "telefonica", "o2", "1&1", "congstar", "1und1", "pyur", "netcologne", "m-net", "mdcc"] },
     { slug: "travel", kind: "expense", words: ["lufthansa", "ryanair", "easyjet", "eurowings", "hotel", "airbnb", "booking.com", "flug"] },
     { slug: "shopping", kind: "expense", words: ["amazon", "amzn", "amz*", "zalando", "ikea", "mediamarkt", "saturn", "otto", "woolworth", "tedi", "action", "dm-drogerie", "rossmann", "ochama", "joybuy", "temu", "shein", "aliexpress", "ebay", "vinted", "bestsecret", "deutsche post", "dhl", "uniqlo", "adidas", "nike", "levi's", "levistrauss", "h&m", "hennes", "primark", "decathlon", "c&a", "deichmann", "tk maxx", "zara", "snipes", "about you", "asos"] },
@@ -2864,7 +2887,8 @@
   }
 
   function recurringGroupKey(item) {
-    return `${item.currency}:${item.merchantKey || recurringMerchantGroupKey(item.label || item.note)}`;
+    const kind = txKind(item.note || item.label || "", -1);
+    return `${item.currency}:${item.merchantKey || recurringMerchantGroupKey(item.label || item.note)}${kind ? `:${kind}` : ""}`;
   }
 
   /** One shared rule for confirmed sources and candidates; an owner's override always wins. */
@@ -2875,15 +2899,18 @@
     const note = source?.note || item.note || item.label || "";
     const kind = txKind(note, -Math.abs(item.amountMinor));
     const slug = ledger.categories.find(c => c.id === item.categoryId)?.defaultSlug || "";
-    if (/deutschland.?ticket|db.*(?:monats|monthly)|(?:monats|monthly).*ticket/i.test(note)
+    const ticket = /deutschland.?ticket|d-ticket|\bdb\b.*\babo\b|db.*(?:monats|monthly)|(?:monats|monthly).*ticket/i;
+    if (ticket.test(note)
       || ["subscriptions", "telecom", "phone-internet"].includes(slug)) return "subscription";
     if (/insurance|health/.test(kind) || ["rent", "tenant-association", "deposit-free"].includes(kind)
       || /insurance/.test(slug) || ["housing", "rent", "utilities", "tenant-association", "deposit-free"].includes(slug)) return "fixed";
     if (slug === "transport") {
-      const amounts = ledger.transactions.filter(tx => tx.amountMinor < 0 && !tx.transfer && !tx.accountTransfer
+      let amounts = ledger.transactions.filter(tx => tx.amountMinor < 0 && !tx.transfer && !tx.accountTransfer
         && tx.currency === item.currency && (item.transactionIds ? item.transactionIds.includes(tx.id)
           : recurringMerchantGroupKey(tx.note) === (item.merchantKey || recurringMerchantGroupKey(item.label || item.note))))
-        .map(tx => Math.abs(tx.amountMinor));
+        ;
+      if (amounts.some(tx => ticket.test(tx.note || ""))) return "subscription";
+      amounts = amounts.map(tx => Math.abs(tx.amountMinor));
       if (amounts.length > 1 && Math.max(...amounts) > Math.min(...amounts) * 1.1) return "fixed";
     }
     return "subscription";
@@ -3429,6 +3456,13 @@
     return [...ledger.recurring.filter(r => r.amountMinor < 0 && !saved.some(s => s.id === r.id)).map(r => ({ ...r, enabled: true })), ...saved];
   }
 
+  /** "fixed" / "subscription" for a payment that belongs to a confirmed recurring item, else "". */
+  function recurringTxGroup(ledger, tx) {
+    if (tx.transfer || tx.accountTransfer || tx.amountMinor >= 0) return "";
+    const rec = subscriptionSources(ledger).find(r => r.enabled !== false && (tx.recurringId === r.id || matchesSubscription(tx, r)));
+    return rec ? recurringGroup(ledger, { ...rec, note: rec.note || tx.note }) : "";
+  }
+
   function isSubscriptionTx(ledger, tx) {
     return !tx.transfer && !tx.accountTransfer && tx.amountMinor < 0 && subscriptionSources(ledger).some(rec => rec.enabled !== false
       && (tx.recurringId === rec.id || matchesSubscription(tx, rec)));
@@ -3614,6 +3648,7 @@
     cleanNote,
     merchantDisplay,
     txKind,
+    recurringTxGroup,
     filterMoneyRows,
     LEDGER_VERSION,
     emptyLedger,

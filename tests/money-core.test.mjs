@@ -337,7 +337,7 @@ test("history keeps empty months and negative net spending; pets supplement is a
   assert.equal(h.months.length, 3); assert.equal(h.months[1].expenseMinor, 0);
   assert.equal(h.months[0].expenseMinor, -2000); assert.equal(h.categories[0].averageMinor, -633);
   assert.equal(L.moneyMonth(ledger, "2025-01").incomeMinor, 0);
-  assert.equal(ledger.categories.find(c => c.id === cat("pets")).parentId, ledger.categories.find(c => c.defaultSlug === "grp-home").id);
+  assert.equal(ledger.categories.find(c => c.id === cat("pets")).parentId, "");
   ledger.categories = ledger.categories.filter(c => c.defaultSlug !== "pets");
   ledger.meta.supplementedSlugs = (ledger.meta.supplementedSlugs || []).filter(slug => slug !== "pets");
   const migrated = L.normalize(ledger);
@@ -498,4 +498,17 @@ test('two contracts from one insurer are two recurring candidates', () => {
   ]);
   const cands = L.detectRecurringCandidates(ledger, { months: 3, today: "2026-11-15" });
   assert.deepEqual(cands.map(c => Math.abs(c.amountMinor)).sort(), [2128, 2460]);
+});
+
+test('Home group stops mixing rent with phone and pets; transit Abo stays a subscription', () => {
+  const { ledger, cat, acc } = base();
+  const g = slug => ledger.categories.find(c => c.id === cat(slug)).parentId;
+  assert.equal(g("housing"), "");
+  assert.equal(g("pets"), "");
+  assert.equal(g("telecom"), ledger.categories.find(c => c.defaultSlug === "grp-leisure").id);
+  const transport = cat("transport");
+  ledger.transactions = [["2026-09-01", -5800], ["2026-10-01", -6300], ["2026-11-01", -6300]].map(([date, amountMinor]) =>
+    tx({ accountId: acc, categoryId: transport, amountMinor, date, note: "DB Vertrieb GmbH — Abo zum 01.11.2026" }));
+  const item = { currency: "EUR", amountMinor: -6300, categoryId: transport, label: "DB Vertrieb GmbH", transactionIds: ledger.transactions.map(t => t.id) };
+  assert.equal(L.recurringGroup(ledger, item), "subscription");
 });

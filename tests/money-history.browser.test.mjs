@@ -137,7 +137,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         await page.locator('[data-history-month="2025-03"]').click();
         assert.equal(await page.locator('[data-history-month="2025-03"]').getAttribute("aria-current"), "true");
         assert.equal(await page.locator("#moneyListCard .kicker").textContent(), "All entries");
-        await page.locator('[data-money-analysis]').click();
+        await page.evaluate(() => dispatchEvent(new CustomEvent("money-open-analysis", { detail: { month: document.querySelector('[data-history-month][aria-current="true"]').dataset.historyMonth } })));
         await page.waitForSelector('#reviewView.view.active');
         await page.locator('[data-review-money-range="all"]').click();
         assert.equal(await page.locator('[data-review-money-month]').count(), 14);
@@ -190,7 +190,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
             const folder = join(repo, "docs/images/demo-preview", `${lang}-${mobile ? "mobile" : "desktop"}`);
             mkdirSync(folder, { recursive: true });
             await page.locator("#ledgerView .money-page").screenshot({ path: join(folder, `${lang}-08-ledger-v21.png`), animations: "disabled" });
-            await page.locator('[data-money-analysis]').click();
+            await page.evaluate(() => dispatchEvent(new CustomEvent("money-open-analysis", { detail: { month: document.querySelector('[data-history-month][aria-current="true"]').dataset.historyMonth } })));
             await page.waitForSelector('#reviewView.view.active');
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             await page.locator('#reviewView').screenshot({ path: join(folder, `${lang}-04-monthly-review-v6.png`), animations: "disabled" });
