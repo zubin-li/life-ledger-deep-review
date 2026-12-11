@@ -423,7 +423,48 @@
     supplementDefaultCategories(ledger);
     applyCategoryGroups(ledger);
     if (!Array.isArray(raw.settings?.fixedCategoryIds)) defaultFixedCategories(ledger);
+    retireDuplicatePlaceholder(ledger);
     ensurePrimaryAccount(ledger);
+    return ledger;
+  }
+
+  /**
+   * Early builds filed a first bank import into the auto-created "Cash" placeholder. Once the
+   * same statement is imported onto its real bank account, the placeholder holds only copies.
+   * Retire it only when every one of its entries has a same-date, same-amount twin there.
+   */
+  function retireDuplicatePlaceholder(ledger) {
+    const isPlaceholder = a => !a.archived && a.name === "Cash" && a.kind === "checking"
+      && a.icon === "wallet" && !a.iban && !a.openingBalanceMinor;
+    const key = t => `${t.date}|${t.amountMinor}`;
+    for (const p of ledger.accounts.filter(isPlaceholder)) {
+      const own = ledger.transactions.filter(t => t.accountId === p.id);
+      if (!own.some(t => t.source === "import")) continue;
+      const twin = ledger.accounts.find(y => {
+        if (y.id === p.id || y.archived) return false;
+        const pool = new Map();
+        for (const t of ledger.transactions) if (t.accountId === y.id) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
+        return own.every(t => {
+          const n = pool.get(key(t)) || 0;
+          pool.set(key(t), n - 1);
+          return n > 0;
+        });
+      });
+      if (!twin) continue;
+      ledger.transactions = ledger.transactions.filter(t => t.accountId !== p.id);
+      const recKey = r => `${r.label}|${r.amountMinor}|${r.dayOfMonth}|${r.cadence}`;
+      const kept = new Set(ledger.recurring.filter(r => r.accountId === twin.id).map(recKey));
+      ledger.recurring = ledger.recurring.filter(r => {
+        if (r.accountId !== p.id) return true;
+        if (kept.has(recKey(r))) return false;
+        r.accountId = twin.id;
+        kept.add(recKey(r));
+        return true;
+      });
+      for (const b of ledger.budgets || []) if (b.accountId === p.id) b.accountId = twin.id;
+      for (const b of ledger.meta?.importBatches || []) if (b.accountId === p.id) b.accountId = twin.id;
+      ledger.accounts = ledger.accounts.filter(a => a.id !== p.id);
+    }
     return ledger;
   }
 

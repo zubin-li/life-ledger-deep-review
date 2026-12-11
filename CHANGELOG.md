@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.5] - 2026-12-11
+
+- Accounts: early builds filed a first bank import into an automatically created "Cash" account. Once the same statement was imported onto its real bank account, that "Cash" account held only copies. It is now retired automatically — only when every one of its entries has a same-date, same-amount twin on another account; its recurring rules move to that account. Current imports already match accounts by bank.
+
 ## [2.1.4] - 2026-12-11
 
 - Storage: records now live in IndexedDB instead of localStorage (about 5 MB per site), so a large bank import no longer silently does nothing once the device copy grows past that limit. Existing records move over automatically on first start and are verified before the old copy is removed; a save that fails now shows a message instead of failing silently. Cloud sync stores large states gzip-compressed in the same row (limits counted in UTF-8 bytes), so the cloud copy keeps up with the device.
