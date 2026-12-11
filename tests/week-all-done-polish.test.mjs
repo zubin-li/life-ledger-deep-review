@@ -10,7 +10,7 @@ const v210 = fs.readFileSync(join(root, "public/v210.css"), "utf8");
 
 test("week all-done banner uses shared empty enter motion", () => {
   const index = fs.readFileSync(join(root, "public/index.html"), "utf8");
-  assert.match(index, /pages-art\.js\?v=2\.1\.4/);
+  assert.match(index, /pages-art\.js\?v=2\.1\.5/);
   assert.match(pagesArt, /ll-week-all-done ll-empty ll-empty-enter/);
   assert.match(v210, /#weeklyGoalList \.ll-week-all-done\.ll-empty-enter/);
   assert.match(v210, /@media \(max-width: 520px\)[\s\S]*review-detailed-summary-chips/);
