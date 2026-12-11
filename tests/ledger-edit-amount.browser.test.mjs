@@ -49,7 +49,7 @@ test(
           lang: "en",
           contentSeed: 7,
         });
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await openView(page, "ledger");

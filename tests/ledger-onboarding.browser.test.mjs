@@ -42,7 +42,7 @@ test(
           return;
         }
         delete state.ledger;
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await openView(page, "ledger");

@@ -47,7 +47,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
         const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key)), L = window.LifeLedgerLedger;
         const ledger = L.normalize(null), categoryId = ledger.categories.find(c => c.defaultSlug === 'other').id;
         ledger.transactions = ['a', 'b'].map(id => ({ id, note: id === 'a' ? 'PAYPAL *Example Zentrum GmbH — ref 4029357733' : 'Example Halle GmbH — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
-        state.ledger = ledger; localStorage.setItem(key, JSON.stringify(state));
+        state.ledger = ledger; (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: 'load' });
       await openView(page, 'ledger');

@@ -35,7 +35,7 @@ async function openEmpty(page, lang) {
     const key = "life-ledger-preview-demo-showcase-v1";
     const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     state.ledger = window.LifeLedgerLedger.emptyLedger();
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
   await page.reload({ waitUntil: "networkidle" });
   await openView(page, "ledger");

@@ -31,7 +31,7 @@ test(
     await page.clock.install({ time: new Date("2026-11-26T10:00:00") }); // demo month has data; month-start runs were flaky
     try {
       await page.addInitScript(() => {
-        localStorage.removeItem("life-ledger-preview-demo-showcase-v1");
+        (window.LifeLedgerStateStore ?? localStorage).removeItem("life-ledger-preview-demo-showcase-v1");
         localStorage.setItem("life-ledger-language", "zh");
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");

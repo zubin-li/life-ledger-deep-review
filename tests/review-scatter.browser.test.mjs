@@ -73,7 +73,7 @@ async function seedDemoLedger(page) {
     }
     state.meta = state.meta || {};
     state.meta.demo = { ...(state.meta.demo || {}), active: true, version: 1, persona: 11, seededAt: now.toISOString() };
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
 }
 

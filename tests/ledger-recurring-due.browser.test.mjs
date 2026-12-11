@@ -61,7 +61,7 @@ test(
         state.ledger = ledger;
         state.meta = state.meta || {};
         state.meta.demo = { active: false };
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       const before = await page.evaluate(() => {

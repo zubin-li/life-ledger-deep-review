@@ -50,7 +50,7 @@ test(
         state.weeklyOutputs = {};
         state.reviews = {};
         if (state.meta?.demo) state.meta.demo.active = false;
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "timeline");
@@ -105,7 +105,7 @@ test(
         state.logs = { "2020-03-04": { completed: [], note: "" } };
         state.weeklyOutputs = {};
         state.reviews = {};
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "timeline");
