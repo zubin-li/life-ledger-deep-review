@@ -18,7 +18,7 @@ function startStaticServer() {
   });
 }
 
-const readState = page => page.evaluate(() => JSON.parse(localStorage.getItem("life-ledger-v1") || "null"));
+const readState = page => page.evaluate(() => JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-v1") || "null"));
 const wallKeys = page => page.evaluate(() => new Promise(done => {
   const r = indexedDB.open("life-ledger-wall", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("photos", { keyPath: "id" });
@@ -55,7 +55,7 @@ test("local edition opens blank, drops a stored sample, and keeps it only behind
     });
     assert.equal((await readState(page)).meta.demo.active, true);
     await page.reload({ waitUntil: "load" });
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("life-ledger-v1") || "{}")?.meta?.demo?.active === false);
+    await page.waitForFunction(() => JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-v1") || "{}")?.meta?.demo?.active === false);
     state = await readState(page);
     assert.equal(Object.keys(state.logs || {}).length, 0);
     assert.equal((state.longTermGoals || []).length, 0);
@@ -76,7 +76,7 @@ test("local edition opens blank, drops a stored sample, and keeps it only behind
 
     // 4. The parked sample still works behind the showcase link, in its own storage key.
     await page.goto(`http://127.0.0.1:${port}/index.html?local-preview=demo-showcase-v1`, { waitUntil: "load" });
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1") || "{}")?.meta?.demo?.active === true);
+    await page.waitForFunction(() => JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-preview-demo-showcase-v1") || "{}")?.meta?.demo?.active === true);
     assert.equal(Boolean((await readState(page))?.meta?.demo?.active), false);
   } finally {
     await browser.close();

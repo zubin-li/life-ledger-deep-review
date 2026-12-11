@@ -5,7 +5,6 @@ import "../public/insights.js";
 // then writes with compare-and-swap so a phone saving at the same moment is never overwritten.
 // Images are uploaded first via PUT /api/wall/<id>; the body only carries their ids.
 const insights = globalThis.LifeLedgerInsights;
-const MAX_STATE = 2_000_000;
 
 export async function importInsightsWeek(db, keyHash, body, { read, swap, now = Date.now() }) {
   const images = {};
@@ -20,10 +19,11 @@ export async function importInsightsWeek(db, keyHash, body, { read, swap, now = 
     try { result = insights.importInto(payload, body, now, images); }
     catch { return { status: 400, body: { error: "Invalid insights week", code: "INVALID_INSIGHTS" } }; }
     payload.meta = { ...(payload.meta || {}), updatedAt: now };
-    const size = JSON.stringify(payload).length;
-    if (size > MAX_STATE) return { status: 413, body: { error: "State is too large", code: "STATE_TOO_LARGE", size } };
-    const written = await swap(db, keyHash, JSON.stringify(payload), now, current.body.revision);
+    const serialized = JSON.stringify(payload);
+    const size = serialized.length;
+    const written = await swap(db, keyHash, serialized, now, current.body.revision);
     if (written.status === 200) return { status: 200, body: { ok: true, ...result, revision: written.body.revision, size } };
+    if (written.status === 413) return { status: 413, body: { ...written.body, size } };
   }
   return { status: 409, body: { error: "Cloud state kept changing, try again", code: "STATE_BUSY" } };
 }

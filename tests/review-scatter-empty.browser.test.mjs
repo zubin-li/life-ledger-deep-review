@@ -22,11 +22,11 @@ function startStaticServer() {
 
 async function seedScatterEmptyLedger(page) {
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+    const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key || !window.LifeLedgerLedger) return;
     let state;
     try {
-      state = JSON.parse(localStorage.getItem(key));
+      state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     } catch {
       return;
     }
@@ -36,7 +36,7 @@ async function seedScatterEmptyLedger(page) {
     state.habits = [];
     state.focusSessions = [];
     state.logs = {};
-    let ledger = L.normalize({}, { lang: localStorage.getItem("life-ledger-language") || "zh" });
+    let ledger = L.normalize({}, { lang: (window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-language") || "zh" });
     const expenseCat = ledger.categories.find(c => c.kind === "expense" && !c.archived);
     const account = ledger.accounts.find(a => !a.archived);
     if (!expenseCat || !account) return;

@@ -22,13 +22,13 @@ function startStaticServer() {
 
 function clearJournalState(page) {
   return page.evaluate(() => {
-    const key = Object.keys(localStorage).find(
+    const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(
       k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1" || k.startsWith("life-ledger-preview-"),
     );
     if (!key) return;
     let state;
     try {
-      state = JSON.parse(localStorage.getItem(key));
+      state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     } catch {
       return;
     }
@@ -58,7 +58,7 @@ test(
       await clearJournalState(page);
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForFunction(
-        () => Object.keys(localStorage).some(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1"),
+        () => [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].some(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1"),
         null,
         { timeout: 15000 },
       );
@@ -93,16 +93,16 @@ test(
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await clearJournalState(page);
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
-        const state = JSON.parse(localStorage.getItem(key));
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         const today = new Date().toISOString().slice(0, 10);
         state.logs[today] = { note: "Note only", completed: [], mood: null };
         localStorage.setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForFunction(
-        () => Object.keys(localStorage).some(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1"),
+        () => [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].some(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1"),
         null,
         { timeout: 15000 },
       );

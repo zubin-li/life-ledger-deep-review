@@ -34,7 +34,7 @@ async function waitForHttp(url) {
 async function waitForAppReady(page) {
   await page.waitForFunction(() => {
     const ledgerReady = Boolean(window.LifeLedgerLedger?.buildDemoSample);
-    const stored = Object.keys(localStorage).some(key => key === "life-ledger-v1" || key === "life-ledger-preview-demo-showcase-v1");
+    const stored = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].some(key => key === "life-ledger-v1" || key === "life-ledger-preview-demo-showcase-v1");
     const habits = document.querySelector("#todayHabits .habit-card");
     return ledgerReady && stored && Boolean(habits);
   }, null, { timeout: 30_000 });
@@ -42,18 +42,18 @@ async function waitForAppReady(page) {
 
 async function seedDemoLedger(page) {
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+    const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key || !window.LifeLedgerLedger) return;
     let state;
     try {
-      state = JSON.parse(localStorage.getItem(key));
+      state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     } catch {
       return;
     }
     const now = new Date("2026-11-18T12:00:00");
     state.ledger = window.LifeLedgerLedger.buildDemoSample({
       now,
-      lang: localStorage.getItem("life-ledger-language") || "en",
+      lang: (window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-language") || "en",
       contentSeed: 42,
     });
     const habitIds = (state.habits || []).map(h => h.id);

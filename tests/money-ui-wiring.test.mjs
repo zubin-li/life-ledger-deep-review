@@ -131,7 +131,7 @@ test("wizard previews proposed-card unmatched rows and sends only checked old tr
   const sentinel = new Error("captured selections");
   let selections;
   B.commitImport = (_, __, selected) => { selections = selected; throw sentinel; };
-  assert.throws(() => submit(), error => error === sentinel);
+  submit(); // a failing commit is caught and shown as a toast, never thrown out of the click handler
   assert.equal(selections.possibleOwnIndices.length, 2);
   assert.ok(selections.possibleOwnIndices.includes(chosenId));
   assert.ok(!selections.possibleOwnIndices.includes(oldEntries[1].txId));

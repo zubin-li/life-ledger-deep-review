@@ -36,13 +36,13 @@ test(
       });
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(
           k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1" || k.startsWith("life-ledger-preview-"),
         );
         if (!key) return;
         let state;
         try {
-          state = JSON.parse(localStorage.getItem(key));
+          state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         } catch {
           return;
         }
@@ -88,7 +88,7 @@ test(
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(
         () => {
-          const key = Object.keys(localStorage).find(
+          const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(
             k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1",
           );
           return Boolean(key);
@@ -97,11 +97,11 @@ test(
         { timeout: 15000 },
       );
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(
           k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1",
         );
         if (!key) return;
-        const state = JSON.parse(localStorage.getItem(key));
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         state.logs = { "2020-03-04": { completed: [], note: "" } };
         state.weeklyOutputs = {};
         state.reviews = {};
