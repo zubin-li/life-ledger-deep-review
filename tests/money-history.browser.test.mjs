@@ -33,7 +33,7 @@ async function openEmpty(page, lang) {
   await page.goto(url, { waitUntil: "networkidle" });
   await page.evaluate(() => {
     const key = "life-ledger-preview-demo-showcase-v1";
-    const state = JSON.parse(localStorage.getItem(key));
+    const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     state.ledger = window.LifeLedgerLedger.emptyLedger();
     localStorage.setItem(key, JSON.stringify(state));
   });
@@ -86,14 +86,14 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         assert.equal(await page.locator("[data-history-category], #moneyDaily").count(), 0);
         assert.equal(await page.locator('[data-history-month="2026-02"]').getAttribute("aria-current"), "true");
         const totals = await page.evaluate(() => {
-          const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
+          const ledger = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-preview-demo-showcase-v1")).ledger;
           return { mm: window.LifeLedgerLedger.moneyMonth(ledger, "2026-02"), transfers: ledger.transactions.filter(t => t.transfer).length, names: ledger.settings.ownerNames };
         });
         assert.equal(totals.mm.expenseMinor, 7500); assert.equal(totals.mm.incomeMinor, 200000);
         assert.equal(totals.transfers, 3); assert.deepEqual(totals.names, ["Alex Beispiel"]);
         // The same scope must drive visible totals, category rows, history and entries on both shells.
         const accountIds = await page.evaluate(() => {
-          const ledger = JSON.parse(localStorage.getItem("life-ledger-preview-demo-showcase-v1")).ledger;
+          const ledger = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-preview-demo-showcase-v1")).ledger;
           return { bank: ledger.accounts.find(a => a.name === "N26").id, card: ledger.accounts.find(a => a.kind === "credit").id };
         });
         await page.locator(`[data-money-account="${accountIds.bank}"]`).click();
@@ -168,7 +168,7 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
         const duration = await page.evaluate(() => {
           const ui = window.LifeLedgerMoneyUI;
           const key = "life-ledger-preview-demo-showcase-v1";
-          const state = JSON.parse(localStorage.getItem(key));
+          const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
           const sample = state.ledger.transactions[0];
           const ledger = structuredClone(state.ledger);
           while (ledger.transactions.length < 2500) ledger.transactions.push({ ...sample, id: `synthetic-${ledger.transactions.length}` });

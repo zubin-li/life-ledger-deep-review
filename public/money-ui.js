@@ -1746,7 +1746,15 @@
       imp.transferPicks[Number(box.dataset.importTransfer)] = box.checked;
       refreshCommitLabel();
     }));
+    // Any failure here must be visible: a quota error once made this button silently do nothing.
     root_.querySelector("[data-import-commit]")?.addEventListener("click", () => {
+      try { runImportCommit(); }
+      catch (error) {
+        console.error("Life Ledger: import failed", error);
+        ctx.toast?.(t(`导入出错：${error?.message || error}`, `Import failed: ${error?.message || error}`, `Import fehlgeschlagen: ${error?.message || error}`));
+      }
+    });
+    const runImportCommit = () => {
       const B = bank();
       const plan = imp.plan;
       const picks = imp.picks;
@@ -1814,7 +1822,7 @@
           if (undone.undone) { commit(undone.ledger); render(); ctx.toast?.(t("已撤销导入", "Import undone", "Import rückgängig")); }
         },
       });
-    });
+    };
   }
 
   /* ---------- quick-entry sheet ---------- */

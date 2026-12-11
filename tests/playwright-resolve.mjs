@@ -29,6 +29,42 @@ if (playwrightRoot && process.platform === "darwin" && !process.env.CI && proces
   pw.webkit.launch = options => pw.chromium.launch(options);
 }
 
+// The app scripts start only once state-store.js has the saved records from IndexedDB, which can
+// be after DOMContentLoaded and load. Let page.goto/reload also wait for that, like a user would.
+if (playwrightRoot) {
+  const pw = await import(join(playwrightRoot, "index.mjs"));
+  const patchPage = page => {
+    const proto = Object.getPrototypeOf(page);
+    if (proto.llAppReady) return page;
+    proto.llAppReady = true;
+    for (const name of ["goto", "reload"]) {
+      const original = proto[name];
+      proto[name] = async function (...args) {
+        const response = await original.apply(this, args);
+        await this.evaluate(() => window.LifeLedgerStateStore?.ready).catch(() => {});
+        return response;
+      };
+    }
+    return page;
+  };
+  const patchContext = context => {
+    const newPage = context.newPage.bind(context);
+    context.newPage = async (...args) => patchPage(await newPage(...args));
+    return context;
+  };
+  for (const type of [pw.chromium, pw.webkit]) {
+    const launch = type.launch.bind(type);
+    type.launch = async options => {
+      const browser = await launch(options);
+      const newContext = browser.newContext.bind(browser);
+      const newPage = browser.newPage.bind(browser);
+      browser.newContext = async (...args) => patchContext(await newContext(...args));
+      browser.newPage = async (...args) => patchPage(await newPage(...args));
+      return browser;
+    };
+  }
+}
+
 /** Open a view like a user would: tab bar first, phone "More" sheet when the tab lives there. */
 export async function openView(page, view) {
   const tab = page.locator(`.main-nav > .nav-item[data-view="${view}"]`);

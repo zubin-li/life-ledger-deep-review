@@ -31,10 +31,10 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
       }, { shell, shellCss });
       const url = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
       await page.goto(url, { waitUntil: 'load' });
-      await page.waitForFunction(() => window.LifeLedgerLedger && localStorage.getItem('life-ledger-preview-demo-showcase-v1'));
+      await page.waitForFunction(() => window.LifeLedgerLedger && (window.LifeLedgerStateStore ?? localStorage).getItem('life-ledger-preview-demo-showcase-v1'));
       await page.evaluate(() => {
         const key = 'life-ledger-preview-demo-showcase-v1';
-        const state = JSON.parse(localStorage.getItem(key));
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         const L = window.LifeLedgerLedger;
         const ledger = L.normalize(null);
         const cat = slug => ledger.categories.find(c => c.defaultSlug === slug).id;
@@ -94,8 +94,8 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
       const subscription = page.locator('[data-source-toggle][data-source-kind="subscription"]');
       await subscription.click();
       assert.equal(await subscription.getAttribute('aria-checked'), 'true');
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('life-ledger-preview-demo-showcase-v1')).ledger.recurring.length), 0);
-      assert.equal(await page.evaluate(() => window.LifeLedgerLedger.autoPostDueMonthlyRecurring(JSON.parse(localStorage.getItem('life-ledger-preview-demo-showcase-v1')).ledger)), null);
+      assert.equal(await page.evaluate(() => JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem('life-ledger-preview-demo-showcase-v1')).ledger.recurring.length), 0);
+      assert.equal(await page.evaluate(() => window.LifeLedgerLedger.autoPostDueMonthlyRecurring(JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem('life-ledger-preview-demo-showcase-v1')).ledger)), null);
       await page.locator('#moneySheetRoot [data-close-sheet]').last().click();
       await page.waitForFunction(() => !window.LifeLedgerMoneyUI._ui.sheetHost);
       assert.ok(await page.locator('[data-income-kind="other"]').isVisible());
