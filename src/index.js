@@ -116,6 +116,33 @@ function validBaseRevision(value) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+// Large states are stored gzip+base64 in the same row ("gz1:" prefix) so one atomic
+// compare-and-swap still covers the whole state while D1's ~2 MB row cap holds ~10x more data.
+// ponytail: one-row ceiling ~15M raw chars; split into a parts table only if real data nears it.
+const STATE_GZIP_FROM = 1_500_000;
+const MAX_STORED_STATE = 1_900_000;
+const GZIP_PREFIX = "gz1:";
+
+// Limits count UTF-8 bytes (D1 counts bytes; Chinese text is 3 bytes per character).
+// The gzip form is base64, so its length is its byte size.
+async function encodeStoredState(serialized) {
+  if (new TextEncoder().encode(serialized).length <= STATE_GZIP_FROM) return serialized;
+  const zipped = new Uint8Array(await new Response(
+    new Blob([serialized]).stream().pipeThrough(new CompressionStream("gzip")),
+  ).arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < zipped.length; i += 0x8000) binary += String.fromCharCode(...zipped.subarray(i, i + 0x8000));
+  return GZIP_PREFIX + btoa(binary);
+}
+
+async function decodeStoredState(stored) {
+  if (!stored.startsWith(GZIP_PREFIX)) return stored;
+  const bytes = Uint8Array.from(atob(stored.slice(GZIP_PREFIX.length)), c => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+
+const STATE_TOO_LARGE = { status: 413, body: { error: "State is too large", code: "STATE_TOO_LARGE" } };
+
 // Reads the stored state row. Returns an `{ status, body }` result (no JWT involved).
 async function readStateRow(db, keyHash) {
   const row = await db.prepare(
@@ -126,7 +153,7 @@ async function readStateRow(db, keyHash) {
   return {
     status: 200,
     body: {
-      payload: JSON.parse(row.payload),
+      payload: JSON.parse(await decodeStoredState(row.payload)),
       updatedAt: row.updated_at,
       revision: stateRevision(row.revision),
     },
@@ -154,7 +181,9 @@ async function stateConflict(db, keyHash) {
 
 // New-client write. The conditional INSERT/UPDATE itself decides the winner;
 // the statement only affects a row when its revision equals `baseRevision`.
-async function compareAndSwapState(db, keyHash, serialized, updatedAt, baseRevision) {
+async function compareAndSwapState(db, keyHash, json, updatedAt, baseRevision) {
+  const serialized = await encodeStoredState(json);
+  if (serialized.length > MAX_STORED_STATE) return STATE_TOO_LARGE;
   const row = baseRevision === 0
     // Creates the row, or adopts a legacy-migrated row that is still at revision 0.
     ? await db.prepare(`
@@ -184,7 +213,9 @@ async function compareAndSwapState(db, keyHash, serialized, updatedAt, baseRevis
 
 // LEGACY: cached old clients send no `baseRevision`. Keep timestamp ordering and
 // remove this whole branch once those clients have expired.
-async function legacyTimestampWriteState(db, keyHash, serialized, updatedAt) {
+async function legacyTimestampWriteState(db, keyHash, json, updatedAt) {
+  const serialized = await encodeStoredState(json);
+  if (serialized.length > MAX_STORED_STATE) return STATE_TOO_LARGE;
   const row = await db.prepare(`
     INSERT INTO states (key_hash, payload, updated_at, revision)
     VALUES (?, ?, ?, 1)
@@ -227,7 +258,6 @@ async function writeStateRow(db, keyHash, body) {
   }
 
   const serialized = JSON.stringify(body.payload);
-  if (serialized.length > 2_000_000) return { status: 413, body: { error: "State is too large" } };
 
   const updatedAt = Number(body.payload.meta?.updatedAt) || Date.now();
   if (legacy) return legacyTimestampWriteState(db, keyHash, serialized, updatedAt);

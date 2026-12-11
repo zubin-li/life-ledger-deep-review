@@ -37,16 +37,16 @@ test(
       });
       await page.goto(baseLocal, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
         let state;
         try {
-          state = JSON.parse(localStorage.getItem(key));
+          state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         } catch {
           return;
         }
         delete state.ledger;
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
@@ -80,11 +80,11 @@ test(
       });
       await page.goto(baseLocal, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
         let state;
         try {
-          state = JSON.parse(localStorage.getItem(key));
+          state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         } catch {
           return;
         }
@@ -116,7 +116,7 @@ test(
           note: "spike",
         }));
         state.ledger = ledger;
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });

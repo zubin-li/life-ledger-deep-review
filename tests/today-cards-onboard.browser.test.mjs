@@ -43,7 +43,7 @@ test(
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.getElementById("tcOnboardHint"), null, { timeout: 3000 });
       const stored = await page.evaluate(() =>
-        localStorage.getItem("life-ledger-today-cards-onboarding-dismissed"),
+        (window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-today-cards-onboarding-dismissed"),
       );
       assert.equal(stored, "1");
     } finally {
@@ -79,7 +79,7 @@ test(
       await page.waitForTimeout(500);
       assert.equal(await page.locator("#tcOnboardHint").count(), 0);
       const stored = await page.evaluate(() =>
-        localStorage.getItem("life-ledger-today-cards-onboarding-dismissed"),
+        (window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-today-cards-onboarding-dismissed"),
       );
       assert.equal(stored, "1");
     } finally {

@@ -2,6 +2,15 @@ const DEMO_PREVIEW_SLUG = new URLSearchParams(location.search).get("local-previe
 const STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1"
   ? "life-ledger-preview-demo-showcase-v1"
   : "life-ledger-v1";
+// The state and other full-copy keys live in IndexedDB via state-store.js (no ~5 MB cap); small prefs stay in localStorage.
+const stateStorage = window.LifeLedgerStateStore || localStorage;
+// Saves reach IndexedDB in the background; let them land before the page goes away.
+function reloadAfterSave() {
+  Promise.resolve(stateStorage.flush?.()).finally(() => location.reload());
+}
+function lifeLedgerStorageKeys() {
+  return [...new Set([...Object.keys(localStorage), ...(stateStorage.keys?.() || [])])];
+}
 const LANGUAGE_KEY = "life-ledger-language";
 const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
 const THEME_KEY = "life-ledger-theme";
@@ -11,10 +20,10 @@ const REMINDER_KEY = "life-ledger-reminder";
 const RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
 const LOCAL_EDITION_KEY = "life-ledger-local-edition", LOCAL_EDITION = "2026-10-sample-v6";
 const LOCAL_BACKUP_KEY = "life-ledger-earlier-records"; // records found before the sample was shown, restorable in Settings
-const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
+const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
 // Removes every local record (logs, goals, photos, widget state, sample flags); keeps appearance + language.
 function wipeLocalRecords() {
-  Object.keys(localStorage).filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => localStorage.removeItem(key));
+  lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
   // The photo walls are the only IndexedDB stores. Runs at boot, before the walls open them, so the
   // delete is never blocked by an open connection (a blocked delete would stall every later one).
   ["", "-2", "-3"].forEach(suffix => indexedDB.deleteDatabase(`life-ledger-wall${suffix}`));
@@ -23,7 +32,7 @@ function wipeLocalRecords() {
 }
 // Mac app: the sample only ever replaces localStorage records; the user's own photo walls (IndexedDB) stay.
 function removeLocalKeys() {
-  Object.keys(localStorage).filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => localStorage.removeItem(key));
+  lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
 }
 function removeDemoWallPhotos() {
   const ns = window.LifeLedgerStorageSuffix || "";
@@ -111,6 +120,7 @@ const i18n = {
       cloudSaved: "云端已保存",
       networkRetry: "网络异常 · 自动重试",
       conflictStorageFailed: "无法保存冲突副本 · 同步已暂停",
+      localFailed: "本机保存失败 · 刚才的改动可能没存上",
       conflictPendingResolution: "冲突副本已保存 · 等待拉取较新的云端副本",
       authExpired: "云同步需要登录 · 点击继续",
       profileCloud: "云端同步",
@@ -793,6 +803,7 @@ const i18n = {
       cloudSaved: "Saved to cloud",
       networkRetry: "Network issue · retrying",
       conflictStorageFailed: "Could not save conflict copy · sync paused",
+      localFailed: "Could not save on this device · recent changes may be lost",
       conflictPendingResolution: "Conflict copy saved · waiting to pull the newer cloud copy",
       authExpired: "Cloud sync needs sign-in · click to continue",
       profileCloud: "Cloud sync",
@@ -1475,6 +1486,7 @@ const i18n = {
       cloudSaved: "In der Cloud gespeichert",
       networkRetry: "Netzwerkproblem · neuer Versuch",
       conflictStorageFailed: "Konfliktkopie konnte nicht gespeichert werden · Sync pausiert",
+      localFailed: "Speichern auf diesem Gerät fehlgeschlagen · letzte Änderungen evtl. verloren",
       conflictPendingResolution: "Konfliktkopie gespeichert · neuere Cloud-Kopie wird abgerufen",
       authExpired: "Cloud-Sync benötigt Anmeldung · klicken",
       profileCloud: "Cloud-Sync",
@@ -2755,11 +2767,11 @@ function applyDialogLanguage() {
 
 function loadState() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const stored = JSON.parse(stateStorage.getItem(STORAGE_KEY));
     if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
     const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
     const migrated = migrateLocalStarterPack(hydrated);
-    if (migrated !== hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
     return migrated;
   } catch {
     return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
@@ -2832,7 +2844,7 @@ function maybeApplyDemoWorkspace() {
   if (!api) return;
   const params = new URLSearchParams(location.search);
   if (previewName === api.DEMO_PREVIEW_ID && params.get("demo-reset") === "1") {
-    localStorage.removeItem(STORAGE_KEY);
+    stateStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(demoDismissedStorageKey());
     const url = new URL(location.href);
     url.searchParams.delete("demo-reset");
@@ -2857,7 +2869,7 @@ function maybeApplyDemoWorkspace() {
   }
   const eligible = true;
   const dismissed = localStorage.getItem(demoDismissedStorageKey()) === "1";
-  const storedRaw = localStorage.getItem(STORAGE_KEY);
+  const storedRaw = stateStorage.getItem(STORAGE_KEY);
   if (!api.shouldSeedDemo({ eligible, dismissed, storedRaw, state })) return;
   const demoAnchor = api.demoSeedAnchor?.(new Date()) ?? new Date();
   const demoState = api.buildDemoWorkspace({
@@ -2957,7 +2969,7 @@ async function resetPreviewDemoWorkspace() {
   if (!api || previewName !== api.DEMO_PREVIEW_ID) return;
   const copy = api.demoNoticeCopy(currentLang);
   if (!(await appConfirm(copy.confirm))) return;
-  localStorage.removeItem(STORAGE_KEY);
+  stateStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(demoDismissedStorageKey());
   state = loadState();
   maybeApplyDemoWorkspace();
@@ -3451,11 +3463,19 @@ function initCloudSyncRuntime() {
   });
 }
 initCloudSyncRuntime();
+// A failed save is never silent again (12/2026: a full localStorage made "Import" do nothing).
+function reportLocalSaveFailure(error) {
+  console.error("Life Ledger: saving on this device failed", error);
+  setSaveMode("", tr("save.localFailed"));
+  showToast(tr("save.localFailed"));
+}
+stateStorage.onError?.(reportLocalSaveFailure);
 function saveState(options = {}) {
   const priorUpdatedAt = state.meta?.updatedAt || 0;
   const touchUpdatedAt = cloudSyncRuntime.shouldTouchUpdatedAt(options);
   state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try { stateStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (error) { reportLocalSaveFailure(error); }
   requestPersistentStorage();
   cloudSyncRuntime.afterLocalSave(options);
 }
@@ -3594,7 +3614,9 @@ async function pushCloudState(options = {}) {
         seed,
         suffix: window.LifeLedgerStorageSuffix || "",
       });
-      const commit = commitCloudConflictPlan(plan, localStorage);
+      let commit = commitCloudConflictPlan(plan, stateStorage);
+      // The conflict copy must be on disk before the remote copy replaces this one.
+      if (commit.status !== "storage_failed" && await stateStorage.flush?.()) commit = { status: "storage_failed" };
       if (commit.status === "storage_failed") {
         activateSyncConflictStorageBlock(localStorage, sessionStorage);
         cloudSyncRuntime.afterPushFailure();
@@ -3606,7 +3628,7 @@ async function pushCloudState(options = {}) {
       if (commit.status === "adopted") {
         const adoptedPlan = commit.plan;
         state = adoptedPlan.adoptedState;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         cloudRevisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
         adoptCloudProfile(conflictBody?.payload, { skipCloud: true, preserveUpdatedAt: true });
         renderDeviceProfile();
@@ -3661,7 +3683,7 @@ async function fetchCloudRemoteOutcome() {
       const merged = mergeRemoteCloudPayload(remote.payload, seed, cloneData, state.ledger);
       if (merged) {
         state = merged;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
       }
     }
@@ -3684,7 +3706,7 @@ async function fetchCloudRemoteOutcome() {
   cloudPendingConflictResolvedOnLastGet = false;
   const pendingResolved = resolvePendingConflictOnRemoteGet(
     remote,
-    localStorage,
+    stateStorage,
     seed,
     cloneData,
     syncConflictRecordOptions(),
@@ -3692,7 +3714,7 @@ async function fetchCloudRemoteOutcome() {
   if (pendingResolved) {
     cloudPendingConflictResolvedOnLastGet = true;
     state = pendingResolved.adoptedState;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     cloudRevisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
     adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
     renderDeviceProfile();
@@ -3706,7 +3728,7 @@ async function fetchCloudRemoteOutcome() {
   const merged = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
   if (merged && (remote.payload.meta?.updatedAt || 0) > (state.meta?.updatedAt || 0)) {
     state = merged;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     renderAll();
   }
   adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
@@ -6417,12 +6439,12 @@ function syncConflictRecordOptions() {
 function cloudSyncConflictBlocksAutoPush() {
   if (cloudProvider !== "cloudflare") return false;
   if (cloudSyncStorageBlockPaused()) return true;
-  return syncConflictRecordPendingRemote(readSyncConflictRecord(localStorage, syncConflictRecordOptions()));
+  return syncConflictRecordPendingRemote(readSyncConflictRecord(stateStorage, syncConflictRecordOptions()));
 }
 function renderConflictLedgerPreview() {
   const el = $("#conflictLedgerPreview");
   if (!el) return;
-  const record = readSyncConflictRecord(localStorage, syncConflictRecordOptions());
+  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   const L = globalThis.LifeLedgerLedger;
   if (!record || !L) {
     el.hidden = true;
@@ -6461,7 +6483,7 @@ function renderConflictLedgerPreview() {
 function refreshConflictRecoveryVisibility() {
   const row = $("#conflictRecoveryRow");
   if (!row) return;
-  const record = readSyncConflictRecord(localStorage, syncConflictRecordOptions());
+  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   const fallback = conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
   row.hidden = !record && !fallback;
   const dismiss = $("#dismissConflictRecovery");
@@ -6469,7 +6491,7 @@ function refreshConflictRecoveryVisibility() {
   renderConflictLedgerPreview();
 }
 function downloadStoredConflictRecovery() {
-  const record = readSyncConflictRecord(localStorage, syncConflictRecordOptions());
+  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   const fallback = conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
   if (fallback) {
     try {
@@ -6495,13 +6517,13 @@ function downloadStoredConflictRecovery() {
   showToast(tr("backup.conflictDownloaded"));
 }
 async function dismissStoredConflictRecovery() {
-  const record = readSyncConflictRecord(localStorage, syncConflictRecordOptions());
+  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   if (!record) {
     refreshConflictRecoveryVisibility();
     return;
   }
   if (!await appConfirm(tr("backup.conflictDismissConfirm"))) return;
-  clearSyncConflictRecord(localStorage);
+  clearSyncConflictRecord(stateStorage);
   refreshConflictRecoveryVisibility();
 }
 function openBackupDialog() {
@@ -6509,7 +6531,7 @@ function openBackupDialog() {
   $("#exportDate").value = isoDate(new Date());
   updateExportFields();
   clearImportSelection();
-  $("#undoRestore").hidden = !localStorage.getItem(RESTORE_SAFETY_KEY);
+  $("#undoRestore").hidden = !stateStorage.getItem(RESTORE_SAFETY_KEY);
   $("#mediaBackupOption").hidden = !photosEnabled;
   lastBackupTab = "";
   setBackupTab("export");
@@ -7154,7 +7176,7 @@ async function restorePendingImport() {
   const originalLabel = restoreButton.textContent;
   restoreButton.disabled = true;
   const suffix = window.LifeLedgerStorageSuffix || "";
-  localStorage.setItem(RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(state, localStorage, { suffix })));
+  stateStorage.setItem(RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(state, localStorage, { suffix })));
   const demoWasActive = isDemoWorkspaceActive();
   const wallMedia = state.wallMedia;
   state = isComplete
@@ -7204,7 +7226,7 @@ async function restorePendingImport() {
 }
 function undoLastRestore() {
   try {
-    const safety = JSON.parse(localStorage.getItem(RESTORE_SAFETY_KEY));
+    const safety = JSON.parse(stateStorage.getItem(RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
     // Historical snapshots stored the raw application state (habits/logs at top level); they carry no preferences.
     const legacyRawState = Array.isArray(safety.habits) && isRecord(safety.logs);
@@ -7222,7 +7244,7 @@ function undoLastRestore() {
     }
     saveState();
     // Undo is single-use: drop the safety copy so no redo toggle is created.
-    localStorage.removeItem(RESTORE_SAFETY_KEY);
+    stateStorage.removeItem(RESTORE_SAFETY_KEY);
     $("#undoRestore").hidden = true;
     selectedAnalyticsHabitIds = [];
     renderAll();
@@ -7230,7 +7252,7 @@ function undoLastRestore() {
     showToast(tr("toast.restoreUndone"));
   } catch (error) {
     console.warn("Restore safety copy is unavailable", error);
-    localStorage.removeItem(RESTORE_SAFETY_KEY);
+    stateStorage.removeItem(RESTORE_SAFETY_KEY);
     $("#undoRestore").hidden = true;
   }
 }
@@ -8201,7 +8223,7 @@ function bindEvents() {
   $("#saveMode").addEventListener("click", () => {
     if (!authExpired) return;
     if (cloudProvider === "cloudbase") openCloudBaseAuth();
-    else location.reload();
+    else reloadAfterSave();
   });
   window.addEventListener("online", () => {
     if (cloudMode && !authExpired) void runCloudReconnectSync();
@@ -11301,7 +11323,7 @@ if ("serviceWorker" in navigator && isLocalPreview) {
     if (!regs.length) return;
     await Promise.all(regs.map(r => r.unregister()));
     if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
-    if (navigator.serviceWorker.controller) location.reload();
+    if (navigator.serviceWorker.controller) reloadAfterSave();
   });
 }
 if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__TAURI__ && !isLocalPreview) {
@@ -11644,9 +11666,9 @@ function initSettingsDialog() {
   $("#settingsButton").addEventListener("click", () => {
     label();
     $("#settingsClearLocal").hidden = !localOnly;
-    $("#settingsRestoreLocal").hidden = !localOnly || !localStorage.getItem(LOCAL_BACKUP_KEY);
+    $("#settingsRestoreLocal").hidden = !localOnly || !stateStorage.getItem(LOCAL_BACKUP_KEY);
     $("#settingsLoadDemo").hidden = true; // sample entry parked (user 12/01); loadMacSample + showcase URL kept for a future "try it" button
-    $("#settingsRestoreLocal").hidden = !(localOnly || macLocal) || !localStorage.getItem(LOCAL_BACKUP_KEY);
+    $("#settingsRestoreLocal").hidden = !(localOnly || macLocal) || !stateStorage.getItem(LOCAL_BACKUP_KEY);
     $("#settingsClearLocal").hidden = !(localOnly || macLocal);
     pulseModalDialog(dialog);
     dialog.showModal();
@@ -11669,29 +11691,29 @@ function initSettingsDialog() {
   $("#settingsLoadDemo").addEventListener("click", () => {
     if (macLocal) { loadMacSample(); return; }
     localStorage.removeItem(demoDismissedStorageKey());
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
+    stateStorage.removeItem(STORAGE_KEY);
+    reloadAfterSave();
   });
   $("#settingsRestoreLocal").addEventListener("click", async () => {
     let backup;
-    try { backup = JSON.parse(localStorage.getItem(LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
+    try { backup = JSON.parse(stateStorage.getItem(LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
     if (!backup?.keys) return;
     if (!(await appConfirm(languageText("用之前的记录替换当前的示例数据？", "Replace the sample data with your earlier records?", "Beispieldaten durch deine früheren Einträge ersetzen?")))) return;
     if (macLocal) { removeLocalKeys(); await removeDemoWallPhotos(); } else wipeLocalRecords();
-    Object.entries(backup.keys).forEach(([key, value]) => localStorage.setItem(key, value));
+    Object.entries(backup.keys).forEach(([key, value]) => stateStorage.setItem(key, value));
     localStorage.setItem(demoDismissedStorageKey(), "1"); // never re-seed over restored records
-    localStorage.removeItem(LOCAL_BACKUP_KEY);
-    location.reload();
+    stateStorage.removeItem(LOCAL_BACKUP_KEY);
+    reloadAfterSave();
   });
   $("#settingsClearLocal").addEventListener("click", async () => {
     if (!(await appConfirm(languageText(
       "确定清除这台设备上的全部记录？此操作不能撤销。需要的话先用「导入与导出」备份。",
       "Clear every record on this device? This cannot be undone. Export a backup first if you need one.",
       "Alle Einträge auf diesem Gerät löschen? Das lässt sich nicht rückgängig machen. Bei Bedarf vorher sichern.")))) return;
-    Object.keys(localStorage).filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => localStorage.removeItem(key));
+    lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
     localStorage.setItem(demoDismissedStorageKey(), "1"); // start blank: never re-seed the sample
     localStorage.setItem(LOCAL_EDITION_KEY, "wipe");      // photos are removed on the next boot, see maybeApplyDemoWorkspace
-    location.reload();
+    reloadAfterSave();
   });
 }
 
@@ -11703,9 +11725,9 @@ async function loadMacSample() {
   if (!(await appConfirm(languageText("载入三个月的虚构示例？之后可以在「设置」里换回现在的内容。",
     "Load the fictional three-month sample? You can switch back in Settings.",
     "Das erfundene Drei-Monats-Beispiel laden? In den Einstellungen kannst du zurückwechseln.")))) return;
-  const saved = Object.fromEntries(Object.keys(localStorage)
-    .filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).map(key => [key, localStorage.getItem(key)]));
-  try { localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), keys: saved })); }
+  const saved = Object.fromEntries(lifeLedgerStorageKeys()
+    .filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).map(key => [key, stateStorage.getItem(key)]));
+  try { stateStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), keys: saved })); }
   catch { return; }
   removeLocalKeys();
   const demoAnchor = api.demoSeedAnchor?.(new Date()) ?? new Date();
@@ -11729,7 +11751,7 @@ async function loadMacSample() {
   }
   state = { ...cloneData(seed), ...demoState };
   saveState();
-  location.reload();
+  reloadAfterSave();
 }
 window.LifeLedgerLoadMacSample = () => { if (desktopMode === "tauri-local") loadMacSample(); };
 

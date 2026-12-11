@@ -269,7 +269,8 @@ test("malformed 409 handling does not schedule automatic cloud retry", () => {
 });
 
 test("pushCloudState gates adoption on commitCloudConflictPlan storage success", () => {
-  assert.match(app, /commitCloudConflictPlan\(plan, localStorage\)/);
+  assert.match(app, /commitCloudConflictPlan\(plan, stateStorage\)/);
+  assert.match(app, /await stateStorage\.flush\?\.\(\)\) commit = \{ status: "storage_failed" \}/);
   assert.match(app, /commit\.status === "storage_failed"/);
   assert.match(app, /activateSyncConflictStorageBlock\(localStorage, sessionStorage\)/);
   assert.match(app, /commit\.status === "adopted"/);

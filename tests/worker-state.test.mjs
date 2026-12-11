@@ -220,12 +220,44 @@ test("invalid payloads are rejected with 400 on both protocols", async () => {
   assert.equal(db.writes.length, 0);
 });
 
-test("oversized state is rejected with 413", async () => {
+test("oversized state is rejected with 413 when even gzip cannot fit it", async () => {
   const db = createFakeD1();
-  const payload = { habits: [{ note: "x".repeat(2_000_001) }], logs: {} };
+  // Random hex barely compresses, so the stored row would exceed the D1 cap.
+  const noise = Array.from({ length: 3_000_000 / 8 }, () => Math.random().toString(16).slice(2, 10).padEnd(8, "0")).join("");
+  const payload = { habits: [{ note: noise }], logs: {} };
   const result = await writeStateRow(db, KEY, { payload, baseRevision: 0 });
   assert.equal(result.status, 413);
   assert.equal(db.writes.length, 0);
+});
+
+test("a large state (2,200 bank rows on top of 1M chars) is stored compressed and reads back identical", async () => {
+  const db = createFakeD1();
+  const transactions = Array.from({ length: 2200 }, (_, i) => ({
+    id: `tx-${i}`, date: `2026-${String(i % 12 + 1).padStart(2, "0")}-${String(i % 28 + 1).padStart(2, "0")}`,
+    amount: -((i * 7919) % 50000), currency: "EUR", description: `AMEX PURCHASE ${i} REWE MARKT GMBH BERLIN`,
+    bankFingerprint: `fp-${(i * 2654435761 >>> 0).toString(16)}`, raw: { Datum: "01/02/2026", Beschreibung: `Merchant ${i % 300}`, Betrag: `${i},99` },
+    note: "x".repeat(400),
+  }));
+  const payload = { habits: [], logs: {}, insights: { weeks: { w: "y".repeat(1_050_000) } }, ledger: { transactions }, meta: { updatedAt: 5 } };
+  const json = JSON.stringify(payload);
+  assert.ok(json.length > 2_000_000, `fixture is ${json.length} chars`);
+  const written = await writeStateRow(db, KEY, { payload, baseRevision: 0 });
+  assert.equal(written.status, 200);
+  assert.ok(db.rows.get(KEY).payload.startsWith("gz1:"));
+  assert.ok(db.rows.get(KEY).payload.length < 1_900_000);
+  const read = await readStateRow(db, KEY);
+  assert.equal(read.status, 200);
+  assert.deepEqual(read.body.payload, JSON.parse(json));
+});
+
+test("a Chinese state under the char threshold but over it in UTF-8 bytes is still compressed", async () => {
+  const db = createFakeD1();
+  const payload = { habits: [], logs: {}, reviews: { note: "今天记账很顺利".repeat(150_000) } }; // ~1.05M chars, ~3.1 MB
+  const written = await writeStateRow(db, KEY, { payload, baseRevision: 0 });
+  assert.equal(written.status, 200);
+  const stored = db.rows.get(KEY).payload;
+  assert.ok(stored.startsWith("gz1:") && stored.length < 1_900_000);
+  assert.deepEqual((await readStateRow(db, KEY)).body.payload, payload);
 });
 
 test("the production state route still requires Cloudflare Access before touching D1", async () => {

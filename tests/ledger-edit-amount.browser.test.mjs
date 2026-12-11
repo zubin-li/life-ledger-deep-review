@@ -36,11 +36,11 @@ test(
       });
       await page.goto(base, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key || !window.LifeLedgerLedger) return;
         let state;
         try {
-          state = JSON.parse(localStorage.getItem(key));
+          state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         } catch {
           return;
         }
@@ -49,15 +49,15 @@ test(
           lang: "en",
           contentSeed: 7,
         });
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await openView(page, "ledger");
       await page.waitForSelector(".money-tx");
 
       const before = await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
-        const state = JSON.parse(localStorage.getItem(key));
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         const id = document.querySelector(".money-tx")?.dataset?.id;
         const tx = state.ledger.transactions.find(t => t.id === id);
         return { id, amountMinor: tx?.amountMinor, note: tx?.note ?? "" };
@@ -75,8 +75,8 @@ test(
       assert.equal(await page.locator("[data-edit-form]").count(), 1);
 
       const after = await page.evaluate(({ id }) => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
-        const state = JSON.parse(localStorage.getItem(key));
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         const tx = state.ledger.transactions.find(t => t.id === id);
         return { amountMinor: tx?.amountMinor, note: tx?.note ?? "" };
       }, before);

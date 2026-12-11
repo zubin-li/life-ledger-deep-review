@@ -32,16 +32,16 @@ test(
       await page.addInitScript(() => localStorage.setItem("life-ledger-language", "zh"));
       await page.goto(base, { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
+        const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k.startsWith("life-ledger-v1"));
         if (!key || !window.LifeLedgerLedger) return;
         let state;
-        try { state = JSON.parse(localStorage.getItem(key)); } catch { return; }
+        try { state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key)); } catch { return; }
         state.ledger = window.LifeLedgerLedger.buildDemoSample({
           now: new Date("2026-11-18T12:00:00"),
           lang: "zh",
           contentSeed: 42,
         });
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
       await openView(page, "ledger");
