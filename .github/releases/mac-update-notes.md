@@ -1,2 +1,2 @@
-收起侧边栏时，左上角三个窗口按钮完整落在侧栏内并居中，不再压出侧栏边缘。
-With the sidebar collapsed, the three window buttons sit centred inside it instead of hanging over its edge.
+不再出现你没建过的「Cash」账户：早期版本把第一次导入的账单记到了自动创建的 Cash 账户里，现在它若只是另一个账户的重复记录，会自动移除；大量银行流水导入也能可靠保存。
+The "Cash" account you never created is gone when it only duplicated a real bank account, and large bank imports now save reliably.
