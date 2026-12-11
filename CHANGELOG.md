@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-11
+
+- Storage: records now live in IndexedDB instead of localStorage (about 5 MB per site), so a large bank import no longer silently does nothing once the device copy grows past that limit. Existing records move over automatically on first start and are verified before the old copy is removed; a save that fails now shows a message instead of failing silently. Cloud sync stores large states gzip-compressed in the same row (limits counted in UTF-8 bytes), so the cloud copy keeps up with the device.
+
 ## [2.1.3] - 2026-12-10
 
 - Money: a single-account view shows every real movement of that account; money to or from the owner's other accounts (card repayments, top-ups) is listed as "To own accounts" / "From own accounts" with the counterpart named, while the all-accounts view still nets these transfers out. History overview has a year picker (default this year, remembered). Review drops the daily-spending chart and the habit-score table, and the category comparison starts collapsed.
