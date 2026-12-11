@@ -41,13 +41,13 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       }, { shell, shellCss });
       const url = `http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`;
       await page.goto(url, { waitUntil: 'load' });
-      await page.waitForFunction(() => window.LifeLedgerLedger && localStorage.getItem('life-ledger-preview-demo-showcase-v1'));
+      await page.waitForFunction(() => window.LifeLedgerLedger && (window.LifeLedgerStateStore ?? localStorage).getItem('life-ledger-preview-demo-showcase-v1'));
       await page.evaluate(() => {
         const key = 'life-ledger-preview-demo-showcase-v1';
-        const state = JSON.parse(localStorage.getItem(key)), L = window.LifeLedgerLedger;
+        const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key)), L = window.LifeLedgerLedger;
         const ledger = L.normalize(null), categoryId = ledger.categories.find(c => c.defaultSlug === 'other').id;
         ledger.transactions = ['a', 'b'].map(id => ({ id, note: id === 'a' ? 'PAYPAL *Example Zentrum GmbH — ref 4029357733' : 'Example Halle GmbH — ref 4029357733', amountMinor: -1500, date: '2026-12-01', currency: 'EUR', accountId: ledger.accounts[0].id, categoryId, source: 'import', categoryReason: 'fallback: no matching category rule' }));
-        state.ledger = ledger; localStorage.setItem(key, JSON.stringify(state));
+        state.ledger = ledger; (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: 'load' });
       await openView(page, 'ledger');
@@ -64,7 +64,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       assert.equal(await page.locator('[data-ai-row]').count(), 2);
       await page.locator('[data-ai-selected="1"]').uncheck();
       await page.locator('[data-ai-apply]').click();
-      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('life-ledger-preview-demo-showcase-v1')));
+      const state = await page.evaluate(() => JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem('life-ledger-preview-demo-showcase-v1')));
       assert.equal(state.ledger.transactions[0].displayName, 'Example Zentrum GmbH');
       assert.equal(state.ledger.transactions[0].note, 'PAYPAL *Example Zentrum GmbH — ref 4029357733');
       assert.equal(Object.values(state.ledger.meta.merchantNames).length, 1);

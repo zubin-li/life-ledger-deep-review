@@ -22,18 +22,18 @@ function startStaticServer() {
 
 async function seedDemoLedger(page) {
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
+    const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
     if (!key || !window.LifeLedgerLedger) return;
     let state;
     try {
-      state = JSON.parse(localStorage.getItem(key));
+      state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
     } catch {
       return;
     }
     const now = new Date("2026-11-18T12:00:00");
     state.ledger = window.LifeLedgerLedger.buildDemoSample({
       now,
-      lang: localStorage.getItem("life-ledger-language") || "en",
+      lang: (window.LifeLedgerStateStore ?? localStorage).getItem("life-ledger-language") || "en",
       contentSeed: 42,
     });
     const habitIds = (state.habits || []).map(h => h.id);
@@ -42,7 +42,7 @@ async function seedDemoLedger(page) {
     state.focusSessions =
       window.LifeLedgerLedger.alignDemoFocusWithSpend?.(state.focusSessions, state.ledger, now) ??
       state.focusSessions;
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
 }
 

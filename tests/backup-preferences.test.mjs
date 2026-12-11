@@ -578,6 +578,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} } },
     Notification: notification,
     localStorage: storage,
+    stateStorage: storage,
     console: { warn(...args) { calls.warnings.push(args.map(String).join(" ")); }, log() {} },
     calls,
     elements,

@@ -119,9 +119,9 @@ test(
         await page.locator("#todayHabits .habit-card:not(.future-locked)").first().click();
         // Local save waits out the check animation, then the cloud push is deferred.
         // The conflict record appears only after that PUT returns 409.
-        await page.waitForFunction(key => Boolean(localStorage.getItem(key)), SYNC_CONFLICT_KEY, { timeout: 30_000 });
+        await page.waitForFunction(key => Boolean((window.LifeLedgerStateStore ?? localStorage).getItem(key)), SYNC_CONFLICT_KEY, { timeout: 30_000 });
 
-        const conflictRecord = await page.evaluate(key => localStorage.getItem(key), SYNC_CONFLICT_KEY);
+        const conflictRecord = await page.evaluate(key => (window.LifeLedgerStateStore ?? localStorage).getItem(key), SYNC_CONFLICT_KEY);
         assert.ok(conflictRecord, "expected sync conflict record in localStorage");
 
         await page.click("#settingsButton");
@@ -141,8 +141,8 @@ test(
 
         page.once("dialog", dialog => dialog.accept());
         await page.click("#dismissConflictRecovery");
-        await page.waitForFunction(key => !localStorage.getItem(key), SYNC_CONFLICT_KEY, { timeout: 20_000 });
-        const cleared = await page.evaluate(key => !localStorage.getItem(key), SYNC_CONFLICT_KEY);
+        await page.waitForFunction(key => !(window.LifeLedgerStateStore ?? localStorage).getItem(key), SYNC_CONFLICT_KEY, { timeout: 20_000 });
+        const cleared = await page.evaluate(key => !(window.LifeLedgerStateStore ?? localStorage).getItem(key), SYNC_CONFLICT_KEY);
         assert.equal(cleared, true);
         await page.waitForFunction(() => {
           const row = document.getElementById("conflictRecoveryRow");
