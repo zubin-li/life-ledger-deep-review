@@ -45,7 +45,7 @@ test(
         }
         state.weeklyGoals = {};
         state.weeklyOutputs = {};
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "week");
@@ -84,7 +84,7 @@ test(
         }
         state.reviews = {};
         state.habits = [];
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "review");

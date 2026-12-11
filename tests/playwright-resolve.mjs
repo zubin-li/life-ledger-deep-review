@@ -40,6 +40,7 @@ if (playwrightRoot) {
     for (const name of ["goto", "reload"]) {
       const original = proto[name];
       proto[name] = async function (...args) {
+        await this.evaluate(() => window.LifeLedgerStateStore?.flush()).catch(() => {});
         const response = await original.apply(this, args);
         await this.evaluate(() => window.LifeLedgerStateStore?.ready).catch(() => {});
         return response;

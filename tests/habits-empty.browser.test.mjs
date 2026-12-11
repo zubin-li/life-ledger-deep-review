@@ -45,7 +45,7 @@ test(
           return;
         }
         state.habits = [];
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "habits");

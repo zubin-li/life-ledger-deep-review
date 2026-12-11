@@ -45,7 +45,7 @@ test(
         }
         state.planning = { phases: [], currentPhaseId: "", note: "", updatedAt: 0 };
         state.longTermGoals = [];
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "longrange");
@@ -89,7 +89,7 @@ test(
         }
         state.planning = { phases: [], currentPhaseId: "", note: "", updatedAt: 0 };
         state.longTermGoals = [];
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await openView(page, "longrange");

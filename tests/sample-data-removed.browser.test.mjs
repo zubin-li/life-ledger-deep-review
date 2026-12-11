@@ -45,7 +45,8 @@ test("local edition opens blank, drops a stored sample, and keeps it only behind
     // 2. A device that still holds the old sample (records + a sample wall photo) drops it on the next start.
     await page.evaluate(async () => {
       const api = window.LifeLedgerDemoWorkspace;
-      localStorage.setItem("life-ledger-v1", JSON.stringify(api.buildDemoWorkspace({ now: new Date(), lang: "zh", seedHabits: [] })));
+      window.LifeLedgerStateStore.setItem("life-ledger-v1", JSON.stringify(api.buildDemoWorkspace({ now: new Date(), lang: "zh", seedHabits: [] })));
+      await window.LifeLedgerStateStore.flush();
       localStorage.removeItem("life-ledger-demo-dismissed-v1");
       await new Promise(done => {
         const r = indexedDB.open("life-ledger-wall", 1);

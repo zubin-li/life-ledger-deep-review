@@ -42,7 +42,7 @@ async function seedDemoLedger(page) {
     state.focusSessions =
       window.LifeLedgerLedger.alignDemoFocusWithSpend?.(state.focusSessions, state.ledger, now) ??
       state.focusSessions;
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
 }
 

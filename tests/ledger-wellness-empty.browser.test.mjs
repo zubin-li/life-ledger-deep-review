@@ -52,7 +52,7 @@ async function seedScatterEmptyLedger(page) {
       updatedAt: Date.now(),
     });
     state.ledger = ledger;
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
 }
 

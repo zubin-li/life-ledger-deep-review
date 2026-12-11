@@ -36,7 +36,7 @@ function clearJournalState(page) {
     state.weeklyOutputs = {};
     state.reviews = {};
     if (state.meta?.demo) state.meta.demo.active = false;
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
 }
 
@@ -98,7 +98,7 @@ test(
         const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
         const today = new Date().toISOString().slice(0, 10);
         state.logs[today] = { note: "Note only", completed: [], mood: null };
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForFunction(

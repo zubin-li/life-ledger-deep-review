@@ -49,7 +49,7 @@ test('monthly review: choose category, row leaves, count drops, bulk action and 
           ledger.transactions.push({ ...row(`sub${i}`, 'Example Streaming', -1500, '03'), date: `${month}-03` });
         }
         state.ledger = ledger;
-        localStorage.setItem(key, JSON.stringify(state));
+        (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: 'load' });
       await openView(page, 'ledger');

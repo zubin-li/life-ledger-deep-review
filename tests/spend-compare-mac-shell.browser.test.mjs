@@ -85,7 +85,7 @@ async function seedSmallBaselineIncrease(page) {
       note: "today",
     }));
     state.ledger = ledger;
-    localStorage.setItem(key, JSON.stringify(state));
+    (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
   });
   await page.reload({ waitUntil: "domcontentloaded" });
 }
