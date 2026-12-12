@@ -4,7 +4,16 @@ Life Ledger grows from one principle: reflection should stay useful without requ
 
 This document describes direction, not a delivery promise. Focused GitHub issues hold the implementation decisions and acceptance criteria once work begins.
 
-## Now: report foundation
+## Available now
+
+- Money: bank imports, categories, recurring costs and subscriptions.
+- Today and Timeline: notes, mood, habits, focus and a photo wall.
+- Review: compare spending with daily records where coverage permits. These views do not establish cause.
+- Insights: import and revisit externally prepared cards in a Cloudflare workspace.
+
+See the [visual tour](SHOWCASE.md) for the current interface. The report work below is planned, not a description of a shipped export.
+
+## Planned: report foundation
 
 ### Print-ready weekly and monthly reports
 

@@ -66,7 +66,7 @@ The command builds a clean CloudBase artifact, injects that deployer's public en
 
 ```text
 Browser / installed PWA
-   ├── localStorage             immediate local save
+   ├── IndexedDB                local workspace
    ├── JSON export             user-controlled backup
    └── CloudBase Web SDK v3    authenticated device sync
              ↓

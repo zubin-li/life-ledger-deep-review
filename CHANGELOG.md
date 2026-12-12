@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Rework the English, Chinese and German introductions, tours and setup guides around local use, personal finances, daily records and reflection. Refresh screenshots, motion previews, share artwork, metadata and data-handling notes.
+
 ## [2.1.5] - 2026-12-11
 
 - Accounts: early builds filed a first bank import into an automatically created "Cash" account. Once the same statement was imported onto its real bank account, that "Cash" account held only copies. It is now retired automatically — only when every one of its entries has a same-date, same-amount twin on another account; its recurring rules move to that account. Current imports already match accounts by bank.

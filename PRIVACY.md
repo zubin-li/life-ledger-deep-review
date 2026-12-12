@@ -1,10 +1,18 @@
 # Privacy
 
-Life Ledger is local-first and self-hosted.
+Life Ledger works locally. Self-hosting is optional.
 
 ## Local-only use
 
-Habit records, goals, moods, and journal entries are stored in the browser's `localStorage`. They do not leave the device unless cloud sync is configured or the user exports them.
+The browser stores your workspace (including transactions, habits, goals, moods and journal entries) in IndexedDB. Small settings use `localStorage`. This is per browser profile, not a cloud backup. Clearing site data can remove your records. Local mode needs no account. Sync, third-party tools and exports have separate data boundaries.
+
+## Optional Money cleanup
+
+Importing a statement does not require AI. If you configure a personal DeepSeek key and request suggestions, the device sends deduplicated, redacted merchant/payee and note text to DeepSeek in China. Redaction cannot guarantee anonymity: notes can still identify people. Review the suggestions before applying them. The key stays in this browser’s local storage, not in synced workspace data or exported backups. Consider who can access the device and browser profile.
+
+## Imported Insights
+
+The Cloudflare workspace displays weekly cards prepared outside the app. Check what that external tool receives before giving it screenshots. Imported text syncs with the workspace; attached images use the deployment’s private R2 storage. A private bucket is not end-to-end encryption.
 
 ## Optional Cloudflare sync
 
