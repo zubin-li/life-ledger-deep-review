@@ -6,6 +6,12 @@ Life Ledger works locally. Self-hosting is optional.
 
 The browser stores your workspace (including transactions, habits, goals, moods and journal entries) in IndexedDB. Small settings use `localStorage`. This is per browser profile, not a cloud backup. Clearing site data can remove your records. Local mode needs no account. Sync, third-party tools and exports have separate data boundaries.
 
+## Exports and device changes
+
+**Sync is not a backup.** Before clearing site data or changing devices, export All history. The readable JSON includes the ledger and, where present, imported Insights card data. It does not contain photo files. Export each month with photos separately as `.llmedia` and keep the original files and any source material for Insights separately. Local web and local Mac workspaces keep photos on the device; a Cloudflare workspace uses its private R2 bucket.
+
+Store exports privately, check that they restore before retiring a device, and never attach them to a public issue. See [Backup and restore](docs/backup-and-restore.md).
+
 ## Optional Money cleanup
 
 Importing a statement does not require AI. If you configure a personal DeepSeek key and request suggestions, the device sends deduplicated, redacted merchant/payee and note text to DeepSeek in China. Redaction cannot guarantee anonymity: notes can still identify people. Review the suggestions before applying them. The key stays in this browser’s local storage, not in synced workspace data or exported backups. Consider who can access the device and browser profile.
@@ -54,6 +60,6 @@ The repository contains no analytics, advertising, telemetry, or social tracking
 
 ## Data control
 
-Users can export a selected day, week, month, or complete history as JSON and restore compatible backups entirely in the browser. Cloudflare photo users can additionally export and restore one month at a time as `.llmedia`. Restore files are parsed locally; only the compressed photo records from an explicitly confirmed media restore are uploaded into that user's own private R2 bucket. A self-hoster can delete the D1 database, R2 objects, CloudBase collection, or individual records through their own cloud account.
+Users can export a selected day, week, month, or complete history as JSON and restore compatible backups entirely in the browser. In a local web or Mac workspace, a monthly `.llmedia` restore puts compressed photos back on the device. In a Cloudflare workspace, an explicitly confirmed media restore uploads those photos to the deployment’s private R2 bucket. Restore files are parsed locally. A self-hoster can delete the D1 database, R2 objects, CloudBase collection, or individual records through their own cloud account.
 
 Life Ledger is a personal organization tool, not a medical device or healthcare service.

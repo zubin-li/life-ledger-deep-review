@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Lead all three READMEs with daily journaling and reflection. Pair the same eight highlights and 22 gallery scenes on desktop and phone, update the animated and reduced-motion tours, and clarify local storage, external processing, backups and self-hosting.
+
 - Rework the English, Chinese and German introductions, tours and setup guides around local use, personal finances, daily records and reflection. Refresh screenshots, motion previews, share artwork, metadata and data-handling notes.
 
 ## [2.1.5] - 2026-12-11

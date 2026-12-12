@@ -9,7 +9,7 @@ Life Ledger saves local-only records automatically in the current browser profil
 3. Choose **Export backup**.
 4. Save the `.json` file somewhere private and durable.
 
-The file contains habits and their historical versions, check-ins, moods, journals, daily goals, weekly goals and outputs, and monthly reflections. It is readable JSON for portability, so anyone who receives the file can read its contents. Do not attach it to public issues or store it in an unencrypted public folder.
+The file contains habits and their historical versions, check-ins, moods, journals, daily goals, weekly goals and outputs, and monthly reflections. All history also includes the ledger and any imported Insights card data. Keep the source files for Insights separately. Photos need their own monthly `.llmedia` exports (see below). It is readable JSON for portability, so anyone who receives the file can read its contents. Do not attach it to public issues or store it in an unencrypted public folder.
 
 Day, week, and month exports remain available for analysis or selective transfer. They are partial backups rather than a complete replacement for your history.
 
