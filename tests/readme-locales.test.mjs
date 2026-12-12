@@ -65,12 +65,32 @@ test("every localized showcase includes the current Timeline feature", async () 
   }
 });
 
-test("every localized showcase includes Money bookkeeping screenshots", async () => {
-  for (const { lang, showcase } of docs) {
+test("localized setup guides keep local links relative to docs", async () => {
+  for (const { showcase } of docs) {
+    const guide = showcase.replace("SHOWCASE", "GUIDE");
+    const source = await readFile(resolve(root, guide), "utf8");
+    for (const [, path] of source.matchAll(/\]\((?!https?:|#)([^)#]+)(?:#[^)]*)?\)/g)) {
+      await access(resolve(root, dirname(guide), path));
+    }
+  }
+});
+
+test("each tour pairs the same desktop and phone scenes and ships motion and still previews", async () => {
+  for (const { file, lang, showcase } of docs) {
     const source = await readFile(resolve(root, showcase), "utf8");
-    assert.match(source, new RegExp(`images/demo-preview/${lang}-desktop/${lang}-08-ledger-v21\\.png`));
-    assert.match(source, new RegExp(`images/demo-preview/${lang}-mobile/${lang}-08-ledger-v21\\.png`));
-    await access(resolve(root, `docs/images/demo-preview/${lang}-desktop/${lang}-08-ledger-v21.png`));
-    await access(resolve(root, `docs/images/demo-preview/${lang}-mobile/${lang}-08-ledger-v21.png`));
+    const scenes = device => [...source.matchAll(/<img src="([^"]+)"/g)]
+      .map(m => m[1]).filter(path => path.includes(`/${lang}-${device}/`)).map(path => path.split("/").pop());
+    const desktop = scenes("desktop");
+    assert.deepEqual(desktop, scenes("mobile"));
+    assert.equal(new Set(desktop).size, 16);
+    for (const name of ["ledger", "insights", "history", "backup"]) {
+      assert.ok(desktop.some(path => path.includes(`-${name}-v`)), `${showcase} missing ${name}`);
+    }
+    const home = await readFile(resolve(root, file), "utf8");
+    for (const suffix of ["tour.gif", "cover.png"]) {
+      const path = `docs/images/${lang}-${suffix}`;
+      assert.ok(home.includes(path));
+      await access(resolve(root, path));
+    }
   }
 });

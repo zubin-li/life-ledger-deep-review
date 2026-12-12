@@ -1,7 +1,7 @@
 {
   "name": "life-ledger-deep-review",
   "version": "2.1.5",
-  "description": "A calm, multilingual, local-first habit tracker and deep-review PWA.",
+  "description": "A local-first journal and personal finance app. Review spending alongside mood, habits and focus time. Use it in your browser or self-host it.",
   "private": true,
   "type": "module",
   "repository": {

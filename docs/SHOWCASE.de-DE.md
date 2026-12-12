@@ -1,97 +1,115 @@
-# Life Ledger Produktüberblick
+# Life Ledger · Rundgang
 
-Die Finanzseite zeigt einen kompakten Einnahmen-/Ausgabenverlauf über zwölf Monate; ein Monatsklick aktualisiert die Seite. Die drehbare Verteilungskarte zeigt Ausgaben oder Einnahmekategorien, wichtigste Zahler und separat gekennzeichnete Erstattungen. Leere Konten erscheinen nicht in der Auswahl. Fixkosten stehen in kompakten Zeilen, Abos in Kacheln; bestätigte Posten und Vorschläge lassen sich umgruppieren, die Auswahl wird mit dem Kontobuch gespeichert und synchronisiert. Im Rückblick stehen zwölf Monate oder der gesamte Verlauf, Kategoriebeträge des gewählten Monats mit Monatsdurchschnitt und Differenz sowie Tagesausgaben mit beschrifteten Achsen und erklärtem Fixkostenschalter.
+[← Zurück zur Übersicht](../README.de-DE.md) · [Anleitung & Import](GUIDE.de-DE.md)
 
-Money zeigt integrierte Markenlogos und erkennt weitere Händlernamen aus Kontoauszügen. Eigene Gutschriften für Lebenshaltungskosten zählen als sonstige Einnahmen; frühere automatische Umbuchungszuordnungen werden korrigiert. Shopping, Lebensmittel und Gastronomie erscheinen nicht als Abo-Vorschläge. Eintrag bearbeiten → Anzeigename speichert den Händlernamen für frühere und künftige Einträge; Leeren stellt die automatische Benennung wieder her. Aktualisierte Desktop-/Mobilaufnahmen in zh/en/de stehen zur Browserprüfung durch Hermes aus; vorhandene Bilder zeigen diese Änderungen noch nicht.
-Optionales KI-Aufräumen nutzt einen nur lokal gespeicherten DeepSeek-Schlüssel: Vorschläge markieren und bestätigen, kurze Anzeigenamen und Kategorien übernehmen, Originalnotizen behalten und einmal rückgängig machen. Namen lassen sich in den Finanzeinstellungen separat aufräumen. Nur bereinigte Texte gehen an DeepSeek-Server in China; Schlüssel werden weder synchronisiert noch gesichert. Screenshots und Laufzeitprüfung für Batch 3 stehen bei Hermes noch aus.
+Alle Beispiele sind fiktiv. Öffne eine Szene für beide Bildschirmgrößen.
 
-[English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Zurück zur README](../README.de-DE.md)
+## Wohin geht dein Geld?
 
-Life Ledger 2.1 ergänzt **Geld** (Finanzen) zum Karten-Arbeitsbereich von 2.0. Alle Screenshots stammen aus dem fiktiven dreimonatigen Beispiel-Arbeitsbereich der lokalen Version.
+<details open><summary><strong>Finanzen</strong></summary>
 
-## Desktop
+<a href="images/demo-preview/de-desktop/de-08-ledger-v215.png"><img src="images/demo-preview/de-desktop/de-08-ledger-v215.png" width="65%" alt="Finanzen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-08-ledger-v215.png"><img src="images/demo-preview/de-mobile/de-08-ledger-v215.png" width="32%" alt="Finanzen · Smartphone"></a>
 
-### Heute: deine Karten
+</details>
 
-<img src="images/demo-preview/de-desktop/de-01-today-v6.png" alt="Heute: deine Karten" />
+<details><summary><strong>Kontoauszug prüfen</strong></summary>
 
-Wetter, Stimmung, Grundlagen, Heatmap, Fokus und mehr – jeweils als Karte. Zitat und Stimmungsfrage bleiben oben fest.
+<a href="images/demo-preview/de-desktop/de-09-import-v215.png"><img src="images/demo-preview/de-desktop/de-09-import-v215.png" width="65%" alt="Kontoauszug prüfen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-09-import-v215.png"><img src="images/demo-preview/de-mobile/de-09-import-v215.png" width="32%" alt="Kontoauszug prüfen · Smartphone"></a>
 
-### Karten bearbeiten und Bibliothek
+</details>
 
-<img src="images/demo-preview/de-desktop/de-06-card-library-v6.png" alt="Karten bearbeiten und Bibliothek" />
+<details><summary><strong>Ausgaben nach Kategorie</strong></summary>
 
-Im Bearbeitungsmodus lassen sich Karten ziehen, skalieren, einstellen oder entfernen; die Bibliothek fügt neue hinzu, auch eine zweite Fotowand.
+<a href="images/demo-preview/de-desktop/de-16-expense-v215.png"><img src="images/demo-preview/de-desktop/de-16-expense-v215.png" width="32%" alt="Ausgaben nach Kategorie · Desktop"></a> <a href="images/demo-preview/de-mobile/de-16-expense-v215.png"><img src="images/demo-preview/de-mobile/de-16-expense-v215.png" width="32%" alt="Ausgaben nach Kategorie · Smartphone"></a>
 
-### Woche
+</details>
 
-<img src="images/demo-preview/de-desktop/de-02-week-v6.png" alt="Woche" />
+<details><summary><strong>Fixkosten und Abos</strong></summary>
 
-Wochenrückblick, Erledigtes und Ziele auf einer ruhigen Seite, mit Spracheingabe für den Rückblick.
+<a href="images/demo-preview/de-desktop/de-10-fixed-v215.png"><img src="images/demo-preview/de-desktop/de-10-fixed-v215.png" width="65%" alt="Fixkosten und Abos · Desktop"></a> <a href="images/demo-preview/de-mobile/de-10-fixed-v215.png"><img src="images/demo-preview/de-mobile/de-10-fixed-v215.png" width="32%" alt="Fixkosten und Abos · Smartphone"></a>
 
-### Horizont
+</details>
 
-<img src="images/demo-preview/de-desktop/de-03-horizon-v6.png" alt="Horizont" />
+<details><summary><strong>Buchungen</strong></summary>
 
-Langfristige Phasen nebeneinander: eine füllt die Seite, zwei teilen sie, mehr fließen ins Raster.
+<a href="images/demo-preview/de-desktop/de-11-transactions-v215.png"><img src="images/demo-preview/de-desktop/de-11-transactions-v215.png" width="65%" alt="Buchungen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-11-transactions-v215.png"><img src="images/demo-preview/de-mobile/de-11-transactions-v215.png" width="32%" alt="Buchungen · Smartphone"></a>
 
-### Monatsrückblick
+</details>
 
-<img src="images/demo-preview/de-desktop/de-04-monthly-review-v6.png" alt="Monatsrückblick" />
+## Was lohnt sich noch einmal zu lesen? · nur mit Cloudflare
 
-Ein Monat auf einmal: Erfüllung je Gewohnheit, Wochenrhythmus, Fokuszeit und schriftliche Reflexion.
+Importiere im **Cloudflare-Arbeitsbereich** Wochenkarten aus einem externen Tool. Lies die Aussage zusammen mit dem Originalbild und prüfe, wo ihre Grenzen liegen.
 
-### Zeitleiste
+<details><summary><strong>Einblicke · nur Cloudflare</strong></summary>
 
-<img src="images/demo-preview/de-desktop/de-07-timeline-v6.png" alt="Zeitleiste" />
+<a href="images/demo-preview/de-desktop/de-13-insights-v215.png"><img src="images/demo-preview/de-desktop/de-13-insights-v215.png" width="65%" alt="Einblicke · nur Cloudflare · Desktop"></a> <a href="images/demo-preview/de-mobile/de-13-insights-v215.png"><img src="images/demo-preview/de-mobile/de-13-insights-v215.png" width="32%" alt="Einblicke · nur Cloudflare · Smartphone"></a>
 
-Tage, Wochen und Monate von oben nach unten; in Foto- und Kalenderansicht lässt sich jeder Tag bearbeiten.
+</details>
 
-### Gewohnheiten
+## Was war an diesem Tag los?
 
-<img src="images/demo-preview/de-desktop/de-05-habits-v6.png" alt="Gewohnheiten" />
+<details><summary><strong>Heute</strong></summary>
 
-Ziele, Farben, Symbole und Häufigkeit (täglich, wöchentlich, monatlich) für jede Gewohnheit.
+<a href="images/demo-preview/de-desktop/de-01-today-v215.png"><img src="images/demo-preview/de-desktop/de-01-today-v215.png" width="65%" alt="Heute · Desktop"></a> <a href="images/demo-preview/de-mobile/de-01-today-v215.png"><img src="images/demo-preview/de-mobile/de-01-today-v215.png" width="32%" alt="Heute · Smartphone"></a>
 
-### Geld (Finanzen)
+</details>
 
-<img src="images/demo-preview/de-desktop/de-08-ledger-v21.png" alt="Geld: Schnellerfassung, Diagramme und Budgets" />
+<details><summary><strong>Karten anordnen</strong></summary>
 
-In der Seitenleiste **Geld** wählen (zwischen Rückblick und Gewohnheiten): Schnellerfassung, Kategoriediagramme, Budgets sowie CSV-Import/-Export; die lokale Vorschau lädt fiktive Beispielbuchungen.
+<a href="images/demo-preview/de-desktop/de-06-card-library-v215.png"><img src="images/demo-preview/de-desktop/de-06-card-library-v215.png" width="65%" alt="Karten anordnen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-06-card-library-v215.png"><img src="images/demo-preview/de-mobile/de-06-card-library-v215.png" width="32%" alt="Karten anordnen · Smartphone"></a>
 
-Oberhalb der Finanzseite ein, mehrere oder alle Konten auswählen; die Auswahl bleibt auf diesem Gerät und gilt für Monatssummen, Kategorien, Verlauf und Buchungen. Interne Umbuchungen werden ausgeblendet, Geld über die Auswahlgrenze als Zu- oder Abfluss gezeigt. Bei einem importierten Kreditkartenkonto sind Rückzahlungen Umbuchungen; Einkäufe zählen einmal. Bestätigte Inhabernamen bleiben über Importe erhalten. Buchungsdetails zeigen den Grund der automatischen Kategorie; manuelle Änderungen löschen ihn.
+</details>
 
-Nach dem monatlichen Auszugsimport zeigt **Zu prüfen** für die gewählten Konten Montag–Sonntag-Wochen aus den letzten zwei Monaten mit Buchungen. Ältere Buchungen stehen unter einer eingeklappten Zeile **Früher · N** und zählen nicht zur Zahl am Einstieg. Eine Kategorie wählen (auch Sonstiges) entfernt die Buchung und merkt sich den Händler; die gemeinsame Zuordnung gilt nur für weitere Ausgaben bzw. Einnahmen desselben Händlers. **Feste Einnahmen** und **Sonstige Einnahmen** ergeben zusammen die Gesamteinnahmen. Jede historische Gutschrift gilt als fest, wenn derselbe Zahler in derselben Währung in zwei weiteren Monaten innerhalb von je zwei Monaten davor oder danach ähnliche Beträge (±10 %) überweist. **Einstellungen → Feste Einnahmen & Abos** zeigt in den letzten vier Auszugsmonaten aktive Quellen und eigene Ergänzungen, mit Schaltern, Händlerauswahl und Entfernen/Ignorieren. Bankabos werden nach Währung und Betrag getrennt in den Einstellungen gespeichert und erzeugen keine Buchungsvorlagen; vorhandene manuelle Vorlagen behalten ihren Buchungsablauf.
+<details><summary><strong>Gewohnheiten</strong></summary>
 
-## Smartphone
+<a href="images/demo-preview/de-desktop/de-05-habits-v215.png"><img src="images/demo-preview/de-desktop/de-05-habits-v215.png" width="65%" alt="Gewohnheiten · Desktop"></a> <a href="images/demo-preview/de-mobile/de-05-habits-v215.png"><img src="images/demo-preview/de-mobile/de-05-habits-v215.png" width="32%" alt="Gewohnheiten · Smartphone"></a>
 
-<table>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-01-today-v6.png" alt="Heute: deine Karten" /></td>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-06-card-library-v6.png" alt="Karten bearbeiten und Bibliothek" /></td>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-02-week-v6.png" alt="Woche" /></td>
-  </tr>
-  <tr>
-    <td><strong>Heute: deine Karten</strong></td>
-    <td><strong>Karten bearbeiten und Bibliothek</strong></td>
-    <td><strong>Woche</strong></td>
-  </tr>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-03-horizon-v6.png" alt="Horizont" /></td>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-04-monthly-review-v6.png" alt="Monatsrückblick" /></td>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-07-timeline-v6.png" alt="Zeitleiste" /></td>
-  </tr>
-  <tr>
-    <td><strong>Horizont</strong></td>
-    <td><strong>Monatsrückblick</strong></td>
-    <td><strong>Zeitleiste</strong></td>
-  </tr>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-05-habits-v6.png" alt="Gewohnheiten" /></td>
-    <td width="33%"><img src="images/demo-preview/de-mobile/de-08-ledger-v21.png" alt="Geld" /></td>
-  </tr>
-  <tr>
-    <td><strong>Gewohnheiten</strong></td>
-    <td><strong>Geld</strong></td>
-  </tr>
-</table>
+</details>
+
+<details><summary><strong>Zeitleiste</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-07-timeline-v215.png"><img src="images/demo-preview/de-desktop/de-07-timeline-v215.png" width="65%" alt="Zeitleiste · Desktop"></a> <a href="images/demo-preview/de-mobile/de-07-timeline-v215.png"><img src="images/demo-preview/de-mobile/de-07-timeline-v215.png" width="32%" alt="Zeitleiste · Smartphone"></a>
+
+</details>
+
+<details><summary><strong>Fotowand</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-14-photos-v215.png"><img src="images/demo-preview/de-desktop/de-14-photos-v215.png" width="65%" alt="Fotowand · Desktop"></a> <a href="images/demo-preview/de-mobile/de-14-photos-v215.png"><img src="images/demo-preview/de-mobile/de-14-photos-v215.png" width="32%" alt="Fotowand · Smartphone"></a>
+
+</details>
+
+<details><summary><strong>Woche</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-02-week-v215.png"><img src="images/demo-preview/de-desktop/de-02-week-v215.png" width="65%" alt="Woche · Desktop"></a> <a href="images/demo-preview/de-mobile/de-02-week-v215.png"><img src="images/demo-preview/de-mobile/de-02-week-v215.png" width="32%" alt="Woche · Smartphone"></a>
+
+</details>
+
+<details><summary><strong>Horizont</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-03-horizon-v215.png"><img src="images/demo-preview/de-desktop/de-03-horizon-v215.png" width="65%" alt="Horizont · Desktop"></a> <a href="images/demo-preview/de-mobile/de-03-horizon-v215.png"><img src="images/demo-preview/de-mobile/de-03-horizon-v215.png" width="32%" alt="Horizont · Smartphone"></a>
+
+</details>
+
+## Gebe ich an Tagen mit weniger Fokuszeit anders Geld aus?
+
+<details><summary><strong>Monatsrückblick</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-04-monthly-review-v215.png"><img src="images/demo-preview/de-desktop/de-04-monthly-review-v215.png" width="65%" alt="Monatsrückblick · Desktop"></a> <a href="images/demo-preview/de-mobile/de-04-monthly-review-v215.png"><img src="images/demo-preview/de-mobile/de-04-monthly-review-v215.png" width="32%" alt="Monatsrückblick · Smartphone"></a>
+
+</details>
+
+<details><summary><strong>Ausgaben, Stimmung und Fokus</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-12-history-v215.png"><img src="images/demo-preview/de-desktop/de-12-history-v215.png" width="65%" alt="Ausgaben, Stimmung und Fokus · Desktop"></a> <a href="images/demo-preview/de-mobile/de-12-history-v215.png"><img src="images/demo-preview/de-mobile/de-12-history-v215.png" width="32%" alt="Ausgaben, Stimmung und Fokus · Smartphone"></a>
+
+</details>
+
+## Deine Daten
+
+<details><summary><strong>Import und Export</strong></summary>
+
+<a href="images/demo-preview/de-desktop/de-15-backup-v215.png"><img src="images/demo-preview/de-desktop/de-15-backup-v215.png" width="65%" alt="Import und Export · Desktop"></a> <a href="images/demo-preview/de-mobile/de-15-backup-v215.png"><img src="images/demo-preview/de-mobile/de-15-backup-v215.png" width="32%" alt="Import und Export · Smartphone"></a>
+
+</details>
+
+[← Zurück zur Übersicht](../README.de-DE.md)
