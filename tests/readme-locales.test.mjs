@@ -76,17 +76,27 @@ test("localized setup guides keep local links relative to docs", async () => {
 });
 
 test("each tour pairs the same desktop and phone scenes and ships motion and still previews", async () => {
+  let reference;
   for (const { file, lang, showcase } of docs) {
     const source = await readFile(resolve(root, showcase), "utf8");
     const scenes = device => [...source.matchAll(/<img src="([^"]+)"/g)]
       .map(m => m[1]).filter(path => path.includes(`/${lang}-${device}/`)).map(path => path.split("/").pop());
     const desktop = scenes("desktop");
     assert.deepEqual(desktop, scenes("mobile"));
-    assert.equal(new Set(desktop).size, 16);
-    for (const name of ["ledger", "insights", "history", "backup"]) {
+    assert.equal(desktop.length, 22);
+    assert.equal(new Set(desktop).size, desktop.length);
+    for (const name of ["ledger", "insights", "history", "backup", "walk", "reflection", "account", "ai", "detail", "subscriptions"]) {
       assert.ok(desktop.some(path => path.includes(`-${name}-v`)), `${showcase} missing ${name}`);
     }
     const home = await readFile(resolve(root, file), "utf8");
+    const featured = [...home.matchAll(/<img src="[^"]*demo-preview\/[^/]+\/([^"]+)"/g)].map(m => m[1]);
+    assert.equal(featured.length, 16);
+    for (const path of featured) assert.ok(desktop.includes(path), `${file}: ${path} not in showcase`);
+    const order = text => [...text.matchAll(/demo-preview\/\w+-(desktop|mobile)\/\w+-([^"]+\.png)"/g)].map(m => `${m[1]}/${m[2]}`);
+    const localized = [order(home), order(source)];
+    reference ??= localized;
+    assert.deepEqual(localized, reference, `${lang}: inconsistent scene or device order`);
+    assert.match(home, /prefers-reduced-motion: reduce/);
     for (const suffix of ["tour.gif", "cover.png"]) {
       const path = `docs/images/${lang}-${suffix}`;
       assert.ok(home.includes(path));

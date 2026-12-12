@@ -21,6 +21,8 @@ Deine Einträge werden automatisch in diesem Browser auf diesem Gerät gespeiche
 
 Bevor du Gerät, Browser oder Browserprofil wechselst, öffne **Sicherung und Wiederherstellung**, exportiere **Gesamter Verlauf**, übertrage die JSON-Datei privat und stelle sie auf dem neuen Gerät wieder her. Dieselbe URL synchronisiert nicht automatisch mehrere Geräte. Für Live-Synchronisierung nutzt du Cloudflare oder CloudBase. Weitere Hinweise stehen unter [Sicherung und Wiederherstellung](backup-and-restore.md).
 
+Exportiere zusätzlich zur JSON-Sicherung die Fotos für jeden Monat als `.llmedia`. Bewahre das Quellenmaterial für Einblicke separat auf.
+
 #### Offline-Vorschau auf dem Desktop
 
 Das GitHub-ZIP bleibt für Quellcode und Desktop-Vorschau verfügbar: **Code → Download ZIP** auswählen, entpacken und `OPEN-LIFE-LEDGER.html` öffnen. Im direkten Dateimodus sind PWA-Installation, Service Worker und Cloud-Synchronisierung absichtlich deaktiviert. Für die langfristige Nutzung auf iPhone oder Android ist dieser Weg nicht empfohlen.
@@ -94,6 +96,8 @@ Die vollständige Anleitung steht im [CloudBase-Leitfaden für Festlandchina](cl
 
 Wähle unter **Finanzen → Kontoauszug importieren** eine unterstützte Bank-CSV oder eine deutsche Amex-XLSX aus. Prüfe vor dem Speichern Konto, Zeitraum, doppelte Buchungen und Umbuchungen. Öffne bei unerwarteten Beträgen die Kategorie, um die einzelnen Buchungen zu sehen. Für den Import brauchst du keinen KI-Schlüssel.
 
+**Optionale Händlerbereinigung:** Der Import braucht keine KI. Bei einer Anfrage mit deinem eigenen DeepSeek-Schlüssel gehen maskierte Händler- und Empfängerangaben sowie Notizen ohne Duplikate an DeepSeek in China. Notizen können Personen erkennbar machen. Prüfe die Vorschläge. Der Schlüssel bleibt im Browser und wird weder synchronisiert noch exportiert.
+
 ## Einblicke importieren
 
 Wähle im **Cloudflare-Arbeitsbereich → Einblicke → Importieren** eine extern erzeugte JSON-Datei. Die App zeigt Quellen und Einschätzungen an, sie bewertet Screenshots nicht selbst. Ein erneuter Import ersetzt die Karten dieser Woche. Bis zu drei mit `top` markierte Einträge erscheinen in der Wochenansicht.
@@ -120,6 +124,8 @@ Jede Karte braucht `id` und `title`. Die ID muss innerhalb der Woche eindeutig s
 `"images": [{"name":"note.jpg","data":"data:image/jpeg;base64,…"}]` · `capturedAt` (YYYY-MM-DD) · `quote` · `review` (`verdict`, `flaws`, `boundary`, `meaning`) · `fact_check` (`status`, `note`, `url`)
 
 ## Datenhoheit
+
+Synchronisierung ersetzt keine Sicherung. Cloudflare Access bietet keine Ende-zu-Ende-Verschlüsselung. Administratoren können Daten möglicherweise lesen. Optionale Aufnahmen verarbeitet Workers AI. Nur gespeicherte Entwürfe gelangen ins Tagebuch. Google Kalender ist nur mit Cloudflare und deiner Zustimmung lesbar; Schreibzugriff gibt es nicht.
 
 Lokale Einträge bleiben in diesem Browserprofil. Sichere sie vor einem Gerätewechsel oder dem Löschen von Websitedaten. Für die Synchronisierung kannst du eine eigene Instanz betreiben. [IndexedDB](../public/state-store.js) · [Sicherung](backup-and-restore.md) · [Cloudflare](self-hosting.md) · [CloudBase](cloudbase-china.md)
 

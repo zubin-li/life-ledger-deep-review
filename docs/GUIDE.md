@@ -21,6 +21,8 @@ Your records save automatically in that browser on that device. On a phone, use 
 
 Before changing device, browser, or browser profile, open **Backup & restore**, export **All history**, move the JSON file privately, and restore it on the new device. A shared URL does not synchronize two devices; use Cloudflare or CloudBase below when you need live cross-device sync. See [Backup and restore](backup-and-restore.md).
 
+Export each month of photos as `.llmedia` in addition to the All history JSON. Keep the original material for Insights separately.
+
 #### Desktop offline preview
 
 The GitHub ZIP remains available for source access and desktop preview: choose **Code → Download ZIP**, unzip it, then open `OPEN-LIFE-LEDGER.html`. Direct-file mode intentionally disables PWA installation, Service Worker caching, and cloud sync. It is not the recommended long-term storage path on iPhone or Android.
@@ -81,6 +83,8 @@ CloudBase is the recommended mainland-China path. It uses Tencent-hosted static 
 
 In **Money → Import bank statement**, select a supported bank CSV or German Amex XLSX. Check the account, dates, duplicates and transfers in the preview before saving. To verify a surprising total, open the category and check its transactions. No AI key is needed.
 
+**Optional merchant cleanup:** imports work without AI. When you request suggestions with your own DeepSeek key, redacted, deduplicated merchant, payee and note text goes to DeepSeek in China. Notes may still identify people. Review suggestions before applying. The key stays in this browser, outside sync and backups.
+
 ## Insights import
 
 In **Cloudflare → Insights**, choose **Import** and select JSON prepared by an external tool. The app displays your sources and analysis; it does not generate verdicts from screenshots. Reimporting a week replaces its cards. Up to three items flagged `top` appear in Week.
@@ -107,6 +111,8 @@ Each item needs `id` and `title`. Optional images are stored in the workspace’
 `"images": [{"name":"note.jpg","data":"data:image/jpeg;base64,…"}]` · `capturedAt` (YYYY-MM-DD) · `quote` · `review` (`verdict`, `flaws`, `boundary`, `meaning`) · `fact_check` (`status`, `note`, `url`)
 
 ## Data ownership
+
+Sync is not a backup. Cloudflare Access is not end-to-end encryption; administrators may be able to read records. Optional voice recordings go to Workers AI. Only a saved draft enters the journal. Google Calendar is opt-in, read-only and Cloudflare-only.
 
 Local records belong to this browser profile. Export a full backup before clearing site data or switching devices. For sync, use your own deployment. [IndexedDB](../public/state-store.js) · [Backups](backup-and-restore.md) · [Cloudflare](self-hosting.md) · [CloudBase](cloudbase-china.md)
 
