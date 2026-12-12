@@ -15,7 +15,7 @@ Life Ledger 的 CloudBase 版本面向希望在中国大陆稳定访问、同时
 
 ```text
 浏览器 / 安装后的 PWA
-   ├── localStorage                 每次操作立即本地保存
+   ├── IndexedDB                    本机工作区
    ├── JSON 导出                    自主备份
    └── CloudBase Web SDK v3         登录后跨设备同步
               ↓
@@ -111,7 +111,7 @@ npm run deploy:cloudbase
 2. 注入该部署者自己的环境 ID 与 Publishable Key；
 3. 使用当前 CloudBase CLI 上传到静态网站根路径。
 
-它**不会**上传本机 `localStorage` 中的测试数据；浏览器数据不在源码目录里。
+它**不会**上传本机浏览器中的测试数据；浏览器数据不在源码目录里。
 
 ## 更新自己的部署
 

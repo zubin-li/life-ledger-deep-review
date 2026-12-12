@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Life Ledger · Deep Review",
   "short_name": "Life Ledger",
-  "description": "Habit tracking, daily notes and long-term reflection in one private space.",
+  "description": "A local-first journal and personal finance app. Review spending alongside mood, habits and focus time. Use it in your browser or self-host it.",
   "lang": "en",
   "start_url": "./?source=pwa",
   "scope": "./",
