@@ -1,97 +1,115 @@
-# Life Ledger product showcase
+# Life Ledger · Take the tour
 
-Money keeps a compact 12-month income/spending chart; choose a month to update the page. Spending and income breakdowns share a flip card, with income categories, top payers and separately labelled refunds. Empty accounts stay out of the account chips. Fixed costs use compact rows and subscriptions use tiles; each confirmed item or candidate can move between groups, with the preference saved in the synced ledger. Review holds the 12-month/all-time analysis, selected-month category amounts vs monthly averages and differences, and daily spending with labelled axes and an explained fixed-cost switch.
+[← Back to README](../README.md) · [Guide & imports](GUIDE.md)
 
-Money shows bundled brand logos and recognises more statement aliases. Incoming owner payments marked as living expenses are other income, including older automatically classified transfers. Shopping, groceries and dining are excluded from subscription suggestions. Edit entry → Display name saves a merchant name for past and future entries; clear it to restore automatic naming. Updated zh/en/de desktop/mobile captures await Hermes browser verification; current images predate these changes.
-Optional AI tidy uses a device-only DeepSeek key: review a tickable preview before applying short display names and categories, preserve original notes, and undo once. Names-only tidying is available in Money Settings. Only redacted text is sent to DeepSeek servers in China; the key never enters sync or backups. Batch-3 Settings/preview screenshots and runtime acceptance are pending Hermes verification.
+Screens use fictional data. Open a scene for both screen sizes.
 
-[English](SHOWCASE.md) · [简体中文](SHOWCASE.zh-CN.md) · [Deutsch](SHOWCASE.de-DE.md) · [Back to README](../README.md)
+## Where did the money go?
 
-Life Ledger 2.1 adds **Money** (bookkeeping) alongside the 2.0 card workspace. All screenshots use a fictional three-month sample workspace (the showcase link `?local-preview=demo-showcase-v1`); the app itself always opens blank.
+<details open><summary><strong>Money</strong></summary>
 
-## Desktop
+<a href="images/demo-preview/en-desktop/en-08-ledger-v215.png"><img src="images/demo-preview/en-desktop/en-08-ledger-v215.png" width="65%" alt="Money · Desktop"></a> <a href="images/demo-preview/en-mobile/en-08-ledger-v215.png"><img src="images/demo-preview/en-mobile/en-08-ledger-v215.png" width="32%" alt="Money · Phone"></a>
 
-### Today: your cards
+</details>
 
-<img src="images/demo-preview/en-desktop/en-01-today-v6.png" alt="Today: your cards" />
+<details><summary><strong>Check a bank statement</strong></summary>
 
-Weather, mood, daily foundations, heatmap, focus and more — each a card. The quote and mood check-in stay fixed at the top.
+<a href="images/demo-preview/en-desktop/en-09-import-v215.png"><img src="images/demo-preview/en-desktop/en-09-import-v215.png" width="65%" alt="Check a bank statement · Desktop"></a> <a href="images/demo-preview/en-mobile/en-09-import-v215.png"><img src="images/demo-preview/en-mobile/en-09-import-v215.png" width="32%" alt="Check a bank statement · Phone"></a>
 
-### Edit cards and the card library
+</details>
 
-<img src="images/demo-preview/en-desktop/en-06-card-library-v6.png" alt="Edit cards and the card library" />
+<details><summary><strong>Spending by category</strong></summary>
 
-In edit mode cards can be dragged, resized, configured or removed; the library adds new ones, including a second photo wall.
+<a href="images/demo-preview/en-desktop/en-16-expense-v215.png"><img src="images/demo-preview/en-desktop/en-16-expense-v215.png" width="32%" alt="Spending by category · Desktop"></a> <a href="images/demo-preview/en-mobile/en-16-expense-v215.png"><img src="images/demo-preview/en-mobile/en-16-expense-v215.png" width="32%" alt="Spending by category · Phone"></a>
 
-### Week
+</details>
 
-<img src="images/demo-preview/en-desktop/en-02-week-v6.png" alt="Week" />
+<details><summary><strong>Fixed costs & subscriptions</strong></summary>
 
-The week's review, what got done and the goals in one calm page, with voice input for the review.
+<a href="images/demo-preview/en-desktop/en-10-fixed-v215.png"><img src="images/demo-preview/en-desktop/en-10-fixed-v215.png" width="65%" alt="Fixed costs & subscriptions · Desktop"></a> <a href="images/demo-preview/en-mobile/en-10-fixed-v215.png"><img src="images/demo-preview/en-mobile/en-10-fixed-v215.png" width="32%" alt="Fixed costs & subscriptions · Phone"></a>
 
-### Horizon
+</details>
 
-<img src="images/demo-preview/en-desktop/en-03-horizon-v6.png" alt="Horizon" />
+<details><summary><strong>Transactions</strong></summary>
 
-Long-term phases side by side: one phase fills the page, two share it, more flow into a grid.
+<a href="images/demo-preview/en-desktop/en-11-transactions-v215.png"><img src="images/demo-preview/en-desktop/en-11-transactions-v215.png" width="65%" alt="Transactions · Desktop"></a> <a href="images/demo-preview/en-mobile/en-11-transactions-v215.png"><img src="images/demo-preview/en-mobile/en-11-transactions-v215.png" width="32%" alt="Transactions · Phone"></a>
 
-### Monthly review
+</details>
 
-<img src="images/demo-preview/en-desktop/en-04-monthly-review-v6.png" alt="Monthly review" />
+## What was worth saving? · Cloudflare only
 
-One month at a time: completion per habit, rhythm across the week, focus time and a written reflection.
+In a **Cloudflare workspace**, import weekly cards prepared by an external tool. Revisit a saved claim, its source image and its limits together.
 
-### Timeline
+<details><summary><strong>Insights · Cloudflare only</strong></summary>
 
-<img src="images/demo-preview/en-desktop/en-07-timeline-v6.png" alt="Timeline" />
+<a href="images/demo-preview/en-desktop/en-13-insights-v215.png"><img src="images/demo-preview/en-desktop/en-13-insights-v215.png" width="65%" alt="Insights · Cloudflare only · Desktop"></a> <a href="images/demo-preview/en-mobile/en-13-insights-v215.png"><img src="images/demo-preview/en-mobile/en-13-insights-v215.png" width="32%" alt="Insights · Cloudflare only · Phone"></a>
 
-Days, weeks and months read downward; the photo and calendar views open any day for editing.
+</details>
 
-### Habit settings
+## What happened that day?
 
-<img src="images/demo-preview/en-desktop/en-05-habits-v6.png" alt="Habit settings" />
+<details><summary><strong>Today</strong></summary>
 
-Targets, colors, icons and frequency (daily, weekly, monthly) for every habit.
+<a href="images/demo-preview/en-desktop/en-01-today-v215.png"><img src="images/demo-preview/en-desktop/en-01-today-v215.png" width="65%" alt="Today · Desktop"></a> <a href="images/demo-preview/en-mobile/en-01-today-v215.png"><img src="images/demo-preview/en-mobile/en-01-today-v215.png" width="32%" alt="Today · Phone"></a>
 
-### Money (bookkeeping)
+</details>
 
-<img src="images/demo-preview/en-desktop/en-08-ledger-v21.png" alt="Money: quick entry, charts, and budgets" />
+<details><summary><strong>Arrange cards</strong></summary>
 
-Open **Money** in the sidebar (between Review and Habit settings). Quick entry, category charts, budgets, and CSV import/export live there; the fictional demo workspace also includes sample transactions when you use local preview.
+<a href="images/demo-preview/en-desktop/en-06-card-library-v215.png"><img src="images/demo-preview/en-desktop/en-06-card-library-v215.png" width="65%" alt="Arrange cards · Desktop"></a> <a href="images/demo-preview/en-mobile/en-06-card-library-v215.png"><img src="images/demo-preview/en-mobile/en-06-card-library-v215.png" width="32%" alt="Arrange cards · Phone"></a>
 
-Choose one, several, or all accounts above Money; the choice stays on this device and scopes month totals, categories, history and entries. Transfers within the selection are hidden; money crossing its boundary appears as in/out. With an imported credit-card account, repayments are transfers and purchases count once. Confirmed owner names persist across imports. Transaction details show the automatic category reason; a manual edit clears it.
+</details>
 
-After a monthly statement import, **To review** follows the selected accounts and shows Monday–Sunday weeks from the latest two months containing entries; older rows sit under one collapsed **Earlier · N** row and do not inflate the badge. Choose a category (including Other) to clear a row and remember its merchant; one explicit action applies it to matching queued rows of the same sign. Income is split into **Fixed income** and **Other income**, both included in the total. Each historical credit is fixed when similar credits (±10%) from the same payer and currency occur in two other months within two months before or after it. **Settings → Fixed income & subscriptions** lists sources active in the latest four statement months plus your additions, with switches, merchant selection and remove/dismiss. Bank subscription choices stay in settings, separate by currency and amount, and never create posting templates; existing manual templates keep their posting flow.
+<details><summary><strong>Habits</strong></summary>
 
-## Mobile
+<a href="images/demo-preview/en-desktop/en-05-habits-v215.png"><img src="images/demo-preview/en-desktop/en-05-habits-v215.png" width="65%" alt="Habits · Desktop"></a> <a href="images/demo-preview/en-mobile/en-05-habits-v215.png"><img src="images/demo-preview/en-mobile/en-05-habits-v215.png" width="32%" alt="Habits · Phone"></a>
 
-<table>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-01-today-v6.png" alt="Today: your cards" /></td>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-06-card-library-v6.png" alt="Edit cards and the card library" /></td>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-02-week-v6.png" alt="Week" /></td>
-  </tr>
-  <tr>
-    <td><strong>Today: your cards</strong></td>
-    <td><strong>Edit cards and the card library</strong></td>
-    <td><strong>Week</strong></td>
-  </tr>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-03-horizon-v6.png" alt="Horizon" /></td>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-04-monthly-review-v6.png" alt="Monthly review" /></td>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-07-timeline-v6.png" alt="Timeline" /></td>
-  </tr>
-  <tr>
-    <td><strong>Horizon</strong></td>
-    <td><strong>Monthly review</strong></td>
-    <td><strong>Timeline</strong></td>
-  </tr>
-  <tr>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-05-habits-v6.png" alt="Habit settings" /></td>
-    <td width="33%"><img src="images/demo-preview/en-mobile/en-08-ledger-v21.png" alt="Money" /></td>
-  </tr>
-  <tr>
-    <td><strong>Habit settings</strong></td>
-    <td><strong>Money</strong></td>
-  </tr>
-</table>
+</details>
+
+<details><summary><strong>Timeline</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-07-timeline-v215.png"><img src="images/demo-preview/en-desktop/en-07-timeline-v215.png" width="65%" alt="Timeline · Desktop"></a> <a href="images/demo-preview/en-mobile/en-07-timeline-v215.png"><img src="images/demo-preview/en-mobile/en-07-timeline-v215.png" width="32%" alt="Timeline · Phone"></a>
+
+</details>
+
+<details><summary><strong>Photo wall</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-14-photos-v215.png"><img src="images/demo-preview/en-desktop/en-14-photos-v215.png" width="65%" alt="Photo wall · Desktop"></a> <a href="images/demo-preview/en-mobile/en-14-photos-v215.png"><img src="images/demo-preview/en-mobile/en-14-photos-v215.png" width="32%" alt="Photo wall · Phone"></a>
+
+</details>
+
+<details><summary><strong>Week</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-02-week-v215.png"><img src="images/demo-preview/en-desktop/en-02-week-v215.png" width="65%" alt="Week · Desktop"></a> <a href="images/demo-preview/en-mobile/en-02-week-v215.png"><img src="images/demo-preview/en-mobile/en-02-week-v215.png" width="32%" alt="Week · Phone"></a>
+
+</details>
+
+<details><summary><strong>Horizon</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-03-horizon-v215.png"><img src="images/demo-preview/en-desktop/en-03-horizon-v215.png" width="65%" alt="Horizon · Desktop"></a> <a href="images/demo-preview/en-mobile/en-03-horizon-v215.png"><img src="images/demo-preview/en-mobile/en-03-horizon-v215.png" width="32%" alt="Horizon · Phone"></a>
+
+</details>
+
+## Do I spend differently on days with less focus time?
+
+<details><summary><strong>Monthly review</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-04-monthly-review-v215.png"><img src="images/demo-preview/en-desktop/en-04-monthly-review-v215.png" width="65%" alt="Monthly review · Desktop"></a> <a href="images/demo-preview/en-mobile/en-04-monthly-review-v215.png"><img src="images/demo-preview/en-mobile/en-04-monthly-review-v215.png" width="32%" alt="Monthly review · Phone"></a>
+
+</details>
+
+<details><summary><strong>Spending, mood & focus</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-12-history-v215.png"><img src="images/demo-preview/en-desktop/en-12-history-v215.png" width="65%" alt="Spending, mood & focus · Desktop"></a> <a href="images/demo-preview/en-mobile/en-12-history-v215.png"><img src="images/demo-preview/en-mobile/en-12-history-v215.png" width="32%" alt="Spending, mood & focus · Phone"></a>
+
+</details>
+
+## Your data
+
+<details><summary><strong>Import & export</strong></summary>
+
+<a href="images/demo-preview/en-desktop/en-15-backup-v215.png"><img src="images/demo-preview/en-desktop/en-15-backup-v215.png" width="65%" alt="Import & export · Desktop"></a> <a href="images/demo-preview/en-mobile/en-15-backup-v215.png"><img src="images/demo-preview/en-mobile/en-15-backup-v215.png" width="32%" alt="Import & export · Phone"></a>
+
+</details>
+
+[← Back to README](../README.md)
