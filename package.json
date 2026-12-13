@@ -1,6 +1,6 @@
 {
   "name": "life-ledger-deep-review",
-  "version": "2.1.5",
+  "version": "2.1.6",
   "description": "A local-first journal and personal finance app. Review spending alongside mood, habits and focus time. Use it in your browser or self-host it.",
   "private": true,
   "type": "module",

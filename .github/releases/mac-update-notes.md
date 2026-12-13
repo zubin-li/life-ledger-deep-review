@@ -1,2 +1,2 @@
-不再出现你没建过的「Cash」账户：早期版本把第一次导入的账单记到了自动创建的 Cash 账户里，现在它若只是另一个账户的重复记录，会自动移除；大量银行流水导入也能可靠保存。
-The "Cash" account you never created is gone when it only duplicated a real bank account, and large bank imports now save reliably.
+AI 整理现在可以用任何 AI 的密钥：在设置里填上 API 地址和模型，OpenAI、Gemini、通义千问、Kimi 等兼容 OpenAI 接口的服务都能用（默认仍是 DeepSeek）。每月导入一次账单，AI 自动分好类，只剩几笔需要你自己选。
+AI tidy now works with any OpenAI-compatible AI key: set the API address and model in Settings (DeepSeek stays the default). Import a statement once a month and the AI sorts it; only a few entries are left for you.
