@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const root = {};
-vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout });
+vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout, URL });
 const L = root.LifeLedgerLedger;
 const plain = v => JSON.parse(JSON.stringify(v));
 function fixture() {
@@ -220,4 +220,19 @@ test('cost control: one request item per merchant, known brands and remembered n
   assert.equal(merged.meta.merchantNames[L.aiMerchantKey('SATURN ZEIL  X')], 'Saturn');
   const undone = L.undoAiTidy(ledger, result.undo);
   assert.equal(Object.keys(undone.meta.merchantNames).length, 0);
+});
+
+test('AI request works with any OpenAI-compatible endpoint and model, https only', async () => {
+  assert.equal(L.aiEndpointUrl(''), 'https://api.deepseek.com/chat/completions');
+  assert.equal(L.aiEndpointUrl('https://api.openai.com/v1/'), 'https://api.openai.com/v1/chat/completions');
+  assert.equal(L.aiEndpointUrl('https://example.test/v1/chat/completions'), 'https://example.test/v1/chat/completions');
+  assert.equal(L.aiEndpointUrl('http://localhost:11434/v1'), 'http://localhost:11434/v1/chat/completions');
+  for (const bad of ['http://api.example.test/v1', 'https://user:pw@example.test', 'javascript:alert(1)', 'not a url']) assert.equal(L.aiEndpointUrl(bad), '');
+  const { ledger } = fixture(), batch = L.aiTidyBatches(ledger, ledger.transactions)[0];
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch'), undefined, { endpoint: 'http://api.example.test' }), /endpoint/);
+  await L.requestAiTidy(batch, 'synthetic-key', async (url, init) => {
+    assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+    assert.equal(JSON.parse(init.body).model, 'gpt-4o-mini');
+    return { ok: true, json: async () => reply([]) };
+  }, undefined, { endpoint: 'https://api.openai.com/v1', model: 'gpt-4o-mini' });
 });

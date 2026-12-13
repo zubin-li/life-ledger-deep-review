@@ -29,31 +29,45 @@
   function cancelAi() {
     ++aiRun; aiController?.abort(); aiController = null; aiBusy = false;
   }
+  const AI_ENDPOINT = "ll-device-ai-endpoint", AI_MODEL = "ll-device-ai-model";
   function aiKey() { try { return root.localStorage?.getItem(AI_KEY) || ""; } catch { return ""; } }
+  function aiProvider() {
+    try { return { endpoint: root.localStorage?.getItem(AI_ENDPOINT) || "", model: root.localStorage?.getItem(AI_MODEL) || "" }; } catch { return { endpoint: "", model: "" }; }
+  }
+  function aiHost() { try { return new URL(core().aiEndpointUrl(aiProvider().endpoint)).host; } catch { return "api.deepseek.com"; } }
   function aiError(code) {
     if (code === "key") return t("密钥无效，请在设置中检查。", "Check your API key in Settings.", "Bitte API-Schlüssel in den Einstellungen prüfen.");
+    if (code === "endpoint") return t("API 地址无效：请填写 https 开头的地址。", "Invalid API address: use an https address.", "Ungültige API-Adresse: Bitte eine https-Adresse angeben.");
     if (code === "rate") return t("请求太频繁，请稍后再试。", "Too many requests. Please try again later.", "Zu viele Anfragen. Bitte später erneut versuchen.");
     if (code === "response") return t("AI 返回的建议无法使用，请重试。", "The AI suggestions could not be read. Please try again.", "Die KI-Vorschläge konnten nicht gelesen werden. Bitte erneut versuchen.");
     return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
   }
   function aiSettingsHtml() {
     return `<section class="money-ios-group"><h4 class="money-ios-cap">${t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div class="money-ios-card money-ai-settings">
-      <p>DeepSeek · deepseek-chat</p><p class="money-hint">${t("仅发送去重、去敏后的商户/收款方与备注文字到位于中国的 DeepSeek 服务器；密钥只存在本机，建议经你确认才应用。", "Only deduplicated, redacted merchant/payee and note text is sent to DeepSeek servers in China; your key stays on this device and suggestions need your confirmation.", "Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an DeepSeek-Server in China; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <p>${esc(aiHost())} · ${esc(aiProvider().model || "deepseek-chat")}</p><p class="money-hint">${t("可用任何兼容 OpenAI 接口的 AI 服务（DeepSeek、OpenAI、Gemini、通义千问、Kimi 等），默认 DeepSeek。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机，建议经你确认才应用。", "Works with any OpenAI-compatible AI service (DeepSeek, OpenAI, Gemini, Qwen, Kimi and others); DeepSeek is the default. Only deduplicated, redacted merchant/payee and note text goes to the service you choose; your key stays on this device and suggestions need your confirmation.", "Funktioniert mit jedem OpenAI-kompatiblen KI-Dienst (DeepSeek, OpenAI, Gemini, Qwen, Kimi u. a.); Standard ist DeepSeek. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
       <form data-ai-key-form><label class="money-field"><span>${t("API 密钥", "API key", "API-Schlüssel")}</span><input class="money-input" type="password" name="aiKey" data-ai-key autocomplete="off" spellcheck="false" maxlength="256" placeholder="${esc(aiKey() ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("未开启", "Off", "Aus"))}"></label>
+      <label class="money-field"><span>${t("API 地址（可选）", "API address (optional)", "API-Adresse (optional)")}</span><input class="money-input" type="url" name="aiEndpoint" data-ai-endpoint autocomplete="off" spellcheck="false" maxlength="300" placeholder="https://api.deepseek.com" value="${esc(aiProvider().endpoint)}"></label>
+      <label class="money-field"><span>${t("模型（可选）", "Model (optional)", "Modell (optional)")}</span><input class="money-input" type="text" name="aiModel" data-ai-model autocomplete="off" spellcheck="false" maxlength="120" placeholder="deepseek-chat" value="${esc(aiProvider().model)}"></label>
       <div class="money-sheet-actions"><button class="secondary-button" type="submit">${t("保存密钥", "Save key", "Schlüssel speichern")}</button><button class="secondary-button" type="button" data-ai-test>${t("测试连接", "Test connection", "Verbindung testen")}</button><button class="secondary-button" type="button" data-ai-forget ${aiKey() ? "" : "disabled"}>${t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
       <p data-ai-status role="status" aria-live="polite"></p><button class="secondary-button" type="button" data-ai-tidy ${aiKey() ? "" : "disabled"}>${t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>`;
   }
   function bindAiSettings(host) {
     const form = host.querySelector("[data-ai-key-form]");
     const status = host.querySelector("[data-ai-status]");
+    const formProvider = () => ({ endpoint: form?.elements.aiEndpoint?.value.trim() || "", model: form?.elements.aiModel?.value.trim() || "" });
     form?.addEventListener("submit", e => {
-      e.preventDefault(); const key = form.elements.aiKey.value.trim();
+      e.preventDefault(); const key = form.elements.aiKey.value.trim() || aiKey(), { endpoint, model } = formProvider();
       if (!key || /\s/.test(key)) { status.textContent = aiError("key"); return; }
-      try { root.localStorage.setItem(AI_KEY, key); cancelAi(); form.reset(); openSettingsSheet(); }
+      if (!core().aiEndpointUrl(endpoint)) { status.textContent = aiError("endpoint"); return; }
+      try {
+        root.localStorage.setItem(AI_KEY, key);
+        for (const [name, value] of [[AI_ENDPOINT, endpoint], [AI_MODEL, model]]) value ? root.localStorage.setItem(name, value) : root.localStorage.removeItem(name);
+        cancelAi(); form.reset(); openSettingsSheet();
+      }
       catch { status.textContent = t("无法在本机保存密钥。", "Could not save the key on this device.", "Schlüssel konnte nicht gespeichert werden."); }
     });
     host.querySelector("[data-ai-forget]")?.addEventListener("click", () => {
-      try { root.localStorage.removeItem(AI_KEY); cancelAi(); form.reset(); openSettingsSheet(); } catch { status.textContent = aiError("network"); }
+      try { [AI_KEY, AI_ENDPOINT, AI_MODEL].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); } catch { status.textContent = aiError("network"); }
     });
     host.querySelector("[data-ai-test]")?.addEventListener("click", async e => {
       const key = form.elements.aiKey.value.trim() || aiKey();
@@ -64,7 +78,7 @@
       controller.signal.addEventListener("abort", () => { e.target.disabled = false; }, { once: true });
       status.textContent = t("正在连接…", "Connecting…", "Verbindung wird hergestellt…");
       try {
-        await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal);
+        await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, formProvider());
         if (run === aiRun) status.textContent = t("连接成功。", "Connection successful.", "Verbindung erfolgreich.");
       } catch (error) { if (run === aiRun) status.textContent = aiError(error.message); }
       finally { if (run === aiRun) { aiBusy = false; aiController = null; e.target.disabled = false; } }
@@ -86,7 +100,7 @@
       const suggestions = [];
       for (const batch of batches) {
         if (run !== aiRun) return;
-        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal));
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider()));
       }
       if (run !== aiRun) return;
       const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
@@ -118,7 +132,7 @@
       suggestions.usage = 0;
       for (const batch of batches) {
         if (run !== aiRun) return;
-        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal);
+        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider());
         suggestions.push(...rows); suggestions.usage += rows.usage || 0;
       }
       if (run === aiRun && ui.sheetHost === host && aiKey() === key) {
