@@ -4,12 +4,6 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**We take in more than ever, and write down almost nothing.**
-
-Feeds, saved posts, screenshots, card payments: the input piles up while our own days pass unrecorded. Life Ledger is a private place to build the opposite habit. A line on how today felt, what happened, a moment worth keeping. Revisit the posts and images you saved, see where the month's money went, and let weekly and monthly **Deep Reviews** turn scattered days into a story you can learn from.
-
-Your own AI takes care of the tedious part, so a month of bank statements is one import instead of daily bookkeeping. Use it in the browser or on your Mac, or host it yourself to sync across your devices. It is open source, so you can keep adding what your life needs. Not another productivity app: a way to build your life on your own terms.
-
 <p>
 <img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/local--first-5c8a70?style=flat-square">
@@ -21,6 +15,12 @@ Your own AI takes care of the tedious part, so a month of bank statements is one
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
 
 </div>
+
+**We take in more than ever, and write down almost nothing.**
+
+Feeds, saved posts, screenshots, card payments: the input keeps piling up, while our own days pass without a trace. Life Ledger is a private place to build the opposite habit. Note how today felt, what happened, the moment worth keeping. Revisit the posts and images you saved, see where the month's money went, and let weekly and monthly **Deep Reviews** turn scattered days into a story you can learn from.
+
+Your own AI handles the tedious part: a month of bank statements becomes one import, not daily bookkeeping. Run it in the browser or on your Mac, or self-host it and sync every device. It is open source, so it can grow with whatever your life needs next. Not another productivity app, but a way to build your life on your own terms.
 
 <a href="docs/SHOWCASE.md"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/en-cover.png">

@@ -4,12 +4,6 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**Wir nehmen mehr auf als je zuvor und halten fast nichts fest.**
-
-Feeds, gespeicherte Posts, Screenshots, Kartenzahlungen: Der Input wächst, die eigenen Tage vergehen unnotiert. Life Ledger ist ein privater Ort für die Gegengewohnheit. Ein Satz dazu, wie sich der Tag angefühlt hat, was passiert ist, ein Moment, den du behalten willst. Sieh dir gespeicherte Posts und Bilder noch einmal an, erkenne, wohin das Geld des Monats ging, und lass wöchentliche und monatliche **Deep Reviews** aus verstreuten Tagen eine Geschichte machen, aus der du lernst.
-
-Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge ist ein einziger Import statt täglicher Buchhaltung. Nutze es im Browser oder auf dem Mac, oder hoste es selbst und synchronisiere alle Geräte. Es ist Open Source, also kannst du ergänzen, was dein Leben braucht. Keine weitere Produktivitäts-App, sondern ein Weg, dein Leben nach deinen eigenen Regeln zu gestalten.
-
 <p>
 <img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/lokal_zuerst-2f7a63?style=flat-square">
@@ -21,6 +15,12 @@ Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge ist ein einzige
 [**Demo ansehen ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de&local-preview=demo-showcase-v1)　·　[Lokal starten](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Rundgang](docs/SHOWCASE.de-DE.md)
 
 </div>
+
+**Wir nehmen mehr auf als je zuvor und halten fast nichts fest.**
+
+Feeds, gespeicherte Posts, Screenshots, Kartenzahlungen: Der Input wächst, während die eigenen Tage spurlos vergehen. Life Ledger ist ein privater Ort für die Gegengewohnheit. Halte fest, wie sich der Tag angefühlt hat, was passiert ist, welcher Moment bleiben soll. Sieh dir gespeicherte Posts und Bilder noch einmal an, erkenne, wohin das Geld des Monats ging, und lass wöchentliche und monatliche **Deep Reviews** aus verstreuten Tagen eine Geschichte machen, aus der du lernst.
+
+Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge wird ein einziger Import statt täglicher Buchhaltung. Nutze es im Browser oder auf dem Mac, oder hoste es selbst und synchronisiere alle Geräte. Es ist Open Source und kann mit dem wachsen, was dein Leben als Nächstes braucht. Keine weitere Produktivitäts-App, sondern ein Weg, dein Leben nach deinen eigenen Regeln zu gestalten.
 
 <a href="docs/SHOWCASE.de-DE.md"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/de-cover.png">

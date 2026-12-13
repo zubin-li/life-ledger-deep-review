@@ -4,12 +4,6 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**我们每天都在输入，却很少输出。**
-
-信息流、收藏的帖子、截图、一笔笔刷卡，输入越积越多，自己的日子却没留下什么。Life Ledger 是一个私人的地方，帮你养成输出的习惯：一句今天的心情，发生了什么，一个值得留住的瞬间。回看收藏过的帖子和图片，看清这个月的钱花在了哪里，再让每周、每月的**深度复盘**把零散的日子连成一条读得懂的轨迹。
-
-繁琐的整理交给你自己的 AI，一个月的账单只需导入一次，不用天天记账。可以在浏览器或 Mac 上直接用，也可以自己部署，多端同步。它是开源的，你想要什么功能，都可以继续加上去。它不是又一个效率工具，而是让你按自己的方式，设计自己的生活。
-
 <p>
 <img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
@@ -21,6 +15,12 @@
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
 
 </div>
+
+**我们每天都在输入，却很少输出。**
+
+信息流、收藏的帖子、截图、一笔笔刷卡，输入越积越多，自己的日子却没留下痕迹。Life Ledger 是一个私人的地方，帮你养成输出的习惯：记下今天的心情、发生了什么、一个值得留住的瞬间；回看收藏的帖子和图片，看清这个月的钱花在了哪里；再让每周、每月的**深度复盘**，把零散的日子连成一条读得懂的轨迹。
+
+繁琐的整理交给你自己的 AI：一个月的账单只需导入一次，不用天天记账。在浏览器或 Mac 上即开即用，也可以自己部署、多端同步。它是开源的，你需要什么功能，就可以让它长出什么。它不是又一个效率工具，而是让你按自己的方式，设计自己的生活。
 
 <a href="docs/SHOWCASE.zh-CN.md"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/zh-cover.png">
