@@ -1,12 +1,10 @@
+<img src="https://capsule-render.vercel.app/api?type=waving&height=230&color=0:10231d,55:143e37,100:2f7a63&text=Life%20Ledger&fontColor=f4efe6&fontSize=58&fontAlignY=36&desc=Vergangenheit%20verstehen.%20Zukunft%20gestalten.&descSize=20&descAlignY=57&animation=fadeIn" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
+
 <div align="center">
 
-<img src="public/assets/app-icon-192.png" width="84" alt="Life Ledger">
-
-# Life Ledger
+<img src="public/assets/app-icon-192.png" width="72" alt="Life Ledger logo">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
-
-### Vergangenheit verstehen. Zukunft gestalten.
 
 Life Ledger führt deine Tage, dein Geld und die Ideen, die du dir aufhebst, in einem privaten Archiv zusammen. Es hält dieses Archiv geordnet, mit deiner eigenen KI, wo sie hilft, und macht daraus wöchentliche und monatliche **Deep Reviews**: Was hat sich verändert, was hat funktioniert, was nimmst du mit?
 
@@ -109,3 +107,5 @@ Beim Selbsthosting liegen die Daten in der von dir gewählten Cloud. Die Synchro
 [MIT-Lizenz](LICENSE) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Verwende bitte erfundene Beispiele. Hänge keine echten Kontoauszüge, Tagebücher oder Sicherungen an.
+
+<img src="https://capsule-render.vercel.app/api?type=waving&height=110&section=footer&color=0:2f7a63,100:10231d" width="100%" alt="">
