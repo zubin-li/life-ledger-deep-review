@@ -80,7 +80,8 @@ Leave yourself a note for next month: “Keep Wednesday evening open. No need to
 ## Optional AI assistance
 
 - **Voice reflection** (Cloudflare only): when you record, Cloudflare Workers AI transcribes the audio and prepares an editable draft. Only what you save goes into your journal.
-- **Merchant cleanup**: if you add your own DeepSeek key and request suggestions, deduplicated and redacted merchant, payee and note text goes to DeepSeek in China. Notes may still identify people. Review suggestions before applying them.
+- **Sort a month in one go**: add your own key for any OpenAI-compatible AI service (DeepSeek, OpenAI, Gemini, Qwen, Kimi and others) in Settings. Import your bank statement once a month: the AI cleans up merchant names and files every transaction it can recognise into a category. Anything it is unsure about stays open, usually just a few for you to pick. No daily bookkeeping: one session a month gives you a clear picture of where the money went. Every AI change can be undone.
+- **What leaves your device**: only deduplicated, redacted merchant, payee and note text goes to the service you chose (by default DeepSeek in China). Notes may still identify people. The key stays in this browser, outside sync and backups.
 
 ## Where your data lives
 
