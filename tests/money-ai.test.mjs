@@ -58,11 +58,11 @@ test('AI request forwards caller cancellation and never fetches an already abort
   const pending = L.requestAiTidy(batch, 'synthetic-key', async (_url, init) => {
     requestSignal = init.signal;
     return new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
-  }, controller.signal);
+  }, controller.signal, { endpoint: 'https://api.deepseek.com', model: 'test-model' });
   controller.abort();
   assert.equal(requestSignal.aborted, true);
   await assert.rejects(pending, /network/);
-  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch'), controller.signal), /network/);
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch'), controller.signal, { endpoint: 'https://api.deepseek.com', model: 'test-model' }), /network/);
 });
 
 test('AI request sends only deduplicated sanitized text; strips holder, IBAN, dates, amounts and references; batches at 200', () => {
@@ -72,13 +72,13 @@ test('AI request sends only deduplicated sanitized text; strips holder, IBAN, da
   const batches = L.aiTidyBatches(ledger, ledger.transactions);
   assert.equal(batches.length, 1);
   assert.equal(batches[0].items.length, 1);
-  const body = JSON.stringify(L.aiTidyRequest(batches[0]));
+  const body = JSON.stringify(L.aiTidyRequest(batches[0], 'test-model'));
   assert.match(body, /Example Cafe/);
   for (const secret of ['Alex', 'Beispiel', 'DE89', '3704', '4029357733', '2026-12-01', '87.65', '8765', 'amountMinor', 'accountId', 'balance']) assert.ok(!body.includes(secret), secret);
   assert.deepEqual(plain(batches[0].items[0].ids), ['a', 'b', 'c']);
   assert.ok(!L.aiTidyText('Alex   Beispiel Example Cafe', ledger).includes('Alex'));
   ledger.categories.push({ id: 'private', name: 'Private label', kind: 'expense', defaultSlug: 'PrivatePersonName' });
-  assert.ok(!JSON.stringify(L.aiTidyRequest(L.aiTidyBatches(ledger, ledger.transactions)[0])).includes('PrivatePersonName'));
+  assert.ok(!JSON.stringify(L.aiTidyRequest(L.aiTidyBatches(ledger, ledger.transactions)[0], 'test-model')).includes('PrivatePersonName'));
   ledger.transactions = Array.from({ length: 401 }, (_, i) => ({ ...ledger.transactions[0], id: String(i), note: `Shop ${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + i % 26)}` }));
   assert.deepEqual(plain(L.aiTidyBatches(ledger, ledger.transactions).map(b => b.items.length)), [200, 200, 1]);
 });
@@ -136,15 +136,15 @@ test('stubbed AI fetch handles errors without mutating ledger or exposing provid
   const before = JSON.stringify(ledger);
   await assert.rejects(L.requestAiTidy(batch, '', async () => { assert.fail('must not fetch without a key'); }), /key/);
   for (const status of [401, 429, 500]) {
-    await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => ({ ok: false, status, json: async () => ({ error: 'synthetic-key secret' }) })), e => !e.message.includes('synthetic-key') && !e.message.includes('secret'));
+    await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => ({ ok: false, status, json: async () => ({ error: 'synthetic-key secret' }) }), undefined, { endpoint: 'https://api.deepseek.com', model: 'test-model' }), e => !e.message.includes('synthetic-key') && !e.message.includes('secret'));
   }
-  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => { throw new Error('synthetic-key'); }), /network/);
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => { throw new Error('synthetic-key'); }, undefined, { endpoint: 'https://api.deepseek.com', model: 'test-model' }), /network/);
   const rows = await L.requestAiTidy(batch, 'synthetic-key', async (url, init) => {
     assert.equal(url, 'https://api.deepseek.com/chat/completions');
     assert.equal(init.credentials, 'omit'); assert.equal(init.redirect, 'error');
     assert.ok(!init.body.includes('synthetic-key'));
     return { ok: true, json: async () => reply([{ id: 0, name: 'Cafe', category: 'dining' }]) };
-  });
+  }, undefined, { endpoint: 'https://api.deepseek.com', model: 'test-model' });
   assert.equal(rows.length, 3);
   assert.equal(JSON.stringify(ledger), before);
 });
@@ -223,7 +223,7 @@ test('cost control: one request item per merchant, known brands and remembered n
 });
 
 test('AI request works with any OpenAI-compatible endpoint and model, https only', async () => {
-  assert.equal(L.aiEndpointUrl(''), 'https://api.deepseek.com/chat/completions');
+  assert.equal(L.aiEndpointUrl(''), '');  // no default provider
   assert.equal(L.aiEndpointUrl('https://api.openai.com/v1/'), 'https://api.openai.com/v1/chat/completions');
   assert.equal(L.aiEndpointUrl('https://example.test/v1/chat/completions'), 'https://example.test/v1/chat/completions');
   assert.equal(L.aiEndpointUrl('http://localhost:11434/v1'), 'http://localhost:11434/v1/chat/completions');
@@ -235,4 +235,14 @@ test('AI request works with any OpenAI-compatible endpoint and model, https only
     assert.equal(JSON.parse(init.body).model, 'gpt-4o-mini');
     return { ok: true, json: async () => reply([]) };
   }, undefined, { endpoint: 'https://api.openai.com/v1', model: 'gpt-4o-mini' });
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch'), undefined, { endpoint: 'https://api.openai.com/v1' }), /model/);
+  await assert.rejects(L.requestAiTidy(batch, 'synthetic-key', async () => assert.fail('must not fetch')), /endpoint/);
+  assert.ok(L.AI_PROVIDERS.every(p => L.aiEndpointUrl(p.endpoint) && p.model));
+  const models = await L.requestAiModels('synthetic-key', { endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/' }, async (url, init) => {
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/models');
+    assert.equal(init.headers.Authorization, 'Bearer synthetic-key'); assert.equal(init.credentials, 'omit');
+    return { ok: true, json: async () => ({ data: [{ id: 'models/b-model' }, { id: 'a-model' }, { id: 'a-model' }, {}] }) };
+  });
+  assert.equal(JSON.stringify(models), '["a-model","b-model"]');
+  await assert.rejects(L.requestAiModels('synthetic-key', { endpoint: 'https://x.test/v1' }, async () => ({ ok: false, status: 401 })), /key/);
 });

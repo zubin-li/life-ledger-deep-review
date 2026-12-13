@@ -4,6 +4,11 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.7] - 2026-12-13
+
+- AI settings: no default AI service any more. Pick a provider from the preset list (OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter, or any other OpenAI-compatible address), choose a model and paste your own key. "Test connection" loads the provider's live model list. Keys saved before this version keep working with DeepSeek, which was the only option then.
+- README hero leads with "Understand your past. Shape your future."; the tour GIF shows the full six-category donut again.
+
 ## [2.1.6] - 2026-12-13
 
 - AI sorting now works with any OpenAI-compatible service: Settings has optional API address and model fields (DeepSeek stays the default; only https or a model on this machine). The READMEs explain the monthly flow: import one statement, the AI sorts what it can, you pick the few it is unsure about.
