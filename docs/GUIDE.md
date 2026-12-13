@@ -83,7 +83,7 @@ CloudBase is the recommended mainland-China path. It uses Tencent-hosted static 
 
 In **Money → Import bank statement**, select a supported bank CSV or German Amex XLSX. Check the account, dates, duplicates and transfers in the preview before saving. To verify a surprising total, open the category and check its transactions. No AI key is needed.
 
-**Optional AI sorting:** imports work without AI. Add your own key for any OpenAI-compatible service (DeepSeek by default; set another API address and model for OpenAI, Gemini, Qwen, Kimi and others). After a monthly import the AI names merchants and fills the categories it is sure about; the rest stays open for you. Redacted, deduplicated merchant, payee and note text goes to the service you chose. Notes may still identify people. Every AI change can be undone. The key stays in this browser, outside sync and backups.
+**Optional AI sorting:** imports work without AI. Add your own key for any OpenAI-compatible service (OpenAI, Gemini, DeepSeek, Qwen, Kimi and others: enter its API address and model). After a monthly import the AI names merchants and fills the categories it is sure about; the rest stays open for you. Redacted, deduplicated merchant, payee and note text goes to the service you chose. Notes may still identify people. Every AI change can be undone. The key stays in this browser, outside sync and backups.
 
 ## Insights import
 
