@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- AI sorting now works with any OpenAI-compatible service: Settings has optional API address and model fields (DeepSeek stays the default; only https or a model on this machine). The READMEs explain the monthly flow: import one statement, the AI sorts what it can, you pick the few it is unsure about.
+- The README tour GIF combines both earlier tours into six frames: the overview cover plus the day, mood, money, pattern and monthly review story.
+
 - Redesign the README and gallery images: every scene is now one composed picture (desktop window with the same moment on a phone, or a single enlarged card) on a shared backdrop that matches the cover, with the demo notice hidden and charts fully drawn. The gallery shows all 22 scenes openly instead of in collapsed sections. `node scripts/readme-art.mjs` regenerates every image in all three languages.
 
 - Lead all three READMEs with daily journaling and reflection. Pair the same eight highlights and 22 gallery scenes on desktop and phone, update the animated and reduced-motion tours, and clarify local storage, external processing, backups and self-hosting.
