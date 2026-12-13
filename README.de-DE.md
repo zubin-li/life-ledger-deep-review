@@ -86,7 +86,7 @@ Hinterlasse dir eine Notiz für den nächsten Monat: „Mittwochabend bleibt fre
 ## KI auf Wunsch
 
 - **Sprachaufnahme** (nur mit Cloudflare): Cloudflare Workers AI transkribiert deine Aufnahme und erstellt einen Entwurf. Du kannst ihn bearbeiten. Erst beim Speichern landet der Text im Tagebuch.
-- **Einmal im Monat sortieren**: Trage in den Einstellungen deinen eigenen Schlüssel für einen beliebigen OpenAI-kompatiblen KI-Dienst ein (OpenAI, Gemini, DeepSeek, Qwen, Kimi u. a.). Welcher Dienst, entscheidest du; der Schlüssel bleibt in diesem Browser. Importiere einmal im Monat deinen Kontoauszug: Die KI bereinigt Händlernamen und ordnet jede erkennbare Buchung einer Kategorie zu. Was sie nicht sicher weiß, bleibt offen, meist nur wenige Buchungen zum Auswählen. Kein tägliches Buchführen: Eine Sitzung pro Monat zeigt dir klar, wohin dein Geld geflossen ist. Jede KI-Änderung lässt sich rückgängig machen.
+- **Einmal im Monat sortieren**: Wähle in den Einstellungen deinen KI-Anbieter (OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter sind voreingestellt; jeder OpenAI-kompatible Dienst geht), dann ein Modell, und füge deinen eigenen Schlüssel ein. Welcher Dienst, entscheidest du; der Schlüssel bleibt in diesem Browser. Importiere einmal im Monat deinen Kontoauszug: Die KI bereinigt Händlernamen und ordnet jede erkennbare Buchung einer Kategorie zu. Was sie nicht sicher weiß, bleibt offen, meist nur wenige Buchungen zum Auswählen. Kein tägliches Buchführen: Eine Sitzung pro Monat zeigt dir klar, wohin dein Geld geflossen ist. Jede KI-Änderung lässt sich rückgängig machen.
 
 ## Wo deine Daten liegen
 

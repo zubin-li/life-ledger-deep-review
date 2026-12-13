@@ -1,2 +1,2 @@
-AI 整理现在可以用任何 AI 的密钥：在设置里填上 API 地址和模型，OpenAI、Gemini、通义千问、Kimi 等兼容 OpenAI 接口的服务都能用（默认仍是 DeepSeek）。每月导入一次账单，AI 自动分好类，只剩几笔需要你自己选。
-AI tidy now works with any OpenAI-compatible AI key: set the API address and model in Settings (DeepSeek stays the default). Import a statement once a month and the AI sorts it; only a few entries are left for you.
+AI 设置不再有默认服务商：从预置列表里选 OpenAI、Gemini、DeepSeek、通义千问、Kimi、Mistral、OpenRouter，或填其他兼容地址；选好模型、填上你自己的密钥即可，测试连接会列出这家当前可用的模型。
+AI settings no longer have a default provider: pick OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter or any compatible address, choose a model and add your own key. Test connection lists the provider's current models.

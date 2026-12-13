@@ -26,6 +26,7 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       await page.addInitScript(() => {
         const nativeFetch = window.fetch;
         window.fetch = async (url, init) => {
+          if (url === 'https://api.deepseek.com/models') return { ok: true, json: async () => ({ data: [{ id: 'deepseek-flash' }, { id: 'deepseek-v4-pro' }] }) };
           if (url !== 'https://api.deepseek.com/chat/completions') return nativeFetch(url, init);
           const sent = JSON.parse(JSON.parse(init.body).messages[1].content);
           window.__aiSent = init.body;
@@ -53,10 +54,17 @@ test('AI tidy: device key → review → preview → apply checked row on web an
       await openView(page, 'ledger');
       await page.locator('[data-money-settings]').first().click();
       assert.equal(await page.locator('[data-ai-key]').getAttribute('type'), 'password');
+      // No default provider: saving a key alone is refused until a provider is chosen.
       await page.locator('[data-ai-key]').fill('synthetic-device-key');
       await page.locator('[data-ai-key-form] button[type=submit]').click();
+      await page.waitForFunction(() => document.querySelector('[data-ai-status]')?.textContent.includes('Choose a provider'));
+      await page.locator('[data-ai-preset]').selectOption('deepseek');
+      assert.equal(await page.locator('[data-ai-endpoint]').inputValue(), 'https://api.deepseek.com');
+      assert.equal(await page.locator('[data-ai-model]').inputValue(), 'deepseek-flash');
+      await page.locator('[data-ai-key-form] button[type=submit]').click();
       await page.locator('[data-ai-test]').click();
-      await page.waitForFunction(() => document.querySelector('[data-ai-status]')?.textContent.includes('successful'));
+      await page.waitForFunction(() => document.querySelector('[data-ai-status]')?.textContent.includes('lists 2 models'));
+      assert.equal(await page.locator('[data-ai-models] option').count(), 2);
       await page.locator('#moneySheetRoot [data-close-sheet]').last().click();
       await page.locator('[data-money-review]').first().click();
       await page.locator('[data-ai-suggest]').click();

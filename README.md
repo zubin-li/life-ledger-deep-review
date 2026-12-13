@@ -86,7 +86,7 @@ Leave yourself a note for next month: “Keep Wednesday evening open. No need to
 ## Optional AI assistance
 
 - **Voice reflection** (Cloudflare only): when you record, Cloudflare Workers AI transcribes the audio and prepares an editable draft. Only what you save goes into your journal.
-- **Sort a month in one go**: add your own key for any OpenAI-compatible AI service (OpenAI, Gemini, DeepSeek, Qwen, Kimi and others) in Settings. Your key, your provider, your bill; it stays in this browser. Import your bank statement once a month: the AI cleans up merchant names and files every transaction it can recognise into a category. Anything it is unsure about stays open, usually just a few for you to pick. No daily bookkeeping: one session a month gives you a clear picture of where the money went. Every AI change can be undone.
+- **Sort a month in one go**: in Settings, pick your AI provider (OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter are preset; any OpenAI-compatible service works), choose a model and paste your own key. Your key, your provider, your bill; it stays in this browser. Import your bank statement once a month: the AI cleans up merchant names and files every transaction it can recognise into a category. Anything it is unsure about stays open, usually just a few for you to pick. No daily bookkeeping: one session a month gives you a clear picture of where the money went. Every AI change can be undone.
 
 ## Where your data lives
 

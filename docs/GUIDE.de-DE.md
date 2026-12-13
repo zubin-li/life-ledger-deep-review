@@ -96,7 +96,7 @@ Die vollständige Anleitung steht im [CloudBase-Leitfaden für Festlandchina](cl
 
 Wähle unter **Finanzen → Kontoauszug importieren** eine unterstützte Bank-CSV oder eine deutsche Amex-XLSX aus. Prüfe vor dem Speichern Konto, Zeitraum, doppelte Buchungen und Umbuchungen. Öffne bei unerwarteten Beträgen die Kategorie, um die einzelnen Buchungen zu sehen. Für den Import brauchst du keinen KI-Schlüssel.
 
-**Optionale KI-Sortierung:** Der Import braucht keine KI. Trage deinen eigenen Schlüssel für einen OpenAI-kompatiblen Dienst ein (OpenAI, Gemini, DeepSeek, Qwen, Kimi u. a.: API-Adresse und Modell eintragen). Nach dem monatlichen Import benennt die KI Händler und füllt die Kategorien, bei denen sie sicher ist; der Rest bleibt für dich offen. Maskierte, deduplizierte Händler-, Empfänger- und Notiztexte gehen an den gewählten Dienst. Notizen können Personen erkennbar machen. Jede KI-Änderung lässt sich rückgängig machen. Der Schlüssel bleibt im Browser und wird weder synchronisiert noch exportiert.
+**Optionale KI-Sortierung:** Der Import braucht keine KI. Trage deinen eigenen Schlüssel für einen OpenAI-kompatiblen Dienst ein (OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter sind voreingestellt: Anbieter wählen, Modell wählen, Schlüssel einfügen; andere Dienste über ihre Adresse). Nach dem monatlichen Import benennt die KI Händler und füllt die Kategorien, bei denen sie sicher ist; der Rest bleibt für dich offen. Maskierte, deduplizierte Händler-, Empfänger- und Notiztexte gehen an den gewählten Dienst. Notizen können Personen erkennbar machen. Jede KI-Änderung lässt sich rückgängig machen. Der Schlüssel bleibt im Browser und wird weder synchronisiert noch exportiert.
 
 ## Einblicke importieren
 
