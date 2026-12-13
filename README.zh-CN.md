@@ -1,8 +1,6 @@
-<img src="https://capsule-render.vercel.app/api?type=waving&height=230&color=0:10231d,55:143e37,100:2f7a63&text=Life%20Ledger&fontColor=f4efe6&fontSize=58&fontAlignY=36&desc=%E7%90%86%E8%A7%A3%E8%BF%87%E5%8E%BB%EF%BC%8C%E5%A1%91%E9%80%A0%E6%9C%AA%E6%9D%A5%E3%80%82&descSize=20&descAlignY=57&animation=fadeIn" width="100%" alt="Life Ledger — 理解过去，塑造未来。">
+<img src="docs/images/hero-zh.svg" width="100%" alt="Life Ledger — 理解过去，塑造未来。">
 
 <div align="center">
-
-<img src="public/assets/app-icon-192.png" width="72" alt="Life Ledger logo">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
@@ -107,5 +105,3 @@ Life Ledger 把你的日子、你的钱和你收藏的想法，放进同一份�
 [MIT 许可](LICENSE) · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 反馈时请用虚构示例，不要附上真实账单、日记或备份。
-
-<img src="https://capsule-render.vercel.app/api?type=waving&height=110&section=footer&color=0:2f7a63,100:10231d" width="100%" alt="">
