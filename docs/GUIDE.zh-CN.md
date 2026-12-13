@@ -21,6 +21,8 @@
 
 更换设备、浏览器或浏览器资料前，请打开**备份与恢复**，选择**全部历史**并导出，把 JSON 文件私下转移到新设备后再恢复。相同网址不会让两台设备自动同步；需要实时跨设备同步时，请选择下面的 Cloudflare 或 CloudBase 方案。完整说明见[备份与恢复指南](backup-and-restore.zh-CN.md)。
 
+除了全部历史 JSON，还要按月导出照片 `.llmedia`。请另存洞见原始材料。
+
 #### 电脑离线预览
 
 GitHub ZIP 仍可用于查看源代码和电脑端预览：点击 **Code → Download ZIP**，解压后打开 `OPEN-LIFE-LEDGER.html`。直接文件模式会主动关闭 PWA 安装、Service Worker 缓存和云同步，不建议把它作为 iPhone 或 Android 的长期记录方式。
@@ -94,6 +96,8 @@ CloudBase 是本项目推荐的中国大陆方案：网页、邮箱验证码身�
 
 在**记账 → 导入银行账单**选择支持的银行 CSV 或德国运通 XLSX。先核对预览中的账户、日期、重复记录和转账，再确认导入。如果某类支出比预想的高，点进分类逐笔查看。导入无需 AI 密钥。
 
+**可选的商户整理**：导入不依赖 AI。用自己的 DeepSeek 密钥请求建议时，去重打码的商户、收款人和备注文字会发往中国境内的 DeepSeek。备注仍可能识别个人。核对建议后再应用。密钥只保存在当前浏览器，不进入同步或备份。
+
 ## 洞见导入
 
 在 **Cloudflare 工作区 → 洞见 → 导入**选择外部工具生成的 JSON。应用展示原始材料和分析，不会自动从截图生成判断。重新导入同一周会替换该周卡片。最多三条 `top` 卡片会出现在本周页。
@@ -120,6 +124,8 @@ CloudBase 是本项目推荐的中国大陆方案：网页、邮箱验证码身�
 `"images": [{"name":"note.jpg","data":"data:image/jpeg;base64,…"}]` · `capturedAt` (YYYY-MM-DD) · `quote` · `review` (`verdict`, `flaws`, `boundary`, `meaning`) · `fact_check` (`status`, `note`, `url`)
 
 ## 数据归属
+
+同步不能代替备份。Cloudflare 的访问控制不是端到端加密，管理员可能读取数据。可选语音录音交给 Workers AI 处理，保存后才将草稿写入日记。Google 日历仅限 Cloudflare，需授权，只读。
 
 本机记录保存在当前浏览器资料中。清理网站数据或换设备前，请先导出完整备份。需要同步时，可以部署自己的服务。 [IndexedDB](../public/state-store.js) · [备份与恢复](backup-and-restore.zh-CN.md) · [Cloudflare](self-hosting.zh-CN.md) · [CloudBase](cloudbase-china.zh-CN.md)
 

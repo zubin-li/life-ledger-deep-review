@@ -31,37 +31,14 @@ test("all README language and showcase links exist", async () => {
   }
 });
 
-test("every local screenshot referenced by multilingual docs exists", async () => {
+test("every local image referenced by multilingual docs exists", async () => {
   const files = [...docs.map((item) => item.file), ...docs.map((item) => item.showcase)];
   for (const file of files) {
     const source = await readFile(resolve(root, file), "utf8");
     const base = dirname(resolve(root, file));
-    const paths = [...source.matchAll(/<img src="([^"\s]+\.png)"/g)].map((match) => match[1]);
-    for (const path of paths) {
-      await access(resolve(base, path));
-    }
-  }
-});
-
-test("each language document references only its own versioned screenshots", async () => {
-  for (const { file, lang, showcase } of docs) {
-    for (const document of [file, showcase]) {
-      const source = await readFile(resolve(root, document), "utf8");
-      const paths = [...source.matchAll(/<img src="([^"\s]+demo-preview[^"\s]+\.png)"/g)].map((match) => match[1]);
-      assert.ok(paths.length > 0, `${document} must include product screenshots`);
-      for (const path of paths) {
-        assert.ok(path.includes(`/${lang}-desktop/${lang}-`) || path.includes(`/${lang}-mobile/${lang}-`), `${document} has a cross-language screenshot: ${path}`);
-        assert.match(path, /-v\d+\.png$/, `${document} must use a versioned screenshot: ${path}`);
-      }
-    }
-  }
-});
-
-test("every localized showcase includes the current Timeline feature", async () => {
-  for (const { lang, showcase } of docs) {
-    const source = await readFile(resolve(root, showcase), "utf8");
-    assert.match(source, new RegExp(`images/demo-preview/${lang}-desktop/${lang}-07-timeline-v\\d+\\.png`));
-    assert.match(source, new RegExp(`images/demo-preview/${lang}-mobile/${lang}-07-timeline-v\\d+\\.png`));
+    const paths = [...source.matchAll(/<img src="(?!https?:)([^"\s]+\.(?:png|jpg|gif))"/g)].map((match) => match[1]);
+    assert.ok(paths.length > 0, `${file} must include images`);
+    for (const path of paths) await access(resolve(base, path));
   }
 });
 
@@ -75,18 +52,27 @@ test("localized setup guides keep local links relative to docs", async () => {
   }
 });
 
-test("each tour pairs the same desktop and phone scenes and ships motion and still previews", async () => {
+test("each language shows the same composed gallery scenes and ships motion and still previews", async () => {
+  const scenesIn = (text, lang) => [...text.matchAll(/<img src="[^"]*images\/gallery\/(\w+)-([\w-]+)\.jpg"/g)]
+    .map(([, l, id]) => { assert.equal(l, lang, `cross-language image ${l}-${id}`); return id; });
+  let reference;
   for (const { file, lang, showcase } of docs) {
     const source = await readFile(resolve(root, showcase), "utf8");
-    const scenes = device => [...source.matchAll(/<img src="([^"]+)"/g)]
-      .map(m => m[1]).filter(path => path.includes(`/${lang}-${device}/`)).map(path => path.split("/").pop());
-    const desktop = scenes("desktop");
-    assert.deepEqual(desktop, scenes("mobile"));
-    assert.equal(new Set(desktop).size, 16);
-    for (const name of ["ledger", "insights", "history", "backup"]) {
-      assert.ok(desktop.some(path => path.includes(`-${name}-v`)), `${showcase} missing ${name}`);
+    const gallery = scenesIn(source, lang);
+    assert.equal(gallery.length, 22);
+    assert.equal(new Set(gallery).size, gallery.length);
+    for (const name of ["timeline", "ledger", "insights", "history", "backup", "walk", "reflection", "account", "ai", "detail", "subscriptions"]) {
+      assert.ok(gallery.some((id) => id.endsWith(`-${name}`)), `${showcase} missing ${name}`);
     }
+    assert.doesNotMatch(source, /<details/, `${showcase}: scenes stay visible, not collapsed`);
     const home = await readFile(resolve(root, file), "utf8");
+    const featured = scenesIn(home, lang);
+    assert.ok(featured.length >= 6 && featured.length <= 10, `${file}: ${featured.length} featured scenes`);
+    for (const id of featured) assert.ok(gallery.includes(id), `${file}: ${id} not in showcase`);
+    assert.doesNotMatch(home + source, /demo-preview/, "docs use composed gallery images only");
+    reference ??= [featured, gallery];
+    assert.deepEqual([featured, gallery], reference, `${lang}: inconsistent scene order`);
+    assert.match(home, /prefers-reduced-motion: reduce/);
     for (const suffix of ["tour.gif", "cover.png"]) {
       const path = `docs/images/${lang}-${suffix}`;
       assert.ok(home.includes(path));
