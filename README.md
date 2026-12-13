@@ -1,4 +1,4 @@
-<img src="docs/images/hero-en.svg" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
+<img src="docs/images/hero-green-en.svg" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
 
 <div align="center">
 
