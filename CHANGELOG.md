@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-13
+
 - AI sorting now works with any OpenAI-compatible service: Settings has optional API address and model fields (DeepSeek stays the default; only https or a model on this machine). The READMEs explain the monthly flow: import one statement, the AI sorts what it can, you pick the few it is unsure about.
 - The README tour GIF combines both earlier tours into six frames: the overview cover plus the day, mood, money, pattern and monthly review story.
 
