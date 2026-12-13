@@ -4,14 +4,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-Life Ledger brings your days, your money and the ideas you save into one private record. It keeps that record organized, with your own AI where it helps, and turns it into weekly and monthly **Deep Reviews**: what changed, what worked, what to carry forward.
+**Your days, reviewed.**
+
+Life Ledger keeps your days, your money and the ideas you save in one private record, and turns them into weekly and monthly **Deep Reviews**: what changed, what worked, what to carry forward. Your own AI does the sorting, so a month of bank statements is one import instead of daily bookkeeping. It is open source, so you can build on it whatever your life needs next.
 
 <p>
-<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37&label=release">
-<img alt="Local-first" src="https://img.shields.io/badge/local--first-2f7a63?style=flat-square">
-<img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-2f7a63?style=flat-square">
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39&label=release">
+<img alt="Local-first" src="https://img.shields.io/badge/local--first-30a14e?style=flat-square">
+<img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-30a14e?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-BB4629?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39">
 </p>
 
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
