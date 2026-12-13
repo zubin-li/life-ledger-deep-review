@@ -2,150 +2,106 @@
 
 [← Zurück zur Übersicht](../README.de-DE.md) · [Anleitung & Import](GUIDE.de-DE.md)
 
-Alle Daten sind erfunden. Öffne eine Szene, um Desktop und Smartphone zu vergleichen. Ein Klick zeigt die Originalgröße. Sichere Fotos separat.
+Alle Daten sind erfunden. Jede Szene zeigt die Desktop-App zusammen mit demselben Moment auf dem Smartphone. Ein Klick öffnet das Bild in voller Größe. Sichere Fotos separat.
 
 ## Heute festhalten
 
-<details open><summary><strong>Stimmung und Tagespläne</strong></summary>
+### Stimmung und Tagespläne
 
-<a href="images/demo-preview/de-desktop/de-01-today-v215.png"><img src="images/demo-preview/de-desktop/de-01-today-v215.png" width="65%" alt="Stimmung und Tagespläne · Desktop"></a> <a href="images/demo-preview/de-mobile/de-01-today-v215.png"><img src="images/demo-preview/de-mobile/de-01-today-v215.png" width="31%" alt="Stimmung und Tagespläne · Smartphone"></a>
+<a href="images/gallery/de-01-today.jpg"><img src="images/gallery/de-01-today.jpg" width="100%" alt="Stimmung und Tagespläne"></a>
 
-</details>
+### Karten auswählen
 
-<details><summary><strong>Karten auswählen</strong></summary>
+<a href="images/gallery/de-06-card-library.jpg"><img src="images/gallery/de-06-card-library.jpg" width="100%" alt="Karten auswählen"></a>
 
-<a href="images/demo-preview/de-desktop/de-06-card-library-v215.png"><img src="images/demo-preview/de-desktop/de-06-card-library-v215.png" width="65%" alt="Karten auswählen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-06-card-library-v215.png"><img src="images/demo-preview/de-mobile/de-06-card-library-v215.png" width="31%" alt="Karten auswählen · Smartphone"></a>
+### Gewohnheiten anpassen
 
-</details>
-
-<details><summary><strong>Gewohnheiten anpassen</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-05-habits-v215.png"><img src="images/demo-preview/de-desktop/de-05-habits-v215.png" width="65%" alt="Gewohnheiten anpassen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-05-habits-v215.png"><img src="images/demo-preview/de-mobile/de-05-habits-v215.png" width="31%" alt="Gewohnheiten anpassen · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-05-habits.jpg"><img src="images/gallery/de-05-habits.jpg" width="100%" alt="Gewohnheiten anpassen"></a>
 
 ## Zu einem Tag zurückkehren
 
-<details><summary><strong>Zeitleiste</strong></summary>
+### Zeitleiste
 
-<a href="images/demo-preview/de-desktop/de-07-timeline-v215.png"><img src="images/demo-preview/de-desktop/de-07-timeline-v215.png" width="65%" alt="Zeitleiste · Desktop"></a> <a href="images/demo-preview/de-mobile/de-07-timeline-v215.png"><img src="images/demo-preview/de-mobile/de-07-timeline-v215.png" width="31%" alt="Zeitleiste · Smartphone"></a>
+<a href="images/gallery/de-07-timeline.jpg"><img src="images/gallery/de-07-timeline.jpg" width="100%" alt="Zeitleiste"></a>
 
-</details>
+### 15. November · An der Spree
 
-<details><summary><strong>15. November · An der Spree</strong></summary>
+<a href="images/gallery/de-20-walk.jpg"><img src="images/gallery/de-20-walk.jpg" width="100%" alt="15. November"></a>
 
-<a href="images/demo-preview/de-desktop/de-20-walk-v215.png"><img src="images/demo-preview/de-desktop/de-20-walk-v215.png" width="60%" alt="15. November · An der Spree · Desktop"></a> <a href="images/demo-preview/de-mobile/de-20-walk-v215.png"><img src="images/demo-preview/de-mobile/de-20-walk-v215.png" width="36%" alt="15. November · An der Spree · Smartphone"></a>
+### Fotowand
 
-</details>
-
-<details><summary><strong>Fotowand</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-14-photos-v215.png"><img src="images/demo-preview/de-desktop/de-14-photos-v215.png" width="65%" alt="Fotowand · Desktop"></a> <a href="images/demo-preview/de-mobile/de-14-photos-v215.png"><img src="images/demo-preview/de-mobile/de-14-photos-v215.png" width="31%" alt="Fotowand · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-14-photos.jpg"><img src="images/gallery/de-14-photos.jpg" width="100%" alt="Fotowand"></a>
 
 ## Über die Woche hinaus
 
-<details><summary><strong>Wochenziele und Ergebnisse</strong></summary>
+### Wochenziele und Ergebnisse
 
-<a href="images/demo-preview/de-desktop/de-02-week-v215.png"><img src="images/demo-preview/de-desktop/de-02-week-v215.png" width="65%" alt="Wochenziele und Ergebnisse · Desktop"></a> <a href="images/demo-preview/de-mobile/de-02-week-v215.png"><img src="images/demo-preview/de-mobile/de-02-week-v215.png" width="31%" alt="Wochenziele und Ergebnisse · Smartphone"></a>
+<a href="images/gallery/de-02-week.jpg"><img src="images/gallery/de-02-week.jpg" width="100%" alt="Wochenziele und Ergebnisse"></a>
 
-</details>
+### Langfristige Ziele
 
-<details><summary><strong>Langfristige Ziele</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-03-horizon-v215.png"><img src="images/demo-preview/de-desktop/de-03-horizon-v215.png" width="65%" alt="Langfristige Ziele · Desktop"></a> <a href="images/demo-preview/de-mobile/de-03-horizon-v215.png"><img src="images/demo-preview/de-mobile/de-03-horizon-v215.png" width="31%" alt="Langfristige Ziele · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-03-horizon.jpg"><img src="images/gallery/de-03-horizon.jpg" width="100%" alt="Langfristige Ziele"></a>
 
 ## Haushaltsbuch
 
-<details><summary><strong>Alle Konten</strong></summary>
+### Alle Konten
 
-<a href="images/demo-preview/de-desktop/de-08-ledger-v215.png"><img src="images/demo-preview/de-desktop/de-08-ledger-v215.png" width="65%" alt="Alle Konten · Desktop"></a> <a href="images/demo-preview/de-mobile/de-08-ledger-v215.png"><img src="images/demo-preview/de-mobile/de-08-ledger-v215.png" width="31%" alt="Alle Konten · Smartphone"></a>
+<a href="images/gallery/de-08-ledger.jpg"><img src="images/gallery/de-08-ledger.jpg" width="100%" alt="Alle Konten"></a>
 
-</details>
+### Importvorschau
 
-<details><summary><strong>Importvorschau</strong></summary>
+<a href="images/gallery/de-09-import.jpg"><img src="images/gallery/de-09-import.jpg" width="100%" alt="Importvorschau"></a>
 
-<a href="images/demo-preview/de-desktop/de-09-import-v215.png"><img src="images/demo-preview/de-desktop/de-09-import-v215.png" width="65%" alt="Importvorschau · Desktop"></a> <a href="images/demo-preview/de-mobile/de-09-import-v215.png"><img src="images/demo-preview/de-mobile/de-09-import-v215.png" width="31%" alt="Importvorschau · Smartphone"></a>
+### Ein Konto im Beispiel mit zwei Konten
 
-</details>
+<a href="images/gallery/de-17-account.jpg"><img src="images/gallery/de-17-account.jpg" width="100%" alt="Ein Konto im Beispiel mit zwei Konten"></a>
 
-<details><summary><strong>Ein Konto im Beispiel mit zwei Konten</strong></summary>
+### Ausgabenkategorien
 
-<a href="images/demo-preview/de-desktop/de-17-account-v215.png"><img src="images/demo-preview/de-desktop/de-17-account-v215.png" width="65%" alt="Ein Konto im Beispiel mit zwei Konten · Desktop"></a> <a href="images/demo-preview/de-mobile/de-17-account-v215.png"><img src="images/demo-preview/de-mobile/de-17-account-v215.png" width="31%" alt="Ein Konto im Beispiel mit zwei Konten · Smartphone"></a>
+<a href="images/gallery/de-16-expense.jpg"><img src="images/gallery/de-16-expense.jpg" width="100%" alt="Ausgabenkategorien"></a>
 
-</details>
+### Buchungen
 
-<details><summary><strong>Ausgabenkategorien</strong></summary>
+<a href="images/gallery/de-11-transactions.jpg"><img src="images/gallery/de-11-transactions.jpg" width="100%" alt="Buchungen"></a>
 
-<a href="images/demo-preview/de-desktop/de-16-expense-v215.png"><img src="images/demo-preview/de-desktop/de-16-expense-v215.png" width="47%" alt="Ausgabenkategorien · Desktop"></a> <a href="images/demo-preview/de-mobile/de-16-expense-v215.png"><img src="images/demo-preview/de-mobile/de-16-expense-v215.png" width="45%" alt="Ausgabenkategorien · Smartphone"></a>
+### Fixkosten
 
-</details>
+<a href="images/gallery/de-10-fixed.jpg"><img src="images/gallery/de-10-fixed.jpg" width="100%" alt="Fixkosten"></a>
 
-<details><summary><strong>Buchungen</strong></summary>
+### Abos und Verlängerungen
 
-<a href="images/demo-preview/de-desktop/de-11-transactions-v215.png"><img src="images/demo-preview/de-desktop/de-11-transactions-v215.png" width="65%" alt="Buchungen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-11-transactions-v215.png"><img src="images/demo-preview/de-mobile/de-11-transactions-v215.png" width="31%" alt="Buchungen · Smartphone"></a>
+<a href="images/gallery/de-22-subscriptions.jpg"><img src="images/gallery/de-22-subscriptions.jpg" width="100%" alt="Abos und Verlängerungen"></a>
 
-</details>
+### Händlervorschläge · simulierte Ergebnisse
 
-<details><summary><strong>Fixkosten</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-10-fixed-v215.png"><img src="images/demo-preview/de-desktop/de-10-fixed-v215.png" width="47%" alt="Fixkosten · Desktop"></a> <a href="images/demo-preview/de-mobile/de-10-fixed-v215.png"><img src="images/demo-preview/de-mobile/de-10-fixed-v215.png" width="45%" alt="Fixkosten · Smartphone"></a>
-
-</details>
-
-<details><summary><strong>Abos und Verlängerungen</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-22-subscriptions-v215.png"><img src="images/demo-preview/de-desktop/de-22-subscriptions-v215.png" width="47%" alt="Abos und Verlängerungen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-22-subscriptions-v215.png"><img src="images/demo-preview/de-mobile/de-22-subscriptions-v215.png" width="45%" alt="Abos und Verlängerungen · Smartphone"></a>
-
-</details>
-
-<details><summary><strong>Händlervorschläge · simulierte Ergebnisse</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-18-ai-v215.png"><img src="images/demo-preview/de-desktop/de-18-ai-v215.png" width="47%" alt="Händlervorschläge · simulierte Ergebnisse · Desktop"></a> <a href="images/demo-preview/de-mobile/de-18-ai-v215.png"><img src="images/demo-preview/de-mobile/de-18-ai-v215.png" width="45%" alt="Händlervorschläge · simulierte Ergebnisse · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-18-ai.jpg"><img src="images/gallery/de-18-ai.jpg" width="100%" alt="Händlervorschläge"></a>
 
 ## Einblicke · nur mit Cloudflare
 
-<details><summary><strong>Wöchentliche Einblicke</strong></summary>
+### Wöchentliche Einblicke
 
-<a href="images/demo-preview/de-desktop/de-13-insights-v215.png"><img src="images/demo-preview/de-desktop/de-13-insights-v215.png" width="60%" alt="Wöchentliche Einblicke · Desktop"></a> <a href="images/demo-preview/de-mobile/de-13-insights-v215.png"><img src="images/demo-preview/de-mobile/de-13-insights-v215.png" width="36%" alt="Wöchentliche Einblicke · Smartphone"></a>
+<a href="images/gallery/de-13-insights.jpg"><img src="images/gallery/de-13-insights.jpg" width="100%" alt="Wöchentliche Einblicke"></a>
 
-</details>
+### Lohnt sich ein Jahresabo immer?
 
-<details><summary><strong>Lohnt sich ein Jahresabo immer?</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-19-detail-v215.png"><img src="images/demo-preview/de-desktop/de-19-detail-v215.png" width="47%" alt="Lohnt sich ein Jahresabo immer? · Desktop"></a> <a href="images/demo-preview/de-mobile/de-19-detail-v215.png"><img src="images/demo-preview/de-mobile/de-19-detail-v215.png" width="45%" alt="Lohnt sich ein Jahresabo immer? · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-19-detail.jpg"><img src="images/gallery/de-19-detail.jpg" width="100%" alt="Lohnt sich ein Jahresabo immer?"></a>
 
 ## Monatsrückblick
 
-<details><summary><strong>Monatsrückblick</strong></summary>
+### Monatsrückblick
 
-<a href="images/demo-preview/de-desktop/de-04-monthly-review-v215.png"><img src="images/demo-preview/de-desktop/de-04-monthly-review-v215.png" width="65%" alt="Monatsrückblick · Desktop"></a> <a href="images/demo-preview/de-mobile/de-04-monthly-review-v215.png"><img src="images/demo-preview/de-mobile/de-04-monthly-review-v215.png" width="31%" alt="Monatsrückblick · Smartphone"></a>
+<a href="images/gallery/de-04-monthly-review.jpg"><img src="images/gallery/de-04-monthly-review.jpg" width="100%" alt="Monatsrückblick"></a>
 
-</details>
+### Monate vergleichen
 
-<details><summary><strong>Monate vergleichen</strong></summary>
+<a href="images/gallery/de-12-history.jpg"><img src="images/gallery/de-12-history.jpg" width="100%" alt="Monate vergleichen"></a>
 
-<a href="images/demo-preview/de-desktop/de-12-history-v215.png"><img src="images/demo-preview/de-desktop/de-12-history-v215.png" width="65%" alt="Monate vergleichen · Desktop"></a> <a href="images/demo-preview/de-mobile/de-12-history-v215.png"><img src="images/demo-preview/de-mobile/de-12-history-v215.png" width="31%" alt="Monate vergleichen · Smartphone"></a>
+### Der Monat in Worten
 
-</details>
-
-<details><summary><strong>Der Monat in Worten</strong></summary>
-
-<a href="images/demo-preview/de-desktop/de-21-reflection-v215.png"><img src="images/demo-preview/de-desktop/de-21-reflection-v215.png" width="60%" alt="Der Monat in Worten · Desktop"></a> <a href="images/demo-preview/de-mobile/de-21-reflection-v215.png"><img src="images/demo-preview/de-mobile/de-21-reflection-v215.png" width="36%" alt="Der Monat in Worten · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-21-reflection.jpg"><img src="images/gallery/de-21-reflection.jpg" width="100%" alt="Der Monat in Worten"></a>
 
 ## Daten mitnehmen
 
-<details><summary><strong>Gesamten Verlauf sichern</strong></summary>
+### Gesamten Verlauf sichern
 
-<a href="images/demo-preview/de-desktop/de-15-backup-v215.png"><img src="images/demo-preview/de-desktop/de-15-backup-v215.png" width="65%" alt="Gesamten Verlauf sichern · Desktop"></a> <a href="images/demo-preview/de-mobile/de-15-backup-v215.png"><img src="images/demo-preview/de-mobile/de-15-backup-v215.png" width="31%" alt="Gesamten Verlauf sichern · Smartphone"></a>
-
-</details>
+<a href="images/gallery/de-15-backup.jpg"><img src="images/gallery/de-15-backup.jpg" width="100%" alt="Gesamten Verlauf sichern"></a>
