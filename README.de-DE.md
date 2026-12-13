@@ -80,7 +80,8 @@ Hinterlasse dir eine Notiz für den nächsten Monat: „Mittwochabend bleibt fre
 ## KI auf Wunsch
 
 - **Sprachaufnahme** (nur mit Cloudflare): Cloudflare Workers AI transkribiert deine Aufnahme und erstellt einen Entwurf. Du kannst ihn bearbeiten. Erst beim Speichern landet der Text im Tagebuch.
-- **Händlernamen ordnen**: Wenn du mit deinem eigenen DeepSeek-Schlüssel Vorschläge anforderst, gehen bereinigte Texte zu Händlern, Zahlungsempfängern und Notizen ohne Duplikate an DeepSeek in China. Trotz Maskierung können Notizen Personen erkennbar machen. Prüfe die Vorschläge vor der Übernahme.
+- **Einmal im Monat sortieren**: Trage in den Einstellungen deinen eigenen Schlüssel für einen beliebigen OpenAI-kompatiblen KI-Dienst ein (DeepSeek, OpenAI, Gemini, Qwen, Kimi u. a.). Importiere einmal im Monat deinen Kontoauszug: Die KI bereinigt Händlernamen und ordnet jede erkennbare Buchung einer Kategorie zu. Was sie nicht sicher weiß, bleibt offen, meist nur wenige Buchungen zum Auswählen. Kein tägliches Buchführen: Eine Sitzung pro Monat zeigt dir klar, wohin dein Geld geflossen ist. Jede KI-Änderung lässt sich rückgängig machen.
+- **Was dein Gerät verlässt**: Nur bereinigte, deduplizierte Texte zu Händlern, Zahlungsempfängern und Notizen gehen an den gewählten Dienst (standardmäßig DeepSeek in China). Notizen können trotzdem Personen erkennbar machen. Der Schlüssel bleibt in diesem Browser, außerhalb von Sync und Backups.
 
 ## Wo deine Daten liegen
 
