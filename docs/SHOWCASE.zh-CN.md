@@ -2,150 +2,106 @@
 
 [← 返回首页](../README.zh-CN.md) · [使用与导入指南](GUIDE.zh-CN.md)
 
-以下均为虚构示例。展开同一场景对照桌面和手机，点图查看原始尺寸。照片需另行备份。
+以下均为虚构示例。每个场景都把桌面端和同一时刻的手机界面放在一起，点图查看大图。照片需另行备份。
 
 ## 记录今天
 
-<details open><summary><strong>今天的心情与计划</strong></summary>
+### 今天的心情与计划
 
-<a href="images/demo-preview/zh-desktop/zh-01-today-v215.png"><img src="images/demo-preview/zh-desktop/zh-01-today-v215.png" width="65%" alt="今天的心情与计划 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-01-today-v215.png"><img src="images/demo-preview/zh-mobile/zh-01-today-v215.png" width="31%" alt="今天的心情与计划 · 手机"></a>
+<a href="images/gallery/zh-01-today.jpg"><img src="images/gallery/zh-01-today.jpg" width="100%" alt="今天的心情与计划"></a>
 
-</details>
+### 自选今日卡片
 
-<details><summary><strong>自选今日卡片</strong></summary>
+<a href="images/gallery/zh-06-card-library.jpg"><img src="images/gallery/zh-06-card-library.jpg" width="100%" alt="自选今日卡片"></a>
 
-<a href="images/demo-preview/zh-desktop/zh-06-card-library-v215.png"><img src="images/demo-preview/zh-desktop/zh-06-card-library-v215.png" width="65%" alt="自选今日卡片 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-06-card-library-v215.png"><img src="images/demo-preview/zh-mobile/zh-06-card-library-v215.png" width="31%" alt="自选今日卡片 · 手机"></a>
+### 习惯设置
 
-</details>
-
-<details><summary><strong>习惯设置</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-05-habits-v215.png"><img src="images/demo-preview/zh-desktop/zh-05-habits-v215.png" width="65%" alt="习惯设置 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-05-habits-v215.png"><img src="images/demo-preview/zh-mobile/zh-05-habits-v215.png" width="31%" alt="习惯设置 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-05-habits.jpg"><img src="images/gallery/zh-05-habits.jpg" width="100%" alt="习惯设置"></a>
 
 ## 回到那一天
 
-<details><summary><strong>时间轴</strong></summary>
+### 时间轴
 
-<a href="images/demo-preview/zh-desktop/zh-07-timeline-v215.png"><img src="images/demo-preview/zh-desktop/zh-07-timeline-v215.png" width="65%" alt="时间轴 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-07-timeline-v215.png"><img src="images/demo-preview/zh-mobile/zh-07-timeline-v215.png" width="31%" alt="时间轴 · 手机"></a>
+<a href="images/gallery/zh-07-timeline.jpg"><img src="images/gallery/zh-07-timeline.jpg" width="100%" alt="时间轴"></a>
 
-</details>
+### 11 月 15 日 · 施普雷河边
 
-<details><summary><strong>11 月 15 日 · 施普雷河边</strong></summary>
+<a href="images/gallery/zh-20-walk.jpg"><img src="images/gallery/zh-20-walk.jpg" width="100%" alt="11 月 15 日"></a>
 
-<a href="images/demo-preview/zh-desktop/zh-20-walk-v215.png"><img src="images/demo-preview/zh-desktop/zh-20-walk-v215.png" width="60%" alt="11 月 15 日 · 施普雷河边 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-20-walk-v215.png"><img src="images/demo-preview/zh-mobile/zh-20-walk-v215.png" width="36%" alt="11 月 15 日 · 施普雷河边 · 手机"></a>
+### 照片墙
 
-</details>
-
-<details><summary><strong>照片墙</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-14-photos-v215.png"><img src="images/demo-preview/zh-desktop/zh-14-photos-v215.png" width="65%" alt="照片墙 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-14-photos-v215.png"><img src="images/demo-preview/zh-mobile/zh-14-photos-v215.png" width="31%" alt="照片墙 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-14-photos.jpg"><img src="images/gallery/zh-14-photos.jpg" width="100%" alt="照片墙"></a>
 
 ## 从一周看到更远
 
-<details><summary><strong>本周目标与输出</strong></summary>
+### 本周目标与输出
 
-<a href="images/demo-preview/zh-desktop/zh-02-week-v215.png"><img src="images/demo-preview/zh-desktop/zh-02-week-v215.png" width="65%" alt="本周目标与输出 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-02-week-v215.png"><img src="images/demo-preview/zh-mobile/zh-02-week-v215.png" width="31%" alt="本周目标与输出 · 手机"></a>
+<a href="images/gallery/zh-02-week.jpg"><img src="images/gallery/zh-02-week.jpg" width="100%" alt="本周目标与输出"></a>
 
-</details>
+### 长期目标
 
-<details><summary><strong>长期目标</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-03-horizon-v215.png"><img src="images/demo-preview/zh-desktop/zh-03-horizon-v215.png" width="65%" alt="长期目标 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-03-horizon-v215.png"><img src="images/demo-preview/zh-mobile/zh-03-horizon-v215.png" width="31%" alt="长期目标 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-03-horizon.jpg"><img src="images/gallery/zh-03-horizon.jpg" width="100%" alt="长期目标"></a>
 
 ## 个人账本
 
-<details><summary><strong>全部账户</strong></summary>
+### 全部账户
 
-<a href="images/demo-preview/zh-desktop/zh-08-ledger-v215.png"><img src="images/demo-preview/zh-desktop/zh-08-ledger-v215.png" width="65%" alt="全部账户 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-08-ledger-v215.png"><img src="images/demo-preview/zh-mobile/zh-08-ledger-v215.png" width="31%" alt="全部账户 · 手机"></a>
+<a href="images/gallery/zh-08-ledger.jpg"><img src="images/gallery/zh-08-ledger.jpg" width="100%" alt="全部账户"></a>
 
-</details>
+### 导入前预览
 
-<details><summary><strong>导入前预览</strong></summary>
+<a href="images/gallery/zh-09-import.jpg"><img src="images/gallery/zh-09-import.jpg" width="100%" alt="导入前预览"></a>
 
-<a href="images/demo-preview/zh-desktop/zh-09-import-v215.png"><img src="images/demo-preview/zh-desktop/zh-09-import-v215.png" width="65%" alt="导入前预览 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-09-import-v215.png"><img src="images/demo-preview/zh-mobile/zh-09-import-v215.png" width="31%" alt="导入前预览 · 手机"></a>
+### 单账户 · 虚构双账户示例
 
-</details>
+<a href="images/gallery/zh-17-account.jpg"><img src="images/gallery/zh-17-account.jpg" width="100%" alt="单账户"></a>
 
-<details><summary><strong>单账户 · 虚构双账户示例</strong></summary>
+### 支出分类
 
-<a href="images/demo-preview/zh-desktop/zh-17-account-v215.png"><img src="images/demo-preview/zh-desktop/zh-17-account-v215.png" width="65%" alt="单账户 · 虚构双账户示例 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-17-account-v215.png"><img src="images/demo-preview/zh-mobile/zh-17-account-v215.png" width="31%" alt="单账户 · 虚构双账户示例 · 手机"></a>
+<a href="images/gallery/zh-16-expense.jpg"><img src="images/gallery/zh-16-expense.jpg" width="100%" alt="支出分类"></a>
 
-</details>
+### 交易明细
 
-<details><summary><strong>支出分类</strong></summary>
+<a href="images/gallery/zh-11-transactions.jpg"><img src="images/gallery/zh-11-transactions.jpg" width="100%" alt="交易明细"></a>
 
-<a href="images/demo-preview/zh-desktop/zh-16-expense-v215.png"><img src="images/demo-preview/zh-desktop/zh-16-expense-v215.png" width="47%" alt="支出分类 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-16-expense-v215.png"><img src="images/demo-preview/zh-mobile/zh-16-expense-v215.png" width="45%" alt="支出分类 · 手机"></a>
+### 固定开销
 
-</details>
+<a href="images/gallery/zh-10-fixed.jpg"><img src="images/gallery/zh-10-fixed.jpg" width="100%" alt="固定开销"></a>
 
-<details><summary><strong>交易明细</strong></summary>
+### 订阅与续费
 
-<a href="images/demo-preview/zh-desktop/zh-11-transactions-v215.png"><img src="images/demo-preview/zh-desktop/zh-11-transactions-v215.png" width="65%" alt="交易明细 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-11-transactions-v215.png"><img src="images/demo-preview/zh-mobile/zh-11-transactions-v215.png" width="31%" alt="交易明细 · 手机"></a>
+<a href="images/gallery/zh-22-subscriptions.jpg"><img src="images/gallery/zh-22-subscriptions.jpg" width="100%" alt="订阅与续费"></a>
 
-</details>
+### 商户建议 · 模拟结果
 
-<details><summary><strong>固定开销</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-10-fixed-v215.png"><img src="images/demo-preview/zh-desktop/zh-10-fixed-v215.png" width="47%" alt="固定开销 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-10-fixed-v215.png"><img src="images/demo-preview/zh-mobile/zh-10-fixed-v215.png" width="45%" alt="固定开销 · 手机"></a>
-
-</details>
-
-<details><summary><strong>订阅与续费</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-22-subscriptions-v215.png"><img src="images/demo-preview/zh-desktop/zh-22-subscriptions-v215.png" width="47%" alt="订阅与续费 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-22-subscriptions-v215.png"><img src="images/demo-preview/zh-mobile/zh-22-subscriptions-v215.png" width="45%" alt="订阅与续费 · 手机"></a>
-
-</details>
-
-<details><summary><strong>商户建议 · 模拟结果</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-18-ai-v215.png"><img src="images/demo-preview/zh-desktop/zh-18-ai-v215.png" width="47%" alt="商户建议 · 模拟结果 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-18-ai-v215.png"><img src="images/demo-preview/zh-mobile/zh-18-ai-v215.png" width="45%" alt="商户建议 · 模拟结果 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-18-ai.jpg"><img src="images/gallery/zh-18-ai.jpg" width="100%" alt="商户建议"></a>
 
 ## 收藏与洞见 · 仅限 Cloudflare
 
-<details><summary><strong>每周洞见</strong></summary>
+### 每周洞见
 
-<a href="images/demo-preview/zh-desktop/zh-13-insights-v215.png"><img src="images/demo-preview/zh-desktop/zh-13-insights-v215.png" width="60%" alt="每周洞见 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-13-insights-v215.png"><img src="images/demo-preview/zh-mobile/zh-13-insights-v215.png" width="36%" alt="每周洞见 · 手机"></a>
+<a href="images/gallery/zh-13-insights.jpg"><img src="images/gallery/zh-13-insights.jpg" width="100%" alt="每周洞见"></a>
 
-</details>
+### 年付一定更划算吗？
 
-<details><summary><strong>年付一定更划算吗？</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-19-detail-v215.png"><img src="images/demo-preview/zh-desktop/zh-19-detail-v215.png" width="47%" alt="年付一定更划算吗？ · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-19-detail-v215.png"><img src="images/demo-preview/zh-mobile/zh-19-detail-v215.png" width="45%" alt="年付一定更划算吗？ · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-19-detail.jpg"><img src="images/gallery/zh-19-detail.jpg" width="100%" alt="年付一定更划算吗？"></a>
 
 ## 深度复盘
 
-<details><summary><strong>月度复盘</strong></summary>
+### 月度复盘
 
-<a href="images/demo-preview/zh-desktop/zh-04-monthly-review-v215.png"><img src="images/demo-preview/zh-desktop/zh-04-monthly-review-v215.png" width="65%" alt="月度复盘 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-04-monthly-review-v215.png"><img src="images/demo-preview/zh-mobile/zh-04-monthly-review-v215.png" width="31%" alt="月度复盘 · 手机"></a>
+<a href="images/gallery/zh-04-monthly-review.jpg"><img src="images/gallery/zh-04-monthly-review.jpg" width="100%" alt="月度复盘"></a>
 
-</details>
+### 跨月对照
 
-<details><summary><strong>跨月对照</strong></summary>
+<a href="images/gallery/zh-12-history.jpg"><img src="images/gallery/zh-12-history.jpg" width="100%" alt="跨月对照"></a>
 
-<a href="images/demo-preview/zh-desktop/zh-12-history-v215.png"><img src="images/demo-preview/zh-desktop/zh-12-history-v215.png" width="65%" alt="跨月对照 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-12-history-v215.png"><img src="images/demo-preview/zh-mobile/zh-12-history-v215.png" width="31%" alt="跨月对照 · 手机"></a>
+### 这个月的感想
 
-</details>
-
-<details><summary><strong>这个月的感想</strong></summary>
-
-<a href="images/demo-preview/zh-desktop/zh-21-reflection-v215.png"><img src="images/demo-preview/zh-desktop/zh-21-reflection-v215.png" width="60%" alt="这个月的感想 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-21-reflection-v215.png"><img src="images/demo-preview/zh-mobile/zh-21-reflection-v215.png" width="36%" alt="这个月的感想 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-21-reflection.jpg"><img src="images/gallery/zh-21-reflection.jpg" width="100%" alt="这个月的感想"></a>
 
 ## 带走你的记录
 
-<details><summary><strong>全部历史备份</strong></summary>
+### 全部历史备份
 
-<a href="images/demo-preview/zh-desktop/zh-15-backup-v215.png"><img src="images/demo-preview/zh-desktop/zh-15-backup-v215.png" width="65%" alt="全部历史备份 · 桌面"></a> <a href="images/demo-preview/zh-mobile/zh-15-backup-v215.png"><img src="images/demo-preview/zh-mobile/zh-15-backup-v215.png" width="31%" alt="全部历史备份 · 手机"></a>
-
-</details>
+<a href="images/gallery/zh-15-backup.jpg"><img src="images/gallery/zh-15-backup.jpg" width="100%" alt="全部历史备份"></a>

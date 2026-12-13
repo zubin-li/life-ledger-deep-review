@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="public/assets/app-icon-192.png" width="84" alt="Life Ledger">
+
 # Life Ledger
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -9,6 +13,8 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 *理解过去，塑造未来。*
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
+
+</div>
 
 <a href="docs/SHOWCASE.zh-CN.md"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/zh-cover.png">
@@ -29,19 +35,19 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 
 选一个心情，写下原因。拍了照片就放在这一天，没力气写长日记，留一句话也够了。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-01-today-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-01-today-v215.png" width="65%" alt="今天的心情与计划 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-01-today-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-01-today-v215.png" width="31%" alt="今天的心情与计划 · 手机"></a>
+<a href="docs/images/gallery/zh-01-today.jpg"><img src="docs/images/gallery/zh-01-today.jpg" width="100%" alt="今天的心情与计划"></a>
 
 把常用的卡片放在手边：今天的计划、正在养成的习惯、照片，或一段专注时间。卡片可以移动、缩放或隐藏。只想写日记，也不必先设目标。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-06-card-library-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-06-card-library-v215.png" width="65%" alt="自选今日卡片 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-06-card-library-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-06-card-library-v215.png" width="31%" alt="自选今日卡片 · 手机"></a>
+<a href="docs/images/gallery/zh-06-card-library.jpg"><img src="docs/images/gallery/zh-06-card-library.jpg" width="100%" alt="自选今日卡片"></a>
 
 ## 回看生活
 
 从时间轴翻到那次散步，看见当时拍下的河面。再打开本周，把原来的目标和实际完成的事放在一起。那些没列进计划、却值得记住的事，也可以写进周复盘。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-20-walk-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-20-walk-v215.png" width="60%" alt="11 月 15 日 · 施普雷河边 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-20-walk-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-20-walk-v215.png" width="36%" alt="11 月 15 日 · 施普雷河边 · 手机"></a>
+<a href="docs/images/gallery/zh-20-walk.jpg"><img src="docs/images/gallery/zh-20-walk.jpg" width="100%" alt="11 月 15 日"></a>
 
-<a href="docs/images/demo-preview/zh-desktop/zh-02-week-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-02-week-v215.png" width="65%" alt="本周目标与输出 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-02-week-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-02-week-v215.png" width="31%" alt="本周目标与输出 · 手机"></a>
+<a href="docs/images/gallery/zh-02-week.jpg"><img src="docs/images/gallery/zh-02-week.jpg" width="100%" alt="本周目标与输出"></a>
 
 长期目标给你一个更远的参照。几周后再看，是计划需要调整，还是有件事值得继续做？
 
@@ -49,17 +55,17 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 
 **每个月都在扣的那笔钱，我还用得上吗？** 导入银行流水，先预览、核对，再确认。按账户看进出，切回全部账户看整体收支，自己账户之间的转账不会算成两次消费。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-08-ledger-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-08-ledger-v215.png" width="65%" alt="全部账户 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-08-ledger-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-08-ledger-v215.png" width="31%" alt="全部账户 · 手机"></a>
+<a href="docs/images/gallery/zh-08-ledger.jpg"><img src="docs/images/gallery/zh-08-ledger.jpg" width="100%" alt="全部账户"></a>
 
 从分类找到固定开销和订阅，再回到具体交易。整理商户名称不必每次从头开始，账单导入也不需要 AI。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-22-subscriptions-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-22-subscriptions-v215.png" width="47%" alt="订阅与续费 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-22-subscriptions-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-22-subscriptions-v215.png" width="45%" alt="订阅与续费 · 手机"></a>
+<a href="docs/images/gallery/zh-22-subscriptions.jpg"><img src="docs/images/gallery/zh-22-subscriptions.jpg" width="100%" alt="订阅与续费"></a>
 
 ## 收藏与洞见 · 仅限 Cloudflare
 
 看到那笔续费时，你想起曾经收藏的问题：**年付一定更划算吗？** 翻出当时的材料，重读支持和反对的理由，再决定要不要续费。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-19-detail-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-19-detail-v215.png" width="47%" alt="年付一定更划算吗？ · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-19-detail-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-19-detail-v215.png" width="45%" alt="年付一定更划算吗？ · 手机"></a>
+<a href="docs/images/gallery/zh-19-detail.jpg"><img src="docs/images/gallery/zh-19-detail.jpg" width="100%" alt="年付一定更划算吗？"></a>
 
 洞见展示由外部工具整理好、按周导入的卡片。你可以回看来源、核查结果和判断依据。应用不会自行读取你的收藏或替你下结论，账单也不会自动链接到某张卡片。
 
@@ -67,7 +73,7 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 
 **一个月过去，你还记得那次散步吗？** 沿着时间轴看后来几个晚上，读读当时的心情，再看看本月的习惯、目标和支出变化。图表能帮你找到值得细看的日子，不能替你解释原因。
 
-<a href="docs/images/demo-preview/zh-desktop/zh-04-monthly-review-v215.png"><img src="docs/images/demo-preview/zh-desktop/zh-04-monthly-review-v215.png" width="65%" alt="月度复盘 · 桌面"></a> <a href="docs/images/demo-preview/zh-mobile/zh-04-monthly-review-v215.png"><img src="docs/images/demo-preview/zh-mobile/zh-04-monthly-review-v215.png" width="31%" alt="月度复盘 · 手机"></a>
+<a href="docs/images/gallery/zh-04-monthly-review.jpg"><img src="docs/images/gallery/zh-04-monthly-review.jpg" width="100%" alt="月度复盘"></a>
 
 给下个月的自己留一句话。比如：「周三晚上先空着，不急着填满。」
 
