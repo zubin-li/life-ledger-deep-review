@@ -4,18 +4,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**We take in more than ever, and write down almost nothing.**
+**Your days, reviewed.**
 
-Feeds, saved posts, screenshots, card payments: the input piles up while our own days pass unrecorded. Life Ledger is a private place to build the opposite habit. A line on how today felt, what happened, a moment worth keeping. Revisit the posts and images you saved, see where the month's money went, and let weekly and monthly **Deep Reviews** turn scattered days into a story you can learn from.
-
-Your own AI takes care of the tedious part, so a month of bank statements is one import instead of daily bookkeeping. Use it in the browser or on your Mac, or host it yourself to sync across your devices. It is open source, so you can keep adding what your life needs. Not another productivity app: a way to build your life on your own terms.
+Life Ledger keeps your days, your money and the ideas you save in one private record, and turns them into weekly and monthly **Deep Reviews**: what changed, what worked, what to carry forward. Your own AI does the sorting, so a month of bank statements is one import instead of daily bookkeeping. It is open source, so you can build on it whatever your life needs next.
 
 <p>
-<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
-<img alt="Local-first" src="https://img.shields.io/badge/local--first-5c8a70?style=flat-square">
-<img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-5c8a70?style=flat-square">
-<img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39&label=release">
+<img alt="Local-first" src="https://img.shields.io/badge/local--first-30a14e?style=flat-square">
+<img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-30a14e?style=flat-square">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-BB4629?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39">
 </p>
 
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
@@ -31,7 +29,7 @@ No account needed for local use. Hosting and AI are optional. [Still image](docs
 
 ## Why Life Ledger?
 
-Most productivity tools ask what you should do next. Life Ledger asks a different question: **What did it take to get here?** The goal is not to turn life into numbers but to understand it. Your data belongs to you, and so does your history.
+Most productivity tools ask what you should do next. Life Ledger asks a different question: **What did it take to get here?**
 
 > 15 November · Walked home along the Spree after work; great sunset. At least one evening a week without overtime.
 
@@ -105,8 +103,6 @@ If you self-host, your records live in the cloud environment you choose. Cloudfl
 [Explore the desktop and phone views →](docs/SHOWCASE.md) · The same scenes in all three languages, with fictional data throughout.
 
 ## Open source
-
-Missing a card or a review you want? Build it. Life Ledger is meant to grow with the life it records.
 
 [MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
