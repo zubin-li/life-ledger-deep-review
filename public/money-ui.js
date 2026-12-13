@@ -32,22 +32,37 @@
   const AI_ENDPOINT = "ll-device-ai-endpoint", AI_MODEL = "ll-device-ai-model";
   function aiKey() { try { return root.localStorage?.getItem(AI_KEY) || ""; } catch { return ""; } }
   function aiProvider() {
-    try { return { endpoint: root.localStorage?.getItem(AI_ENDPOINT) || "", model: root.localStorage?.getItem(AI_MODEL) || "" }; } catch { return { endpoint: "", model: "" }; }
+    try {
+      const store = root.localStorage;
+      // Keys saved before 3.1.7 could only be DeepSeek keys (blank address meant DeepSeek): record that choice once.
+      if (store?.getItem(AI_KEY) && !store.getItem(AI_ENDPOINT)) {
+        const legacy = core().AI_PROVIDERS.find(p => p.id === "deepseek");
+        store.setItem(AI_ENDPOINT, legacy.endpoint); if (!store.getItem(AI_MODEL)) store.setItem(AI_MODEL, legacy.model);
+      }
+      return { endpoint: store?.getItem(AI_ENDPOINT) || "", model: store?.getItem(AI_MODEL) || "" };
+    } catch { return { endpoint: "", model: "" }; }
   }
-  function aiHost() { try { return new URL(core().aiEndpointUrl(aiProvider().endpoint)).host; } catch { return "api.deepseek.com"; } }
+  const presetFor = endpoint => core().AI_PROVIDERS.find(p => core().aiEndpointUrl(p.endpoint) === core().aiEndpointUrl(endpoint));
+  function aiSummary() {
+    const { endpoint, model } = aiProvider(); if (!endpoint) return t("未设置", "Not set up", "Nicht eingerichtet");
+    let host = endpoint; try { host = new URL(endpoint).host; } catch { /* shown as typed */ }
+    return `${presetFor(endpoint)?.name || host} · ${model}`;
+  }
   function aiError(code) {
     if (code === "key") return t("密钥无效，请在设置中检查。", "Check your API key in Settings.", "Bitte API-Schlüssel in den Einstellungen prüfen.");
-    if (code === "endpoint") return t("API 地址无效：请填写 https 开头的地址。", "Invalid API address: use an https address.", "Ungültige API-Adresse: Bitte eine https-Adresse angeben.");
+    if (code === "endpoint") return t("请先选择服务商，或填写 https 开头的 API 地址。", "Choose a provider or enter an https API address.", "Wähle einen Anbieter oder gib eine https-API-Adresse ein.");
+    if (code === "model") return t("请选择或填写模型。", "Choose or enter a model.", "Wähle oder gib ein Modell ein.");
     if (code === "rate") return t("请求太频繁，请稍后再试。", "Too many requests. Please try again later.", "Zu viele Anfragen. Bitte später erneut versuchen.");
     if (code === "response") return t("AI 返回的建议无法使用，请重试。", "The AI suggestions could not be read. Please try again.", "Die KI-Vorschläge konnten nicht gelesen werden. Bitte erneut versuchen.");
     return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
   }
   function aiSettingsHtml() {
     return `<section class="money-ios-group"><h4 class="money-ios-cap">${t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div class="money-ios-card money-ai-settings">
-      <p>${esc(aiHost())} · ${esc(aiProvider().model || "deepseek-chat")}</p><p class="money-hint">${t("可用任何兼容 OpenAI 接口的 AI 服务（DeepSeek、OpenAI、Gemini、通义千问、Kimi 等），默认 DeepSeek。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机，建议经你确认才应用。", "Works with any OpenAI-compatible AI service (DeepSeek, OpenAI, Gemini, Qwen, Kimi and others); DeepSeek is the default. Only deduplicated, redacted merchant/payee and note text goes to the service you choose; your key stays on this device and suggestions need your confirmation.", "Funktioniert mit jedem OpenAI-kompatiblen KI-Dienst (DeepSeek, OpenAI, Gemini, Qwen, Kimi u. a.); Standard ist DeepSeek. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
-      <form data-ai-key-form><label class="money-field"><span>${t("API 密钥", "API key", "API-Schlüssel")}</span><input class="money-input" type="password" name="aiKey" data-ai-key autocomplete="off" spellcheck="false" maxlength="256" placeholder="${esc(aiKey() ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("未开启", "Off", "Aus"))}"></label>
-      <label class="money-field"><span>${t("API 地址（可选）", "API address (optional)", "API-Adresse (optional)")}</span><input class="money-input" type="url" name="aiEndpoint" data-ai-endpoint autocomplete="off" spellcheck="false" maxlength="300" placeholder="https://api.deepseek.com" value="${esc(aiProvider().endpoint)}"></label>
-      <label class="money-field"><span>${t("模型（可选）", "Model (optional)", "Modell (optional)")}</span><input class="money-input" type="text" name="aiModel" data-ai-model autocomplete="off" spellcheck="false" maxlength="120" placeholder="deepseek-chat" value="${esc(aiProvider().model)}"></label>
+      <p>${esc(aiSummary())}</p><p class="money-hint">${t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机；AI 的建议要你确认后才会生效。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device and suggestions need your confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <form data-ai-key-form><label class="money-field"><span>${t("服务商", "Provider", "Anbieter")}</span><select class="money-input" name="aiPreset" data-ai-preset><option value="">${t("请选择…", "Choose…", "Auswählen…")}</option>${core().AI_PROVIDERS.map(p => `<option value="${esc(p.id)}" ${presetFor(aiProvider().endpoint)?.id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}<option value="custom" ${aiProvider().endpoint && !presetFor(aiProvider().endpoint) ? "selected" : ""}>${t("其他（自填地址）", "Other (enter address)", "Andere (Adresse eingeben)")}</option></select></label>
+      <label class="money-field"><span>${t("API 地址", "API address", "API-Adresse")}</span><input class="money-input" type="url" name="aiEndpoint" data-ai-endpoint autocomplete="off" spellcheck="false" maxlength="300" placeholder="https://…/v1" value="${esc(aiProvider().endpoint)}"></label>
+      <label class="money-field"><span>${t("模型", "Model", "Modell")}</span><input class="money-input" type="text" name="aiModel" data-ai-model list="moneyAiModels" autocomplete="off" spellcheck="false" maxlength="120" value="${esc(aiProvider().model)}"><datalist id="moneyAiModels" data-ai-models></datalist></label>
+      <label class="money-field"><span>${t("API 密钥", "API key", "API-Schlüssel")}</span><input class="money-input" type="password" name="aiKey" data-ai-key autocomplete="off" spellcheck="false" maxlength="256" placeholder="${esc(aiKey() ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("你自己的密钥", "Your own key", "Dein eigener Schlüssel"))}"></label>
       <div class="money-sheet-actions"><button class="secondary-button" type="submit">${t("保存密钥", "Save key", "Schlüssel speichern")}</button><button class="secondary-button" type="button" data-ai-test>${t("测试连接", "Test connection", "Verbindung testen")}</button><button class="secondary-button" type="button" data-ai-forget ${aiKey() ? "" : "disabled"}>${t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
       <p data-ai-status role="status" aria-live="polite"></p><button class="secondary-button" type="button" data-ai-tidy ${aiKey() ? "" : "disabled"}>${t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>`;
   }
@@ -55,13 +70,20 @@
     const form = host.querySelector("[data-ai-key-form]");
     const status = host.querySelector("[data-ai-status]");
     const formProvider = () => ({ endpoint: form?.elements.aiEndpoint?.value.trim() || "", model: form?.elements.aiModel?.value.trim() || "" });
+    // Picking a provider fills its address and a suggested model; the test button then loads the provider's real model list.
+    form?.elements.aiPreset?.addEventListener?.("change", () => {
+      const p = core().AI_PROVIDERS.find(x => x.id === form.elements.aiPreset.value);
+      if (p) { form.elements.aiEndpoint.value = p.endpoint; form.elements.aiModel.value = p.model; }
+      else if (form.elements.aiPreset.value === "custom") { form.elements.aiEndpoint.value = ""; form.elements.aiModel.value = ""; form.elements.aiEndpoint.focus(); }
+    });
     form?.addEventListener("submit", e => {
       e.preventDefault(); const key = form.elements.aiKey.value.trim() || aiKey(), { endpoint, model } = formProvider();
       if (!key || /\s/.test(key)) { status.textContent = aiError("key"); return; }
       if (!core().aiEndpointUrl(endpoint)) { status.textContent = aiError("endpoint"); return; }
+      if (!model) { status.textContent = aiError("model"); return; }
       try {
         root.localStorage.setItem(AI_KEY, key);
-        for (const [name, value] of [[AI_ENDPOINT, endpoint], [AI_MODEL, model]]) value ? root.localStorage.setItem(name, value) : root.localStorage.removeItem(name);
+        root.localStorage.setItem(AI_ENDPOINT, endpoint); root.localStorage.setItem(AI_MODEL, model);
         cancelAi(); form.reset(); openSettingsSheet();
       }
       catch { status.textContent = t("无法在本机保存密钥。", "Could not save the key on this device.", "Schlüssel konnte nicht gespeichert werden."); }
@@ -78,8 +100,12 @@
       controller.signal.addEventListener("abort", () => { e.target.disabled = false; }, { once: true });
       status.textContent = t("正在连接…", "Connecting…", "Verbindung wird hergestellt…");
       try {
+        const models = await core().requestAiModels(key, formProvider(), undefined, controller.signal).catch(() => []);
+        const list = host.querySelector("[data-ai-models]");
+        if (list && run === aiRun) list.innerHTML = models.map(id => `<option value="${esc(id)}"></option>`).join("");
+        if (run === aiRun && models.length && !models.includes(formProvider().model)) { status.textContent = t(`已连接，但这家没有模型“${formProvider().model}”。请在模型栏从 ${models.length} 个可用模型里选一个。`, `Connected, but this provider has no model "${formProvider().model}". Pick one of its ${models.length} models in the model field.`, `Verbunden, aber dieser Anbieter hat kein Modell „${formProvider().model}“. Wähle eines der ${models.length} Modelle im Modellfeld.`); return; }
         await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, formProvider());
-        if (run === aiRun) status.textContent = t("连接成功。", "Connection successful.", "Verbindung erfolgreich.");
+        if (run === aiRun) status.textContent = models.length ? t(`连接成功。模型栏可选这家的 ${models.length} 个模型。`, `Connected. The model field now lists ${models.length} models from this provider.`, `Verbunden. Das Modellfeld zeigt jetzt ${models.length} Modelle dieses Anbieters.`) : t("连接成功。", "Connection successful.", "Verbindung erfolgreich.");
       } catch (error) { if (run === aiRun) status.textContent = aiError(error.message); }
       finally { if (run === aiRun) { aiBusy = false; aiController = null; e.target.disabled = false; } }
     });
