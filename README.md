@@ -6,11 +6,17 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**What happened today? How do you feel today?**
+### Understand your past. Shape your future.
 
-Life Ledger is a local-first journal for reflecting on your life. You can self-host it. Write about your day, keep track of your spending and revisit things you saved. Look back each week or month: what changed, and what would you like to keep doing?
+Life Ledger brings your days, your money and the ideas you save into one private record. It keeps that record organized, with your own AI where it helps, and turns it into weekly and monthly **Deep Reviews**: what changed, what worked, what to carry forward.
 
-*Understand your past. Shape your future.*
+<p>
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37&label=release">
+<img alt="Local-first" src="https://img.shields.io/badge/local--first-2f7a63?style=flat-square">
+<img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-2f7a63?style=flat-square">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-BB4629?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37">
+</p>
 
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
 
@@ -37,7 +43,7 @@ Choose a mood and jot down why. Add a photo if you took one. On days when writin
 
 <a href="docs/images/gallery/en-01-today.jpg"><img src="docs/images/gallery/en-01-today.jpg" width="100%" alt="Mood and plans for today"></a>
 
-Move, resize or hide cards for your plans, habits, photos and focus time. You can start a journal without setting a single goal.
+Move, resize or hide cards for your plans, habits, photos and focus time. You can start without setting a single goal.
 
 <a href="docs/images/gallery/en-06-card-library.jpg"><img src="docs/images/gallery/en-06-card-library.jpg" width="100%" alt="Choose your cards"></a>
 
@@ -80,8 +86,7 @@ Leave yourself a note for next month: “Keep Wednesday evening open. No need to
 ## Optional AI assistance
 
 - **Voice reflection** (Cloudflare only): when you record, Cloudflare Workers AI transcribes the audio and prepares an editable draft. Only what you save goes into your journal.
-- **Sort a month in one go**: add your own key for any OpenAI-compatible AI service (DeepSeek, OpenAI, Gemini, Qwen, Kimi and others) in Settings. Import your bank statement once a month: the AI cleans up merchant names and files every transaction it can recognise into a category. Anything it is unsure about stays open, usually just a few for you to pick. No daily bookkeeping: one session a month gives you a clear picture of where the money went. Every AI change can be undone.
-- **What leaves your device**: only deduplicated, redacted merchant, payee and note text goes to the service you chose (by default DeepSeek in China). Notes may still identify people. The key stays in this browser, outside sync and backups.
+- **Sort a month in one go**: add your own key for any OpenAI-compatible AI service (OpenAI, Gemini, DeepSeek, Qwen, Kimi and others) in Settings. Your key, your provider, your bill; it stays in this browser. Import your bank statement once a month: the AI cleans up merchant names and files every transaction it can recognise into a category. Anything it is unsure about stays open, usually just a few for you to pick. No daily bookkeeping: one session a month gives you a clear picture of where the money went. Every AI change can be undone.
 
 ## Where your data lives
 
