@@ -6,11 +6,17 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**Was ist heute passiert? Wie fühlst du dich heute?**
+### Vergangenheit verstehen. Zukunft gestalten.
 
-Life Ledger ist ein persönliches Tagebuch, das du lokal nutzen oder selbst hosten kannst. Halte fest, wie es dir geht, ordne deine Ausgaben und lies nach, was du dir aufgehoben hast. Am Ende der Woche oder des Monats kannst du in Ruhe zurückblicken: Was hat sich verändert? Was möchtest du beibehalten?
+Life Ledger führt deine Tage, dein Geld und die Ideen, die du dir aufhebst, in einem privaten Archiv zusammen. Es hält dieses Archiv geordnet, mit deiner eigenen KI, wo sie hilft, und macht daraus wöchentliche und monatliche **Deep Reviews**: Was hat sich verändert, was hat funktioniert, was nimmst du mit?
 
-*Verstehe deine Vergangenheit. Gestalte deine Zukunft.*
+<p>
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37&label=release">
+<img alt="Local-first" src="https://img.shields.io/badge/lokal_zuerst-2f7a63?style=flat-square">
+<img alt="Self-hostable" src="https://img.shields.io/badge/selbst_hostbar-2f7a63?style=flat-square">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/eigene_KI-BB4629?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37">
+</p>
 
 [**Demo ansehen ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de&local-preview=demo-showcase-v1)　·　[Lokal starten](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Rundgang](docs/SHOWCASE.de-DE.md)
 
@@ -37,7 +43,7 @@ Wähle deine Stimmung und notiere, was dich bewegt hat. Häng ein Foto an, wenn 
 
 <a href="docs/images/gallery/de-01-today.jpg"><img src="docs/images/gallery/de-01-today.jpg" width="100%" alt="Stimmung und Tagespläne"></a>
 
-Verschiebe die Karten für Tagespläne, Gewohnheiten, Fotos oder Fokuszeit, ändere ihre Größe oder blende sie aus. Für den ersten Tagebucheintrag brauchst du kein Ziel.
+Verschiebe die Karten für Tagespläne, Gewohnheiten, Fotos oder Fokuszeit, ändere ihre Größe oder blende sie aus. Du kannst ganz ohne Ziel anfangen.
 
 <a href="docs/images/gallery/de-06-card-library.jpg"><img src="docs/images/gallery/de-06-card-library.jpg" width="100%" alt="Karten auswählen"></a>
 
@@ -80,8 +86,7 @@ Hinterlasse dir eine Notiz für den nächsten Monat: „Mittwochabend bleibt fre
 ## KI auf Wunsch
 
 - **Sprachaufnahme** (nur mit Cloudflare): Cloudflare Workers AI transkribiert deine Aufnahme und erstellt einen Entwurf. Du kannst ihn bearbeiten. Erst beim Speichern landet der Text im Tagebuch.
-- **Einmal im Monat sortieren**: Trage in den Einstellungen deinen eigenen Schlüssel für einen beliebigen OpenAI-kompatiblen KI-Dienst ein (DeepSeek, OpenAI, Gemini, Qwen, Kimi u. a.). Importiere einmal im Monat deinen Kontoauszug: Die KI bereinigt Händlernamen und ordnet jede erkennbare Buchung einer Kategorie zu. Was sie nicht sicher weiß, bleibt offen, meist nur wenige Buchungen zum Auswählen. Kein tägliches Buchführen: Eine Sitzung pro Monat zeigt dir klar, wohin dein Geld geflossen ist. Jede KI-Änderung lässt sich rückgängig machen.
-- **Was dein Gerät verlässt**: Nur bereinigte, deduplizierte Texte zu Händlern, Zahlungsempfängern und Notizen gehen an den gewählten Dienst (standardmäßig DeepSeek in China). Notizen können trotzdem Personen erkennbar machen. Der Schlüssel bleibt in diesem Browser, außerhalb von Sync und Backups.
+- **Einmal im Monat sortieren**: Trage in den Einstellungen deinen eigenen Schlüssel für einen beliebigen OpenAI-kompatiblen KI-Dienst ein (OpenAI, Gemini, DeepSeek, Qwen, Kimi u. a.). Welcher Dienst, entscheidest du; der Schlüssel bleibt in diesem Browser. Importiere einmal im Monat deinen Kontoauszug: Die KI bereinigt Händlernamen und ordnet jede erkennbare Buchung einer Kategorie zu. Was sie nicht sicher weiß, bleibt offen, meist nur wenige Buchungen zum Auswählen. Kein tägliches Buchführen: Eine Sitzung pro Monat zeigt dir klar, wohin dein Geld geflossen ist. Jede KI-Änderung lässt sich rückgängig machen.
 
 ## Wo deine Daten liegen
 

@@ -6,11 +6,17 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**今天发生了什么？你今天感觉怎么样？**
+### 理解过去，塑造未来。
 
-Life Ledger 是一个本地优先、可以自托管的个人生活记录与深度复盘工具。记下每天的心情和经历，整理账单，重读收藏。每周、每月翻回来看看：哪些事变了，哪些事还想继续？
+Life Ledger 把你的日子、你的钱和你收藏的想法，放进同一份私人记录。它帮你把记录整理好，需要时交给你自己选的 AI，再把它们变成每周、每月的**深度复盘**：什么变了，什么有效，什么值得带到下个月。
 
-*理解过去，塑造未来。*
+<p>
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37&label=release">
+<img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
+<img alt="Self-hostable" src="https://img.shields.io/badge/可自托管-2f7a63?style=flat-square">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-BB4629?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37">
+</p>
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
 
@@ -37,7 +43,7 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 
 <a href="docs/images/gallery/zh-01-today.jpg"><img src="docs/images/gallery/zh-01-today.jpg" width="100%" alt="今天的心情与计划"></a>
 
-把常用的卡片放在手边：今天的计划、正在养成的习惯、照片，或一段专注时间。卡片可以移动、缩放或隐藏。只想写日记，也不必先设目标。
+把常用的卡片放在手边：今天的计划、正在养成的习惯、照片，或一段专注时间。卡片可以移动、缩放或隐藏。不设目标也可以开始。
 
 <a href="docs/images/gallery/zh-06-card-library.jpg"><img src="docs/images/gallery/zh-06-card-library.jpg" width="100%" alt="自选今日卡片"></a>
 
@@ -80,8 +86,7 @@ Life Ledger 是一个本地优先、可以自托管的个人生活记录与深�
 ## AI 辅助，按需开启
 
 - **语音复盘**（仅限 Cloudflare）：主动录音后，Cloudflare Workers AI 转写并整理草稿。你可以修改，点保存后才写入日记。
-- **一个月整理一次账单**：在设置里填一个你自己的 AI 密钥，DeepSeek、OpenAI、Gemini、通义千问、Kimi 等任何兼容 OpenAI 接口的服务都可以。每个月导入一次银行流水，AI 会理顺商户名称，并把能认出的交易自动分好类；拿不准的会留空，通常只剩几笔需要你自己选。不用每天记账，一个月整理一次，就能清楚看到这个月的钱花在了哪里。AI 的改动都可以撤销。
-- **哪些内容会离开设备**：只有去重、打码后的商户、收款人和备注文字会发给你选的服务（默认是中国境内的 DeepSeek）。备注仍可能识别个人。密钥只存在当前浏览器，不进入同步和备份。
+- **一个月整理一次账单**：在设置里填一个你自己的 AI 密钥，OpenAI、Gemini、DeepSeek、通义千问、Kimi 等任何兼容 OpenAI 接口的服务都可以；用哪家由你决定，密钥只存在当前浏览器。每个月导入一次银行流水，AI 会理顺商户名称，并把能认出的交易自动分好类；拿不准的会留空，通常只剩几笔需要你自己选。不用每天记账，一个月整理一次，就能清楚看到这个月的钱花在了哪里。AI 的改动都可以撤销。
 
 ## 数据归属
 
