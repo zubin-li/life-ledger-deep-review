@@ -4,14 +4,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-Life Ledger 把你的日子、你的钱和你收藏的想法，放进同一份私人记录。它帮你把记录整理好，需要时交给你自己选的 AI，再把它们变成每周、每月的**深度复盘**：什么变了，什么有效，什么值得带到下个月。
+**每一天，都值得复盘。**
+
+Life Ledger 把你的日子、你的钱和你收藏的想法放进同一份私人记录，再变成每周、每月的**深度复盘**：什么变了，什么有效，什么值得带到下个月。繁琐的整理交给你自己的 AI，一个月的账单只需导入一次，不用天天记账。它是开源的，你需要什么，就可以在它上面接着搭。
 
 <p>
-<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37&label=release">
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/可自托管-2f7a63?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-BB4629?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=143e37">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39">
 </p>
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
