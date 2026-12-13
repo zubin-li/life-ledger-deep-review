@@ -96,6 +96,7 @@ test('AI close, forget and replacement runs abort immediately; old completions c
 
   f.storage.set('ll-device-deepseek-key', 'synthetic-key');
   const connection = f.element('[data-ai-test]').click();
+  await new Promise(resolve => setImmediate(resolve));  // the provider's model list is fetched first
   f.api.closeSheet();
   assert.equal(requests[4].signal.aborted, true);
   assert.equal(f.api.busy(), false);
