@@ -14,7 +14,7 @@ Store exports privately, check that they restore before retiring a device, and n
 
 ## Optional Money cleanup
 
-Importing a statement does not require AI. If you configure a personal key for an OpenAI-compatible AI service (by default DeepSeek in China; you can set another address and model), the device sends deduplicated, redacted merchant/payee and note text to that service after an import or when you request suggestions. Redaction cannot guarantee anonymity: notes can still identify people. Review the suggestions before applying them. The key stays in this browser’s local storage, not in synced workspace data or exported backups. Consider who can access the device and browser profile.
+Importing a statement does not require AI. If you configure a personal key for an OpenAI-compatible AI service (the address, model and key you enter), the device sends deduplicated, redacted merchant/payee and note text to that service after an import or when you request suggestions. Redaction cannot guarantee anonymity: notes can still identify people. Review the suggestions before applying them. The key stays in this browser’s local storage, not in synced workspace data or exported backups. Consider who can access the device and browser profile.
 
 ## Imported Insights
 
