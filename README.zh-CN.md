@@ -4,18 +4,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**我们每天都在输入，却很少输出。**
+**每一天，都值得复盘。**
 
-信息流、收藏的帖子、截图、一笔笔刷卡，输入越积越多，自己的日子却没留下什么。Life Ledger 是一个私人的地方，帮你养成输出的习惯：一句今天的心情，发生了什么，一个值得留住的瞬间。回看收藏过的帖子和图片，看清这个月的钱花在了哪里，再让每周、每月的**深度复盘**把零散的日子连成一条读得懂的轨迹。
-
-繁琐的整理交给你自己的 AI，一个月的账单只需导入一次，不用天天记账。可以在浏览器或 Mac 上直接用，也可以自己部署，多端同步。它是开源的，你想要什么功能，都可以继续加上去。它不是又一个效率工具，而是让你按自己的方式，设计自己的生活。
+Life Ledger 把你的日子、你的钱和你收藏的想法放进同一份私人记录，再变成每周、每月的**深度复盘**：什么变了，什么有效，什么值得带到下个月。繁琐的整理交给你自己的 AI，一个月的账单只需导入一次，不用天天记账。它是开源的，你需要什么，就可以在它上面接着搭。
 
 <p>
-<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/可自托管-2f7a63?style=flat-square">
-<img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-BB4629?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39">
 </p>
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
@@ -31,7 +29,7 @@
 
 ## 为什么是 Life Ledger？
 
-很多效率工具关注的是：下一步应该做什么。Life Ledger 更关注的是：**你已经走过了怎样的路。** 它不想把生活变成一串数字，而是帮你更清楚地理解自己。你的数据属于你，你的人生记录也属于你。
+很多效率工具关注的是：下一步应该做什么。Life Ledger 更关注的是：**你已经走过了怎样的路。**
 
 > 11 月 15 日 · 下班后沿施普雷河走回家，晚霞很好。决定每周至少一天不加班。
 
@@ -105,8 +103,6 @@
 [按场景看桌面和手机界面 →](docs/SHOWCASE.zh-CN.md) · 所有示例均为虚构数据。不同语言使用同一组场景。
 
 ## 开源项目
-
-缺一张想要的卡片或一种复盘方式？自己加上。Life Ledger 本来就该跟着你的生活一起长。
 
 [MIT 许可](LICENSE) · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
