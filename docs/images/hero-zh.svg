@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Life Ledger — 理解过去，塑造未来。">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e7874"/><stop offset=".55" stop-color="#76918a"/><stop offset="1" stop-color="#86b4a1"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e9e8c"/><stop offset=".55" stop-color="#1fb89c"/><stop offset="1" stop-color="#6fdcb9"/></linearGradient>
 <radialGradient id="glow" cx=".5" cy=".38" r=".45"><stop offset="0" stop-color="#ffffff" stop-opacity=".10"/><stop offset="1" stop-color="#e9d9b8" stop-opacity="0"/></radialGradient>
 <clipPath id="r"><rect x="0" y="0" width="72" height="72" rx="18"/></clipPath>
 <style>
