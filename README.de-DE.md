@@ -1,19 +1,21 @@
-<img src="docs/images/hero-de.svg" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
+<img src="docs/images/hero-sage-de.svg" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
 
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
 
-**Deine Tage, reflektiert.**
+**Wir nehmen mehr auf als je zuvor und halten fast nichts fest.**
 
-Life Ledger hält deine Tage, dein Geld und gespeicherte Ideen in einem privaten Protokoll fest und macht daraus wöchentliche und monatliche **Deep Reviews**: was sich verändert hat, was funktioniert hat, was du mitnimmst. Deine eigene KI übernimmt das Sortieren, sodass ein Monat Kontoauszüge ein einziger Import ist statt täglicher Buchhaltung. Open Source: Bau darauf auf, was dein Leben als Nächstes braucht.
+Feeds, gespeicherte Posts, Screenshots, Kartenzahlungen: Der Input wächst, die eigenen Tage vergehen unnotiert. Life Ledger ist ein privater Ort für die Gegengewohnheit. Ein Satz dazu, wie sich der Tag angefühlt hat, was passiert ist, ein Moment, den du behalten willst. Sieh dir gespeicherte Posts und Bilder noch einmal an, erkenne, wohin das Geld des Monats ging, und lass wöchentliche und monatliche **Deep Reviews** aus verstreuten Tagen eine Geschichte machen, aus der du lernst.
+
+Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge ist ein einziger Import statt täglicher Buchhaltung. Nutze es im Browser oder auf dem Mac, oder hoste es selbst und synchronisiere alle Geräte. Es ist Open Source, also kannst du ergänzen, was dein Leben braucht. Keine weitere Produktivitäts-App, sondern ein Weg, dein Leben nach deinen eigenen Regeln zu gestalten.
 
 <p>
-<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39&label=release">
+<img alt="Release" src="https://img.shields.io/github/v/release/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36&label=release">
 <img alt="Local-first" src="https://img.shields.io/badge/lokal_zuerst-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/selbst_hostbar-2f7a63?style=flat-square">
-<img alt="Bring your own AI" src="https://img.shields.io/badge/eigene_KI-BB4629?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=216e39">
+<img alt="Bring your own AI" src="https://img.shields.io/badge/eigene_KI-B5452D?style=flat-square">
+<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
 </p>
 
 [**Demo ansehen ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de&local-preview=demo-showcase-v1)　·　[Lokal starten](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Rundgang](docs/SHOWCASE.de-DE.md)
@@ -29,7 +31,7 @@ Lokal ohne Anmeldung. Selbsthosting und KI sind optional. [Standbild](docs/image
 
 ## Warum Life Ledger?
 
-Viele Produktivitäts-Apps fragen, was du als Nächstes tun sollst. Life Ledger fragt: **Welchen Weg hast du schon zurückgelegt?**
+Viele Produktivitäts-Apps fragen, was du als Nächstes tun sollst. Life Ledger fragt: **Welchen Weg hast du schon zurückgelegt?** Es geht nicht darum, das Leben in Zahlen zu fassen, sondern es zu verstehen. Deine Daten gehören dir, und deine Geschichte auch.
 
 > 15. November · Nach der Arbeit an der Spree entlang nach Hause; schöner Sonnenuntergang.
 
@@ -103,6 +105,8 @@ Beim Selbsthosting liegen die Daten in der von dir gewählten Cloud. Die Synchro
 [Desktop und Smartphone im Vergleich →](docs/SHOWCASE.de-DE.md) · Dieselben Szenen in drei Sprachen, ausschließlich mit fiktiven Daten.
 
 ## Open Source
+
+Dir fehlt eine Karte oder eine Art Rückblick? Bau sie dir. Life Ledger soll mit dem Leben wachsen, das es festhält.
 
 [MIT-Lizenz](LICENSE) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
