@@ -1,12 +1,10 @@
+<img src="https://capsule-render.vercel.app/api?type=waving&height=230&color=0:10231d,55:143e37,100:2f7a63&text=Life%20Ledger&fontColor=f4efe6&fontSize=58&fontAlignY=36&desc=Understand%20your%20past.%20Shape%20your%20future.&descSize=20&descAlignY=57&animation=fadeIn" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
+
 <div align="center">
 
-<img src="public/assets/app-icon-192.png" width="84" alt="Life Ledger">
-
-# Life Ledger
+<img src="public/assets/app-icon-192.png" width="72" alt="Life Ledger logo">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
-
-### Understand your past. Shape your future.
 
 Life Ledger brings your days, your money and the ideas you save into one private record. It keeps that record organized, with your own AI where it helps, and turns it into weekly and monthly **Deep Reviews**: what changed, what worked, what to carry forward.
 
@@ -109,3 +107,5 @@ If you self-host, your records live in the cloud environment you choose. Cloudfl
 [MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Please use fictional examples in reports. Never attach personal statements, journal entries or backups.
+
+<img src="https://capsule-render.vercel.app/api?type=waving&height=110&section=footer&color=0:2f7a63,100:10231d" width="100%" alt="">
