@@ -7,7 +7,7 @@ Life Ledger 支持两条互相独立的私有云路线：
 
 ## 推荐方式：Deploy to Cloudflare
 
-README 中的一键部署按钮会让 Cloudflare 把本仓库复制到你的 GitHub 账户，在你的 Cloudflare 账户中创建 Worker、D1 数据库和完整版本使用的私有 R2 照片桶，执行迁移并发布应用。部署配置中保留自动识别的 `npm run deploy` 命令即可。
+点击[部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/zubin-li/life-ledger-deep-review)，Cloudflare 会把本仓库复制到你的 GitHub 账户，在你的 Cloudflare 账户中创建 Worker、D1 数据库和完整版本使用的私有 R2 照片桶，执行迁移并发布应用。部署配置中保留自动识别的 `npm run deploy` 命令即可。
 
 当前一键部署面向**完整 Cloudflare 版本**。首次使用 R2 时，Cloudflare 会要求启用 R2 按量计费订阅；确认页当前显示即时费用为 $0，但超过每月免费额度后会向账户付款方式计费。不要把应用内限制理解为 Cloudflare 的硬消费上限。若尚未接受这项计费关系，应先停止部署，而不是临时删除绑定后继续并声称已完成完整版本。
 

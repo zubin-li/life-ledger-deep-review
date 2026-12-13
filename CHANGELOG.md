@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Redesign the README and gallery images: every scene is now one composed picture (desktop window with the same moment on a phone, or a single enlarged card) on a shared backdrop that matches the cover, with the demo notice hidden and charts fully drawn. The gallery shows all 22 scenes openly instead of in collapsed sections. `node scripts/readme-art.mjs` regenerates every image in all three languages.
+
+- Lead all three READMEs with daily journaling and reflection. Pair the same eight highlights and 22 gallery scenes on desktop and phone, update the animated and reduced-motion tours, and clarify local storage, external processing, backups and self-hosting.
+
 - Rework the English, Chinese and German introductions, tours and setup guides around local use, personal finances, daily records and reflection. Refresh screenshots, motion previews, share artwork, metadata and data-handling notes.
 
 ## [2.1.5] - 2026-12-11

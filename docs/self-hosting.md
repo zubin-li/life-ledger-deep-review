@@ -7,7 +7,7 @@ Life Ledger supports two private cloud paths:
 
 ## Recommended path: Deploy to Cloudflare
 
-The deployment button in the README asks Cloudflare to clone this repository into your GitHub account, provision a Worker, D1 database, and the private R2 photo bucket used by the complete edition, apply the migration, and deploy the application. Accept the detected `npm run deploy` command.
+[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/zubin-li/life-ledger-deep-review) asks Cloudflare to clone this repository into your GitHub account, provision a Worker, D1 database, and the private R2 photo bucket used by the complete edition, apply the migration, and deploy the application. Accept the detected `npm run deploy` command.
 
 The current button installs the **complete Cloudflare edition**. The first R2 setup asks you to enable an R2 pay-as-you-go subscription. The checkout currently starts at $0, but usage beyond the monthly included allowance is charged to the account's payment method. Application limits are safeguards, not a Cloudflare billing hard cap. Stop before accepting the subscription if you do not accept that billing relationship; do not remove the binding temporarily and describe the result as a complete deployment.
 
