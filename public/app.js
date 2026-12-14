@@ -581,7 +581,6 @@ const i18n = {
     },
     toast: {
       saved: "已保存",
-      conflictPreserved: "云端保留了较新的副本；这台设备的副本已保存，可在导入与导出中下载。",
       habitOn: "完成一项约定",
       habitOff: "已取消打卡",
       mood: "心情已记录",
@@ -1270,7 +1269,6 @@ const i18n = {
       moodReason: "Mood reason saved",
       exported: "Backup exported",
       restored: "Backup restored",
-      conflictPreserved: "The newer cloud copy was kept. This device copy was preserved — download it from Import & export.",
       restoreUndone: "Last restore undone",
     },
     celebration: "Every goal counted for today is complete.",
@@ -1953,7 +1951,6 @@ const i18n = {
       moodReason: "Stimmungsgrund gespeichert",
       exported: "Sicherung exportiert",
       restored: "Sicherung wiederhergestellt",
-      conflictPreserved: "Die neuere Cloud-Kopie wurde behalten. Die Kopie von diesem Gerät ist aufbewahrt — unter Import & Export herunterladen.",
       restoreUndone: "Letzte Wiederherstellung rückgängig gemacht",
     },
     celebration: "Alle Ziele, die heute zählen, sind erledigt.",
@@ -3219,6 +3216,88 @@ function shouldBackfillCloudLedger(remotePayload, localState) {
   if (remotePayload.ledger !== undefined) return false;
   return (localState?.ledger?.transactions?.length ?? 0) > 0;
 }
+// Three-way merge of whole states (owner 12/14: desktop check-ins and moods vanished because a newer cloud
+// copy replaced the not-yet-uploaded local one). `base` is the server copy this device last pulled or pushed.
+// A side that left a value as in base takes the other side's change; when both changed it, objects merge per
+// key, lists of {id} per item, lists of plain values as sets, and only a clash on one value goes to the side
+// saved last. Without a base (first sync after this update) the newer whole copy wins, as before.
+function syncSame(a, b) {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+function syncIsObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+function syncUnique(list, keyOf) {
+  return new Set(list.map(keyOf)).size === list.length;
+}
+function mergeSyncSet(base, local, remote) {
+  const inBase = new Set(base), inLocal = new Set(local), inRemote = new Set(remote);
+  const kept = local.filter(v => !inBase.has(v) || inRemote.has(v));
+  return [...kept, ...remote.filter(v => !inBase.has(v) && !inLocal.has(v))];
+}
+function mergeSyncById(base, local, remote, localNewer) {
+  const id = v => String(v.id);
+  const [b, l, r] = [base, local, remote].map(list => new Map(list.map(v => [id(v), v])));
+  // Follow the order of the side that reordered; items only the other side added go last.
+  const localKeptOrder = syncSame(local.map(id).filter(k => b.has(k)), base.map(id).filter(k => l.has(k)));
+  const seen = new Set();
+  const out = [];
+  for (const item of localKeptOrder ? [...remote, ...local] : [...local, ...remote]) {
+    const key = id(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const value = mergeSyncValue(b.get(key), l.get(key), r.get(key), localNewer);
+    if (value !== undefined) out.push(value);
+  }
+  return out;
+}
+function mergeSyncObject(base, local, remote, localNewer) {
+  const b = syncIsObject(base) ? base : {};
+  const out = {};
+  for (const key of new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    const value = mergeSyncValue(b[key], local[key], remote[key], localNewer);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+function mergeSyncValue(base, local, remote, localNewer) {
+  const [l, r, b] = [local, remote, base].map(v => (v && typeof v === "object" ? JSON.stringify(v) : v));
+  if (l === r) return local;
+  if (l === b) return remote;
+  if (r === b) return local;
+  // Deleted on one side, changed on the other: keep the changed record.
+  if (local === undefined) return remote;
+  if (remote === undefined) return local;
+  if (syncIsObject(local) && syncIsObject(remote)) return mergeSyncObject(base, local, remote, localNewer);
+  if (Array.isArray(local) && Array.isArray(remote)) {
+    const lists = [Array.isArray(base) ? base : [], local, remote];
+    if (lists.every(list => list.every(v => v === null || typeof v !== "object") && syncUnique(list, v => v))) {
+      return mergeSyncSet(...lists);
+    }
+    if (lists.every(list => list.every(v => syncIsObject(v) && v.id != null && typeof v.id !== "object")
+      && syncUnique(list, v => String(v.id)))) {
+      return mergeSyncById(...lists, localNewer);
+    }
+  }
+  return localNewer ? local : remote;
+}
+function mergeCloudStates(base, local, remote) {
+  if (!syncIsObject(local)) return remote;
+  if (!syncIsObject(remote)) return local;
+  const [l, r] = [JSON.stringify(local), JSON.stringify(remote)];
+  if (l === r) return local;
+  const localAt = Number(local.meta?.updatedAt) || 0;
+  const remoteAt = Number(remote.meta?.updatedAt) || 0;
+  if (!syncIsObject(base)) return remoteAt > localAt ? remote : local;
+  const b = JSON.stringify(base);
+  if (l === b) return remote;
+  if (r === b) return local;
+  const merged = mergeSyncObject(base, local, remote, localAt >= remoteAt);
+  // A client that does not know a whole section yet never deletes it here.
+  for (const key of Object.keys(local)) if (!(key in remote) && !(key in merged)) merged[key] = local[key];
+  merged.meta = { ...(merged.meta || {}), updatedAt: Math.max(localAt, remoteAt) };
+  return merged;
+}
 function createConflictRecoveryPortableBackup(currentState, storage, {
   backupFormat,
   backupSchemaVersion,
@@ -3326,6 +3405,7 @@ function planCloudStateConflict({
   encodePreferences,
   cloneDataFn,
   seed,
+  base,
   suffix = "",
 }) {
   const backup = createConflictRecoveryPortableBackup(losingState, storage, {
@@ -3342,8 +3422,8 @@ function planCloudStateConflict({
     remoteRevision: conflictBody?.revision,
     detectedAt: Date.now(),
   });
-  const adopted = mergeRemoteCloudPayload(conflictBody?.payload, seed, cloneDataFn, losingState?.ledger);
-  if (!adopted) {
+  const remoteState = mergeRemoteCloudPayload(conflictBody?.payload, seed, cloneDataFn, losingState?.ledger);
+  if (!remoteState) {
     return {
       kind: "malformed",
       record: encodeSyncConflictRecord({
@@ -3359,7 +3439,8 @@ function planCloudStateConflict({
   return {
     kind: "adopted",
     record,
-    adoptedState: adopted,
+    adoptedState: mergeCloudStates(base, cloneDataFn(losingState), remoteState),
+    remoteState,
     remoteRevision: cloudStateRevision(conflictBody.revision),
   };
 }
@@ -3368,12 +3449,13 @@ function commitCloudConflictPlan(plan, storage, persist = writeSyncConflictRecor
   if (plan.kind === "adopted") return { status: "adopted", plan };
   return { status: "pending_remote" };
 }
-function resolvePendingConflictOnRemoteGet(remote, storage, seed, cloneDataFn, codecOptions, persist = writeSyncConflictRecord) {
+function resolvePendingConflictOnRemoteGet(remote, storage, seed, cloneDataFn, codecOptions, persist = writeSyncConflictRecord, { base, localState } = {}) {
   const pending = readSyncConflictRecord(storage, codecOptions);
   if (!syncConflictRecordPendingRemote(pending)) return null;
-  const localLedger = pending?.backup?.data?.ledger;
-  const adoptedState = mergeRemoteCloudPayload(remote?.payload, seed, cloneDataFn, localLedger);
-  if (!adoptedState) return null;
+  const local = localState || pending?.backup?.data;
+  const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneDataFn, local?.ledger);
+  if (!remoteState) return null;
+  const adoptedState = mergeCloudStates(base, cloneDataFn(local), remoteState);
   const cleared = encodeSyncConflictRecord({
     backup: pending.backup,
     provider: pending.provider,
@@ -3384,6 +3466,7 @@ function resolvePendingConflictOnRemoteGet(remote, storage, seed, cloneDataFn, c
   if (!persist(storage, cleared)) return null;
   return {
     adoptedState,
+    remoteState,
     remoteRevision: cloudStateRevision(remote?.revision),
     record: { ...cleared, pendingRemoteResolution: false },
   };
@@ -3448,6 +3531,32 @@ function conflictRecoveryStorageFallbackActive(record, provider, localStorageRef
 }
 /* life-ledger-cloud-revision-end */
 const cloudRevisionTracker = createCloudRevisionTracker();
+// The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
+const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
+let cloudSyncBaseText;
+function readCloudSyncBase() {
+  if (cloudSyncBaseText === undefined) {
+    try { cloudSyncBaseText = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || ""; } catch { cloudSyncBaseText = ""; }
+  }
+  try { return cloudSyncBaseText ? JSON.parse(cloudSyncBaseText) : undefined; } catch { return undefined; }
+}
+function writeCloudSyncBase(text) {
+  cloudSyncBaseText = text;
+  try { stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text); } catch (error) { console.warn("Sync base was not saved", error); }
+}
+// Takes a cloud copy in without losing this device's edits that are not uploaded yet.
+function mergeRemoteIntoLocal(remoteState) {
+  const merged = mergeCloudStates(readCloudSyncBase(), state, remoteState);
+  const remoteText = JSON.stringify(remoteState);
+  writeCloudSyncBase(remoteText);
+  if (merged !== state) {
+    state = merged;
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+  // Anything only this device has still has to reach the cloud.
+  if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
+  return merged;
+}
 let cloudPendingConflictResolvedOnLastGet = false;
 // A first-device seed (Today prefs, profile) found during a pull; uploaded once the pull has opened the gate.
 let cloudSeedPending = false;
@@ -3575,6 +3684,14 @@ async function runCloudReconnectSync() {
   });
   return cloudReconnectPromise;
 }
+// An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
+function afterCloudPushSuccess(sentText) {
+  cloudSyncRuntime.afterPushSuccess();
+  setSaveMode("cloud", tr("save.cloudSaved"));
+  if (JSON.stringify(state) === sentText) return;
+  cloudSyncRuntime.state.dirty = true;
+  cloudSyncRuntime.scheduleDeferredPush();
+}
 async function pushCloudState(options = {}) {
   if (cloudProvider === "cloudflare" && cloudSyncStorageBlockPaused()) {
     setSaveMode("", tr("save.conflictStorageFailed"));
@@ -3585,17 +3702,19 @@ async function pushCloudState(options = {}) {
   setSaveMode("syncing", tr("save.syncing"));
   try {
     if (cloudProvider === "cloudbase") {
+      const sentText = JSON.stringify(state);
       await cloudBaseAdapter.putState(state);
+      writeCloudSyncBase(sentText);
       authExpired = false;
-      cloudSyncRuntime.afterPushSuccess();
-      setSaveMode("cloud", tr("save.cloudSaved"));
+      afterCloudPushSuccess(sentText);
       return true;
     }
     const baseRevision = cloudRevisionTracker.baseRevisionForPut();
+    const sentText = JSON.stringify(state);
     const response = await fetch(CLOUD_API, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ payload: state, baseRevision }),
+      body: `{"payload":${sentText},"baseRevision":${baseRevision}}`,
     });
     if (isAuthFailure(response)) { markAuthExpired(); return false; }
     if (response.status === 409) {
@@ -3612,6 +3731,7 @@ async function pushCloudState(options = {}) {
         encodePreferences: encodeBackupPreferences,
         cloneDataFn: cloneData,
         seed,
+        base: readCloudSyncBase(),
         suffix: window.LifeLedgerStorageSuffix || "",
       });
       let commit = commitCloudConflictPlan(plan, stateStorage);
@@ -3626,9 +3746,11 @@ async function pushCloudState(options = {}) {
       }
       refreshConflictRecoveryVisibility();
       if (commit.status === "adopted") {
+        // Another device (or the nightly import) saved first: both sides' edits are merged, then uploaded.
         const adoptedPlan = commit.plan;
         state = adoptedPlan.adoptedState;
         stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeCloudSyncBase(JSON.stringify(adoptedPlan.remoteState));
         cloudRevisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
         adoptCloudProfile(conflictBody?.payload, { skipCloud: true, preserveUpdatedAt: true });
         renderDeviceProfile();
@@ -3636,9 +3758,16 @@ async function pushCloudState(options = {}) {
         renderAll();
         authExpired = false;
         cloudSyncRuntime.afterPushSuccess();
-        setSaveMode("cloud", tr("save.cloudSaved"));
-        showToast(tr("toast.conflictPreserved"));
-        return true;
+        if (JSON.stringify(state) === JSON.stringify(adoptedPlan.remoteState)) {
+          setSaveMode("cloud", tr("save.cloudSaved"));
+          return true;
+        }
+        cloudSyncRuntime.state.dirty = true;
+        if ((options.mergeAttempt || 0) < 3) return pushCloudState({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
+        // Still racing after three merges: the edits stay queued for the next sync.
+        cloudSyncRuntime.afterPushFailure();
+        setSaveMode("", tr("save.networkRetry"));
+        return false;
       }
       cloudSyncRuntime.afterPushFailure();
       setSaveMode("", tr("save.conflictPendingResolution"));
@@ -3647,9 +3776,9 @@ async function pushCloudState(options = {}) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
     cloudRevisionTracker.notePutSuccess(body);
+    writeCloudSyncBase(sentText);
     authExpired = false;
-    cloudSyncRuntime.afterPushSuccess();
-    setSaveMode("cloud", tr("save.cloudSaved"));
+    afterCloudPushSuccess(sentText);
     return true;
   } catch (error) {
     if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) {
@@ -3679,13 +3808,10 @@ async function fetchCloudRemoteOutcome() {
       adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
       return "missing";
     }
-    if (remote?.payload && (remote.payload.meta?.updatedAt || 0) > (state.meta?.updatedAt || 0)) {
-      const merged = mergeRemoteCloudPayload(remote.payload, seed, cloneData, state.ledger);
-      if (merged) {
-        state = merged;
-        stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        renderAll();
-      }
+    const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
+    if (remoteState) {
+      const before = state;
+      if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
     }
     adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
     renderDeviceProfile();
@@ -3710,11 +3836,16 @@ async function fetchCloudRemoteOutcome() {
     seed,
     cloneData,
     syncConflictRecordOptions(),
+    writeSyncConflictRecord,
+    { base: readCloudSyncBase(), localState: state },
   );
   if (pendingResolved) {
     cloudPendingConflictResolvedOnLastGet = true;
     state = pendingResolved.adoptedState;
     stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const remoteText = JSON.stringify(pendingResolved.remoteState);
+    writeCloudSyncBase(remoteText);
+    if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
     cloudRevisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
     adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
     renderDeviceProfile();
@@ -3725,11 +3856,10 @@ async function fetchCloudRemoteOutcome() {
     return "loaded";
   }
   cloudRevisionTracker.noteRemoteBody(remote);
-  const merged = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
-  if (merged && (remote.payload.meta?.updatedAt || 0) > (state.meta?.updatedAt || 0)) {
-    state = merged;
-    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    renderAll();
+  const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
+  if (remoteState) {
+    const before = state;
+    if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
   }
   adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
   renderDeviceProfile();
@@ -3765,10 +3895,8 @@ async function pullCloudStateOnce() {
         cloudLedgerBackfillPending = false;
         saveState({ bumpUpdatedAt: true });
       }
-      if (cloudPendingConflictResolvedOnLastGet) {
-        cloudSyncRuntime.afterPushSuccess();
-        cloudPendingConflictResolvedOnLastGet = false;
-      } else if (!cloudSyncConflictBlocksAutoPush()) {
+      cloudPendingConflictResolvedOnLastGet = false;
+      if (!cloudSyncConflictBlocksAutoPush()) {
         cloudSyncRuntime.scheduleDeferredPush();
       }
     }

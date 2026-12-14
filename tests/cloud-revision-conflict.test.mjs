@@ -329,3 +329,104 @@ test("fallback recovery row is visible without a stored conflict record", () => 
     false,
   );
 });
+
+const plain = value => JSON.parse(JSON.stringify(value));
+// Owner 12/14: desktop check-ins and moods for 12/11–12/12 vanished when a newer phone copy (a weekly review)
+// and the nightly import won a 409. Both sides' edits must survive; only a clash on one value picks the newer side.
+function incidentStates() {
+  const base = {
+    habits: [{ id: "m", versions: [{ name: "M" }] }, { id: "r", versions: [{ name: "Read" }] }],
+    logs: { "2026-12-10": { completed: ["r"], mood: "很好" } },
+    weeklyReviews: {},
+    insights: { weeks: { "2026-W49": { items: 1 } } },
+    ledger: { transactions: [{ id: "t1", amountMinor: -500 }] },
+    meta: { updatedAt: 100 },
+  };
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const desktop = clone(base);
+  desktop.logs["2026-12-11"] = { completed: ["m"], mood: "好" };
+  desktop.logs["2026-12-12"] = { completed: ["m", "r"], mood: "一般" };
+  desktop.ledger.transactions.push({ id: "t2", amountMinor: -900 });
+  desktop.meta.updatedAt = 300;
+  const cloud = clone(base);
+  cloud.weeklyReviews["2026-W50"] = { text: "phone review" };
+  cloud.logs["2026-12-10"].completed.push("m");
+  cloud.insights.weeks["2026-W50"] = { items: 4 };
+  cloud.meta.updatedAt = 400;
+  return { base, desktop, cloud, clone };
+}
+
+test("three-way merge keeps desktop check-ins, moods and ledger plus phone review and nightly insights", () => {
+  const { base, desktop, cloud } = incidentStates();
+  const merged = plain(api.mergeCloudStates(base, desktop, cloud));
+  assert.deepEqual(merged.logs["2026-12-11"], { completed: ["m"], mood: "好" });
+  assert.deepEqual(merged.logs["2026-12-12"], { completed: ["m", "r"], mood: "一般" });
+  assert.deepEqual(merged.logs["2026-12-10"], { completed: ["r", "m"], mood: "很好" });
+  assert.deepEqual(merged.weeklyReviews, { "2026-W50": { text: "phone review" } });
+  assert.deepEqual(Object.keys(merged.insights.weeks), ["2026-W49", "2026-W50"]);
+  assert.deepEqual(merged.ledger.transactions.map(t => t.id), ["t1", "t2"]);
+  assert.equal(merged.meta.updatedAt, 400);
+});
+
+test("409 plan merges with the sync base instead of replacing the device copy", () => {
+  const { base, desktop, cloud } = incidentStates();
+  const plan = api.planCloudStateConflict({
+    losingState: desktop,
+    storage: makeStorage(),
+    conflictBody: { code: "STATE_CONFLICT", payload: cloud, revision: 564 },
+    baseRevision: 563,
+    provider: "cloudflare",
+    backupFormat: BACKUP_FORMAT,
+    backupSchemaVersion: BACKUP_SCHEMA_VERSION,
+    encodePreferences: api.encodeBackupPreferences,
+    cloneDataFn: api.cloneData,
+    seed: api.seed,
+    base,
+  });
+  assert.equal(plan.kind, "adopted");
+  assert.deepEqual(plain(plan.adoptedState.logs["2026-12-11"]), { completed: ["m"], mood: "好" });
+  assert.deepEqual(plain(plan.adoptedState.weeklyReviews), { "2026-W50": { text: "phone review" } });
+  assert.equal(plan.remoteState.logs["2026-12-11"], undefined);
+  assert.equal(plan.record.backup.data.logs["2026-12-12"].mood, "一般");
+});
+
+test("three-way merge honours deletions and one-sided edits", () => {
+  const { base, clone } = incidentStates();
+  const local = clone(base);
+  local.logs["2026-12-10"].completed = [];
+  delete local.logs["2026-12-10"].mood;
+  local.ledger.transactions = [];
+  const remote = clone(base);
+  remote.habits.push({ id: "n", versions: [{ name: "New" }] });
+  remote.meta.updatedAt = 200;
+  const merged = plain(api.mergeCloudStates(base, local, remote));
+  assert.deepEqual(merged.logs["2026-12-10"], { completed: [] });
+  assert.deepEqual(merged.ledger.transactions, []);
+  assert.deepEqual(merged.habits.map(h => h.id), ["m", "r", "n"]);
+  assert.equal(api.mergeCloudStates(base, base, remote), remote);
+  assert.equal(api.mergeCloudStates(base, local, base), local);
+});
+
+test("three-way merge: same value edited on both sides goes to the later save; no base keeps the newer copy", () => {
+  const { base, clone } = incidentStates();
+  const local = clone(base); local.logs["2026-12-10"].mood = "差"; local.meta.updatedAt = 500;
+  const remote = clone(base); remote.logs["2026-12-10"].mood = "好"; remote.meta.updatedAt = 400;
+  assert.equal(api.mergeCloudStates(base, local, remote).logs["2026-12-10"].mood, "差");
+  remote.meta.updatedAt = 600;
+  assert.equal(api.mergeCloudStates(base, local, remote).logs["2026-12-10"].mood, "好");
+  assert.equal(api.mergeCloudStates(undefined, local, remote), remote);
+  local.meta.updatedAt = 700;
+  assert.equal(api.mergeCloudStates(undefined, local, remote), local);
+});
+
+test("pull, push and pending resolution all merge through the sync base", () => {
+  const pull = app.slice(app.indexOf("async function fetchCloudRemoteOutcome("), app.indexOf("async function pullCloudStateOnce("));
+  assert.equal(pull.match(/mergeRemoteIntoLocal\(remoteState\)/g)?.length, 2);
+  assert.doesNotMatch(pull, /meta\?\.updatedAt \|\| 0\) > \(state\.meta/);
+  assert.match(pull, /\{ base: readCloudSyncBase\(\), localState: state \}/);
+  const push = app.slice(app.indexOf("async function pushCloudState("), app.indexOf("async function pullCloudState("));
+  assert.match(push, /base: readCloudSyncBase\(\)/);
+  assert.equal(push.match(/writeCloudSyncBase\(sentText\)/g)?.length, 2);
+  assert.match(app, /"life-ledger-sync-base-v1"/);
+  assert.match(readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8"), /"life-ledger-sync-base-v1"/);
+});

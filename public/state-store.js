@@ -11,7 +11,7 @@
   // Keys that hold a whole copy of the user's records; everything else stays in localStorage.
   const BIG_KEYS = new Set([
     "life-ledger-v1", "life-ledger-preview-demo-showcase-v1", "life-ledger-sync-conflict-v1",
-    "life-ledger-restore-safety-v1", "life-ledger-earlier-records",
+    "life-ledger-restore-safety-v1", "life-ledger-earlier-records", "life-ledger-sync-base-v1",
   ]);
   const memory = new Map();
   const pending = new Map();

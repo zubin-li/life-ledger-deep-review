@@ -79,10 +79,12 @@ test("fetchCloudRemoteOutcome CloudBase branch uses mergeRemoteCloudPayload", ()
   assert.doesNotMatch(block, /\{\s*\.\.\.cloneData\(seed\),\s*\.\.\.remote\.payload/);
 });
 
-test("resolvePendingConflictOnRemoteGet passes backup ledger into merge", () => {
-  const fn = extractFunctionSource("function resolvePendingConflictOnRemoteGet(");
-  assert.match(fn, /pending\?\.backup\?\.data\?\.ledger/);
-  assert.match(fn, /mergeRemoteCloudPayload\([^)]*localLedger/);
+test("resolvePendingConflictOnRemoteGet merges the local copy (ledger included) with the remote one", () => {
+  const start = app.indexOf("function resolvePendingConflictOnRemoteGet(");
+  const fn = app.slice(start, app.indexOf("\n}\n", start));
+  assert.match(fn, /const local = localState \|\| pending\?\.backup\?\.data;/);
+  assert.match(fn, /mergeRemoteCloudPayload\(remote\?\.payload, seed, cloneDataFn, local\?\.ledger\)/);
+  assert.match(fn, /mergeCloudStates\(base, cloneDataFn\(local\), remoteState\)/);
 });
 
 test("shouldBackfillCloudLedger when remote payload omits ledger but local has transactions", () => {
