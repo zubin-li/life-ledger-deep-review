@@ -160,7 +160,7 @@ test('device key stays outside actual Cloudflare and CloudBase sync payloads and
       state, cloudProvider, authExpired: false, CLOUD_API: '/api/state',
       localStorage: { getItem: () => 'synthetic-device-secret' },
       cloudSyncStorageBlockPaused: () => false, cloudSyncRuntime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
-      setSaveMode() {}, tr: v => v, cloudRevisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
+      setSaveMode() {}, writeCloudSyncBase() {}, afterCloudPushSuccess() {}, tr: v => v, cloudRevisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
       fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
       cloudBaseAdapter: { putState: async data => { payload = data; } },
     };
