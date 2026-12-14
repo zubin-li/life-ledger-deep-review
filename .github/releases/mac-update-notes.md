@@ -1,2 +1,2 @@
-AI 设置不再有默认服务商：从预置列表里选 OpenAI、Gemini、DeepSeek、通义千问、Kimi、Mistral、OpenRouter，或填其他兼容地址；选好模型、填上你自己的密钥即可，测试连接会列出这家当前可用的模型。
-AI settings no longer have a default provider: pick OpenAI, Gemini, DeepSeek, Qwen, Kimi, Mistral, OpenRouter or any compatible address, choose a model and add your own key. Test connection lists the provider's current models.
+同步不再丢数据：手机、其他电脑或夜间截图导入先保存时，这台设备还没上传的打卡、心情和笔记会和云端合并，不再被云端副本覆盖；同一项两边都改了才取后保存的那一边。
+Sync no longer loses edits: when the phone, another computer or the nightly import saved first, this device's unsent check-ins, moods and notes are merged with the cloud copy instead of being replaced; only a value edited in both places goes to the later save.
