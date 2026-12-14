@@ -3541,6 +3541,7 @@ function readCloudSyncBase() {
   try { return cloudSyncBaseText ? JSON.parse(cloudSyncBaseText) : undefined; } catch { return undefined; }
 }
 function writeCloudSyncBase(text) {
+  if (text === cloudSyncBaseText) return;
   cloudSyncBaseText = text;
   try { stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text); } catch (error) { console.warn("Sync base was not saved", error); }
 }
