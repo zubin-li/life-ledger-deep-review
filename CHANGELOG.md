@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.8] - 2026-12-14
+
 - Sync no longer drops edits when two places save at once. Before, when the phone, another computer or the nightly screenshot import saved first, this device kept only its money records and the rest of its unsent edits (check-ins, moods, notes) were replaced by the cloud copy; a pull could also replace unsent local edits whenever the cloud copy was newer. Now each device remembers the cloud copy it last agreed with and merges both sides: what changed only here is kept, what changed only elsewhere is taken, and only a value edited in both places goes to the later save. Edits made while an upload is under way are uploaded next instead of being marked as saved.
 
 ## [2.1.7] - 2026-12-13
