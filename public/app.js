@@ -3621,15 +3621,27 @@ function setSaveMode(mode, text) {
   }
   $("#cloudAccountButton")?.classList.toggle("connected", cloudProvider === "cloudbase" && mode === "cloud");
 }
+/* life-ledger-cloud-auth-start */
+// Only a real sign-in problem stops sync: 401/403 from the API, or Cloudflare Access redirecting the
+// request to its login (fetch uses redirect:"manual", so that arrives as an opaque redirect).
+// A 503 or HTML error page is Cloudflare failing for a moment (12/2026: error 1102 "exceeded resource
+// limits" was read as "sign-in needed" and the Mac app stopped syncing for days), so it is retried.
 function isAuthFailure(response) {
-  const type = response.headers.get("content-type") || "";
   return response.status === 401
     || response.status === 403
-    || response.status === 503
-    || (response.redirected && response.url.includes("cloudflareaccess.com"))
-    || type.includes("text/html");
+    || response.type === "opaqueredirect"
+    || (response.redirected && String(response.url).includes("cloudflareaccess.com"));
 }
+// Retry waits double after each failure (4 s up to 5 min) and reset after a successful sync.
+const CLOUD_RETRY_MIN_MS = 4000;
+const CLOUD_RETRY_MAX_MS = 5 * 60 * 1000;
+function nextCloudRetryDelay(previous) {
+  return previous ? Math.min(previous * 2, CLOUD_RETRY_MAX_MS) : CLOUD_RETRY_MIN_MS;
+}
+/* life-ledger-cloud-auth-end */
+let cloudRetryDelay = 0;
 function markAuthExpired() {
+  if (!authExpired) showToast(tr("save.authExpired"));
   authExpired = true;
   cloudSyncRuntime.onAuthFailure();
   clearTimeout(cloudRetryTimer);
@@ -3664,9 +3676,10 @@ async function openCloudBaseAuth() {
 }
 function scheduleCloudRetry() {
   clearTimeout(cloudRetryTimer);
+  cloudRetryDelay = nextCloudRetryDelay(cloudRetryDelay);
   cloudRetryTimer = setTimeout(() => {
     if (!authExpired && navigator.onLine) void runCloudReconnectSync();
-  }, 4000);
+  }, cloudRetryDelay);
 }
 async function runCloudReconnectSync() {
   if (!cloudMode || authExpired || !navigator.onLine) return;
@@ -3687,6 +3700,7 @@ async function runCloudReconnectSync() {
 }
 // An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
 function afterCloudPushSuccess(sentText) {
+  cloudRetryDelay = 0;
   cloudSyncRuntime.afterPushSuccess();
   setSaveMode("cloud", tr("save.cloudSaved"));
   if (JSON.stringify(state) === sentText) return;
@@ -3714,6 +3728,7 @@ async function pushCloudState(options = {}) {
     const sentText = JSON.stringify(state);
     const response = await fetch(CLOUD_API, {
       method: "PUT",
+      redirect: "manual",
       headers: { "content-type": "application/json" },
       body: `{"payload":${sentText},"baseRevision":${baseRevision}}`,
     });
@@ -3821,7 +3836,7 @@ async function fetchCloudRemoteOutcome() {
     if (shouldBackfillCloudLedger(remote?.payload, state)) cloudLedgerBackfillPending = true;
     return "loaded";
   }
-  const response = await fetch(CLOUD_API, { headers: { accept: "application/json" } });
+  const response = await fetch(CLOUD_API, { headers: { accept: "application/json" }, redirect: "manual" });
   if (isAuthFailure(response)) return "auth";
   if (response.status === 404) {
     cloudRevisionTracker.reset();
@@ -3891,6 +3906,7 @@ async function pullCloudStateOnce() {
       saveState({ bumpUpdatedAt: true });
     }
     else if (result.outcome === "loaded") {
+      cloudRetryDelay = 0;
       setSaveMode("cloud", tr("save.cloudSaved"));
       if (cloudLedgerBackfillPending && !cloudSyncConflictBlocksAutoPush()) {
         cloudLedgerBackfillPending = false;
@@ -8354,13 +8370,18 @@ function bindEvents() {
     if (cloudProvider === "cloudbase") openCloudBaseAuth();
     else reloadAfterSave();
   });
+  // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
+  // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
+  const syncRecheckAllowed = () => cloudMode && !(authExpired && cloudProvider === "cloudbase");
   window.addEventListener("online", () => {
-    if (cloudMode && !authExpired) void runCloudReconnectSync();
+    if (!syncRecheckAllowed()) return;
+    if (authExpired) void pullCloudState();
+    else void runCloudReconnectSync();
   });
   // Cloud edition: coming back to the window (tab switch or app switch on the Mac) picks up other devices' changes.
   let lastReturnPull = 0;
   const pullOnReturn = () => {
-    if (!cloudMode || authExpired || Date.now() - lastReturnPull < 10000) return;
+    if (!syncRecheckAllowed() || Date.now() - lastReturnPull < 10000) return;
     lastReturnPull = Date.now(); void pullCloudState();
   };
   window.addEventListener("focus", pullOnReturn);
