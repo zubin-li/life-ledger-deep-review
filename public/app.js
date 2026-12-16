@@ -119,6 +119,7 @@ const i18n = {
       syncing: "正在同步",
       cloudSaved: "云端已保存",
       networkRetry: "网络异常 · 自动重试",
+      cloudTooLarge: "云端存储已满 · 同步已暂停，请联系维护",
       conflictStorageFailed: "无法保存冲突副本 · 同步已暂停",
       localFailed: "本机保存失败 · 刚才的改动可能没存上",
       conflictPendingResolution: "冲突副本已保存 · 等待拉取较新的云端副本",
@@ -801,6 +802,7 @@ const i18n = {
       syncing: "Syncing",
       cloudSaved: "Saved to cloud",
       networkRetry: "Network issue · retrying",
+      cloudTooLarge: "Cloud storage full · sync paused, needs maintenance",
       conflictStorageFailed: "Could not save conflict copy · sync paused",
       localFailed: "Could not save on this device · recent changes may be lost",
       conflictPendingResolution: "Conflict copy saved · waiting to pull the newer cloud copy",
@@ -1483,6 +1485,7 @@ const i18n = {
       syncing: "Synchronisieren",
       cloudSaved: "In der Cloud gespeichert",
       networkRetry: "Netzwerkproblem · neuer Versuch",
+      cloudTooLarge: "Cloud-Speicher voll · Sync pausiert, Wartung nötig",
       conflictStorageFailed: "Konfliktkopie konnte nicht gespeichert werden · Sync pausiert",
       localFailed: "Speichern auf diesem Gerät fehlgeschlagen · letzte Änderungen evtl. verloren",
       conflictPendingResolution: "Konfliktkopie gespeichert · neuere Cloud-Kopie wird abgerufen",
@@ -3630,7 +3633,7 @@ function isAuthFailure(response) {
   return response.status === 401
     || response.status === 403
     || response.type === "opaqueredirect"
-    || (response.redirected && String(response.url).includes("cloudflareaccess.com"));
+    || (response.redirected && /cloudflareaccess\.com|\/cdn-cgi\/access\//.test(String(response.url)));
 }
 // Retry waits double after each failure (4 s up to 5 min) and reset after a successful sync.
 const CLOUD_RETRY_MIN_MS = 4000;
@@ -3701,6 +3704,7 @@ async function runCloudReconnectSync() {
 // An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
 function afterCloudPushSuccess(sentText) {
   cloudRetryDelay = 0;
+  clearTimeout(cloudRetryTimer);
   cloudSyncRuntime.afterPushSuccess();
   setSaveMode("cloud", tr("save.cloudSaved"));
   if (JSON.stringify(state) === sentText) return;
@@ -3780,9 +3784,10 @@ async function pushCloudState(options = {}) {
         }
         cloudSyncRuntime.state.dirty = true;
         if ((options.mergeAttempt || 0) < 3) return pushCloudState({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
-        // Still racing after three merges: the edits stay queued for the next sync.
+        // Still racing after three merges: the edits stay queued and are retried with backoff.
         cloudSyncRuntime.afterPushFailure();
         setSaveMode("", tr("save.networkRetry"));
+        scheduleCloudRetry();
         return false;
       }
       cloudSyncRuntime.afterPushFailure();
@@ -3803,7 +3808,9 @@ async function pushCloudState(options = {}) {
     }
     console.warn("Cloud sync failed", error);
     cloudSyncRuntime.afterPushFailure();
-    setSaveMode("", tr("save.networkRetry"));
+    // 413: the cloud copy hit its size cap; retrying cannot help, so say so instead of "network" (still
+    // retried slowly in case it was trimmed elsewhere). The hourly health check also alerts on unsent edits.
+    setSaveMode("", tr(String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry"));
     scheduleCloudRetry();
     return false;
   }
@@ -3839,6 +3846,7 @@ async function fetchCloudRemoteOutcome() {
   const response = await fetch(CLOUD_API, { headers: { accept: "application/json" }, redirect: "manual" });
   if (isAuthFailure(response)) return "auth";
   if (response.status === 404) {
+    authExpired = false;
     cloudRevisionTracker.reset();
     adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
     return "missing";
@@ -3906,7 +3914,8 @@ async function pullCloudStateOnce() {
       saveState({ bumpUpdatedAt: true });
     }
     else if (result.outcome === "loaded") {
-      cloudRetryDelay = 0;
+      // A good download does not mean the upload works (12/2026: GET ok, PUT 1102): keep backing off while edits wait.
+      if (!cloudSyncRuntime.state.dirty) { cloudRetryDelay = 0; clearTimeout(cloudRetryTimer); }
       setSaveMode("cloud", tr("save.cloudSaved"));
       if (cloudLedgerBackfillPending && !cloudSyncConflictBlocksAutoPush()) {
         cloudLedgerBackfillPending = false;
@@ -3919,8 +3928,11 @@ async function pullCloudStateOnce() {
     }
     else if (result.outcome === "failure") {
       console.warn("Cloud pull failed");
-      setSaveMode("", tr("save.networkRetry"));
-      scheduleCloudRetry();
+      // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
+      if (!authExpired) {
+        setSaveMode("", tr("save.networkRetry"));
+        scheduleCloudRetry();
+      }
     }
     return result;
   } catch (error) {
@@ -3930,8 +3942,10 @@ async function pullCloudStateOnce() {
     }
     console.warn("Cloud pull failed", error);
     cloudSyncRuntime.state.syncReady = false;
-    setSaveMode("", tr("save.networkRetry"));
-    scheduleCloudRetry();
+    if (!authExpired) {
+      setSaveMode("", tr("save.networkRetry"));
+      scheduleCloudRetry();
+    }
     return { outcome: "failure" };
   }
 }

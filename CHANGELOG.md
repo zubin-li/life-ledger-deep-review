@@ -7,6 +7,7 @@ All notable changes are documented here.
 ## [2.1.9] - 2026-12-16
 
 - Sync no longer stops silently. A short Cloudflare error (503, error 1102) was treated as "sign-in expired": the Mac app stopped uploading and pulling until it was restarted, so check-ins, moods and notes from 12-14 to 12-16 stayed on that Mac. Now only a real sign-in problem (401/403 or the Cloudflare Access login redirect) pauses sync, with a visible message; temporary errors are retried with growing waits (4 s up to 5 min), and coming back to the window or reconnecting checks again, so sync resumes by itself.
+- While uploads keep failing but downloads work (the 12-14 pattern), retries keep backing off instead of resending the whole state every 4 s. Three merges in a row that still race another save are retried later instead of stopping. A full cloud store (413) says so instead of "network issue". A signed-out device that finds no cloud copy yet can upload again once signed in.
 
 ## [2.1.8] - 2026-12-14
 

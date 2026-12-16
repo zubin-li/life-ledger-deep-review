@@ -11,6 +11,7 @@ import { hasPlaywright, playwrightRoot } from "./playwright-resolve.mjs";
 const execFileAsync = promisify(execFile);
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = 5301;
+const stormPort = 5302;
 const base = `http://127.0.0.1:${port}/index.html?mode=cloudflare`;
 
 async function waitForHttp(url, attempts = 120) {
@@ -79,6 +80,59 @@ test(
         const mode = await page.evaluate(() => ({ authExpired, cls: document.querySelector("#saveMode")?.className }));
         assert.equal(mode.authExpired, false);
         assert.doesNotMatch(mode.cls, /auth/);
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      try { process.kill(-fakecloud.pid, "SIGTERM"); } catch { fakecloud.kill("SIGTERM"); }
+    }
+  },
+);
+
+// Gemini review 12/2026: download fine, upload failing (the 12/14 pattern) must back off, not upload 3 MB every 4 s.
+test(
+  "uploads that keep failing back off while downloads still work",
+  { skip: !hasPlaywright, timeout: 180_000 },
+  async () => {
+    const stormBase = `http://127.0.0.1:${stormPort}/index.html?mode=cloudflare`;
+    const fakecloud = spawn("bash", [join(repoRoot, ".overnight/fakecloud.sh"), String(stormPort)], {
+      cwd: repoRoot, stdio: "ignore", detached: true,
+    });
+    try {
+      await waitForHttp(stormBase);
+      const { webkit } = await import(join(playwrightRoot, "index.mjs"));
+      const browser = await webkit.launch({ headless: true });
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+      const page = await context.newPage();
+      try {
+        await page.addInitScript(() => {
+          localStorage.clear();
+          localStorage.setItem("life-ledger-demo-workspace-dismissed", "1");
+          localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
+        });
+        await page.goto(stormBase, { waitUntil: "load", timeout: 60_000 });
+        await page.waitForFunction(() => document.querySelector("#saveMode")?.classList.contains("cloud"), { timeout: 90_000 });
+
+        let puts = 0;
+        await page.route(url => url.pathname === "/api/state", async route => {
+          if (route.request().method() === "PUT") {
+            puts += 1;
+            await route.fulfill({ status: 503, contentType: "text/html", body: "<html>error code: 1102</html>" });
+            return;
+          }
+          await route.continue();
+        });
+        await page.evaluate(() => {
+          state.logs["2026-12-16"] = { ...(state.logs["2026-12-16"] || {}), note: "storm" };
+          saveState();
+        });
+        await page.waitForTimeout(26_000);
+        const after = await page.evaluate(() => ({ authExpired, delay: cloudRetryDelay, dirty: cloudSyncRuntime.state.dirty }));
+        // Backoff 4 s, 8 s, 16 s → at most 4 uploads in 26 s (the bug reset to 4 s each time: 6+).
+        assert.ok(puts >= 2 && puts <= 4, `PUT count ${puts}`);
+        assert.ok(after.delay >= 16_000, `retry delay ${after.delay}`);
+        assert.equal(after.authExpired, false);
+        assert.equal(after.dirty, true);
       } finally {
         await browser.close();
       }
