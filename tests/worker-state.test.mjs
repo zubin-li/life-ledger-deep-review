@@ -16,6 +16,7 @@ const statePayload = (label, updatedAt) => ({
 function createFakeD1(seedRows = []) {
   const rows = new Map(seedRows.map(row => [row.key_hash, { ...row }]));
   const writes = [];
+  const parts = new Map();
 
   function execute(sql, args) {
     if (sql.startsWith("SELECT payload, updated_at, revision FROM states")) {
@@ -48,12 +49,22 @@ function createFakeD1(seedRows = []) {
       return { updated_at: next.updated_at, revision: next.revision };
     }
 
+    // state_parts (see tests/state-parts.test.mjs for the real-SQLite coverage)
+    if (sql.startsWith("INSERT INTO state_parts")) { parts.set(`${args[0]}|${args[1]}`, args[2]); return { ok: 1 }; }
+    if (sql.startsWith("UPDATE state_parts")) return parts.has(`${args[1]}|${args[2]}`) ? { hash: args[2] } : null;
+    if (sql.startsWith("SELECT payload FROM state_parts")) {
+      const payload = parts.get(`${args[0]}|${args[1]}`);
+      return payload === undefined ? null : { payload };
+    }
+    if (sql.startsWith("DELETE FROM state_parts")) return null;
+
     throw new Error(`Unexpected SQL: ${sql}`);
   }
 
   return {
     rows,
     writes,
+    parts,
     prepare(sql) {
       const text = sql.replace(/\s+/g, " ").trim();
       return {
@@ -243,8 +254,9 @@ test("a large state (2,200 bank rows on top of 1M chars) is stored compressed an
   assert.ok(json.length > 2_000_000, `fixture is ${json.length} chars`);
   const written = await writeStateRow(db, KEY, { payload, baseRevision: 0 });
   assert.equal(written.status, 200);
-  assert.ok(db.rows.get(KEY).payload.startsWith("gz1:"));
-  assert.ok(db.rows.get(KEY).payload.length < 1_900_000);
+  // Ledger and insights now live in state_parts (gzip there); the row itself stays small.
+  assert.ok(db.rows.get(KEY).payload.length < 2_000);
+  assert.ok([...db.parts.values()].every(part => part.length < 1_900_000));
   const read = await readStateRow(db, KEY);
   assert.equal(read.status, 200);
   assert.deepEqual(read.body.payload, JSON.parse(json));

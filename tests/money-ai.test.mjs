@@ -163,8 +163,10 @@ test('device key stays outside actual Cloudflare and CloudBase sync payloads and
       setSaveMode() {}, writeCloudSyncBase() {}, afterCloudPushSuccess() {}, tr: v => v, cloudRevisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
       fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
       cloudBaseAdapter: { putState: async data => { payload = data; } },
+      CLOUD_PARTS: ['ledger', 'insights'], cloudKnownParts: {}, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder,
     };
-    vm.createContext(context); vm.runInContext(app.slice(start, end), context);
+    const helpers = app.slice(app.indexOf('function cloudPartTexts('), app.indexOf('function afterCloudPushSuccess('));
+    vm.createContext(context); vm.runInContext(helpers + app.slice(start, end), context);
     assert.equal(await context.pushCloudState(), true);
     assert.deepEqual(plain(payload.ledger), plain(ledger));
     assert.ok(!JSON.stringify(payload).includes('synthetic-device-secret'));

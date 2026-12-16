@@ -265,7 +265,15 @@ test("malformed 409 handling does not schedule automatic cloud retry", () => {
   const end = app.indexOf("if (!response.ok) throw new Error(`HTTP ${response.status}`);");
   assert.ok(start >= 0 && end > start);
   const block = app.slice(start, end);
-  assert.doesNotMatch(block, /scheduleCloudRetry\(\)/);
+  // Storage failure and "needs resolution" never retry on their own. Only a merge that succeeded but kept
+  // racing other saves three times is retried with backoff (12/2026: it used to stop syncing silently).
+  const retries = block.match(/scheduleCloudRetry\(\)/g) || [];
+  assert.equal(retries.length, 1);
+  const racing = block.indexOf("Still racing after three merges");
+  assert.ok(racing > 0 && block.indexOf("scheduleCloudRetry()") > racing);
+  const storageFailed = block.slice(block.indexOf('commit.status === "storage_failed"'), block.indexOf('commit.status === "adopted"'));
+  assert.doesNotMatch(storageFailed, /scheduleCloudRetry\(\)/);
+  assert.doesNotMatch(block.slice(block.lastIndexOf("save.conflictPendingResolution")), /scheduleCloudRetry\(\)/);
 });
 
 test("pushCloudState gates adoption on commitCloudConflictPlan storage success", () => {

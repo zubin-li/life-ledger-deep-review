@@ -1,7 +1,7 @@
 /** Canonical release constants for Worker, tooling, and drift tests. Keep in sync with package.json and migrations. */
 export const APP_NAME = "life-ledger-deep-review";
-export const APP_VERSION = "2.1.8";
-export const D1_SCHEMA_REVISION = 6;
+export const APP_VERSION = "2.1.9";
+export const D1_SCHEMA_REVISION = 7;
 export const BACKUP_SCHEMA_VERSION = 4;
 export const SYNC_PROTOCOL_VERSION = 2;
 export const DEPLOYMENT_MODE = "cloudflare";

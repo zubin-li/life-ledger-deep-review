@@ -38,7 +38,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: apt-get update -qq && apt-get install -y -qq curl rsync >/dev/null
+      # Ubuntu mirrors are sometimes mid-sync (404 / size mismatch): retry instead of failing the shard.
+      - run: for i in 1 2 3; do apt-get update -qq && apt-get install -y -qq --fix-missing curl rsync >/dev/null && exit 0; sleep 20; done; exit 1
       - run: node --test --test-concurrency=1 --test-timeout=120000 --test-force-exit --test-shard=${{ matrix.shard }}/4 tests/*.browser.test.mjs
 
   # Branch protection requires a check named "browser": this gate passes only when every shard passed.

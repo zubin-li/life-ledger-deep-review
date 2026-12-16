@@ -53,6 +53,11 @@ const BACKUP_FORMAT = "life-ledger-backup";
 const BACKUP_SCHEMA_VERSION = 4;
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const CLOUD_API = "./api/state";
+// Ledger and insights are big and change rarely (monthly import, nightly import). The cloud keeps
+// them by content hash; a device sends or downloads one only when its hash differs (src/state-store.js).
+const CLOUD_PARTS = ["ledger", "insights"];
+let cloudKnownParts = {};
+const cloudPartHashCache = {};
 const colors = {
   sage: { solid: "#6f8f7d", soft: "#dbe6dc" },
   amber: { solid: "#d7a84c", soft: "#f3e5bf" },
@@ -119,6 +124,7 @@ const i18n = {
       syncing: "正在同步",
       cloudSaved: "云端已保存",
       networkRetry: "网络异常 · 自动重试",
+      cloudTooLarge: "云端存储已满 · 同步已暂停，请联系维护",
       conflictStorageFailed: "无法保存冲突副本 · 同步已暂停",
       localFailed: "本机保存失败 · 刚才的改动可能没存上",
       conflictPendingResolution: "冲突副本已保存 · 等待拉取较新的云端副本",
@@ -801,6 +807,7 @@ const i18n = {
       syncing: "Syncing",
       cloudSaved: "Saved to cloud",
       networkRetry: "Network issue · retrying",
+      cloudTooLarge: "Cloud storage full · sync paused, needs maintenance",
       conflictStorageFailed: "Could not save conflict copy · sync paused",
       localFailed: "Could not save on this device · recent changes may be lost",
       conflictPendingResolution: "Conflict copy saved · waiting to pull the newer cloud copy",
@@ -1483,6 +1490,7 @@ const i18n = {
       syncing: "Synchronisieren",
       cloudSaved: "In der Cloud gespeichert",
       networkRetry: "Netzwerkproblem · neuer Versuch",
+      cloudTooLarge: "Cloud-Speicher voll · Sync pausiert, Wartung nötig",
       conflictStorageFailed: "Konfliktkopie konnte nicht gespeichert werden · Sync pausiert",
       localFailed: "Speichern auf diesem Gerät fehlgeschlagen · letzte Änderungen evtl. verloren",
       conflictPendingResolution: "Konfliktkopie gespeichert · neuere Cloud-Kopie wird abgerufen",
@@ -3621,15 +3629,27 @@ function setSaveMode(mode, text) {
   }
   $("#cloudAccountButton")?.classList.toggle("connected", cloudProvider === "cloudbase" && mode === "cloud");
 }
+/* life-ledger-cloud-auth-start */
+// Only a real sign-in problem stops sync: 401/403 from the API, or Cloudflare Access redirecting the
+// request to its login (fetch uses redirect:"manual", so that arrives as an opaque redirect).
+// A 503 or HTML error page is Cloudflare failing for a moment (12/2026: error 1102 "exceeded resource
+// limits" was read as "sign-in needed" and the Mac app stopped syncing for days), so it is retried.
 function isAuthFailure(response) {
-  const type = response.headers.get("content-type") || "";
   return response.status === 401
     || response.status === 403
-    || response.status === 503
-    || (response.redirected && response.url.includes("cloudflareaccess.com"))
-    || type.includes("text/html");
+    || response.type === "opaqueredirect"
+    || (response.redirected && /cloudflareaccess\.com|\/cdn-cgi\/access\//.test(String(response.url)));
 }
+// Retry waits double after each failure (4 s up to 5 min) and reset after a successful sync.
+const CLOUD_RETRY_MIN_MS = 4000;
+const CLOUD_RETRY_MAX_MS = 5 * 60 * 1000;
+function nextCloudRetryDelay(previous) {
+  return previous ? Math.min(previous * 2, CLOUD_RETRY_MAX_MS) : CLOUD_RETRY_MIN_MS;
+}
+/* life-ledger-cloud-auth-end */
+let cloudRetryDelay = 0;
 function markAuthExpired() {
+  if (!authExpired) showToast(tr("save.authExpired"));
   authExpired = true;
   cloudSyncRuntime.onAuthFailure();
   clearTimeout(cloudRetryTimer);
@@ -3664,9 +3684,10 @@ async function openCloudBaseAuth() {
 }
 function scheduleCloudRetry() {
   clearTimeout(cloudRetryTimer);
+  cloudRetryDelay = nextCloudRetryDelay(cloudRetryDelay);
   cloudRetryTimer = setTimeout(() => {
     if (!authExpired && navigator.onLine) void runCloudReconnectSync();
-  }, 4000);
+  }, cloudRetryDelay);
 }
 async function runCloudReconnectSync() {
   if (!cloudMode || authExpired || !navigator.onLine) return;
@@ -3685,8 +3706,82 @@ async function runCloudReconnectSync() {
   });
   return cloudReconnectPromise;
 }
+// The ledger/insights JSON of this moment (taken synchronously, before any await).
+function cloudPartTexts(source) {
+  const texts = {};
+  for (const name of CLOUD_PARTS) if (source[name] !== undefined) texts[name] = JSON.stringify(source[name]);
+  return texts;
+}
+// Same rule as the cloud (src/state-store.js): keys sorted, so a merge that reorders keys is no change.
+const cloudCanonicalJson = value => JSON.stringify(value, (_key, item) => (item && typeof item === "object" && !Array.isArray(item)
+  ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+  : item));
+async function cloudPartHashes(texts) {
+  const hashes = {};
+  // No WebCrypto (insecure origin): no hashes, so the whole state is sent as before.
+  if (!globalThis.crypto?.subtle) return hashes;
+  for (const [name, text] of Object.entries(texts)) {
+    const cached = cloudPartHashCache[name];
+    if (cached?.text === text) { hashes[name] = cached.hash; continue; }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cloudCanonicalJson(JSON.parse(text))));
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    cloudPartHashCache[name] = { text, hash };
+    hashes[name] = hash;
+  }
+  return hashes;
+}
+function cloudApiWithParts(hashes) {
+  const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
+  return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
+}
+// What the cloud holds now; a reply without parts means it holds none, so older hashes are forgotten.
+function rememberCloudParts(body) {
+  if (!body || typeof body !== "object" || !("revision" in body)) return;
+  cloudKnownParts = body.parts && typeof body.parts === "object" ? { ...body.parts } : {};
+}
+// After a pull: a part this device took over from the cloud is the cloud's part, even when tidying it on
+// arrival (ledger normalize fills defaults) changed its text. Until this device edits it, only the reference is sent.
+function noteUnchangedCloudParts(remoteState) {
+  for (const name of CLOUD_PARTS) {
+    const hash = cloudKnownParts[name];
+    if (typeof hash !== "string" || remoteState?.[name] === undefined) continue;
+    const text = JSON.stringify(state[name]);
+    if (text === JSON.stringify(remoteState[name])) cloudPartHashCache[name] = { text, hash };
+  }
+}
+// The cloud left out the parts this device said it has: put this device's copy back.
+function unpackCloudBody(body, texts, hashes) {
+  rememberCloudParts(body);
+  const payload = body?.payload;
+  if (!payload || typeof payload !== "object") return body;
+  for (const name of CLOUD_PARTS) {
+    const ref = payload[name];
+    if (!ref || typeof ref !== "object" || typeof ref.$part !== "string") continue;
+    if (hashes[name] !== ref.$part) throw new Error(`Cloud left out ${name} this device does not have`);
+    payload[name] = JSON.parse(texts[name]);
+  }
+  return body;
+}
+// Everything except ledger/insights, taken in the same instant as the part texts.
+function cloudCoreText(source, texts) {
+  return JSON.stringify(source, function (key, value) {
+    return this === source && key in texts ? undefined : value;
+  });
+}
+// Whole state as JSON, with the parts the cloud already has replaced by their hash.
+function packCloudPayload(coreText, texts, hashes) {
+  let out = coreText.slice(0, -1);
+  for (const [name, text] of Object.entries(texts)) {
+    // Only a real hash the cloud confirmed becomes a reference; anything else sends the full text.
+    const value = typeof hashes[name] === "string" && cloudKnownParts[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text;
+    out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
+  }
+  return `${out}}`;
+}
 // An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
 function afterCloudPushSuccess(sentText) {
+  cloudRetryDelay = 0;
+  clearTimeout(cloudRetryTimer);
   cloudSyncRuntime.afterPushSuccess();
   setSaveMode("cloud", tr("save.cloudSaved"));
   if (JSON.stringify(state) === sentText) return;
@@ -3711,16 +3806,22 @@ async function pushCloudState(options = {}) {
       return true;
     }
     const baseRevision = cloudRevisionTracker.baseRevisionForPut();
-    const sentText = JSON.stringify(state);
-    const response = await fetch(CLOUD_API, {
+    const sentState = state;
+    const sentText = JSON.stringify(sentState);
+    const partTexts = cloudPartTexts(sentState);
+    const coreText = cloudCoreText(sentState, partTexts);
+    const partHashes = await cloudPartHashes(partTexts);
+    const payloadText = packCloudPayload(coreText, partTexts, partHashes);
+    const response = await fetch(cloudApiWithParts(partHashes), {
       method: "PUT",
+      redirect: "manual",
       headers: { "content-type": "application/json" },
-      body: `{"payload":${sentText},"baseRevision":${baseRevision}}`,
+      body: `{"payload":${payloadText},"baseRevision":${baseRevision}}`,
     });
     if (isAuthFailure(response)) { markAuthExpired(); return false; }
     if (response.status === 409) {
       let conflictBody = null;
-      try { conflictBody = await response.json(); } catch { conflictBody = null; }
+      try { conflictBody = unpackCloudBody(await response.json(), partTexts, partHashes); } catch { conflictBody = null; }
       const plan = planCloudStateConflict({
         losingState: state,
         storage: localStorage,
@@ -3765,9 +3866,10 @@ async function pushCloudState(options = {}) {
         }
         cloudSyncRuntime.state.dirty = true;
         if ((options.mergeAttempt || 0) < 3) return pushCloudState({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
-        // Still racing after three merges: the edits stay queued for the next sync.
+        // Still racing after three merges: the edits stay queued and are retried with backoff.
         cloudSyncRuntime.afterPushFailure();
         setSaveMode("", tr("save.networkRetry"));
+        scheduleCloudRetry();
         return false;
       }
       cloudSyncRuntime.afterPushFailure();
@@ -3776,6 +3878,7 @@ async function pushCloudState(options = {}) {
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
+    rememberCloudParts(body);
     cloudRevisionTracker.notePutSuccess(body);
     writeCloudSyncBase(sentText);
     authExpired = false;
@@ -3788,7 +3891,9 @@ async function pushCloudState(options = {}) {
     }
     console.warn("Cloud sync failed", error);
     cloudSyncRuntime.afterPushFailure();
-    setSaveMode("", tr("save.networkRetry"));
+    // 413: the cloud copy hit its size cap; retrying cannot help, so say so instead of "network" (still
+    // retried slowly in case it was trimmed elsewhere). The hourly health check also alerts on unsent edits.
+    setSaveMode("", tr(String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry"));
     scheduleCloudRetry();
     return false;
   }
@@ -3821,15 +3926,19 @@ async function fetchCloudRemoteOutcome() {
     if (shouldBackfillCloudLedger(remote?.payload, state)) cloudLedgerBackfillPending = true;
     return "loaded";
   }
-  const response = await fetch(CLOUD_API, { headers: { accept: "application/json" } });
+  const partTexts = cloudPartTexts(state);
+  const partHashes = await cloudPartHashes(partTexts);
+  const response = await fetch(cloudApiWithParts(partHashes), { headers: { accept: "application/json" }, redirect: "manual" });
   if (isAuthFailure(response)) return "auth";
   if (response.status === 404) {
+    authExpired = false;
+    cloudKnownParts = {};
     cloudRevisionTracker.reset();
     adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
     return "missing";
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const remote = await response.json();
+  const remote = unpackCloudBody(await response.json(), partTexts, partHashes);
   cloudPendingConflictResolvedOnLastGet = false;
   const pendingResolved = resolvePendingConflictOnRemoteGet(
     remote,
@@ -3848,6 +3957,7 @@ async function fetchCloudRemoteOutcome() {
     writeCloudSyncBase(remoteText);
     if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
     cloudRevisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
+    noteUnchangedCloudParts(pendingResolved.remoteState);
     adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
     renderDeviceProfile();
     applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
@@ -3861,6 +3971,7 @@ async function fetchCloudRemoteOutcome() {
   if (remoteState) {
     const before = state;
     if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
+    noteUnchangedCloudParts(remoteState);
   }
   adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
   renderDeviceProfile();
@@ -3891,6 +4002,8 @@ async function pullCloudStateOnce() {
       saveState({ bumpUpdatedAt: true });
     }
     else if (result.outcome === "loaded") {
+      // A good download does not mean the upload works (12/2026: GET ok, PUT 1102): keep backing off while edits wait.
+      if (!cloudSyncRuntime.state.dirty) { cloudRetryDelay = 0; clearTimeout(cloudRetryTimer); }
       setSaveMode("cloud", tr("save.cloudSaved"));
       if (cloudLedgerBackfillPending && !cloudSyncConflictBlocksAutoPush()) {
         cloudLedgerBackfillPending = false;
@@ -3903,8 +4016,11 @@ async function pullCloudStateOnce() {
     }
     else if (result.outcome === "failure") {
       console.warn("Cloud pull failed");
-      setSaveMode("", tr("save.networkRetry"));
-      scheduleCloudRetry();
+      // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
+      if (!authExpired) {
+        setSaveMode("", tr("save.networkRetry"));
+        scheduleCloudRetry();
+      }
     }
     return result;
   } catch (error) {
@@ -3914,8 +4030,10 @@ async function pullCloudStateOnce() {
     }
     console.warn("Cloud pull failed", error);
     cloudSyncRuntime.state.syncReady = false;
-    setSaveMode("", tr("save.networkRetry"));
-    scheduleCloudRetry();
+    if (!authExpired) {
+      setSaveMode("", tr("save.networkRetry"));
+      scheduleCloudRetry();
+    }
     return { outcome: "failure" };
   }
 }
@@ -8354,13 +8472,18 @@ function bindEvents() {
     if (cloudProvider === "cloudbase") openCloudBaseAuth();
     else reloadAfterSave();
   });
+  // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
+  // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
+  const syncRecheckAllowed = () => cloudMode && !(authExpired && cloudProvider === "cloudbase");
   window.addEventListener("online", () => {
-    if (cloudMode && !authExpired) void runCloudReconnectSync();
+    if (!syncRecheckAllowed()) return;
+    if (authExpired) void pullCloudState();
+    else void runCloudReconnectSync();
   });
   // Cloud edition: coming back to the window (tab switch or app switch on the Mac) picks up other devices' changes.
   let lastReturnPull = 0;
   const pullOnReturn = () => {
-    if (!cloudMode || authExpired || Date.now() - lastReturnPull < 10000) return;
+    if (!syncRecheckAllowed() || Date.now() - lastReturnPull < 10000) return;
     lastReturnPull = Date.now(); void pullCloudState();
   };
   window.addEventListener("focus", pullOnReturn);

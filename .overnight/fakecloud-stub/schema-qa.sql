@@ -7,3 +7,11 @@ CREATE TABLE IF NOT EXISTS states (
 );
 
 CREATE INDEX IF NOT EXISTS idx_states_updated_at ON states(updated_at);
+
+CREATE TABLE IF NOT EXISTS state_parts (
+  key_hash TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (key_hash, hash)
+);

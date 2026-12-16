@@ -1,2 +1,2 @@
-同步不再丢数据：手机、其他电脑或夜间截图导入先保存时，这台设备还没上传的打卡、心情和笔记会和云端合并，不再被云端副本覆盖；同一项两边都改了才取后保存的那一边。
-Sync no longer loses edits: when the phone, another computer or the nightly import saved first, this device's unsent check-ins, moods and notes are merged with the cloud copy instead of being replaced; only a value edited in both places goes to the later save.
+同步不再静默停止：云端短暂出错时自动重试，不会再把这台 Mac 上新记的打卡、心情和笔记一直留在本机；恢复后自动补传到云端和其他设备。
+Sync no longer stops silently: a short cloud error is retried, so new check-ins, moods and notes on this Mac no longer stay stuck here; they upload by themselves once the cloud answers again.
