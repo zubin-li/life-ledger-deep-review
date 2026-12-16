@@ -69,7 +69,7 @@ function makeHarness(overrides = {}) {
 test("Cloudflare and CloudBase share the same pull lifecycle and remote fetch branches", () => {
   assert.match(app, /async function fetchCloudRemoteOutcome\(\)/);
   assert.match(app, /if \(cloudProvider === "cloudbase"\)/);
-  assert.match(app, /const response = await fetch\(CLOUD_API/);
+  assert.match(app, /const response = await fetch\(cloudApiWithParts\(partHashes\)/);
   assert.match(app, /cloudSyncRuntime\.pullLifecycle\(/);
   assert.match(app, /return "missing"/);
   assert.match(app, /if \(response\.status === 404\)/);

@@ -24,7 +24,8 @@ test("latest D1 migration matches expected schema revision", () => {
   const files = readdirSync(new URL("migrations/", root)).filter(name => /^\d+_.+\.sql$/.test(name));
   const numbers = files.map(name => Number(name.split("_")[0]));
   assert.equal(Math.max(...numbers), D1_SCHEMA_REVISION);
-  assert.ok(read(`migrations/000${D1_SCHEMA_REVISION}_state_revision.sql`).includes("revision"));
+  assert.ok(read("migrations/0006_state_revision.sql").includes("revision"));
+  assert.ok(read(`migrations/000${D1_SCHEMA_REVISION}_state_parts.sql`).includes("state_parts"));
 });
 
 test("public cache bust markers match APP_VERSION", () => {
@@ -40,7 +41,7 @@ test("sync protocol constant documents CAS revision protocol", () => {
   assert.equal(SYNC_PROTOCOL_VERSION, 2);
   const worker = read("src/index.js");
   assert.match(worker, /compareAndSwapState/);
-  assert.match(worker, /baseRevision/);
+  assert.match(read("src/state-store.js"), /baseRevision/);
 });
 
 test("release tooling uses canonical topology binding names", () => {

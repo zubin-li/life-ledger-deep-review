@@ -14,6 +14,8 @@ if [ -d "$ROOT/functions" ] && [ -f "$ROOT/schema.sql" ]; then
   rsync -a "$ROOT/functions" "$ROOT/schema.sql" "$DIR/"
 else
   rsync -a "$STUB/functions/" "$DIR/functions/"
+  # The real cloud state code, not a hand-kept copy.
+  cp "$ROOT/src/state-store.js" "$DIR/functions/_state.js"
   cp "$STUB/schema-qa.sql" "$DIR/schema.sql"
 fi
 printf 'window.LIFE_LEDGER_DEPLOYMENT_MODE = window.LIFE_LEDGER_DEPLOYMENT_MODE || "cloudflare";\n' > "$DIR/deployment-mode.js"

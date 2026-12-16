@@ -14,9 +14,10 @@ test("fakecloud stub ships QA state API and revision schema", () => {
   const stateApi = fs.readFileSync(join(stub, "functions/api/state.js"), "utf8");
   assert.match(stateApi, /onRequestGet/);
   assert.match(stateApi, /onRequestPut/);
-  const stateCore = fs.readFileSync(join(stub, "functions/_state.js"), "utf8");
-  assert.match(stateCore, /compareAndSwapState/);
-  assert.match(stateCore, /baseRevision/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS state_parts/);
+  // The QA cloud runs the production state code, never a hand-kept copy.
+  assert.ok(!fs.existsSync(join(stub, "functions/_state.js")));
+  assert.match(shell, /cp "\$ROOT\/src\/state-store\.js" "\$DIR\/functions\/_state\.js"/);
 });
 
 test("fakecloud.sh falls back to overnight stub when repo functions missing", () => {

@@ -53,6 +53,11 @@ const BACKUP_FORMAT = "life-ledger-backup";
 const BACKUP_SCHEMA_VERSION = 4;
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const CLOUD_API = "./api/state";
+// Ledger and insights are big and change rarely (monthly import, nightly import). The cloud keeps
+// them by content hash; a device sends or downloads one only when its hash differs (src/state-store.js).
+const CLOUD_PARTS = ["ledger", "insights"];
+let cloudKnownParts = {};
+const cloudPartHashCache = {};
 const colors = {
   sage: { solid: "#6f8f7d", soft: "#dbe6dc" },
   amber: { solid: "#d7a84c", soft: "#f3e5bf" },
@@ -3701,6 +3706,62 @@ async function runCloudReconnectSync() {
   });
   return cloudReconnectPromise;
 }
+// The ledger/insights JSON of this moment (taken synchronously, before any await).
+function cloudPartTexts(source) {
+  const texts = {};
+  for (const name of CLOUD_PARTS) if (source[name] !== undefined) texts[name] = JSON.stringify(source[name]);
+  return texts;
+}
+// Same rule as the cloud (src/state-store.js): keys sorted, so a merge that reorders keys is no change.
+const cloudCanonicalJson = value => JSON.stringify(value, (_key, item) => (item && typeof item === "object" && !Array.isArray(item)
+  ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+  : item));
+async function cloudPartHashes(texts) {
+  const hashes = {};
+  // No WebCrypto (insecure origin): no hashes, so the whole state is sent as before.
+  if (!globalThis.crypto?.subtle) return hashes;
+  for (const [name, text] of Object.entries(texts)) {
+    const cached = cloudPartHashCache[name];
+    if (cached?.text === text) { hashes[name] = cached.hash; continue; }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cloudCanonicalJson(JSON.parse(text))));
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    cloudPartHashCache[name] = { text, hash };
+    hashes[name] = hash;
+  }
+  return hashes;
+}
+function cloudApiWithParts(hashes) {
+  const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
+  return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
+}
+// The cloud left out the parts this device said it has: put this device's copy back.
+function unpackCloudBody(body, texts, hashes) {
+  if (body?.parts && typeof body.parts === "object") cloudKnownParts = { ...body.parts };
+  const payload = body?.payload;
+  if (!payload || typeof payload !== "object") return body;
+  for (const name of CLOUD_PARTS) {
+    const ref = payload[name];
+    if (!ref || typeof ref !== "object" || typeof ref.$part !== "string") continue;
+    if (hashes[name] !== ref.$part) throw new Error(`Cloud left out ${name} this device does not have`);
+    payload[name] = JSON.parse(texts[name]);
+  }
+  return body;
+}
+// Everything except ledger/insights, taken in the same instant as the part texts.
+function cloudCoreText(source, texts) {
+  return JSON.stringify(source, function (key, value) {
+    return this === source && key in texts ? undefined : value;
+  });
+}
+// Whole state as JSON, with the parts the cloud already has replaced by their hash.
+function packCloudPayload(coreText, texts, hashes) {
+  let out = coreText.slice(0, -1);
+  for (const [name, text] of Object.entries(texts)) {
+    const value = cloudKnownParts[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text;
+    out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
+  }
+  return `${out}}`;
+}
 // An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
 function afterCloudPushSuccess(sentText) {
   cloudRetryDelay = 0;
@@ -3729,17 +3790,22 @@ async function pushCloudState(options = {}) {
       return true;
     }
     const baseRevision = cloudRevisionTracker.baseRevisionForPut();
-    const sentText = JSON.stringify(state);
-    const response = await fetch(CLOUD_API, {
+    const sentState = state;
+    const sentText = JSON.stringify(sentState);
+    const partTexts = cloudPartTexts(sentState);
+    const coreText = cloudCoreText(sentState, partTexts);
+    const partHashes = await cloudPartHashes(partTexts);
+    const payloadText = packCloudPayload(coreText, partTexts, partHashes);
+    const response = await fetch(cloudApiWithParts(partHashes), {
       method: "PUT",
       redirect: "manual",
       headers: { "content-type": "application/json" },
-      body: `{"payload":${sentText},"baseRevision":${baseRevision}}`,
+      body: `{"payload":${payloadText},"baseRevision":${baseRevision}}`,
     });
     if (isAuthFailure(response)) { markAuthExpired(); return false; }
     if (response.status === 409) {
       let conflictBody = null;
-      try { conflictBody = await response.json(); } catch { conflictBody = null; }
+      try { conflictBody = unpackCloudBody(await response.json(), partTexts, partHashes); } catch { conflictBody = null; }
       const plan = planCloudStateConflict({
         losingState: state,
         storage: localStorage,
@@ -3796,6 +3862,7 @@ async function pushCloudState(options = {}) {
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
+    if (body?.parts && typeof body.parts === "object") cloudKnownParts = { ...body.parts };
     cloudRevisionTracker.notePutSuccess(body);
     writeCloudSyncBase(sentText);
     authExpired = false;
@@ -3843,16 +3910,19 @@ async function fetchCloudRemoteOutcome() {
     if (shouldBackfillCloudLedger(remote?.payload, state)) cloudLedgerBackfillPending = true;
     return "loaded";
   }
-  const response = await fetch(CLOUD_API, { headers: { accept: "application/json" }, redirect: "manual" });
+  const partTexts = cloudPartTexts(state);
+  const partHashes = await cloudPartHashes(partTexts);
+  const response = await fetch(cloudApiWithParts(partHashes), { headers: { accept: "application/json" }, redirect: "manual" });
   if (isAuthFailure(response)) return "auth";
   if (response.status === 404) {
     authExpired = false;
+    cloudKnownParts = {};
     cloudRevisionTracker.reset();
     adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
     return "missing";
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const remote = await response.json();
+  const remote = unpackCloudBody(await response.json(), partTexts, partHashes);
   cloudPendingConflictResolvedOnLastGet = false;
   const pendingResolved = resolvePendingConflictOnRemoteGet(
     remote,

@@ -72,7 +72,7 @@ test("fetchCloudRemoteOutcome CloudBase branch uses mergeRemoteCloudPayload", ()
   const fn = extractFunctionSource("async function fetchCloudRemoteOutcome(");
   const start = fn.indexOf('if (cloudProvider === "cloudbase")');
   assert.ok(start >= 0);
-  const end = fn.indexOf('const response = await fetch(CLOUD_API', start);
+  const end = fn.indexOf('const response = await fetch(cloudApiWithParts(', start);
   assert.ok(end > start);
   const block = fn.slice(start, end);
   assert.match(block, /mergeRemoteCloudPayload\(/);

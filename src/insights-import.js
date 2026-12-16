@@ -19,9 +19,8 @@ export async function importInsightsWeek(db, keyHash, body, { read, swap, now = 
     try { result = insights.importInto(payload, body, now, images); }
     catch { return { status: 400, body: { error: "Invalid insights week", code: "INVALID_INSIGHTS" } }; }
     payload.meta = { ...(payload.meta || {}), updatedAt: now };
-    const serialized = JSON.stringify(payload);
-    const size = serialized.length;
-    const written = await swap(db, keyHash, serialized, now, current.body.revision);
+    const size = JSON.stringify(payload.insights).length;
+    const written = await swap(db, keyHash, payload, now, current.body.revision);
     if (written.status === 200) return { status: 200, body: { ok: true, ...result, revision: written.body.revision, size } };
     if (written.status === 413) return { status: 413, body: { ...written.body, size } };
   }
