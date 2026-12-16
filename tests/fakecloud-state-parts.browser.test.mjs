@@ -115,8 +115,14 @@ test(
         assert.deepEqual(JSON.parse(got.ledger).transactions, JSON.parse(ledgerText).transactions);
         assert.equal(got.note, noteMarker);
         // Having pulled the ledger, the phone must not send it back, and the Mac must not download it again.
-        await phone.page.waitForTimeout(3000);
-        assert.ok(Math.max(0, ...phone.puts) < 50_000, `phone re-uploaded ${Math.max(...phone.puts)} chars`);
+        // The phone edits after pulling: its copy of the ledger (normalized on arrival) is still known to the cloud.
+        const phoneNote = `phone-${Date.now()}`;
+        await phone.page.evaluate(text => {
+          state.logs["2026-12-15"] = { ...getLog("2026-12-15"), note: text };
+          saveState();
+        }, phoneNote);
+        assert.ok(await cloudHas(phone.page, phoneNote), "phone note never reached the cloud");
+        assert.ok(phone.puts.length > 0 && Math.max(...phone.puts) < 50_000, `phone uploads ${JSON.stringify(phone.puts)}`);
       } finally {
         await browser.close();
       }

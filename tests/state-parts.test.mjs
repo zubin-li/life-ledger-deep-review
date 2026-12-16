@@ -157,3 +157,39 @@ test("the same ledger with keys in another order has the same hash on both sides
   assert.equal(ha, await sha256Hex(canonicalJson(b)));
   assert.notEqual(ha, (await context.cloudPartHashes({ ledger: JSON.stringify({ ...a, transactions: [] }) })).ledger);
 });
+
+test("without WebCrypto the client sends the whole ledger, never an empty reference", async () => {
+  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
+  const context = { CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: {}, cloudPartHashCache: {}, globalThis: {}, JSON };
+  vm.createContext(context);
+  vm.runInContext(helpers, context);
+  const source = { habits: [1], ledger: { transactions: [{ id: "t" }] }, insights: { weeks: {} } };
+  const texts = context.cloudPartTexts(source);
+  const hashes = await context.cloudPartHashes(texts);
+  assert.equal(Object.keys(hashes).length, 0);
+  assert.deepEqual(JSON.parse(context.packCloudPayload(context.cloudCoreText(source, texts), texts, hashes)), source);
+  // A reply without parts (cloud holds none) forgets hashes remembered from before.
+  vm.runInContext('cloudKnownParts = { ledger: "old" }', context);
+  context.unpackCloudBody({ ok: true, revision: 3, payload: { habits: [] } }, texts, hashes);
+  assert.equal(vm.runInContext("JSON.stringify(cloudKnownParts)", context), "{}");
+});
+
+test("a ledger taken from the cloud is sent as a reference until this device edits it", async () => {
+  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
+  const context = { CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: { ledger: "c".repeat(64) }, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder, JSON };
+  vm.createContext(context);
+  vm.runInContext(helpers, context);
+  // Tidied on arrival: the text differs from the cloud's, the content is the cloud's.
+  const remoteState = { ledger: { transactions: [{ id: "t", note: "x" }], accounts: [{ id: "a", openingBalanceMinor: 0 }] } };
+  vm.runInContext(`var state = ${JSON.stringify(remoteState)};`, context);
+  context.noteUnchangedCloudParts(remoteState);
+  const send = () => {
+    const texts = context.cloudPartTexts(vm.runInContext("state", context));
+    return context.cloudPartHashes(texts).then(hashes => JSON.parse(context.packCloudPayload("{}", texts, hashes)).ledger);
+  };
+  assert.deepEqual(await send(), { $part: "c".repeat(64) });
+  vm.runInContext('state.ledger.transactions.push({ id: "u", note: "y" })', context);
+  assert.equal((await send()).transactions.length, 2, "an edited ledger is sent in full");
+});

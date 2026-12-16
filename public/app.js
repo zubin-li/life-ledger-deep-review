@@ -3734,9 +3734,24 @@ function cloudApiWithParts(hashes) {
   const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
   return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
 }
+// What the cloud holds now; a reply without parts means it holds none, so older hashes are forgotten.
+function rememberCloudParts(body) {
+  if (!body || typeof body !== "object" || !("revision" in body)) return;
+  cloudKnownParts = body.parts && typeof body.parts === "object" ? { ...body.parts } : {};
+}
+// After a pull: a part this device took over from the cloud is the cloud's part, even when tidying it on
+// arrival (ledger normalize fills defaults) changed its text. Until this device edits it, only the reference is sent.
+function noteUnchangedCloudParts(remoteState) {
+  for (const name of CLOUD_PARTS) {
+    const hash = cloudKnownParts[name];
+    if (typeof hash !== "string" || remoteState?.[name] === undefined) continue;
+    const text = JSON.stringify(state[name]);
+    if (text === JSON.stringify(remoteState[name])) cloudPartHashCache[name] = { text, hash };
+  }
+}
 // The cloud left out the parts this device said it has: put this device's copy back.
 function unpackCloudBody(body, texts, hashes) {
-  if (body?.parts && typeof body.parts === "object") cloudKnownParts = { ...body.parts };
+  rememberCloudParts(body);
   const payload = body?.payload;
   if (!payload || typeof payload !== "object") return body;
   for (const name of CLOUD_PARTS) {
@@ -3757,7 +3772,8 @@ function cloudCoreText(source, texts) {
 function packCloudPayload(coreText, texts, hashes) {
   let out = coreText.slice(0, -1);
   for (const [name, text] of Object.entries(texts)) {
-    const value = cloudKnownParts[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text;
+    // Only a real hash the cloud confirmed becomes a reference; anything else sends the full text.
+    const value = typeof hashes[name] === "string" && cloudKnownParts[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text;
     out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
   }
   return `${out}}`;
@@ -3862,7 +3878,7 @@ async function pushCloudState(options = {}) {
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = await response.json();
-    if (body?.parts && typeof body.parts === "object") cloudKnownParts = { ...body.parts };
+    rememberCloudParts(body);
     cloudRevisionTracker.notePutSuccess(body);
     writeCloudSyncBase(sentText);
     authExpired = false;
@@ -3941,6 +3957,7 @@ async function fetchCloudRemoteOutcome() {
     writeCloudSyncBase(remoteText);
     if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
     cloudRevisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
+    noteUnchangedCloudParts(pendingResolved.remoteState);
     adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
     renderDeviceProfile();
     applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
@@ -3954,6 +3971,7 @@ async function fetchCloudRemoteOutcome() {
   if (remoteState) {
     const before = state;
     if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
+    noteUnchangedCloudParts(remoteState);
   }
   adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
   renderDeviceProfile();
