@@ -54,7 +54,7 @@ for (const mac of [false, true]) test(`Apple Health import → cards → Health 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Berlin" });
   try {
     if (mac) await page.addInitScript(({js,css}) => {
-      window.__TAURI__ = { core: {invoke:async()=>null}, event:{listen:async()=>()=>{}}, window:{getCurrentWindow:()=>({show:async()=>{},isFullscreen:async()=>false})},app:{getVersion:async()=>"2.1.11"} };
+      window.__TAURI__ = { core: {invoke:async()=>null}, event:{listen:async()=>()=>{}}, window:{getCurrentWindow:()=>({show:async()=>{},isFullscreen:async()=>false})},app:{getVersion:async()=>"2.1.12"} };
       new Function(js)();
       document.addEventListener("DOMContentLoaded",()=>{const style=document.createElement("style");style.textContent=css;document.head.append(style);});
     }, {js:readFileSync(join(repoRoot,"desktop/mac/shell.js"),"utf8"),css:readFileSync(join(repoRoot,"desktop/mac/shell.css"),"utf8")});

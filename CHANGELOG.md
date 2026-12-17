@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.12] - 2026-12-17
+
 - Health cards now open a data-gated Health Review with 7/30/90-day comparisons, sleep timing, vital trends, monthly steps and an exact daily table. Today shows seven daily step values, a prior-30-day baseline, partial-day imports and bedtime/wake consistency. Health cards use the full-detail L size; existing order and visibility are preserved.
 
 ## [2.1.11] - 2026-12-17
