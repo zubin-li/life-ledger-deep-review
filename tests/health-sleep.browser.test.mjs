@@ -1,0 +1,79 @@
+import { spawn } from "node:child_process";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateRawSync } from "node:zlib";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mjs";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const port = 5297;
+const base = `http://127.0.0.1:${port}/index.html?mode=local`;
+
+const pad = n => String(n).padStart(2, "0");
+const stamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00 +0100`;
+const rec = (value, a, b, source) => `  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="${source}" sourceVersion="11" startDate="${stamp(a)}" endDate="${stamp(b)}" value="HKCategoryValueSleepAnalysis${value}"/>\n`;
+
+// 14 nights ending this morning, Watch stages + iPhone estimate, buried in unrelated heart-rate rows.
+function exportXml() {
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<HealthData locale="zh_CN">\n';
+  const noise = '  <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Watch" unit="count/min" startDate="2026-12-01 10:00:00 +0100" endDate="2026-12-01 10:00:00 +0100" value="61"/>\n';
+  const now = new Date();
+  for (let i = 13; i >= 0; i--) {
+    xml += noise.repeat(2000);
+    const bed = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i - 1, 23, 30);
+    const at = m => new Date(bed.getTime() + m * 60000);
+    xml += rec("InBed", at(-10), at(480), "iPhone");
+    xml += rec("AsleepUnspecified", at(0), at(470), "iPhone");
+    xml += rec("AsleepCore", at(0), at(90), "Watch") + rec("AsleepDeep", at(90), at(150), "Watch") + rec("AsleepREM", at(150), at(240), "Watch");
+    xml += rec("Awake", at(240), at(250), "Watch") + rec("AsleepCore", at(250), at(450), "Watch");
+  }
+  return xml + "</HealthData>\n";
+}
+function zip(name, text) {
+  const raw = Buffer.from(text), data = deflateRawSync(raw), n = Buffer.from(name);
+  const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(n.length, 26);
+  const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(n.length, 28);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + n.length, 12); end.writeUInt32LE(30 + n.length + data.length, 16);
+  return Buffer.concat([lh, n, data, ch, n, end]);
+}
+
+test("Apple Health export.zip → settings import → sleep card on Today", { skip: !hasPlaywright }, async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "ll-health-")), "export.zip");
+  writeFileSync(file, zip("apple_health_export/导出.xml", exportXml()));
+  const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: join(repoRoot, "public"), stdio: "ignore" });
+  await new Promise(r => setTimeout(r, 400));
+  const { chromium } = await import(join(playwrightRoot, "index.mjs"));
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem("life-ledger-language", "zh");
+      localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
+      localStorage.setItem("life-ledger-today-cards-onboarding-dismissed", "1");
+      localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
+    });
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await openView(page, "today");
+    assert.equal(await page.locator(".tw-sleep").isVisible(), false, "sleep card waits for the first import");
+    await page.locator("#settingsButton").click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator("#settingsHealthImport").click();
+    await (await chooser).setFiles(file);
+    await page.waitForFunction(() => Object.keys(state.health?.sleep || {}).length === 14, null, { timeout: 15000 });
+    await page.locator(".tw-sleep").waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(await page.locator(".tw-sleep-total").textContent(), "7h 20m"); // Watch stages win; 450 − 10 awake
+    assert.equal(await page.locator(".tw-sleep-span").textContent(), "23:30 → 07:00");
+    assert.equal(await page.locator(".tw-sleep-bar i").count(), 4);
+    assert.match(await page.locator(".tw-sleep-note").textContent(), /14 晚/);
+    assert.equal(await page.locator(".tw-sleep-import").textContent(), "更新");
+    const saved = await page.evaluate(() => JSON.parse(stateStorage.getItem(STORAGE_KEY) || "{}").health?.sleep);
+    assert.equal(Object.keys(saved || {}).length, 14, "persisted with the rest of the state");
+    if (process.env.LL_SHOT) { await page.waitForTimeout(2500); await page.locator(".tw-sleep").scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await page.screenshot({ path: process.env.LL_SHOT, fullPage: true }); }
+  } finally {
+    await browser.close();
+    server.kill("SIGTERM");
+  }
+});
