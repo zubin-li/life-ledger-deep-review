@@ -6830,7 +6830,7 @@ const BACKUP_PREF_CARD_SIZES = Object.freeze({
   habits: ["L", "W", "X"], calendar: ["L", "X"], dayplan: ["L"], tools: ["L", "M", "X"],
   weather: ["L", "M", "S"], freq: ["L", "M"], rhythm: ["M", "S"], heatmap: ["S", "M", "L"],
   wall: ["L", "S", "M", "X"], wall2: ["L", "S", "M", "X"], wall3: ["L", "S", "M", "X"],
-  photos: ["M", "L"], focus: ["S", "M"], spending: ["S", "M"], sleep: ["M", "S", "L"],
+  photos: ["M", "L"], focus: ["S", "M"], spending: ["S", "M"], sleep: ["M", "S", "L"], steps: ["M", "S", "L"], vitals: ["M", "L"],
 });
 function backupPrefIsRecord(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function backupPrefText(value, max) {
@@ -7236,7 +7236,7 @@ function importedPayload(raw) {
       ...(isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {}),
       ...(isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {}),
       ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {}),
-      ...(isRecord(payload.health) && isRecord(payload.health.sleep) ? { health: cloneData(payload.health) } : {}),
+      ...(isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}),
     },
   };
 }

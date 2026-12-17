@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Steps and vitals from the same Apple Health import. Daily steps count each stretch of time once (Watch first, then iPhone, then other apps by volume; a lower source only adds the part of its record no higher source covered), the rule public export checkers use to match the Health app instead of adding the Watch and iPhone together. New Steps card: the day's steps, the last 7 days, and the 30-day average against the same 30 days last year. New Vitals card: resting heart rate and HRV over the last 7 days against the 60 days before (arrows only for real changes), VO2 max against a year ago. The Sleep card note now shows the 7-night average and how far apart the bedtimes were. About 13 months are kept (~20 KB). Both cards stay hidden until an import has data.
+
 ## [2.1.10] - 2026-12-17
 
 - Review no longer freezes the Mac app. Switching the ledger month on Review quickly (left/right) made the number roll animation feed its own half-finished text back in, so every switch doubled the habit table's numbers ("29%73%73%29%…", 1.3 million characters after four switches). WebKit then spent minutes measuring that text and the window hung. The outgoing number is now drawn from an attribute, so a value can never grow; this also covers the ledger totals and +/- steppers that use the same animation. Moving the mouse over Review cards is also about 15× cheaper: the light-follow effect now updates only its own layer instead of restyling the whole card.

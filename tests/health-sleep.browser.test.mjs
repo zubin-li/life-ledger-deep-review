@@ -29,6 +29,10 @@ function exportXml() {
     xml += rec("AsleepUnspecified", at(0), at(470), "iPhone");
     xml += rec("AsleepCore", at(0), at(90), "Watch") + rec("AsleepDeep", at(90), at(150), "Watch") + rec("AsleepREM", at(150), at(240), "Watch");
     xml += rec("Awake", at(240), at(250), "Watch") + rec("AsleepCore", at(250), at(450), "Watch");
+    const noon = at(13 * 60), walk = at(13 * 60 + 20);
+    xml += `  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="${stamp(noon)}" endDate="${stamp(walk)}" value="5000"/>\n`;
+    xml += `  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="${stamp(noon)}" endDate="${stamp(walk)}" value="4800"/>\n`;
+    xml += `  <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Watch" unit="count/min" startDate="${stamp(noon)}" endDate="${stamp(noon)}" value="62"/>\n`;
   }
   return xml + "</HealthData>\n";
 }
@@ -64,11 +68,15 @@ test("Apple Health export.zip → settings import → sleep card on Today", { sk
     await (await chooser).setFiles(file);
     await page.waitForFunction(() => Object.keys(state.health?.sleep || {}).length === 14, null, { timeout: 15000 });
     await page.locator(".tw-sleep").waitFor({ state: "visible", timeout: 5000 });
-    assert.equal(await page.locator(".tw-sleep-total").textContent(), "7h 20m"); // Watch stages win; 450 − 10 awake
-    assert.equal(await page.locator(".tw-sleep-span").textContent(), "23:30 → 07:00");
-    assert.equal(await page.locator(".tw-sleep-bar i").count(), 4);
-    assert.match(await page.locator(".tw-sleep-note").textContent(), /14 晚/);
-    assert.equal(await page.locator(".tw-sleep-import").textContent(), "更新");
+    assert.equal(await page.locator(".tw-sleep .tw-sleep-total").textContent(), "7h 20m"); // Watch stages win; 450 − 10 awake
+    assert.equal(await page.locator(".tw-sleep .tw-sleep-span").textContent(), "23:30 → 07:00");
+    assert.equal(await page.locator(".tw-sleep .tw-sleep-bar i").count(), 4);
+    assert.match(await page.locator(".tw-sleep .tw-sleep-note").textContent(), /近 7 晚平均 7h 20m/);
+    assert.equal(await page.locator(".tw-sleep .tw-sleep-import").textContent(), "更新");
+    // Steps (Watch + iPhone, same walk → counted once) and vitals cards appear with the import.
+    await page.locator(".tw-steps").waitFor({ state: "visible", timeout: 5000 });
+    await page.locator(".tw-vitals").waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(Object.values(await page.evaluate(() => state.health.steps)).every(n => n === 5000), true);
     const saved = await page.evaluate(() => JSON.parse(stateStorage.getItem(STORAGE_KEY) || "{}").health?.sleep);
     assert.equal(Object.keys(saved || {}).length, 14, "persisted with the rest of the state");
     if (process.env.LL_SHOT) { await page.waitForTimeout(2500); await page.locator(".tw-sleep").scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await page.screenshot({ path: process.env.LL_SHOT, fullPage: true }); }

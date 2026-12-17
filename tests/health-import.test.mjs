@@ -103,12 +103,37 @@ test("a screen-time app's guess loses to a real tracker even when longer", () =>
   assert.equal(n.asleep, 450);
 });
 
-test("merge: newer export replaces its nights, keeps older ones, drops nights over a year old", () => {
-  const first = H.merge(undefined, { "2025-11-30": { asleep: 380 }, "2026-12-01": { asleep: 400 }, "2026-12-02": { asleep: 410 } }, "2026-12-10T08:00:00.000Z");
+test("merge: newer export replaces its nights, keeps older ones, drops nights over ~13 months old", () => {
+  const first = H.merge(undefined, { "2025-11-01": { asleep: 380 }, "2026-12-01": { asleep: 400 }, "2026-12-02": { asleep: 410 } }, "2026-12-10T08:00:00.000Z");
   assert.deepEqual(Object.keys(first.sleep).sort(), ["2026-12-01", "2026-12-02"]);
   const next = H.merge(first, { "2026-12-02": { asleep: 420 }, "2026-12-03": { asleep: 430 } }, "2026-12-17T08:00:00.000Z");
   assert.deepEqual(Object.keys(next.sleep).sort(), ["2026-12-01", "2026-12-02", "2026-12-03"]);
   assert.equal(next.sleep["2026-12-02"].asleep, 420);
   assert.deepEqual(next.lastImport, { nights: 2, from: "2026-12-02", to: "2026-12-03" });
   assert.equal(next.importedAt, "2026-12-17T08:00:00.000Z");
+});
+
+const q = (type, value, start, end = start, source = "Zubins Apple Watch") =>
+  `  <Record type="HKQuantityTypeIdentifier${type}" sourceName="${source}" unit="count" startDate="${start}" endDate="${end}" value="${value}"/>\n`;
+
+test("steps: Watch and iPhone counting the same walk are not added up", async () => {
+  const xml = `<HealthData>\n${
+    q("StepCount", 1000, "2026-12-10 09:00:00 +0100", "2026-12-10 09:10:00 +0100")
+  }${q("StepCount", 900, "2026-12-10 09:00:00 +0100", "2026-12-10 09:10:00 +0100", "Zubins iPhone") // same walk
+  }${q("StepCount", 600, "2026-12-10 09:05:00 +0100", "2026-12-10 09:15:00 +0100", "Zubins iPhone") // half overlaps → 300
+  }${q("StepCount", 500, "2026-12-10 12:00:00 +0100", "2026-12-10 12:05:00 +0100", "Zubins iPhone") // watch off → counts
+  }${q("StepCount", 800, "2026-12-10 12:00:00 +0100", "2026-12-10 12:05:00 +0100", "Zepp Life") // lower than iPhone
+  }${q("RestingHeartRate", 60, "2026-12-10 08:00:00 +0100")}${q("RestingHeartRate", 64, "2026-12-10 20:00:00 +0100")
+  }${q("HeartRateVariabilitySDNN", 41.4, "2026-12-10 03:00:00 +0100")}${q("VO2Max", 34.21, "2026-12-10 18:00:00 +0100")
+  }${q("StepCount", 50, "2024-01-01 09:00:00 +0100")}</HealthData>`;
+  const r = await H.readExport(new Blob([xml]), null, TZ, "2026-12-17T12:00:00.000Z");
+  assert.deepEqual(r.steps, { "2026-12-10": 1800 });
+  assert.deepEqual(r.vitals, { rhr: { "2026-12-10": 62 }, hrv: { "2026-12-10": 41 }, vo2: { "2026-12-10": 34.2 } });
+});
+
+test("merge keeps steps and vitals per day; newer import wins", () => {
+  const a = H.merge(undefined, {}, "2026-12-10T08:00:00.000Z", { "2026-12-01": 100, "2026-12-02": 200 }, { rhr: { "2026-12-01": 60 } });
+  const b = H.merge(a, {}, "2026-12-17T08:00:00.000Z", { "2026-12-02": 250 }, { rhr: { "2026-12-02": 61 }, hrv: {}, vo2: {} });
+  assert.deepEqual(b.steps, { "2026-12-01": 100, "2026-12-02": 250 });
+  assert.deepEqual(b.vitals.rhr, { "2026-12-01": 60, "2026-12-02": 61 });
 });
