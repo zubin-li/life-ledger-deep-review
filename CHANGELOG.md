@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.1.10] - 2026-12-17
+
+- Review no longer freezes the Mac app. Switching the ledger month on Review quickly (left/right) made the number roll animation feed its own half-finished text back in, so every switch doubled the habit table's numbers ("29%73%73%29%…", 1.3 million characters after four switches). WebKit then spent minutes measuring that text and the window hung. The outgoing number is now drawn from an attribute, so a value can never grow; this also covers the ledger totals and +/- steppers that use the same animation. Moving the mouse over Review cards is also about 15× cheaper: the light-follow effect now updates only its own layer instead of restyling the whole card.
+
 - Apple Health sleep import. Settings → Data → "Import Apple Health sleep" (or the Sleep card's Update button) reads the export.zip from the iPhone Health app (picture → Export All Health Data) right on the device: the zip is streamed, only sleep records are kept, and each night becomes one small summary (time asleep, bed and wake time, deep / core / REM / awake, in bed). The night belongs to the day you wake up; when the Watch and the iPhone both recorded it, the source with sleep stages wins instead of adding both. Re-importing a newer export replaces those nights and keeps older ones. The new Sleep card on Today shows the selected night and, in the large size, the last 7 nights; it appears by itself after the first import. Sleep syncs and backs up with the rest of the data.
 
 ## [2.1.9] - 2026-12-16
