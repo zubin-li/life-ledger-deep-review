@@ -116,15 +116,13 @@ test("streaming round-trip exceeds 160 MiB without building one full bundle blob
   let maxWriteChunk = 0;
   let totalWritten = 0;
 
-  await api.writeBundle(
-    fileWriteSink(fixture, chunk => {
-      maxWriteChunk = Math.max(maxWriteChunk, chunk.byteLength);
-      totalWritten += chunk.byteLength;
-    }),
-    backup,
-    photos,
-    fetcher,
-  );
+  const sink = fileWriteSink(fixture, chunk => {
+    maxWriteChunk = Math.max(maxWriteChunk, chunk.byteLength);
+    totalWritten += chunk.byteLength;
+  });
+  await api.writeBundle(sink, backup, photos, fetcher);
+  // writeBundle leaves closing to the caller (app.js closes its sink); stat before close raced the last buffered writes.
+  await sink.close();
 
   const size = (await stat(fixture)).size;
   assert.ok(size > 160 * 1024 * 1024);
