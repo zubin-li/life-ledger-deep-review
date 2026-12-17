@@ -4657,8 +4657,13 @@ function bindPointerMotion() {
       const rect = activeSurface.getBoundingClientRect();
       const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
       const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
-      activeSurface.style.setProperty("--pointer-x", `${x}px`);
-      activeSurface.style.setProperty("--pointer-y", `${y}px`);
+      // Only the aura reads the pointer position; setting it on the surface made WebKit
+      // restyle the whole card subtree (tables included) on every mouse move.
+      const aura = activeSurface.querySelector(":scope > .pointer-aura");
+      if (aura) {
+        aura.style.setProperty("--pointer-x", `${x}px`);
+        aura.style.setProperty("--pointer-y", `${y}px`);
+      }
       if (activeSurface.matches(tiltSurfaceSelector)) {
         activeSurface.style.setProperty("--tilt-x", `${((rect.height / 2 - y) / rect.height * 2.2).toFixed(2)}deg`);
         activeSurface.style.setProperty("--tilt-y", `${((x - rect.width / 2) / rect.width * 2.2).toFixed(2)}deg`);
