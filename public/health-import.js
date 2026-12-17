@@ -5,6 +5,7 @@
 // per-night summary, which syncs with the rest of the state (state.health.sleep).
 (() => {
   const SLEEP = '<Record type="HKCategoryTypeIdentifierSleepAnalysis"';
+  const STEPS = '<Record type="HKQuantityTypeIdentifierStepCount"';
   const KIND = {
     HKCategoryValueSleepAnalysisInBed: "inBed",
     HKCategoryValueSleepAnalysisAsleep: "asleep",
@@ -51,23 +52,53 @@
     return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
   }
 
-  // Scans a stream of XML text chunks for sleep records without holding the file.
-  async function scanText(chunks, onSample, timeZone) {
+  function stepFromTag(tag, timeZone) {
+    const a = attrs(tag);
+    const value = Number(a.value), start = parseTime(a.startDate, timeZone);
+    if (!start || !(value > 0)) return null;
+    return { hour: start.wall.slice(0, 13), source: a.sourceName || "", value };
+  }
+
+  // Scans a stream of XML text chunks for sleep and step records without holding the file.
+  async function scanText(chunks, onSample, timeZone, onStep) {
     let carry = "";
+    const needles = onStep ? [SLEEP, STEPS] : [SLEEP];
     for await (const chunk of chunks) {
       const text = carry + chunk;
       let pos = 0, keepFrom = -1;
+      const next = needles.map(n => text.indexOf(n)); // cached so each needle is searched once per hit
       for (;;) {
-        const i = text.indexOf(SLEEP, pos);
+        needles.forEach((n, k) => { if (next[k] >= 0 && next[k] < pos) next[k] = text.indexOf(n, pos); });
+        const k = next[1] >= 0 && (next[0] < 0 || next[1] < next[0]) ? 1 : 0;
+        const i = next[k];
         if (i < 0) break;
         const j = text.indexOf(">", i);
         if (j < 0) { keepFrom = i; break; }
-        const s = sampleFromTag(text.slice(i, j + 1), timeZone);
-        if (s) onSample(s);
+        const tag = text.slice(i, j + 1);
+        if (k === 0) { const s = sampleFromTag(tag, timeZone); if (s) onSample(s); }
+        else { const s = stepFromTag(tag, timeZone); if (s) onStep(s); }
         pos = j + 1;
       }
-      carry = keepFrom >= 0 ? text.slice(keepFrom) : text.slice(Math.max(pos, text.length - SLEEP.length));
+      carry = keepFrom >= 0 ? text.slice(keepFrom) : text.slice(Math.max(pos, text.length - STEPS.length));
     }
+  }
+  // Watch and iPhone both count the same walk. Per hour keep the source with the most steps,
+  // then add the hours up — close to what the Health app shows, never double.
+  // ponytail: hour buckets by start time; per-minute overlap resolution if the gap ever matters.
+  function sumSteps(steps) {
+    const hours = new Map();
+    for (const s of steps) {
+      let bySource = hours.get(s.hour);
+      if (!bySource) hours.set(s.hour, bySource = new Map());
+      bySource.set(s.source, (bySource.get(s.source) || 0) + s.value);
+    }
+    const days = {};
+    for (const [hour, bySource] of hours) {
+      const day = hour.slice(0, 10);
+      days[day] = (days[day] || 0) + Math.max(...bySource.values());
+    }
+    for (const d in days) days[d] = Math.round(days[d]);
+    return days;
   }
 
   // ---- zip (central directory → one entry, streamed) ----
@@ -205,7 +236,10 @@
   }
 
   async function readFile(file, onProgress, timeZone) {
-    const samples = [];
+    return (await readExport(file, onProgress, timeZone)).sleep;
+  }
+  async function readExport(file, onProgress, timeZone) {
+    const samples = [], steps = [];
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     let stream, total = file.size;
     if (head[0] === 0x50 && head[1] === 0x4b) {
@@ -216,20 +250,21 @@
     } else {
       stream = file.stream();
     }
-    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone);
-    return summarize(samples);
+    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone, s => steps.push(s));
+    return { sleep: summarize(samples), steps: sumSteps(steps) };
   }
   // Newer export wins for the nights it contains; older nights stay. Only the last year is kept:
   // the full history (back to 2019 here, ~190 KB) would ride along with every sync for nothing.
   // ponytail: fixed 1-year window; make it a setting if long-term sleep trends are ever shown.
-  function merge(prev, nights, now = new Date().toISOString()) {
+  function merge(prev, nights, now = new Date().toISOString(), steps = {}) {
     const cutoff = new Date(Date.parse(now) - 366 * 86400000).toISOString().slice(0, 10);
-    const all = { ...(prev?.sleep || {}), ...nights };
-    const sleep = Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
+    const recent = all => Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
+    const sleep = recent({ ...(prev?.sleep || {}), ...nights });
     const days = Object.keys(nights).filter(d => d >= cutoff).sort();
     return {
       ...(prev && typeof prev === "object" ? prev : {}),
       sleep,
+      steps: recent({ ...(prev?.steps || {}), ...steps }),
       importedAt: now,
       lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" },
     };
@@ -252,14 +287,16 @@
         busy = true;
         const status = input._onStatus;
         try {
-          const nights = await readFile(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
+          const { sleep: nights, steps } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
           const n = Object.keys(nights).length;
-          if (!n) throw new Error("no-sleep");
-          state.health = merge(state.health, nights);
+          if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
+          state.health = merge(state.health, nights, undefined, steps);
           saveState();
-          window.LifeLedgerTodayCards?.show("sleep");
+          if (n) window.LifeLedgerTodayCards?.show("sleep");
+          if (Object.keys(state.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
           window.renderToday?.();
-          showToast(say(`已导入 ${n} 晚睡眠`, `Imported ${n} nights of sleep`, `${n} Nächte Schlaf importiert`));
+          const sd = Object.keys(state.health.steps).length;
+          showToast(say(`已导入 ${n} 晚睡眠、${sd} 天步数`, `Imported ${n} nights of sleep, ${sd} days of steps`, `${n} Nächte Schlaf, ${sd} Tage Schritte importiert`));
         } catch (error) {
           console.error(error);
           const code = String(error?.message || "");
@@ -276,5 +313,5 @@
     input.click();
   }
 
-  globalThis.LifeLedgerHealth = { parseTime, nightOf, scanText, zipEntries, pickExport, summarize, readFile, merge, pickAndImport, isBusy: () => busy };
+  globalThis.LifeLedgerHealth = { parseTime, nightOf, scanText, zipEntries, pickExport, summarize, sumSteps, readFile, readExport, merge, pickAndImport, isBusy: () => busy };
 })();

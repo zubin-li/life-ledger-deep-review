@@ -828,6 +828,7 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tw-sleep-week li.is-today i { background: var(--w-solid); }
 .tw-sleep-week span { font-size: 10px; color: var(--muted); }
 .tw-sleep-note { margin-top: auto; }
-.tc-grid > .tc-card:is([data-size="S"], [data-size="M"]) .tw-sleep-week { display: none; }
+.tc-grid > .tc-card:is([data-size="S"], [data-size="M"]) .tw-sleep-week:not(.tw-steps-week), .tc-grid > .tc-card[data-size="S"] .tw-steps-week { display: none; }
+.tc-grid .tw-steps.is-empty .tw-sleep-main { display: none; }
 .tc-grid > .tc-card[data-size="S"] :is(.tw-sleep-bar, .tw-sleep-legend) { display: none; }
 .tc-grid .tw-sleep.is-empty :is(.tw-sleep-main, .tw-sleep-bar, .tw-sleep-legend) { display: none; }
