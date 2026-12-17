@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Apple Health sleep import. Settings → Data → "Import Apple Health sleep" (or the Sleep card's Update button) reads the export.zip from the iPhone Health app (picture → Export All Health Data) right on the device: the zip is streamed, only sleep records are kept, and each night becomes one small summary (time asleep, bed and wake time, deep / core / REM / awake, in bed). The night belongs to the day you wake up; when the Watch and the iPhone both recorded it, the source with sleep stages wins instead of adding both. Re-importing a newer export replaces those nights and keeps older ones. The new Sleep card on Today shows the selected night and, in the large size, the last 7 nights; it appears by itself after the first import. Sleep syncs and backs up with the rest of the data.
+
 ## [2.1.9] - 2026-12-16
 
 - Sync no longer stops silently. A short Cloudflare error (503, error 1102) was treated as "sign-in expired": the Mac app stopped uploading and pulling until it was restarted, so check-ins, moods and notes from 12-14 to 12-16 stayed on that Mac. Now only a real sign-in problem (401/403 or the Cloudflare Access login redirect) pauses sync, with a visible message; temporary errors are retried with growing waits (4 s up to 5 min), and coming back to the window or reconnecting checks again, so sync resumes by itself.

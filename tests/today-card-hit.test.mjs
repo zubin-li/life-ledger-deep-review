@@ -60,7 +60,7 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
     const start = widgets.indexOf(`${id}: shell(`);
     assert.ok(start > 0, id);
     let end = widgets.length;
-    for (const mark of ["\n    rhythm:", "\n    heatmap:", "\n    wall:", "\n    freq:", "\n    photos:", "\n    focus:", "\n    spending:", "\n  };"]) {
+    for (const mark of ["\n    rhythm:", "\n    heatmap:", "\n    wall:", "\n    freq:", "\n    photos:", "\n    focus:", "\n    spending:", "\n    sleep:", "\n  };"]) {
       const at = widgets.indexOf(mark, start + 1);
       if (at > start && at < end) end = at;
     }

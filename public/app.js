@@ -6626,7 +6626,7 @@ function exportRange(scope) {
 }
 function withinRange(date, range) { return range.scope === "all" || (date >= range.start && date <= range.end); }
 function scopedState(range) {
-  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
+  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
   Object.entries(state.logs || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.logs[key] = value; });
   Object.entries(state.dailyGoals || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.dailyGoals[key] = value; });
   Object.entries(state.reviews || {}).forEach(([key, value]) => {
@@ -6825,7 +6825,7 @@ const BACKUP_PREF_CARD_SIZES = Object.freeze({
   habits: ["L", "W", "X"], calendar: ["L", "X"], dayplan: ["L"], tools: ["L", "M", "X"],
   weather: ["L", "M", "S"], freq: ["L", "M"], rhythm: ["M", "S"], heatmap: ["S", "M", "L"],
   wall: ["L", "S", "M", "X"], wall2: ["L", "S", "M", "X"], wall3: ["L", "S", "M", "X"],
-  photos: ["M", "L"], focus: ["S", "M"], spending: ["S", "M"],
+  photos: ["M", "L"], focus: ["S", "M"], spending: ["S", "M"], sleep: ["M", "S", "L"],
 });
 function backupPrefIsRecord(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function backupPrefText(value, max) {
@@ -7231,6 +7231,7 @@ function importedPayload(raw) {
       ...(isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {}),
       ...(isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {}),
       ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {}),
+      ...(isRecord(payload.health) && isRecord(payload.health.sleep) ? { health: cloneData(payload.health) } : {}),
     },
   };
 }
@@ -11906,6 +11907,8 @@ function initSettingsDialog() {
     setText("#settingsNavTitle", languageText("页面顺序", "Page order", "Seitenreihenfolge"));
     setText("#settingsBackupLabel", languageText("导入与导出", "Import & export", "Import & Export"));
     setText("#settingsBackupHelp", languageText("备份到文件，或从备份恢复", "Back up to a file or restore one", "In Datei sichern oder wiederherstellen"));
+    setText("#settingsHealthLabel", languageText("导入 Apple 健康睡眠", "Import Apple Health sleep", "Apple-Health-Schlaf importieren"));
+    setText("#settingsHealthHelp", languageText("选 iPhone“健康”导出的 export.zip，只读取睡眠", "Pick the export.zip from iPhone Health; only sleep is read", "export.zip aus iPhone Health wählen; nur Schlaf wird gelesen"));
     setText("#settingsLoadDemoLabel", languageText("载入示例数据", "Load sample data", "Beispieldaten laden"));
     setText("#settingsLoadDemoHelp", languageText("看看用了三个月之后的样子", "See what three months of use look like", "So sieht es nach drei Monaten aus"));
     setText("#settingsRestoreLabel", languageText("恢复之前的本机记录", "Restore earlier records", "Frühere Einträge wiederherstellen"));
@@ -11926,6 +11929,7 @@ function initSettingsDialog() {
     dialog.showModal();
   });
   $("#settingsBackup").addEventListener("click", () => { dialog.close(); openBackupDialog(); });
+  $("#settingsHealthImport")?.addEventListener("click", () => { dialog.close(); window.LifeLedgerHealth?.pickAndImport(text => { if (text) showToast(text); }); });
   const version = document.querySelector('script[src*="app.js?v="]')?.getAttribute("src").split("v=")[1];
   if (version) setText("#settingsVersion", `Life Ledger ${version}`);
   // In the Mac app the line names the app's own version too (3.0 = the Mac app with the sync edition).

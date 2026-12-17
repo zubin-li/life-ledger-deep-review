@@ -808,3 +808,25 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-grid > [data-card="calendar"] .calendar-toolbar > .ll-head { flex: 1; min-width: 0; flex-wrap: nowrap; align-items: center; }
 .tc-grid > [data-card="calendar"] .calendar-toolbar > .calendar-controls { flex: none; width: auto; margin-left: auto; }
 .tc-grid > [data-card="calendar"] .calendar-toolbar :is(button, .icon-button) { width: 36px; height: 36px; min-width: 36px; }
+
+/* Sleep (Apple Health import) */
+.tc-grid .tw-sleep .tw-body { gap: 8px; }
+.tw-sleep-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tw-sleep-total { font-family: var(--serif, Georgia, serif); font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.tw-sleep-span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tw-sleep-bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; }
+.tw-sleep-bar i, .tw-sleep-legend span::before { background: var(--w-solid); }
+.tw-sleep-bar .is-core, .tw-sleep-legend .is-core::before { background: color-mix(in srgb, var(--w-solid) 55%, transparent); }
+.tw-sleep-bar .is-rem, .tw-sleep-legend .is-rem::before { background: color-mix(in srgb, var(--w-solid) 28%, transparent); }
+.tw-sleep-bar .is-awake, .tw-sleep-legend .is-awake::before { background: var(--accent-amber, #d9a441); }
+.tw-sleep-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--muted); }
+.tw-sleep-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.tw-sleep-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; margin: 4px 0 0; padding: 0; list-style: none; }
+.tw-sleep-week li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-height: 0; }
+.tw-sleep-week i { display: block; width: 100%; max-width: 18px; min-height: 2px; border-radius: 4px 4px 2px 2px; background: var(--w-soft); }
+.tw-sleep-week li.is-today i { background: var(--w-solid); }
+.tw-sleep-week span { font-size: 10px; color: var(--muted); }
+.tw-sleep-note { margin-top: auto; }
+.tc-grid > .tc-card:is([data-size="S"], [data-size="M"]) .tw-sleep-week { display: none; }
+.tc-grid > .tc-card[data-size="S"] :is(.tw-sleep-bar, .tw-sleep-legend) { display: none; }
+.tc-grid .tw-sleep.is-empty :is(.tw-sleep-main, .tw-sleep-bar, .tw-sleep-legend) { display: none; }
