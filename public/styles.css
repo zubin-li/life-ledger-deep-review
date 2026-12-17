@@ -570,6 +570,9 @@ dialog { border-radius: 28px; }
 .apple-interactive > :not(.pointer-aura) { position: relative; z-index: 1; }
 .pointer-aura { position: absolute; z-index: 0; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(260px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), rgba(255,255,255,.52), transparent 64%); transition: opacity 160ms ease; }
 .hero-card .pointer-aura { background: radial-gradient(320px circle at var(--pointer-x, 50%) var(--pointer-y, 50%), rgba(98,163,255,.2), transparent 68%); }
+/* Tilt is read only by the surface itself; non-inherited so a mouse move doesn't restyle every descendant. */
+@property --tilt-x { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --tilt-y { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .apple-tilt { transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(0); transition: transform 180ms var(--ease-enter), border-color 160ms ease, box-shadow 180ms ease; }
 
 .main-content,

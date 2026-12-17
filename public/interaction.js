@@ -587,9 +587,14 @@
     }
     element.classList.add("roll-host");
     element.replaceChildren();
+    // The outgoing value is painted from an attribute, never DOM text: callers read
+    // element.textContent as the "current value" and a re-render inside the 200ms
+    // window would otherwise read old+new glued together and feed it back, doubling
+    // the text on every month switch until WebKit freezes measuring one huge string.
     const outgoing = root.document.createElement("span");
     outgoing.className = "roll-old";
-    outgoing.textContent = previous;
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.dataset.rollText = previous;
     const incoming = root.document.createElement("span");
     incoming.className = "roll-new";
     incoming.textContent = next;
