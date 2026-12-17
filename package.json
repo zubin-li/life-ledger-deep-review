@@ -1,6 +1,6 @@
 {
   "name": "life-ledger-deep-review",
-  "version": "2.1.10",
+  "version": "2.1.11",
   "description": "Understand your past. Shape your future. Days, money and saved ideas in one private, local-first record, organized with your own AI into weekly and monthly Deep Reviews.",
   "private": true,
   "type": "module",
