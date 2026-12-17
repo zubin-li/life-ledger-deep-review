@@ -12,7 +12,7 @@
     return getComputedStyle(document.documentElement).getPropertyValue("--accent-sage").trim() || "#3a8f7a";
   }
   const T = {
-    zh: { steps: "步数", stepsK: "STEPS", stepsUnit: "步", stepsAvg: "近 7 天平均 {n} 步", stepsYear: "近 30 天日均 {a} · 去年同期 {b}（{p}）", sleepAvg7: "近 7 晚平均 {h}", sleepSpread: "入睡时间相差 {h}", vitals: "身体指标", vitalsK: "VITALS", vitalsEmpty: "还没有数据。导入 iPhone“健康”的 export.zip 后显示静息心率、心率变异性和最大摄氧量。", vRhr: "静息心率", vHrv: "心率变异性", vVo2: "最大摄氧量", vRhrU: "次/分", vHrvU: "毫秒", vUsual: "平时 {n}", vYearAgo: "一年前 {n}",  stepsNone: "这天没有步数记录", stepsEmpty: "还没有步数。导入 iPhone“健康”导出的 export.zip 后自动显示。", sleep: "睡眠", sleepK: "SLEEP", sleepImport: "导入", sleepUpdate: "更新", sleepEmpty: "还没有睡眠数据。在 iPhone“健康”里点头像 → 导出所有健康数据，再把 export.zip 导入这里。", sleepNone: "这天没有睡眠记录", sleepDeep: "深睡", sleepCore: "核心", sleepRem: "REM", sleepAwake: "清醒", sleepAsOf: "数据到 {d} · {n} 晚", sleepAsleep: "睡着", sleepNap: "午睡", weather: "天气", weatherK: "WEATHER", rhythm: "近期节律", rhythmK: "LAST 7 DAYS", heatmap: "习惯热力图", heatmapK: "HABIT RHYTHM", wall: "照片墙", wallK: "PHOTO WALL", photos: "照片记忆", photosK: "MEMORY", focus: "专注", focusK: "FOCUS", freq: "频率记录", freqK: "BY FREQUENCY", spending: "今日支出", spendingK: "TODAY",
+    zh: { steps: "步数", stepsK: "STEPS", stepsUnit: "步", stepsAvg: "近 7 天平均 {n} 步", stepsYear: "近 30 天比去年同期 {p}（{a} vs {b}）", sleepAvg7: "近 7 晚平均 {h}", sleepSpread: "入睡时间相差 {h}", vitals: "身体指标", vitalsK: "VITALS", vitalsEmpty: "还没有数据。导入 iPhone“健康”的 export.zip 后显示静息心率、心率变异性和最大摄氧量。", vRhr: "静息心率", vHrv: "心率变异性", vVo2: "最大摄氧量", vRhrU: "次/分", vHrvU: "毫秒", vUsual: "平时 {n}", vYearAgo: "一年前 {n}",  stepsNone: "这天没有步数记录", stepsEmpty: "还没有步数。导入 iPhone“健康”导出的 export.zip 后自动显示。", sleep: "睡眠", sleepK: "SLEEP", sleepImport: "导入", sleepUpdate: "更新", sleepEmpty: "还没有睡眠数据。在 iPhone“健康”里点头像 → 导出所有健康数据，再把 export.zip 导入这里。", sleepNone: "这天没有睡眠记录", sleepDeep: "深睡", sleepCore: "核心", sleepRem: "REM", sleepAwake: "清醒", sleepAsOf: "数据到 {d} · {n} 晚", sleepAsleep: "睡着", sleepNap: "午睡", weather: "天气", weatherK: "WEATHER", rhythm: "近期节律", rhythmK: "LAST 7 DAYS", heatmap: "习惯热力图", heatmapK: "HABIT RHYTHM", wall: "照片墙", wallK: "PHOTO WALL", photos: "照片记忆", photosK: "MEMORY", focus: "专注", focusK: "FOCUS", freq: "频率记录", freqK: "BY FREQUENCY", spending: "今日支出", spendingK: "TODAY",
       chooseCity: "选择城市后显示当地天气。", setCity: "设置地点", city: "城市", search: "搜索", noCity: "未找到匹配的城市。", loading: "正在加载……", unavailable: "刷新失败，请检查网络后重试。", cached: "已保存的预报 · 离线", updated: "更新于",
       clear: "晴", cloud: "多云", rain: "下雨", snow: "下雪", storm: "雷雨", rainSoon: "预计降雨", snowSoon: "预计降雪", noRain: "未来 24 小时暂未预报降水", hour: "预报时间",
       rhythmAvg: "7 天完成率", tomorrow: "明天", tomorrowCount: "{n} 个基础目标", less: "少", more: "多", palette: "配色", green: "翡翠绿", blue: "海洋蓝", spectrum: "红到蓝",
@@ -23,7 +23,7 @@
       freqEmpty: "还没有按每周或每月计次的目标。在“调整目标”里把频率设为每周 / 每月即可。", freqWeek: "本周 {done}/{target}", freqMonth: "本月 {done}/{target}", freqPick: "显示的目标",
       wallEmptyShort: "在卡片设置里放入照片", wallMedia: "照片与视频", wallAuto: "自动轮播", wallFit: "显示方式", fill: "铺满", fit: "完整显示", wallFocus: "点或拖动预览，选择显示的位置", wallTip: "左右滑动或点两侧切换",
       spendingEmpty: "今天还没有支出记录。", spendingEmptyQuiet: "今天还没有支出", spendingHint: "试试：12,50 咖啡", spendingToday: "今日支出", spendingTodayCountOne: "1 笔", spendingTodayCountMany: "{n} 笔", openLedger: "打开记账", spendingOpenDay: "查看所选日期的账目", spendingMonth: "本月累计", spendingSameDay: "与昨日相近", spendingMoreDay: "较昨日 +{pct}%", spendingMoreDayAmount: "较昨日多 {amount}", spendingLessDay: "较昨日 −{pct}%", spendingNewDay: "较昨日有新增支出", spendingZeroDay: "较昨日无新支出", moodGood: "很好", moodCalm: "平静", moodLow: "低落", spendingMoodTip: "今日心情 · 可在复盘中对照支出", spendingMoodReview: "打开复盘 · 心情与支出对照", spendingRecurringOne: "1 笔固定待记", spendingRecurringMany: "{n} 笔固定待记", spendingRecurringOpen: "打开记账 · 固定收支待记", spendingQuickTitle: "记一笔", spendingQuickRecent: "最近", spendingQuickFull: "完整统计", spendingQuickSave: "添加", spendingQuickOther: "其他", spendingQuickTap: "快速记账", spendingClose: "关闭" },
-    en: { steps: "Steps", stepsK: "STEPS", stepsUnit: "steps", stepsAvg: "7-day average {n}", stepsYear: "30-day average {a} · same time last year {b} ({p})", sleepAvg7: "7-night average {h}", sleepSpread: "bedtimes {h} apart", vitals: "Vitals", vitalsK: "VITALS", vitalsEmpty: "No data yet. Import the iPhone Health export.zip to see resting heart rate, HRV and VO2 max.", vRhr: "Resting HR", vHrv: "HRV", vVo2: "VO2 max", vRhrU: "bpm", vHrvU: "ms", vUsual: "usual {n}", vYearAgo: "a year ago {n}",  stepsNone: "No steps recorded for this day", stepsEmpty: "No steps yet. They appear after importing the iPhone Health export.zip.", sleep: "Sleep", sleepK: "SLEEP", sleepImport: "Import", sleepUpdate: "Update", sleepEmpty: "No sleep data yet. In the iPhone Health app tap your picture → Export All Health Data, then import export.zip here.", sleepNone: "No sleep recorded for this day", sleepDeep: "Deep", sleepCore: "Core", sleepRem: "REM", sleepAwake: "Awake", sleepAsOf: "Data to {d} · {n} nights", sleepAsleep: "asleep", sleepNap: "Nap", weather: "Weather", weatherK: "WEATHER", rhythm: "Recent rhythm", rhythmK: "LAST 7 DAYS", heatmap: "Habit heatmap", heatmapK: "HABIT RHYTHM", wall: "Photo wall", wallK: "PHOTO WALL", photos: "Photo memories", photosK: "MEMORY", focus: "Focus", focusK: "FOCUS", freq: "By frequency", freqK: "WEEKLY · MONTHLY", spending: "Spending today", spendingK: "TODAY",
+    en: { steps: "Steps", stepsK: "STEPS", stepsUnit: "steps", stepsAvg: "7-day average {n}", stepsYear: "Last 30 days vs last year {p} ({a} vs {b})", sleepAvg7: "7-night average {h}", sleepSpread: "bedtimes {h} apart", vitals: "Vitals", vitalsK: "VITALS", vitalsEmpty: "No data yet. Import the iPhone Health export.zip to see resting heart rate, HRV and VO2 max.", vRhr: "Resting HR", vHrv: "HRV", vVo2: "VO2 max", vRhrU: "bpm", vHrvU: "ms", vUsual: "usual {n}", vYearAgo: "a year ago {n}",  stepsNone: "No steps recorded for this day", stepsEmpty: "No steps yet. They appear after importing the iPhone Health export.zip.", sleep: "Sleep", sleepK: "SLEEP", sleepImport: "Import", sleepUpdate: "Update", sleepEmpty: "No sleep data yet. In the iPhone Health app tap your picture → Export All Health Data, then import export.zip here.", sleepNone: "No sleep recorded for this day", sleepDeep: "Deep", sleepCore: "Core", sleepRem: "REM", sleepAwake: "Awake", sleepAsOf: "Data to {d} · {n} nights", sleepAsleep: "asleep", sleepNap: "Nap", weather: "Weather", weatherK: "WEATHER", rhythm: "Recent rhythm", rhythmK: "LAST 7 DAYS", heatmap: "Habit heatmap", heatmapK: "HABIT RHYTHM", wall: "Photo wall", wallK: "PHOTO WALL", photos: "Photo memories", photosK: "MEMORY", focus: "Focus", focusK: "FOCUS", freq: "By frequency", freqK: "WEEKLY · MONTHLY", spending: "Spending today", spendingK: "TODAY",
       chooseCity: "Choose a city to show its weather.", setCity: "Set location", city: "City", search: "Search", noCity: "No matching city found.", loading: "Loading…", unavailable: "Could not refresh. Check your connection.", cached: "Saved forecast · offline", updated: "Updated",
       clear: "Clear", cloud: "Cloudy", rain: "Rain", snow: "Snow", storm: "Thunderstorm", rainSoon: "Rain expected", snowSoon: "Snow expected", noRain: "No precipitation in the next 24 hours", hour: "Forecast hour",
       rhythmAvg: "7-day completion", tomorrow: "Tomorrow", tomorrowCount: "{n} foundations", less: "Less", more: "More", palette: "Palette", green: "Emerald", blue: "Ocean blue", spectrum: "Red to blue",
@@ -34,7 +34,7 @@
       freqEmpty: "No weekly or monthly habits yet. Set a habit's frequency to weekly or monthly in Adjust goals.", freqWeek: "This week {done}/{target}", freqMonth: "This month {done}/{target}", freqPick: "Habit shown",
       wallEmptyShort: "Add photos in card settings", wallMedia: "Photos and videos", wallAuto: "Auto-play", wallFit: "Display", fill: "Fill", fit: "Fit", wallFocus: "Tap or drag the preview to choose what shows", wallTip: "Swipe or tap the sides to switch",
       spendingEmpty: "No spending logged today yet.", spendingEmptyQuiet: "No spending today yet", spendingHint: "Try: 12.50 coffee", spendingToday: "Spending today", spendingTodayCountOne: "1 entry", spendingTodayCountMany: "{n} entries", openLedger: "Open Money", spendingOpenDay: "View entries for this day in Money", spendingMonth: "This month", spendingSameDay: "About the same as yesterday", spendingMoreDay: "+{pct}% vs yesterday", spendingMoreDayAmount: "+{amount} vs yesterday", spendingLessDay: "−{pct}% vs yesterday", spendingNewDay: "New spending vs yesterday", spendingZeroDay: "Nothing logged vs yesterday", moodGood: "Good", moodCalm: "Calm", moodLow: "Low", spendingMoodTip: "Today's mood · compare with spending in Review", spendingMoodReview: "Open Review · mood vs spending", spendingRecurringOne: "1 fixed bill pending", spendingRecurringMany: "{n} fixed bills pending", spendingRecurringOpen: "Open Money · recurring items pending", spendingQuickTitle: "Quick entry", spendingQuickRecent: "Recent", spendingQuickFull: "Full stats", spendingQuickSave: "Add", spendingQuickOther: "Other", spendingQuickTap: "Log spending", spendingClose: "Close" },
-    de: { steps: "Schritte", stepsK: "SCHRITTE", stepsUnit: "Schritte", stepsAvg: "7-Tage-Schnitt {n}", stepsYear: "30-Tage-Schnitt {a} · Vorjahr {b} ({p})", sleepAvg7: "Schnitt 7 Nächte {h}", sleepSpread: "Einschlafzeiten {h} auseinander", vitals: "Körperwerte", vitalsK: "VITALWERTE", vitalsEmpty: "Noch keine Daten. Nach dem Import der export.zip aus iPhone Health erscheinen Ruhepuls, HRV und VO2max.", vRhr: "Ruhepuls", vHrv: "HRV", vVo2: "VO2max", vRhrU: "S/min", vHrvU: "ms", vUsual: "üblich {n}", vYearAgo: "vor einem Jahr {n}",  stepsNone: "Für diesen Tag keine Schritte", stepsEmpty: "Noch keine Schritte. Sie erscheinen nach dem Import der export.zip aus iPhone Health.", sleep: "Schlaf", sleepK: "SCHLAF", sleepImport: "Importieren", sleepUpdate: "Aktualisieren", sleepEmpty: "Noch keine Schlafdaten. In der Health-App auf dein Bild tippen → Alle Gesundheitsdaten exportieren, dann export.zip hier importieren.", sleepNone: "Für diesen Tag kein Schlaf erfasst", sleepDeep: "Tief", sleepCore: "Kern", sleepRem: "REM", sleepAwake: "Wach", sleepAsOf: "Daten bis {d} · {n} Nächte", sleepAsleep: "geschlafen", sleepNap: "Nickerchen", weather: "Wetter", weatherK: "WETTER", rhythm: "Letzte Tage", rhythmK: "7 TAGE", heatmap: "Gewohnheits-Heatmap", heatmapK: "RHYTHMUS", wall: "Fotowand", wallK: "FOTOWAND", photos: "Fotoerinnerungen", photosK: "ERINNERUNG", focus: "Fokus", focusK: "FOKUS", freq: "Nach Häufigkeit", freqK: "WOCHE · MONAT", spending: "Ausgaben heute", spendingK: "HEUTE",
+    de: { steps: "Schritte", stepsK: "SCHRITTE", stepsUnit: "Schritte", stepsAvg: "7-Tage-Schnitt {n}", stepsYear: "30 Tage ggü. Vorjahr {p} ({a} vs. {b})", sleepAvg7: "Schnitt 7 Nächte {h}", sleepSpread: "Einschlafzeiten {h} auseinander", vitals: "Körperwerte", vitalsK: "VITALWERTE", vitalsEmpty: "Noch keine Daten. Nach dem Import der export.zip aus iPhone Health erscheinen Ruhepuls, HRV und VO2max.", vRhr: "Ruhepuls", vHrv: "HRV", vVo2: "VO2max", vRhrU: "S/min", vHrvU: "ms", vUsual: "üblich {n}", vYearAgo: "vor einem Jahr {n}",  stepsNone: "Für diesen Tag keine Schritte", stepsEmpty: "Noch keine Schritte. Sie erscheinen nach dem Import der export.zip aus iPhone Health.", sleep: "Schlaf", sleepK: "SCHLAF", sleepImport: "Importieren", sleepUpdate: "Aktualisieren", sleepEmpty: "Noch keine Schlafdaten. In der Health-App auf dein Bild tippen → Alle Gesundheitsdaten exportieren, dann export.zip hier importieren.", sleepNone: "Für diesen Tag kein Schlaf erfasst", sleepDeep: "Tief", sleepCore: "Kern", sleepRem: "REM", sleepAwake: "Wach", sleepAsOf: "Daten bis {d} · {n} Nächte", sleepAsleep: "geschlafen", sleepNap: "Nickerchen", weather: "Wetter", weatherK: "WETTER", rhythm: "Letzte Tage", rhythmK: "7 TAGE", heatmap: "Gewohnheits-Heatmap", heatmapK: "RHYTHMUS", wall: "Fotowand", wallK: "FOTOWAND", photos: "Fotoerinnerungen", photosK: "ERINNERUNG", focus: "Fokus", focusK: "FOKUS", freq: "Nach Häufigkeit", freqK: "WOCHE · MONAT", spending: "Ausgaben heute", spendingK: "HEUTE",
       chooseCity: "Wähle eine Stadt für die Wettervorhersage.", setCity: "Ort wählen", city: "Stadt", search: "Suchen", noCity: "Keine passende Stadt gefunden.", loading: "Wird geladen …", unavailable: "Aktualisierung fehlgeschlagen. Verbindung prüfen.", cached: "Gespeicherte Prognose · offline", updated: "Aktualisiert",
       clear: "Klar", cloud: "Bewölkt", rain: "Regen", snow: "Schnee", storm: "Gewitter", rainSoon: "Regen erwartet", snowSoon: "Schnee erwartet", noRain: "Kein Niederschlag in den nächsten 24 Stunden", hour: "Vorhersagezeit",
       rhythmAvg: "7-Tage-Quote", tomorrow: "Morgen", tomorrowCount: "{n} Grundlagen", less: "Weniger", more: "Mehr", palette: "Farben", green: "Smaragd", blue: "Ozeanblau", spectrum: "Rot bis Blau",
@@ -126,9 +126,9 @@
     photos: shell("photos", `<button type="button" class="text-button tw-open-day" data-tw="openDay"></button>`, `<div class="tw-photo-list"></div><p class="tw-caption tw-photo-note"></p>`),
     focus: shell("focus", "", `<div class="tw-art tw-focus-art"></div><div class="tw-focus-main"><div class="tw-ring tw-focus-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="on" cx="18" cy="18" r="15.5"/></svg><strong></strong></div><div class="tw-focus-meta"><span class="tw-focus-topic"></span><p class="tw-caption tw-focus-today"></p><button type="button" class="primary-button tw-focus-start"></button></div></div>`, true),
     spending: shell("spending", `<button type="button" class="text-button tw-spend-open"><span data-tw="spendingQuickFull"></span> →</button>`, `<div class="tw-spend-main"><div class="tw-spend-total"><strong class="tw-spend-amount"></strong><span class="tw-spend-count"></span></div><p class="tw-caption tw-spend-empty" data-tw="spendingEmptyQuiet"></p><ol class="tw-spend-week-bars" aria-hidden="true"></ol></div>`, true),
-    sleep: shell("sleep", `<button type="button" class="text-button tw-sleep-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total"></strong><span class="tw-sleep-span"></span></div><div class="tw-sleep-bar" aria-hidden="true"></div><p class="tw-sleep-legend"></p><ol class="tw-sleep-week" aria-hidden="true"></ol><p class="tw-caption tw-sleep-note"></p>`),
-    steps: shell("steps", `<button type="button" class="text-button tw-steps-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total tw-steps-total"></strong><span class="tw-sleep-span tw-steps-unit"></span></div><ol class="tw-sleep-week tw-steps-week" aria-hidden="true"></ol><p class="tw-caption tw-sleep-note tw-steps-note"></p>`),
-    vitals: shell("vitals", "", `<dl class="tw-vital-list"></dl><p class="tw-caption tw-vitals-note"></p>`),
+    sleep: shell("sleep", `<button type="button" class="text-button tw-sleep-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total"></strong><span class="tw-sleep-span"></span></div><div class="tw-sleep-bar" aria-hidden="true"></div><p class="tw-sleep-legend"></p><div class="tw-sleep-week"></div><p class="tw-caption tw-sleep-note"></p>`, true),
+    steps: shell("steps", `<button type="button" class="text-button tw-steps-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total tw-steps-total"></strong><span class="tw-sleep-span tw-steps-unit"></span></div><p class="tw-caption tw-steps-delta"></p><div class="tw-steps-week"></div><p class="tw-caption tw-steps-baseline"></p><p class="tw-caption tw-sleep-note tw-steps-note"></p>`, true),
+    vitals: shell("vitals", "", `<dl class="tw-vital-list"></dl><p class="tw-caption tw-vitals-note"></p>`, true),
   };
   // Hero gets the weather chip (weather-widget.js fills #heroWeather).
   const chip = document.createElement("span");
@@ -850,41 +850,53 @@
     $(".tw-sleep-bar", c).innerHTML = parts.map(([k, m]) => `<i class="is-${k}" style="flex:${m / sum}"></i>`).join("");
     $(".tw-sleep-bar", c).hidden = !staged;
     $(".tw-sleep-legend", c).innerHTML = parts.map(([k, m]) => `<span class="is-${k}">${t("sleep" + k[0].toUpperCase() + k.slice(1))} ${hm(m)}</span>`).join("") + nap;
-    // last 7 nights ending on the selected day
-    const end = new Date(`${day}T12:00:00`);
-    const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(end); d.setDate(d.getDate() - 6 + i); return d; });
-    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const wd = new Intl.DateTimeFormat(document.documentElement.lang || "zh", { weekday: "narrow" });
-    const top = Math.max(540, ...week.map(d => data[iso(d)]?.asleep || 0));
-    $(".tw-sleep-week", c).innerHTML = week.map(d => { const m = data[iso(d)]?.asleep || 0; return `<li class="${iso(d) === day ? "is-today" : ""}"><i style="height:${Math.round(m / top * 100)}%"></i><span>${wd.format(d)}</span></li>`; }).join("");
+    const stats = H.sleepStats(data, day, 7);
+    $(".tw-sleep-week", c).innerHTML = timingBars(data, day);
     $(".tw-sleep-week", c).hidden = !days.length;
-    // Regularity as people read it: how far apart the bedtimes of the last 7 nights were
-    // (irregular timing, not short sleep, is what the data flags; cf. Sleep Regularity Index).
-    const beds = week.map(d => data[iso(d)]).filter(x => x?.asleep && x.bed).map(x => { const [h, m] = x.bed.split(":").map(Number); return (h < 18 ? h + 24 : h) * 60 + m; });
-    const avg7 = hMean(data, day, 7, 0, x => x.asleep);
-    const spread = beds.length >= 3 ? Math.max(...beds) - Math.min(...beds) : 0;
-    $(".tw-sleep-note", c).textContent = !days.length ? t("sleepEmpty") : avg7 ? [t("sleepAvg7", { h: hm(Math.round(avg7)) }), spread ? t("sleepSpread", { h: hm(spread) }) : ""].filter(Boolean).join(" · ") : t("sleepNone");
+    $(".tw-sleep-note", c).textContent = !days.length ? t("sleepEmpty") : stats.count ? t("sleepAvg7", { h: hm(Math.round(stats.duration)) }) + " · " + HR.sleepNote(stats) : t("sleepNone");
+    setHit(c, [t("sleep"), tr("review.rhythm")]);
     c.firstElementChild.classList.toggle("is-empty", !days.length);
   }
   // ---- health helpers: windows end on the selected day ----
-  const hIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const hShift = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return hIso(d); };
-  // Mean of the values recorded in the n days ending `from` days before `day` (0 = including it).
-  function hMean(data, day, n, from = 0, pick = v => v) {
-    const xs = [];
-    for (let i = from; i < from + n; i++) { const v = data[hShift(day, -i)]; const x = v == null ? 0 : pick(v); if (x) xs.push(x); }
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
-  }
+  const H = globalThis.LifeLedgerHealthStats, HR = globalThis.LifeLedgerHealthReview;
+  const hShift = H.shift, hMean = H.windowMean;
   const fmtN = n => Math.round(n).toLocaleString(document.documentElement.lang || "zh");
+  // Card charts are HTML, not scaled SVG: text stays 10–11px at every card size, bars stretch to fit.
+  const wdFmt = d => new Intl.DateTimeFormat(document.documentElement.lang || "zh", { weekday: "narrow" }).format(new Date(`${d}T12:00:00`));
+  const compactN = n => new Intl.NumberFormat(document.documentElement.lang || "zh", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+  function stepBars(data, day, baseline) {
+    const week = H.dates(day, 7), top = Math.max(1, baseline, ...week.map(d => data[d] || 0)) * 1.12;
+    const lis = week.map(d => { const v = data[d] || 0; return `<li class="${d === day ? "is-today" : ""}" title="${d} · ${v ? fmtN(v) : "—"}"><em><i style="height:${v / top * 100}%"></i><b style="bottom:${v / top * 100}%">${v ? compactN(v) : ""}</b></em><span>${wdFmt(d)}</span></li>`; }).join("");
+    return `<ol class="tw-hchart" style="--base:${baseline / top * 100}%" aria-label="${escapeHtml(week.map(d => `${d} ${data[d] ? fmtN(data[d]) : "—"}`).join("; "))}">${lis}</ol>`;
+  }
+  // Oura-style timing: one bar per night from bedtime (top) to wake time (bottom) on a shared clock axis.
+  function timingBars(data, day) {
+    const rows = H.dates(day, 7).map(d => { const v = data[d], bed = v?.asleep > 0 ? H.clock(v.bed) : null, wake = v?.asleep > 0 ? H.clock(v.wake) : null;
+      if (bed == null || wake == null) return { d };
+      const a = bed < 1080 ? bed + 1440 : bed; let b = wake + 1440; while (b <= a) b += 1440; return { d, a, b, v }; });
+    const ok = rows.filter(r => r.a), lo = Math.floor(Math.min(1320, ...ok.map(r => r.a)) / 60) * 60, hi = Math.ceil(Math.max(1440 + 480, ...ok.map(r => r.b)) / 60) * 60;
+    const pct = m => (m - lo) / (hi - lo) * 100;
+    const lis = rows.map(r => `<li class="${r.d === day ? "is-today" : ""}" title="${r.a ? `${r.d} · ${r.v.bed} → ${r.v.wake} · ${hm(r.v.asleep)}` : r.d}"><em>${r.a ? `<i style="top:${pct(r.a)}%;height:${pct(r.b) - pct(r.a)}%"></i>` : ""}</em><span>${wdFmt(r.d)}</span></li>`).join("");
+    return `<ol class="tw-hchart tw-timing" aria-label="${escapeHtml(ok.map(r => `${r.d} ${r.v.bed}–${r.v.wake}`).join("; "))}"><li class="tw-axis" aria-hidden="true"><em><b style="top:0">${H.time(lo)}</b><b style="top:50%">${H.time((lo + hi) / 2)}</b><b style="top:100%">${H.time(hi)}</b></em><span></span></li>${lis}</ol>`;
+  }
+  // Sparkline without text: band = usual range (prior 60 days ±1 SD), line = 7-day mean over 30 days.
+  function spark(data, day) {
+    const days = H.dates(day, 30), base = H.values(data, day, 60, 7), m = H.mean(base), sd = H.sd(base);
+    const line = days.map(d => data[d] > 0 ? H.windowMean(data, d, 7) : null);
+    const vals = line.filter(Boolean); if (vals.length < 2) return "";
+    const lo = Math.min(...vals, m ? m - sd : Infinity), hi = Math.max(...vals, m ? m + sd : -Infinity), y = v => 28 - (v - lo) / (hi - lo || 1) * 26;
+    let path = "", on = false; line.forEach((v, i) => { if (v == null) { on = false; return; } path += `${on ? "L" : "M"}${(i / 29 * 100).toFixed(1)} ${y(v).toFixed(1)}`; on = true; });
+    return `<svg class="tw-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">${m ? `<rect x="0" y="${y(m + sd)}" width="100" height="${Math.max(1, y(m - sd) - y(m + sd))}"/>` : ""}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
+  }
   function vitals() {
     const c = cards.vitals, v = state.health?.vitals || {}, day = selectedPlanningDate;
     const has = ["rhr", "hrv", "vo2"].some(k => Object.keys(v[k] || {}).length);
     // Bevel/Athlytic style: last 7 days against the 60 days before; small moves read as flat.
     const row = (k, label, unit, worseUp, flat) => {
-      const data = v[k] || {}, now = hMean(data, day, 7), base = hMean(data, day, 60, 7);
+      const data = v[k] || {}, lastDay = Object.keys(data).filter(d => d <= day && d > hShift(day, -7)).sort().at(-1), now = lastDay && data[lastDay], base = hMean(data, day, 60, 7);
       if (!now) return "";
       const d = base ? now - base : 0, dir = Math.abs(d) < flat ? "" : (d > 0) === worseUp ? "is-worse" : "is-better";
-      return `<div class="tw-vital ${dir}"><dt>${t(label)}</dt><dd><strong>${fmtN(now)}</strong> ${t(unit)}<span>${base ? (dir ? (d > 0 ? "↑ " : "↓ ") : "") + t("vUsual", { n: fmtN(base) }) : ""}</span></dd></div>`;
+      return `<div class="tw-vital ${dir}"><dt>${t(label)}</dt>${spark(data, day)}<dd><strong>${fmtN(now)}</strong> ${t(unit)}<span>${base ? (dir ? (d > 0 ? "↑ " : "↓ ") : "") + t("vUsual", { n: fmtN(base) }) : ""}</span></dd></div>`;
     };
     const vo2 = v.vo2 || {}, vd = Object.keys(vo2).filter(d => d <= day).sort(), last = vd.at(-1);
     const ago = last && Object.keys(vo2).filter(d => d <= hShift(last, -330) && d >= hShift(last, -400)).sort().at(-1);
@@ -901,18 +913,44 @@
     if (!btn.dataset.busy) btn.textContent = t(days.length ? "sleepUpdate" : "sleepImport");
     $(".tw-steps-total", c).textContent = n ? n.toLocaleString(document.documentElement.lang || "zh") : "—";
     $(".tw-steps-unit", c).textContent = n ? t("stepsUnit") : "";
-    const end = new Date(`${day}T12:00:00`);
-    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(end); d.setDate(d.getDate() - 6 + i); return d; });
-    const wd = new Intl.DateTimeFormat(document.documentElement.lang || "zh", { weekday: "narrow" });
-    const vals = week.map(d => data[iso(d)] || 0), top = Math.max(8000, ...vals);
-    $(".tw-steps-week", c).innerHTML = week.map((d, i) => `<li class="${iso(d) === day ? "is-today" : ""}"><i style="height:${Math.round(vals[i] / top * 100)}%"></i><span>${wd.format(d)}</span></li>`).join("");
+    const week = H.dates(day, 7), baseline = hMean(data, day, 30, 7), yesterday = data[hShift(day, -1)];
+    const say = HR.text;
+    $(".tw-steps-week", c).innerHTML = stepBars(data, day, baseline);
     $(".tw-steps-week", c).hidden = !days.length;
-    const had = vals.filter(Boolean), avg = had.length ? Math.round(had.reduce((a, b) => a + b, 0) / had.length) : 0;
-    const m30 = hMean(data, day, 30), y30 = hMean(data, hShift(day, -364), 30);
-    const pct = y30 ? Math.round((m30 / y30 - 1) * 100) : 0;
-    $(".tw-steps-note", c).textContent = !days.length ? t("stepsEmpty") : y30 && m30 ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${pct > 0 ? "+" : ""}${pct}%` }) : n ? t("stepsAvg", { n: fmtN(avg) }) : t("stepsNone");
+    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !HR.partial(state.health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", HR.partial(state.health, day)].filter(Boolean).join(" · ");
+    $(".tw-steps-baseline", c).textContent = `${say("虚线 = 前30天日均", "Dashed = prior 30-day mean", "Gestrichelt = Mittel der 30 Tage davor")} ${baseline ? fmtN(baseline) : "—"}`;
+    const m30 = hMean(data, day, 30), y30 = hMean(data, H.lastYear(day), 30), comp = H.compare(data, day, 30, H.lastYear(day));
+    $(".tw-steps-note", c).textContent = !days.length ? t("stepsEmpty") : comp ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${comp.percent > 0 ? "+" : ""}${Math.round(comp.percent)}%` }) : "";
+    setHit(c, [t("steps"), tr("review.rhythm")]);
     c.firstElementChild.classList.toggle("is-empty", !days.length);
+  }
+  for (const metric of ["steps", "sleep", "vitals"]) {
+    const open = () => {
+      cursor = new Date(`${selectedPlanningDate}T12:00:00`);
+      const end = monthKey(cursor) === H.iso(new Date()).slice(0, 7) ? H.iso(new Date()) : H.iso(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 12));
+      const needed = H.dates(end, 31).indexOf(selectedPlanningDate);
+      if (!H.dates(end, analyticsWindow).includes(selectedPlanningDate)) analyticsWindow = needed === 0 ? 90 : 30;
+      Promise.resolve(switchToView("review")).then(() => requestAnimationFrame(() => {
+        const block = document.getElementById(`reviewHealth-${metric}`);
+        block?.scrollIntoView({ block: "start" });
+        block?.focus({ preventScroll: true });
+        const row = document.querySelector(`[data-health-date="${selectedPlanningDate}"]`);
+        row?.classList.add("is-selected");
+        if (row) {
+          document.querySelector("#reviewHealth .health-daily").open = true;
+          const detail = document.createElement("p");
+          detail.className = "health-selected-day";
+          const headings = document.querySelectorAll("#reviewHealth thead th");
+          detail.textContent = Array.from(row.cells).map((c, i) => `${i ? headings[i].textContent + " " : ""}${c.textContent}`).join(" · ");
+          block?.querySelector("h3")?.after(detail);
+        }
+      }));
+    };
+    wireHit(cards[metric], open);
+    cards[metric].addEventListener("click", e => {
+      if (e.target.closest("button, a, input, select, textarea") || view.classList.contains("tc-editing")) return;
+      open();
+    });
   }
   $(".tw-steps-import", cards.steps).addEventListener("click", () => {
     const btn = $(".tw-steps-import", cards.steps);

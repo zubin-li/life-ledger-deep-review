@@ -1,5 +1,7 @@
 <img src="docs/images/hero-sage-en.svg" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
 
+Health cards open a detailed Review with personal baselines, sleep timing, vital trends and daily history.
+
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)

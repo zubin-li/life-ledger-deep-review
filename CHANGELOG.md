@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Health cards now open a data-gated Health Review with 7/30/90-day comparisons, sleep timing, vital trends, monthly steps and an exact daily table. Today shows seven daily step values, a prior-30-day baseline, partial-day imports and bedtime/wake consistency. Health cards use the full-detail L size; existing order and visibility are preserved.
+
 ## [2.1.11] - 2026-12-17
 
 - Steps and vitals from the same Apple Health import. Daily steps count each stretch of time once (Watch first, then iPhone, then other apps by volume; a lower source only adds the part of its record no higher source covered), the rule public export checkers use to match the Health app instead of adding the Watch and iPhone together. New Steps card: the day's steps, the last 7 days, and the 30-day average against the same 30 days last year. New Vitals card: resting heart rate and HRV over the last 7 days against the 60 days before (arrows only for real changes), VO2 max against a year ago. The Sleep card note now shows the 7-night average and how far apart the bedtimes were. About 13 months are kept (~20 KB). Both cards stay hidden until an import has data.

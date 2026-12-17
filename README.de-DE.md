@@ -1,5 +1,7 @@
 <img src="docs/images/hero-sage-de.svg" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
 
+Gesundheitskarten öffnen eine detaillierte Rückschau mit persönlichen Vergleichswerten, Schlafzeiten, Vitalwerten und Tagesverlauf.
+
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
