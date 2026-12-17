@@ -1,2 +1,2 @@
-同步不再静默停止：云端短暂出错时自动重试，不会再把这台 Mac 上新记的打卡、心情和笔记一直留在本机；恢复后自动补传到云端和其他设备。
-Sync no longer stops silently: a short cloud error is retried, so new check-ins, moods and notes on this Mac no longer stay stuck here; they upload by themselves once the cloud answers again.
+复盘不再卡死：快速左右切换记账月份时数字不会再越滚越长，窗口不再卡住几分钟；鼠标划过复盘卡片也更顺。新增从 iPhone「健康」导出导入睡眠，今天页显示睡眠卡片。
+Review no longer freezes: quickly switching the ledger month no longer makes numbers grow until the window hangs; moving the mouse over Review is smoother. New: import sleep from the iPhone Health export, shown in a Sleep card on Today.
