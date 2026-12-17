@@ -810,7 +810,7 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-grid > [data-card="calendar"] .calendar-toolbar :is(button, .icon-button) { width: 36px; height: 36px; min-width: 36px; }
 
 /* Sleep (Apple Health import) */
-.tc-grid .tw-sleep .tw-body { gap: 8px; }
+.tc-grid :is(.tw-sleep, .tw-steps, .tw-vitals) .tw-body { gap: 8px; }
 .tw-sleep-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .tw-sleep-total { font-family: var(--serif, Georgia, serif); font-size: 30px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .tw-sleep-span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -830,5 +830,13 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tw-sleep-note { margin-top: auto; }
 .tc-grid > .tc-card:is([data-size="S"], [data-size="M"]) .tw-sleep-week:not(.tw-steps-week), .tc-grid > .tc-card[data-size="S"] .tw-steps-week { display: none; }
 .tc-grid .tw-steps.is-empty .tw-sleep-main { display: none; }
+.tw-vital-list { display: grid; gap: 8px; margin: 2px 0 6px; }
+.tw-vital { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.tw-vital dt { color: var(--muted); font-size: 13px; }
+.tw-vital dd { margin: 0; font-size: 13px; color: var(--muted); text-align: right; }
+.tw-vital dd strong { color: var(--ink); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tw-vital dd span { display: block; font-size: 12px; }
+.tw-vital.is-worse dd span { color: #c2410c; }
+.tw-vital.is-better dd span { color: #15803d; }
 .tc-grid > .tc-card[data-size="S"] :is(.tw-sleep-bar, .tw-sleep-legend) { display: none; }
 .tc-grid .tw-sleep.is-empty :is(.tw-sleep-main, .tw-sleep-bar, .tw-sleep-legend) { display: none; }
