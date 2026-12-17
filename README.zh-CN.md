@@ -1,5 +1,7 @@
 <img src="docs/images/hero-sage-zh.svg" width="100%" alt="Life Ledger — 理解过去，塑造未来。">
 
+健康卡片可打开详细复盘，查看个人基准、入睡与起床规律、身体指标趋势及每日历史。
+
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)

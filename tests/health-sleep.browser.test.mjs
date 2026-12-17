@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { writeFileSync, mkdtempSync } from "node:fs";
+import { writeFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,15 +44,20 @@ function zip(name, text) {
   return Buffer.concat([lh, n, data, ch, n, end]);
 }
 
-test("Apple Health export.zip → settings import → sleep card on Today", { skip: !hasPlaywright }, async () => {
+for (const mac of [false, true]) test(`Apple Health import → cards → Health Review (${mac ? "Mac shell" : "Web"})`, { skip: !hasPlaywright }, async () => {
   const file = join(mkdtempSync(join(tmpdir(), "ll-health-")), "export.zip");
   writeFileSync(file, zip("apple_health_export/导出.xml", exportXml()));
   const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: join(repoRoot, "public"), stdio: "ignore" });
   await new Promise(r => setTimeout(r, 400));
-  const { chromium } = await import(join(playwrightRoot, "index.mjs"));
-  const browser = await chromium.launch({ headless: true });
+  const { chromium, webkit } = await import(join(playwrightRoot, "index.mjs"));
+  const browser = await (mac ? webkit : chromium).launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Berlin" });
   try {
+    if (mac) await page.addInitScript(({js,css}) => {
+      window.__TAURI__ = { core: {invoke:async()=>null}, event:{listen:async()=>()=>{}}, window:{getCurrentWindow:()=>({show:async()=>{},isFullscreen:async()=>false})},app:{getVersion:async()=>"2.1.12"} };
+      new Function(js)();
+      document.addEventListener("DOMContentLoaded",()=>{const style=document.createElement("style");style.textContent=css;document.head.append(style);});
+    }, {js:readFileSync(join(repoRoot,"desktop/mac/shell.js"),"utf8"),css:readFileSync(join(repoRoot,"desktop/mac/shell.css"),"utf8")});
     await page.addInitScript(() => {
       localStorage.setItem("life-ledger-language", "zh");
       localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
@@ -77,6 +82,32 @@ test("Apple Health export.zip → settings import → sleep card on Today", { sk
     await page.locator(".tw-steps").waitFor({ state: "visible", timeout: 5000 });
     await page.locator(".tw-vitals").waitFor({ state: "visible", timeout: 5000 });
     assert.equal(Object.values(await page.evaluate(() => state.health.steps)).every(n => n === 5000), true);
+    assert.match(await page.locator(".tw-sleep .tw-sleep-note").textContent(), /平均起床 07:00/);
+    assert.match(await page.locator(".tw-steps-delta").textContent(), /昨天 5,000/);
+    assert.match(await page.locator(".tw-steps-baseline").textContent(), /虚线 = 前30天日均 5,000/);
+    assert.equal(await page.locator(".tw-steps-week .tw-hchart[style*=\"--base\"]").count(), 1);
+    for (const card of ["sleep","steps","vitals"]) {
+      // Real content only: the card's decorative ::after blob sits off the edge by design.
+      const over=await page.locator(`.tw-${card}`).evaluate(el=>{ const r=el.getBoundingClientRect(); return [...el.querySelectorAll("*")].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().bottom>r.bottom+2).map(x=>x.className); });
+      assert.deepEqual(over, [], `${card} content fits the card`);
+    }
+    await page.locator(".tw-steps .tc-card-hit").click();
+    assert.equal(await page.locator("#reviewHealth").isVisible(), true);
+    if (!await page.locator("#reviewHealth .health-daily").evaluate(el=>el.open)) await page.locator("#reviewHealth .health-daily summary").click();
+    const yesterday = await page.evaluate(() => LifeLedgerHealthStats.shift(LifeLedgerHealthStats.iso(new Date()), -1));
+    const row = page.locator(`[data-health-date="${yesterday}"]`);
+    assert.equal(await row.isVisible(),true);
+    assert.match(await row.textContent(), /5,000/);
+    const yesterdayBar = page.locator(`[data-health-bar-day="${yesterday}"]`);
+    await yesterdayBar.focus();
+    await yesterdayBar.press("Enter");
+    assert.match(await page.locator("#reviewHealth-steps .health-headline").textContent(), /5,000/);
+    await page.locator('[data-health-window="7"]').click();
+    assert.equal(await page.locator("#reviewHealth tbody tr").count(),7);
+    await page.locator('[data-health-window="90"]').click();
+    assert.equal(await page.locator("#reviewHealth tbody tr").count(),90);
+    assert.equal(await page.locator("#reviewHealth-sleep .health-chart").count(),1);
+    assert.equal(await page.locator("#reviewHealth-vitals circle").count()>0,true);
     const saved = await page.evaluate(() => JSON.parse(stateStorage.getItem(STORAGE_KEY) || "{}").health?.sleep);
     assert.equal(Object.keys(saved || {}).length, 14, "persisted with the rest of the state");
     if (process.env.LL_SHOT) { await page.waitForTimeout(2500); await page.locator(".tw-sleep").scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await page.screenshot({ path: process.env.LL_SHOT, fullPage: true }); }
