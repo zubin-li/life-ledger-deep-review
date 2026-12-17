@@ -47,7 +47,7 @@ test("Apple Health export.zip → settings import → sleep card on Today", { sk
   await new Promise(r => setTimeout(r, 400));
   const { chromium } = await import(join(playwrightRoot, "index.mjs"));
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Berlin" });
   try {
     await page.addInitScript(() => {
       localStorage.setItem("life-ledger-language", "zh");

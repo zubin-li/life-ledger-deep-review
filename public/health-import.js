@@ -16,12 +16,21 @@
   };
   const ASLEEP = ["asleep", "core", "deep", "rem"];
 
-  // "2026-12-10 23:41:12 +0100" → { at: epoch ms, wall: "2026-12-10T23:41" }
-  function parseTime(text) {
+  // "2026-07-10 23:41:12 +0100" → { at: epoch ms, wall: "2026-07-11T00:41" }.
+  // Apple writes every date with the offset of the moment of export (all "+0100" in a winter
+  // export, summer included), so the wall clock is recomputed in the device's time zone.
+  const walls = new Map();
+  function wallClock(at, timeZone) {
+    let f = walls.get(timeZone);
+    if (!f) walls.set(timeZone, f = new Intl.DateTimeFormat("en-CA", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }));
+    const p = Object.fromEntries(f.formatToParts(at).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  }
+  function parseTime(text, timeZone) {
     const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})$/.exec(String(text || "").trim());
     if (!m) return null;
     const at = Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}${m[5]}${m[6]}:${m[7]}`);
-    return Number.isFinite(at) ? { at, wall: `${m[1]}T${m[2]}:${m[3]}` } : null;
+    return Number.isFinite(at) ? { at, wall: wallClock(at, timeZone) } : null;
   }
   // Apple's sleep day runs 18:00 → 18:00 and belongs to the day you wake up: shift the wall clock by +6 h.
   function nightOf(wall) {
@@ -34,16 +43,16 @@
     for (const m of tag.matchAll(/(\w+)="([^"]*)"/g)) out[m[1]] = m[2];
     return out;
   }
-  function sampleFromTag(tag) {
+  function sampleFromTag(tag, timeZone) {
     const a = attrs(tag);
     const kind = KIND[a.value];
-    const start = parseTime(a.startDate), end = parseTime(a.endDate);
+    const start = parseTime(a.startDate, timeZone), end = parseTime(a.endDate, timeZone);
     if (!kind || !start || !end || end.at <= start.at) return null;
     return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
   }
 
   // Scans a stream of XML text chunks for sleep records without holding the file.
-  async function scanText(chunks, onSample) {
+  async function scanText(chunks, onSample, timeZone) {
     let carry = "";
     for await (const chunk of chunks) {
       const text = carry + chunk;
@@ -53,7 +62,7 @@
         if (i < 0) break;
         const j = text.indexOf(">", i);
         if (j < 0) { keepFrom = i; break; }
-        const s = sampleFromTag(text.slice(i, j + 1));
+        const s = sampleFromTag(text.slice(i, j + 1), timeZone);
         if (s) onSample(s);
         pos = j + 1;
       }
@@ -143,6 +152,18 @@
     if (cur) total += cur[1] - cur[0];
     return Math.round(total / 60000);
   };
+  // Sources that only guess sleep from phone use rank below real trackers.
+  const weak = source => /screen ?time|offscreen|white noise|cosleep/i.test(source);
+  // Asleep samples more than 2 h apart are separate sleeps; the longest is the night, the rest naps.
+  function sessions(asleep) {
+    const out = [];
+    for (const s of [...asleep].sort((a, b) => a.start.at - b.start.at)) {
+      const cur = out.at(-1);
+      if (cur && s.start.at - cur.end <= 2 * 3600000) { cur.list.push(s); cur.end = Math.max(cur.end, s.end.at); }
+      else out.push({ start: s.start.at, end: s.end.at, list: [s] });
+    }
+    return out;
+  }
   function summarize(samples) {
     const nights = {};
     for (const s of samples) {
@@ -152,26 +173,38 @@
     const out = {};
     for (const [day, bySource] of Object.entries(nights)) {
       // Watch + iPhone (+ other apps) all write the same night: keep one source, the one with
-      // stages, then the most sleep. Adding sources up would double-count.
+      // stages, then a real tracker, then the most sleep. Adding sources up would double-count.
       const ranked = Object.entries(bySource).map(([source, list]) => {
         const asleep = list.filter(s => ASLEEP.includes(s.kind));
-        return { source, list, asleep, staged: asleep.some(s => s.kind !== "asleep"), total: minutes(asleep) };
-      }).sort((a, b) => (b.staged - a.staged) || (b.total - a.total));
+        return { source, list, asleep, staged: asleep.some(s => s.kind !== "asleep"), strong: !weak(source), total: minutes(asleep) };
+      }).sort((a, b) => (b.staged - a.staged) || (b.strong - a.strong) || (b.total - a.total));
       const best = ranked[0];
-      const of = kind => minutes(best.list.filter(s => s.kind === kind));
-      const bed = (best.asleep.length ? best.asleep : best.list).reduce((m, s) => (s.start.at < m.start.at ? s : m));
-      const wake = (best.asleep.length ? best.asleep : best.list).reduce((m, s) => (s.end.at > m.end.at ? s : m));
       const inBedAll = ranked.flatMap(r => r.list.filter(s => s.kind === "inBed"));
-      const night = {
-        asleep: best.total, deep: of("deep"), core: of("core"), rem: of("rem"), awake: of("awake"),
-        inBed: minutes(inBedAll), bed: bed.start.wall.slice(11), wake: wake.end.wall.slice(11), source: best.source,
-      };
-      if (night.asleep || night.inBed) out[day] = night;
+      let night;
+      if (best.asleep.length) {
+        const parts = sessions(best.asleep);
+        const main = parts.reduce((a, b) => (minutes(b.list) > minutes(a.list) ? b : a));
+        const inMain = s => s.start.at < main.end && s.end.at > main.start;
+        const of = kind => minutes(best.list.filter(s => s.kind === kind && inMain(s)));
+        const first = main.list[0], last = main.list.reduce((m, s) => (s.end.at > m.end.at ? s : m));
+        const hour = +first.start.wall.slice(11, 13);
+        if (hour >= 10 && hour < 18) { // only a daytime sleep this day: a nap, no night recorded
+          night = { asleep: 0, deep: 0, core: 0, rem: 0, awake: 0, nap: best.total, inBed: minutes(inBedAll), bed: "", wake: "", source: best.source };
+        } else night = {
+          asleep: minutes(main.list), deep: of("deep"), core: of("core"), rem: of("rem"), awake: of("awake"),
+          nap: best.total - minutes(main.list), inBed: minutes(inBedAll),
+          bed: first.start.wall.slice(11), wake: last.end.wall.slice(11), source: best.source,
+        };
+      } else {
+        const first = best.list.reduce((m, s) => (s.start.at < m.start.at ? s : m)), last = best.list.reduce((m, s) => (s.end.at > m.end.at ? s : m));
+        night = { asleep: 0, deep: 0, core: 0, rem: 0, awake: 0, nap: 0, inBed: minutes(inBedAll), bed: first.start.wall.slice(11), wake: last.end.wall.slice(11), source: best.source };
+      }
+      if (night.asleep || night.inBed || night.nap) out[day] = night;
     }
     return out;
   }
 
-  async function readFile(file, onProgress) {
+  async function readFile(file, onProgress, timeZone) {
     const samples = [];
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     let stream, total = file.size;
@@ -183,15 +216,20 @@
     } else {
       stream = file.stream();
     }
-    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s));
+    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone);
     return summarize(samples);
   }
-  // Newer export wins for the nights it contains; older nights stay.
+  // Newer export wins for the nights it contains; older nights stay. Only the last year is kept:
+  // the full history (back to 2019 here, ~190 KB) would ride along with every sync for nothing.
+  // ponytail: fixed 1-year window; make it a setting if long-term sleep trends are ever shown.
   function merge(prev, nights, now = new Date().toISOString()) {
-    const days = Object.keys(nights).sort();
+    const cutoff = new Date(Date.parse(now) - 366 * 86400000).toISOString().slice(0, 10);
+    const all = { ...(prev?.sleep || {}), ...nights };
+    const sleep = Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
+    const days = Object.keys(nights).filter(d => d >= cutoff).sort();
     return {
       ...(prev && typeof prev === "object" ? prev : {}),
-      sleep: { ...(prev?.sleep || {}), ...nights },
+      sleep,
       importedAt: now,
       lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" },
     };

@@ -4,6 +4,7 @@ import { deflateRawSync } from "node:zlib";
 import "../public/health-import.js";
 
 const H = globalThis.LifeLedgerHealth;
+const TZ = "Europe/Berlin";
 
 const rec = (value, start, end, source = "Zubins Apple Watch") =>
   `  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="${source}" sourceVersion="11.2" creationDate="${end}" startDate="${start}" endDate="${end}" value="HKCategoryValueSleepAnalysis${value}">\n   <MetadataEntry key="HKTimeZone" value="Europe/Berlin"/>\n  </Record>\n`;
@@ -40,11 +41,14 @@ test("night belongs to the wake-up day (18:00 → 18:00)", () => {
   assert.equal(H.nightOf("2026-12-10T01:30"), "2026-12-10");
   assert.equal(H.nightOf("2026-12-10T14:00"), "2026-12-10");
   assert.equal(H.nightOf("2026-12-10T18:30"), "2026-12-11");
-  assert.equal(H.parseTime("2026-12-10 07:00:00 +0100").at, Date.parse("2026-12-10T06:00:00Z"));
+  assert.equal(H.parseTime("2026-12-10 07:00:00 +0100", TZ).at, Date.parse("2026-12-10T06:00:00Z"));
+  // a winter export writes summer nights as +0100 too; the wall clock must follow summer time
+  assert.equal(H.parseTime("2026-07-10 22:46:00 +0100", TZ).wall, "2026-07-10T23:46");
+  assert.equal(H.parseTime("2026-12-10 22:46:00 +0100", TZ).wall, "2026-12-10T22:46");
 });
 
 test("plain export.xml: one source per night, stages, no double count", async () => {
-  const nights = await H.readFile(new Blob([XML]));
+  const nights = await H.readFile(new Blob([XML]), null, TZ);
   assert.deepEqual(Object.keys(nights).sort(), ["2026-12-10", "2026-12-11"]);
   const n = nights["2026-12-10"];
   assert.equal(n.source, "Zubins Apple Watch"); // staged source beats the longer iPhone estimate
@@ -56,8 +60,10 @@ test("plain export.xml: one source per night, stages, no double count", async ()
   assert.equal(n.inBed, 490);                   // in-bed comes from the iPhone even though the Watch wins
   assert.equal(n.bed, "23:40");
   assert.equal(n.wake, "06:50");
-  // the 14:00 nap folds into the night that ended that morning
-  assert.equal(nights["2026-12-11"].asleep, 360 + 30);
+  // the 14:00 nap is kept apart from the night that ended that morning
+  assert.equal(nights["2026-12-11"].asleep, 360);
+  assert.equal(nights["2026-12-11"].nap, 30);
+  assert.equal(nights["2026-12-11"].wake, "06:30");
 });
 
 test("export.zip: finds the localised main xml, skips CDA, streams deflate", async () => {
@@ -67,7 +73,7 @@ test("export.zip: finds the localised main xml, skips CDA, streams deflate", asy
     ["apple_health_export/workout-routes/route.gpx", "<gpx/>", false],
   ]);
   let progress = 0;
-  const nights = await H.readFile(blob, p => { progress = p; });
+  const nights = await H.readFile(blob, p => { progress = p; }, TZ);
   assert.equal(Object.keys(nights).length, 2);
   assert.ok(progress > 0);
 });
@@ -76,15 +82,33 @@ test("records split across stream chunks are still read", async () => {
   const seen = [];
   const text = XML;
   async function* chunks() { for (let i = 0; i < text.length; i += 7) yield text.slice(i, i + 7); }
-  await H.scanText(chunks(), s => seen.push(s));
+  await H.scanText(chunks(), s => seen.push(s), TZ);
   assert.equal(seen.length, 10);
 });
 
-test("merge: newer export replaces its nights and keeps older ones", () => {
-  const first = H.merge(undefined, { "2026-12-01": { asleep: 400 }, "2026-12-02": { asleep: 410 } }, "t1");
-  const next = H.merge(first, { "2026-12-02": { asleep: 420 }, "2026-12-03": { asleep: 430 } }, "t2");
+const sample = (kind, start, end, source = "Watch") => ({ kind, source, start: H.parseTime(start, TZ), end: H.parseTime(end, TZ) });
+
+test("daytime-only sleep is a nap, not a night", () => {
+  const n = H.summarize([sample("core", "2026-01-07 13:48:00 +0100", "2026-01-07 15:50:00 +0100")])["2026-01-07"];
+  assert.equal(n.asleep, 0);
+  assert.equal(n.nap, 122);
+});
+
+test("a screen-time app's guess loses to a real tracker even when longer", () => {
+  const n = H.summarize([
+    sample("asleep", "2026-03-01 23:00:00 +0100", "2026-03-02 09:00:00 +0100", "OffScreen: Screen Time Control"),
+    sample("asleep", "2026-03-01 23:30:00 +0100", "2026-03-02 07:00:00 +0100", "Zepp Life"),
+  ])["2026-03-02"];
+  assert.equal(n.source, "Zepp Life");
+  assert.equal(n.asleep, 450);
+});
+
+test("merge: newer export replaces its nights, keeps older ones, drops nights over a year old", () => {
+  const first = H.merge(undefined, { "2025-11-30": { asleep: 380 }, "2026-12-01": { asleep: 400 }, "2026-12-02": { asleep: 410 } }, "2026-12-10T08:00:00.000Z");
+  assert.deepEqual(Object.keys(first.sleep).sort(), ["2026-12-01", "2026-12-02"]);
+  const next = H.merge(first, { "2026-12-02": { asleep: 420 }, "2026-12-03": { asleep: 430 } }, "2026-12-17T08:00:00.000Z");
   assert.deepEqual(Object.keys(next.sleep).sort(), ["2026-12-01", "2026-12-02", "2026-12-03"]);
   assert.equal(next.sleep["2026-12-02"].asleep, 420);
   assert.deepEqual(next.lastImport, { nights: 2, from: "2026-12-02", to: "2026-12-03" });
-  assert.equal(next.importedAt, "t2");
+  assert.equal(next.importedAt, "2026-12-17T08:00:00.000Z");
 });
