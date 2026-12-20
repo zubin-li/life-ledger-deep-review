@@ -1,0 +1,59 @@
+/* Life Ledger Mac — design tokens (layer ⑤). Every colour, shape, depth and timing lives here.
+   Colour rule: colour carries data (mood, each habit, money), surfaces stay calm. */
+:root {
+  /* ink & paper */
+  --ink: #1c1c1e;
+  --ink-2: #5c5c63;
+  --ink-3: #9a9aa1;
+  --paper: #f4f2ee;
+  --line: rgba(28, 28, 30, 0.08);
+  --card: rgba(255, 255, 255, 0.82);
+  --card-edge: rgba(255, 255, 255, 0.9);
+  --blur: blur(22px) saturate(1.5);
+
+  /* brand night (sidebar) */
+  --night-1: #26312b;
+  --night-2: #171a18;
+  --sage: #8fb59a;
+
+  /* mood scale: cool (low) → warm (high) */
+  --mood-1: #7b7ff0;
+  --mood-2: #4fa8e8;
+  --mood-3: #2fc4a2;
+  --mood-4: #ffb547;
+  --mood-5: #ff6b6b;
+
+  /* habit palette — each habit owns one */
+  --h-coral: #ff6b57;
+  --h-amber: #ffaa1f;
+  --h-lime: #30c85a;
+  --h-teal: #00b3a6;
+  --h-sky: #2f9bff;
+  --h-indigo: #6a5cff;
+  --h-pink: #ff4f9a;
+
+  /* money */
+  --spend: #ff6b57;
+  --income: #30c85a;
+
+  /* shape: 3 radii */
+  --r-s: 10px;
+  --r-m: 16px;
+  --r-card: 22px;
+
+  /* depth */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 30px rgba(40, 30, 20, 0.07), 0 1px 3px rgba(40, 30, 20, 0.06);
+  --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 60px rgba(40, 30, 20, 0.16);
+
+  /* type scale (SF on Mac) */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  --font-serif: "New York", "Songti SC", Georgia, serif;
+  --t-label: 600 11px/1.2 var(--font);
+  --t-body: 400 13px/1.4 var(--font);
+  --t-title: 600 15px/1.25 var(--font-display);
+
+  /* motion (CSS side; springs live in motion.js) */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 220ms;
+}

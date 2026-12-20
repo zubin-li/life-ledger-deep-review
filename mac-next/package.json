@@ -1,0 +1,22 @@
+{
+  "name": "life-ledger-mac-next",
+  "private": true,
+  "type": "module",
+  "description": "Mac redesign sample: React Aria + design tokens + Motion + react-grid-layout (Today page, demo data)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-aria-components": "^1.23.0",
+    "react-dom": "^19.3.1",
+    "react-grid-layout": "^3.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}
