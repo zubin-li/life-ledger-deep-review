@@ -1,0 +1,196 @@
+/* Life Ledger for Mac — Today, "sage banner" design (Mac only, injected with shell.css).
+   Palette = the owner's GitHub profile banner (github.com/zubin-li): mist #eef2ea, sage #c8dcc8 / #a9c7b0,
+   forest #173d36, rust #b5452d, serif headlines, a big soft circle with a thin ring, slow waves.
+   Kept from the current design: hero card + progress ring, mood card, habit tiles with corner bloom,
+   module colours (--habit-color/--habit-soft), pointer aura, card editing. Changed: colours, soft shapes
+   (no hard edges, big radii, gradient fades instead of borders), all 7 habits visible at once, tighter top row. */
+
+html.ll-mac {
+  --sb-mist: #eef2ea;
+  --sb-sage: #c8dcc8;
+  --sb-line: #a9c7b0;
+  --sb-forest: #173d36;
+  --sb-forest-2: #0f2925;
+  --sb-rust: #b5452d;
+  --sb-serif: "Instrument Serif", ui-serif, "New York", "Songti SC", Georgia, serif;
+  --sb-ease: cubic-bezier(.22, 1, .36, 1);
+  --sb-card: linear-gradient(180deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .64));
+  --sb-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 18px 46px rgba(23, 61, 54, .07), 0 2px 6px rgba(23, 61, 54, .04);
+  --sb-shadow-hover: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 26px 60px rgba(23, 61, 54, .11), 0 3px 8px rgba(23, 61, 54, .05);
+}
+
+/* ── page: mist paper, the banner's big circle + thin ring floating top-right ── */
+html.ll-mac:not([data-theme="dark"]) body {
+  background:
+    radial-gradient(circle at 96% -6%, rgba(200, 220, 200, .55) 0 26rem, transparent 26.1rem),
+    radial-gradient(circle at 96% -6%, transparent 31.9rem, rgba(169, 199, 176, .45) 32rem, transparent 32.12rem),
+    radial-gradient(circle at 18% 104%, rgba(200, 220, 200, .4), transparent 34rem),
+    #f4f6f1 !important;
+}
+html.ll-mac:not([data-theme="dark"]) .main-content { background: transparent !important; }
+
+/* ── sidebar: deep forest instead of grey-green, sage active pill with a rust dot ── */
+html.ll-mac .sidebar {
+  background: radial-gradient(circle at 0% 100%, rgba(169, 199, 176, .16), transparent 18rem),
+              linear-gradient(165deg, #1d4740, var(--sb-forest) 48%, var(--sb-forest-2)) !important;
+  border: 0 !important;
+  box-shadow: 0 30px 70px rgba(15, 41, 37, .22), 0 1px 0 rgba(255, 255, 255, .08) inset !important;
+}
+html.ll-mac .sidebar .nav-item { border-radius: 16px !important; transition: background .3s var(--sb-ease), color .3s var(--sb-ease) !important; }
+html.ll-mac .sidebar .nav-item.active {
+  background: linear-gradient(135deg, rgba(200, 220, 200, .22), rgba(200, 220, 200, .08)) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset !important;
+}
+html.ll-mac .sidebar .nav-item.active::before { background: #e08a6f !important; }
+
+/* ── top bar: serif title, soft pill controls, forest primary ── */
+html.ll-mac:not([data-theme="dark"]) #viewTitle { font-family: var(--sb-serif) !important; font-weight: 400 !important; color: var(--sb-forest) !important; letter-spacing: -.01em; font-size: 46px !important; }
+html.ll-mac .top-actions :is(.icon-button, .language-switcher, .date-jump) { border-radius: 999px !important; border-color: transparent !important; box-shadow: var(--sb-shadow) !important; }
+html.ll-mac #todayButton { border-radius: 999px !important; background: var(--sb-forest) !important; box-shadow: 0 12px 26px rgba(23, 61, 54, .25) !important; }
+
+/* ── every Today card: no hard border, big radius, white fading into mist, soft lift ── */
+html.ll-mac #todayView :is(.mood-card, .daily-goals-card, .calendar-card, .habit-card, .tw-card) {
+  border: 0 !important;
+  border-radius: 28px !important;
+  box-shadow: var(--sb-shadow) !important;
+  transition: box-shadow .45s var(--sb-ease), transform .45s var(--sb-ease), background .45s var(--sb-ease) !important;
+}
+html.ll-mac:not([data-theme="dark"]) #todayView :is(.mood-card, .daily-goals-card, .calendar-card, .tw-card) { background: var(--sb-card) !important; }
+html.ll-mac #todayView :is(.mood-card, .daily-goals-card, .calendar-card, .habit-card):hover { box-shadow: var(--sb-shadow-hover) !important; }
+html.ll-mac #todayView .tc-grid, html.ll-mac #todayView.tc-grid { gap: 18px !important; }
+
+/* ── hero = the banner: mist card, big sage circle + thin ring, three slow waves, serif quote ── */
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card {
+  background:
+    linear-gradient(135deg, #f3f6ef, var(--sb-mist) 60%, #e6ede2) !important;
+  color: var(--sb-forest) !important;
+  border: 0 !important;
+  border-radius: 32px !important;
+  box-shadow: var(--sb-shadow) !important;
+}
+html.ll-mac #todayView .hero-card::before {
+  content: "" !important; position: absolute !important; inset: auto 0 0 0 !important; width: 200% !important; height: 70px !important;
+  top: auto !important; right: auto !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; opacity: 1 !important; z-index: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 70' preserveAspectRatio='none'%3E%3Cpath fill='%23a9c7b0' fill-opacity='.3' d='M0 18 c150 -16 450 -16 600 0 s450 16 600 0 V70 H0Z'/%3E%3C/svg%3E") 0 0 / 50% 100% repeat-x;
+  animation: sb-wave 26s linear infinite;
+  pointer-events: none;
+}
+html.ll-mac #todayView .hero-card::after {
+  content: "" !important; position: absolute !important; left: 0 !important; right: auto !important; bottom: 0 !important; top: auto !important; width: 200% !important; height: 44px !important;
+  border: 0 !important; border-radius: 0 !important; opacity: 1 !important; z-index: 0; filter: none !important;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 44' preserveAspectRatio='none'%3E%3Cpath fill='%23c8dcc8' fill-opacity='.85' d='M0 14 c150 -9 450 -9 600 0 s450 9 600 0 V44 H0Z'/%3E%3C/svg%3E") 0 0 / 50% 100% repeat-x;
+  animation: sb-wave 33s linear infinite reverse;
+  pointer-events: none;
+}
+@keyframes sb-wave { to { transform: translateX(-50%); } }
+html.ll-mac #todayView .hero-card > :not(.pointer-aura) { position: relative; z-index: 1; }
+html.ll-mac #todayView .hero-card .page-art--hero { display: none !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card .pointer-aura { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .55), transparent 70%) !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card h2 {
+  font-family: var(--sb-serif) !important; font-weight: 400 !important; color: var(--sb-forest) !important;
+  font-size: 38px !important; line-height: 1.14 !important; letter-spacing: -.01em !important;
+}
+html.ll-mac #todayView .hero-card .hero-copy { max-width: min(46%, 360px) !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card .quote-source { font-family: var(--sb-serif) !important; font-style: italic; font-size: 17px !important; color: var(--sb-rust) !important; opacity: 1 !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card #heroProgressText { color: rgba(23, 61, 54, .6) !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .hero-card .date-chip {
+  color: var(--sb-forest) !important; background: rgba(255, 255, 255, .55) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1px rgba(23, 61, 54, .14) !important; border-radius: 999px !important;
+}
+/* the ring sits on the banner circle: forest arc on a sage track, mist core, serif count */
+html.ll-mac #todayView .progress-orbit { width: 168px !important; margin-right: 40px; }
+/* the banner's big sage disc + thin outer ring, centred on the progress ring */
+html.ll-mac #todayView .progress-orbit::after {
+  content: ""; position: absolute; inset: -66px; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, rgba(200, 220, 200, .8) 0 64%, transparent 64.3% 82%, rgba(169, 199, 176, .65) 82.2% 82.7%, transparent 82.9%);
+  animation: sb-breathe 9s var(--sb-ease) infinite alternate;
+}
+html.ll-mac[data-theme="dark"] #todayView .progress-orbit::after { background: radial-gradient(circle, rgba(169, 199, 176, .13) 0 64%, transparent 64.3% 82%, rgba(169, 199, 176, .3) 82.2% 82.7%, transparent 82.9%); }
+@keyframes sb-breathe { to { transform: scale(1.04); } }
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit-ring {
+  background: conic-gradient(from -90deg, var(--sb-forest) var(--p), rgba(23, 61, 54, .1) 0) !important;
+  box-shadow: 0 16px 40px rgba(23, 61, 54, .16);
+  -webkit-mask: radial-gradient(circle, transparent 69px, #000 70px); mask: radial-gradient(circle, transparent 69px, #000 70px);
+}
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit::before {
+  content: ""; position: absolute; inset: 15px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--sb-mist)); box-shadow: 0 1px 0 #fff inset, 0 8px 20px rgba(23, 61, 54, .08);
+}
+html.ll-mac #todayView .progress-orbit-ring::after { display: none !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit strong { color: var(--sb-forest) !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit strong b { font-family: var(--sb-serif) !important; font-weight: 400 !important; font-size: 50px !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit strong small { color: rgba(23, 61, 54, .45) !important; font-family: var(--sb-serif); font-size: 22px !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .progress-orbit-label { color: var(--sb-rust) !important; font-size: 11px !important; letter-spacing: .08em; }
+
+/* ── mood: tinted card, three big rounded tiles filling the card, each in its own mood colour ── */
+html.ll-mac:not([data-theme="dark"]) #todayView .mood-card {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(244, 169, 0, .1), transparent 14rem),
+    radial-gradient(circle at 0% 100%, rgba(31, 183, 106, .1), transparent 14rem),
+    var(--sb-card) !important;
+  display: flex !important; flex-direction: column !important;
+}
+html.ll-mac:not([data-theme="dark"]) #todayView .mood-card .kicker { color: var(--sb-rust) !important; letter-spacing: .1em; }
+html.ll-mac:not([data-theme="dark"]) #todayView .mood-card h3 { font-family: var(--sb-serif) !important; font-weight: 400 !important; font-size: 27px !important; line-height: 1.15; color: var(--sb-forest) !important; }
+html.ll-mac #todayView .mood-card .mood-options { margin-top: auto !important; display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; }
+html.ll-mac #todayView .mood-card .mood-options button {
+  --m: #f4a900; --base: white; --ink: #173d36;
+  height: auto !important; aspect-ratio: 1 / 1.3; min-height: 0 !important; border: 0 !important; border-radius: 26px !important;
+  display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 10px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 7%, var(--base)), color-mix(in srgb, var(--m) 16%, var(--base))) !important;
+  color: color-mix(in srgb, var(--m) 55%, var(--ink)) !important; font-weight: 600 !important;
+  box-shadow: 0 1px 0 #fff inset, 0 10px 24px color-mix(in srgb, var(--m) 12%, transparent) !important;
+  transition: transform .4s var(--sb-ease), box-shadow .4s var(--sb-ease), background .4s var(--sb-ease) !important;
+}
+html.ll-mac #todayView .mood-card .mood-options button[data-mood="平静"] { --m: #1fb76a; }
+html.ll-mac #todayView .mood-card .mood-options button[data-mood="低落"] { --m: #2f80ed; }
+html.ll-mac #todayView .mood-card .mood-options button:hover { transform: translateY(-3px); box-shadow: 0 1px 0 #fff inset, 0 16px 30px color-mix(in srgb, var(--m) 22%, transparent) !important; }
+html.ll-mac #todayView .mood-card .mood-options button:is(.active, .selected, [aria-pressed="true"]) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 70%, white), var(--m)) !important; color: #fff !important;
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--m) 38%, transparent) !important;
+}
+html.ll-mac #todayView .mood-card .mood-option-icon { width: 46px !important; height: 46px !important; border-radius: 16px !important; background: rgba(255, 255, 255, .8) !important; display: grid !important; place-items: center; }
+
+/* ── foundations: all seven habits in one row, no carousel; corner bloom kept; serif count ── */
+html.ll-mac #todayHabitViewport { overflow: visible !important; }
+/* ponytail: one row fits ~9 habits at this width; past that tiles get narrow, wrap to 2 rows if it ever matters */
+html.ll-mac #todayHabits { display: grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; gap: 10px !important; transform: none !important; width: auto !important; }
+html.ll-mac #todayHabits .habit-page { display: contents !important; }
+html.ll-mac #todayHabitCarousel .habit-carousel-nav { display: none !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .habit-card { background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .7)) !important; }
+html.ll-mac #todayView .habit-card {
+  min-height: 118px !important; padding: 14px 14px 12px !important;
+}
+html.ll-mac #todayView .habit-card h3 { font-size: 15px !important; }
+html.ll-mac #todayView .habit-card p { font-size: 11px !important; }
+html.ll-mac #todayView .habit-card .habit-icon { border-radius: 14px !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .habit-card:is(.done, .completed, [aria-pressed="true"]) { background: linear-gradient(160deg, #fff, var(--habit-soft)) !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .habits-heading h3, html.ll-mac:not([data-theme="dark"]) #todayView .habits-heading .ll-head { color: var(--sb-forest) !important; }
+html.ll-mac:not([data-theme="dark"]) #foundationsCount { font-family: var(--sb-serif) !important; font-weight: 400 !important; color: var(--sb-forest) !important; }
+
+/* ── calendar / rhythm / schedule: sage instead of grey, forest for "today" ── */
+html.ll-mac:not([data-theme="dark"]) #todayView .calendar-day.today { background: var(--sb-forest) !important; color: #fff !important; border-radius: 16px !important; }
+html.ll-mac #todayView .calendar-day { border-radius: 14px !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .day-roll :is(.active, .selected, [aria-current="date"]) { background: var(--sb-forest) !important; border-radius: 18px !important; }
+html.ll-mac:not([data-theme="dark"]) #todayView .ll-head h3 { color: var(--sb-forest); }
+
+/* ── dark: the same banner, at night (forest card, sage waves and ring) ── */
+html.ll-mac[data-theme="dark"] #todayView .hero-card {
+  background:
+    linear-gradient(135deg, #1d4740, var(--sb-forest) 55%, var(--sb-forest-2)) !important;
+  border: 0 !important; border-radius: 32px !important;
+}
+html.ll-mac[data-theme="dark"] #todayView .hero-card h2 { font-family: var(--sb-serif) !important; font-weight: 400 !important; font-size: 40px !important; }
+html.ll-mac[data-theme="dark"] #todayView .hero-card .quote-source { font-family: var(--sb-serif) !important; font-style: italic; color: #e7a08c !important; font-size: 17px !important; }
+html.ll-mac[data-theme="dark"] #todayView .progress-orbit-ring { background: conic-gradient(from -90deg, var(--sb-sage) var(--p), rgba(255, 255, 255, .1) 0) !important; -webkit-mask: radial-gradient(circle, transparent 69px, #000 70px); mask: radial-gradient(circle, transparent 69px, #000 70px); }
+html.ll-mac[data-theme="dark"] #todayView .progress-orbit strong b { font-family: var(--sb-serif) !important; font-weight: 400 !important; font-size: 50px !important; }
+
+html.ll-mac[data-theme="dark"] #todayView .mood-card .mood-options button { --base: #1f2a2a; --ink: #e8efe9; box-shadow: none !important; }
+html.ll-mac[data-theme="dark"] #todayView .mood-card .mood-option-icon { background: rgba(255, 255, 255, .08) !important; }
+html.ll-mac[data-theme="dark"] #todayView .hero-card::after { opacity: .22 !important; }
+html.ll-mac[data-theme="dark"] #todayView .hero-card::before { opacity: .5 !important; }
+html.ll-mac[data-theme="dark"] #todayButton { background: var(--sb-sage) !important; color: var(--sb-forest) !important; box-shadow: 0 12px 26px rgba(0, 0, 0, .3) !important; }
+html.ll-mac[data-theme="dark"] #todayView .day-roll :is(.active, .selected, [aria-current="date"]), html.ll-mac[data-theme="dark"] #todayView .calendar-day.today { background: var(--sb-sage) !important; color: var(--sb-forest) !important; border-radius: 18px !important; }
+@media (prefers-reduced-motion: reduce) { html.ll-mac #todayView .hero-card::before, html.ll-mac #todayView .hero-card::after { animation: none !important; } }

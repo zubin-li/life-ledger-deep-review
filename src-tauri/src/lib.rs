@@ -534,7 +534,8 @@ fn check_for_updates(app: AppHandle) {
 /// Mac glue injected into the app's own windows (local page and the user's cloud deployment).
 /// The web page never contains it; it only fits the unchanged web design into a Mac window.
 const MAC_SHELL_JS: &str = include_str!("../../desktop/mac/shell.js");
-const MAC_SHELL_CSS: &str = include_str!("../../desktop/mac/shell.css");
+// today.css = the Mac Today design (sage banner palette); kept separate so the design can be reviewed and reverted alone.
+const MAC_SHELL_CSS: &str = concat!(include_str!("../../desktop/mac/shell.css"), "\n", include_str!("../../desktop/mac/today.css"));
 
 fn mac_shell_script() -> String {
     #[cfg(all(feature = "qa", target_os = "macos"))]
