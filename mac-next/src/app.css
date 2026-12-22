@@ -214,7 +214,9 @@ main { overflow: auto; padding: 22px 34px 40px 34px; }
 
 /* ── trend: sage; large = GitHub-style contribution squares ── */
 .trend { height: 100%; display: flex; flex-direction: column; }
-.spark { width: 100%; flex: 1; overflow: visible; }
+.spark { width: 100%; flex: 1; min-height: 0; overflow: visible; }
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.1s var(--ease) .15s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 .heat { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; flex: 1; align-content: center; }
 .heat i { aspect-ratio: 1; border-radius: 6px; }
 .l0 { background: rgba(16, 35, 29, .06); } .l1 { background: var(--sage-soft); } .l2 { background: var(--sage-line); } .l3 { background: var(--sage-solid); } .l4 { background: var(--forest); }
@@ -263,4 +265,4 @@ main { overflow: auto; padding: 22px 34px 40px 34px; }
 .lib-row span { display: flex; gap: 4px; }
 .chip { border: 0; background: var(--sage-soft); color: var(--forest); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; cursor: default; }
 
-@media (prefers-reduced-motion: reduce) { .card, .react-grid-item, .waves path { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .draw { stroke-dashoffset: 0; } .card, .react-grid-item, .waves path, .draw { transition: none !important; animation: none !important; } }

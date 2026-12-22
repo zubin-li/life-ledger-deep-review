@@ -211,7 +211,7 @@ export function Trend({ tier }) {
         <svg viewBox="0 0 300 70" preserveAspectRatio="none" className="spark">
           <defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--sage-solid)" stopOpacity=".32" /><stop offset="1" stopColor="var(--sage-solid)" stopOpacity="0" /></linearGradient></defs>
           <path d={`${line} L300 70 L0 70Z`} fill="url(#tg)" />
-          <motion.path d={line} fill="none" stroke="var(--sage-solid)" strokeWidth="2.4" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
+          <path d={line} pathLength="1" className="draw" fill="none" stroke="var(--sage-solid)" strokeWidth="2.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
     );
