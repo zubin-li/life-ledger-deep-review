@@ -981,7 +981,9 @@
   }
 
   /* ---------- charts ---------- */
+  let chartDrawToken = 0;
   function disposeCharts() {
+    chartDrawToken++;
     Object.keys(charts).forEach(k => { charts[k]?.dispose?.(); delete charts[k]; });
   }
 
@@ -2640,7 +2642,12 @@
         </aside>
       </div>`;
     bind(host, ledger);
-    drawCharts(host, ledger, mm);
+    // Donuts draw right after the page paints: ECharts' first init/setOption cost ~100 ms (4x CPU)
+    // and blocked the switch. They animate in anyway, so one frame later is not visible.
+    const drawToken = ++chartDrawToken;
+    if (root.echarts) root.requestAnimationFrame(() => root.setTimeout(() => {
+      if (drawToken === chartDrawToken && host.isConnected) drawCharts(host, ledger, mm);
+    }, 0));
     if (ui.scrollList) {
       ui.scrollList = false;
       requestAnimationFrame(() => document.getElementById("moneyListCard")?.scrollIntoView({ behavior: "smooth", block: "start" }));

@@ -11257,6 +11257,9 @@ function switchToView(view) {
   if (!button) return Promise.resolve();
   const previous = lastShownView || document.body.dataset.activeView || "";
   const apply = () => {
+    // Scroll while the old page is still laid out: after the class toggles below, reading
+    // scrollY / scrolling would force a full style+layout pass in the middle of the switch.
+    if (view !== previous && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
     $$(".nav-item").forEach(item => {
       const active = item.dataset.view ? item.dataset.view === view : !!$(`.nav-item[data-view="${view}"][data-nav-more]`);
       item.classList.toggle("active", active);
@@ -11271,7 +11274,6 @@ function switchToView(view) {
       setTimeout(() => entering.classList.remove("is-entering"), 900);
     }
     document.body.dataset.activeView = view;
-    if (view !== previous && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
     lastShownView = view;
     $("#viewTitle").textContent = tr(`viewTitles.${view}`);
     if (view === "week") renderWeeklyWorkspace();
@@ -11441,13 +11443,16 @@ if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__T
 // Monthly reflection grows with its text instead of scrolling inside a small box (user 10/27).
 function fitReviewText() {
   const field = $("#reviewText");
-  if (!field || !field.offsetParent) return;
+  // Class check, not offsetParent: called mid-switch, a layout read here forced a full pass.
+  if (!field || !field.closest(".view.active")) return;
+  const previousHeight = field.style.height;
   field.style.height = "auto";
   window.LifeLedgerInteraction.afterRender(() => {
-    if (!field.isConnected || !field.offsetParent) return;
+    if (!field.isConnected) return;
+    if (!field.offsetParent) return () => { field.style.height = previousHeight; };
     const height = field.scrollHeight + 2;
     return () => { field.style.height = `${height}px`; };
-  });
+  }, "fitReviewText");
 }
 
 // Sidebar profile (restored 10/27; first shipped in 858ede8, lost in the 10/18 revert): a display name and photo.
