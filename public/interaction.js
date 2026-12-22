@@ -48,6 +48,8 @@
     if (!element || element.isConnected === false) return;
     const timers = restartTimers.get(element);
     if (timers?.has(className)) { root.clearTimeout(timers.get(className)); timers.delete(className); }
+    // Hidden tab: frames are paused and nobody sees the motion; do not queue (or later replay) it.
+    if (root.document?.hidden && duration) { element.classList.remove(className); restartQueue.get(element)?.delete(className); return; }
     if (!element.classList.contains(className) && !restartQueue.get(element)?.has(className) && !restartReady.get(element)?.has(className)) {
       addRestartClass(element, className, duration);
       return;

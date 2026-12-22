@@ -1568,8 +1568,7 @@
     const heading = host.querySelector(".ledger-header h2");
     root.LifeLedgerInteraction?.retarget?.(summary);
     if (heading) {
-      root.LifeLedgerInteraction.restartClass(heading, "is-retargeting");
-      root.setTimeout?.(() => heading.classList.remove("is-retargeting"), 520);
+      root.LifeLedgerInteraction.restartClass(heading, "is-retargeting", 520);
     }
   }
 

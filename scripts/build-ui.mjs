@@ -20,7 +20,12 @@ export function buildCharts() {
   });
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const file of (await buildCharts()).outputFiles) await writeFile(file.path, file.contents);
+  for (const file of (await buildCharts()).outputFiles) {
+    await writeFile(file.path, file.contents);
+    // ponytail: same bundle under the pre-S7 name for pages opened before the update (they still request it);
+    // delete after the next release.
+    await writeFile(file.path.replace("echarts.lite.js", "echarts.min.js"), file.contents);
+  }
   const files = (await buildUI()).outputFiles;
   const output = resolve(root, "public/ui");
   await mkdir(output, { recursive: true });

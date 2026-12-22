@@ -26,7 +26,7 @@ export function Week({ bridge, store, targets }) {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [draft, setDraft] = useState("");
   const [outputDraft, setOutputDraft] = useState(data.output);
-  const focused = useRef(false), composing = useRef(false), draftWeek = useRef(data.key);
+  const focused = useRef(false), composing = useRef(false), draftWeek = useRef(data.key), composeWeek = useRef("");
   useLayoutEffect(() => {
     if (draftWeek.current !== data.key || (!focused.current && !composing.current)) {
       draftWeek.current = data.key;
@@ -39,7 +39,15 @@ export function Week({ bridge, store, targets }) {
   const range = bridge.range(data.key), done = data.goals.filter(goal => goal.done).length;
   const progress = `${done} / ${data.goals.length}`;
   useLayoutEffect(() => { bridge.afterCommit(); }, [data.key, data.lang, data.revision]);
-  useLayoutEffect(() => { bridge.syncEmpty(data.output, true); }, [data.key, data.lang]);
+  // Empty card vs editor: always re-decide on week/language change; content changes (sync, voice)
+  // only while the field is not being edited, so typing never swaps the editor away.
+  const emptyFor = useRef("");
+  useLayoutEffect(() => {
+    const scope = `${data.key}|${data.lang}`;
+    const changed = emptyFor.current !== scope;
+    if (changed || (!focused.current && !composing.current)) bridge.syncEmpty(data.output, changed);
+    emptyFor.current = scope;
+  }, [data.key, data.lang, data.output]);
   useLayoutEffect(() => { bridge.syncOutput(outputDraft); }, [data.key, outputDraft, data.lang, data.revision]);
   useLayoutEffect(() => { bridge.attachVoice(textarea.current, voice.current); }, []);
   useLayoutEffect(() => {
@@ -74,14 +82,21 @@ export function Week({ bridge, store, targets }) {
         onFocus={() => { focused.current = true; }}
         onBlur={() => {
           focused.current = false;
-          if (!composing.current) bridge.syncEmpty(textarea.current.value, true);
+          if (composing.current) return;
+          // Every keystroke is already saved, so the store is the truth: adopt a sync that landed while typing.
+          const latest = bridge.read();
+          if (latest.key === draftWeek.current) setOutputDraft(latest.output);
+          // No reset: the card holds the Dictate and Timeline buttons; collapsing it on blur ate their click.
+          bridge.syncEmpty(latest.output);
         }}
-        onCompositionStart={() => { composing.current = true; }}
+        onCompositionStart={() => { composing.current = true; composeWeek.current = draftWeek.current; }}
         onCompositionEnd={event => {
           composing.current = false;
+          // Week switched mid-composition (Mac menu shortcut keeps focus): never write that text into the new week.
+          if (composeWeek.current !== draftWeek.current) return;
           setOutputDraft(event.currentTarget.value);
           bridge.write(data.key, event.currentTarget.value);
-          if (!focused.current) bridge.syncEmpty(event.currentTarget.value, true);
+          if (!focused.current) bridge.syncEmpty(event.currentTarget.value);
         }}
         onInput={event => {
           setOutputDraft(event.currentTarget.value);

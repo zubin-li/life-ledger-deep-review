@@ -97,3 +97,43 @@ test("typing and repeated empty-CTA wiring open one dialog per click", { skip: !
   });
   assert.deepEqual(result, { found: true, calls: 1 });
 }));
+
+// ChatGPT review of S7/S8 (2026-12-22): a sync landing while typing must show up once editing ends,
+// and a sync that fills an empty week must reveal the editor.
+test("sync that landed while typing is shown after blur; sync filling an empty week shows the editor", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
+  await openView(page, "week");
+  if (await page.locator("#weekEmptyStartReview").isVisible()) await page.locator("#weekEmptyStartReview").click();
+  const box = page.locator("#weeklyOutputText");
+  await box.click();
+  await page.keyboard.type("Local");
+  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Remote newer"; renderWeeklyWorkspace(); });
+  assert.equal(await box.inputValue(), "Local", "typing is not replaced");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(100);
+  assert.equal(await box.inputValue(), "Remote newer", "after blur the field shows what is saved");
+
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.waitForTimeout(150);
+  assert.equal(await box.isVisible(), false, "an empty week shows the empty card");
+  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Synced from phone"; renderWeeklyWorkspace(); });
+  await page.waitForTimeout(150);
+  assert.equal(await box.isVisible(), true, "synced text reveals the editor");
+  assert.equal(await box.inputValue(), "Synced from phone");
+}));
+
+// Gemini review of S7/S8 (2026-12-22): on an empty week, focus leaving the field must not hide the card,
+// or the Dictate / Timeline buttons inside it lose their click.
+test("empty week: leaving the field keeps the editor and its buttons clickable", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
+  await openView(page, "week");
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.locator("#weekEmptyStartReview").click();
+  const box = page.locator("#weeklyOutputText");
+  await box.focus();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(150);
+  assert.equal(await box.isVisible(), true, "editor stays open after blur");
+  assert.equal(await page.locator("#weekArchiveLink").isVisible(), true, "timeline link still clickable");
+}));
