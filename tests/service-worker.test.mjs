@@ -159,6 +159,24 @@ test("service worker bypasses API, Cloudflare Access, and unrelated same-origin 
   assert.equal(dispatchFetch(new Request(`${origin}/life-ledger-deep-review/assets/demo-memories/run-park.jpg`)), 1);
 });
 
+test("every precached file is served by the worker (offline), at the root and under a sub-path", () => {
+  const { dispatchFetch } = loadWorkerHandlers();
+  for (const entry of allShellEntries(swSource)) {
+    if (entry === "./" || entry.endsWith(".html")) continue; // pages use the navigation path
+    const path = entry.replace(/^\.\//, "");
+    assert.equal(dispatchFetch(new Request(`https://life.example/${path}`)), 1, `not handled: ${entry}`);
+    assert.equal(dispatchFetch(new Request(`https://life.example/life-ledger-deep-review/${path}`)), 1, `not handled under sub-path: ${entry}`);
+  }
+});
+
+test("lazy-loaded scripts are precached under the exact URL the loader requests", () => {
+  const loader = readFileSync(new URL("public/state-store.js", root), "utf8");
+  const shell = allShellEntries(swSource);
+  const lazy = [...loader.matchAll(/"(\.\/[^"]+\.js(?:\?[^"]*)?)"/g)].map(match => match[1]);
+  assert.ok(lazy.length >= 3);
+  for (const url of lazy) assert.ok(shell.includes(url), `${url} requested lazily but not precached with that exact URL`);
+});
+
 test("APP_SHELL entries resolve to tracked public files", () => {
   for (const entry of allShellEntries(swSource)) {
     const path = shellPath(entry);

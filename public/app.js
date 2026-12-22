@@ -5514,13 +5514,17 @@ function toggleHabit(date, id) {
   const wasComplete = scored.length > 0 && scored.every(habit => log.completed.includes(habit.id));
   const i = log.completed.indexOf(id);
   if (i >= 0) log.completed.splice(i, 1); else log.completed.push(id);
+  const nowDone = log.completed.includes(id);
+  // Apply only this habit's change to the latest log at commit time: a second tap, a mood pick or a
+  // sync landing during the 420 ms pop must never be overwritten by a stale copy.
   const commit = () => {
-    state.logs[date] = log;
+    const latest = { ...getLog(date), completed: getLog(date).completed.filter(x => x !== id) };
+    if (nowDone) latest.completed.push(id);
+    state.logs[date] = latest;
     saveState();
     renderAll();
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
   };
-  const nowDone = log.completed.includes(id);
   const card = document.querySelector(`#todayHabits .habit-card[data-id="${CSS.escape(id)}"]`);
   // Checking: the card pops in place, then moves to the end. Unchecking moves at once (as before
   // S2), so a quick re-click is never swallowed by the "pop in flight" guard.
@@ -9787,13 +9791,13 @@ function bindReviewScatterJumpSpy(panel) {
 }
 
 function scrollToLedgerRecurringDue() {
-  requestAnimationFrame(() => {
+  (window.LifeLedgerLedgerUI?.ready?.() || Promise.resolve()).then(() => requestAnimationFrame(() => {
     const reduced = document.documentElement.classList.contains("motion-reduced");
     document.querySelector(".ledger-recurring-due")?.scrollIntoView({
       behavior: reduced ? "auto" : "smooth",
       block: "nearest",
     });
-  });
+  }));
 }
 
 /** ISO dates in `YYYY-MM` for ledger/review wellness rows (past months whole; current month through today). */

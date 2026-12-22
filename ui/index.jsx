@@ -16,7 +16,7 @@ function Foundations() {
   const viewport = useRef(null);
   const drag = useRef(null);
   const suppressed = useRef(false);
-  const go = (value, behavior = "smooth") => {
+  const go = (value, behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") => {
     const next = Math.max(0, Math.min(value, count - 1));
     selectPage(next);
     viewport.current?.scrollTo({ left: viewport.current.clientWidth * next, behavior });
@@ -79,7 +79,7 @@ function Foundations() {
                 event.preventDefault(); activate();
               }}>
               <div className="habit-card-top"><span className="habit-icon" dangerouslySetInnerHTML={{ __html: habit.icon }} /><span className="habit-check">✓</span></div>
-              <h3>{habit.name}</h3><p dangerouslySetInnerHTML={{ __html: habit.target }} />
+              <h3>{habit.name}</h3><p>{habit.target}</p>
               {habit.period && <span className="period-note">{habit.period}</span>}
             </m.article>;
           })}

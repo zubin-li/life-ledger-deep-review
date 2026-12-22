@@ -1536,6 +1536,8 @@
   }
 
   function focusQuickEntry() {
+    // Money scripts still loading (first seconds after start): open the sheet once the page exists.
+    if (moneyLoading) { moneyLoading.then(focusQuickEntry); return; }
     if (root.LifeLedgerMoneyUI?.openSheet && $("#ledgerView .money-page")) {
       root.LifeLedgerMoneyUI.openSheet();
       return;
@@ -1844,6 +1846,7 @@
     openToDay,
     openToMonth,
     focusQuickEntry,
+    ready: () => moneyLoading || Promise.resolve(),
     quickAdd(text, anchorDay, options) {
       // Today's quick sheet can be used before the ledger page was ever rendered; ctx is set by render().
       if (!ctx) root.renderLedger?.();

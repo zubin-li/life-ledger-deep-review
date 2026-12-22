@@ -311,8 +311,9 @@
   async function setEditing(on, { focus = true, saved = false } = {}) {
     const request = ++editRequest;
     if (on && !window.Sortable) {
+      // Without the drag library (offline miss) editing still works through the card buttons.
       try { await window.LifeLedgerLoadScript("./vendor/sortable.min.js"); }
-      catch (error) { console.warn(error); return; }
+      catch (error) { console.warn(error); }
       if (request !== editRequest || !view.classList.contains("active")) return;
     }
     if (editing === on) return;

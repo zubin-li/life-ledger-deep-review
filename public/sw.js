@@ -77,7 +77,7 @@ const APP_SHELL = [
   "./tokens.css?v=2.1.12",
   "./styles.css?v=2.1.12",
   "./app.js?v=2.1.12",
-  "./ui/index.js",
+  "./ui/index.js?v=2.1.12",
   "./demo-workspace.js?v=demo10",
   "./demo-persona.js?v=10",
   "./demo-life.js?v=10",
@@ -183,7 +183,13 @@ function shouldBypassFetch(url, request) {
   return false;
 }
 
+// Everything precached is managed, so a file added to APP_SHELL can never be missed offline.
+// Pages stay on the navigation path above (never stale-while-revalidate).
+const PRECACHED_PATHS = new Set([...HAIRLINE_ASSETS, ...DEMO_MEMORY_ASSETS, ...APP_SHELL]
+  .map(entry => entry.replace(/^\./, "").split("?")[0]).filter(path => path !== "/" && !path.endsWith(".html")));
+
 function isManagedStaticAsset(pathname) {
+  if ([...PRECACHED_PATHS].some(path => pathname.endsWith(path))) return true;
   if (NETWORK_FIRST_SUFFIXES.some(suffix => pathname.endsWith(suffix))) return true;
   if (pathname.includes("/vendor/")) return true;
   if (pathname.includes("/assets/hairline/")) return true;
