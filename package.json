@@ -35,7 +35,8 @@
     "desktop:icons": "node scripts/desktop-icons.mjs",
     "desktop:dev": "npm run desktop:prepare && tauri dev",
     "desktop:check": "node --test tests/desktop-*.test.mjs",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "test:visual": "playwright test -c tests/visual"
   },
   "cloudflare": {
     "bindings": {
