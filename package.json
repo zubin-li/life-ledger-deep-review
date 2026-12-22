@@ -1,6 +1,6 @@
 {
   "name": "life-ledger-deep-review",
-  "version": "2.1.12",
+  "version": "2.2.0",
   "description": "Understand your past. Shape your future. Days, money and saved ideas in one private, local-first record, organized with your own AI into weekly and monthly Deep Reviews.",
   "private": true,
   "type": "module",
@@ -59,7 +59,6 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.5",
-    "acorn": "^8.19.2",
     "echarts": "5.6.0",
     "esbuild": "^0.25.9",
     "playwright": "^1.65.1",

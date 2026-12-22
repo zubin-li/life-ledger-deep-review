@@ -1,6 +1,7 @@
 // Foundation gates for the legacy app script (plan B, 2026-12-22). The old 12k-line public/app.js is now
-// assembled from ui/legacy/NN-*.js. These ratchets only let the legacy side shrink; new features are
-// React components in ui/ that read and write data through LifeLedgerData (ui/legacy/07-data-save-cloud.js).
+// assembled from ui/legacy/NN-*.js. These are ratchets (syntactic budgets that may only go down), not a
+// proof: an alias of `state` escapes the regex. New features are React components in ui/ that read and
+// write data through LifeLedgerData (ui/legacy/07-data-save-cloud.js).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -57,7 +58,10 @@ test("state is written directly only where it already was; persistence and cloud
 });
 
 test("React islands write through the data API, not the state object", () => {
-  for (const name of readdirSync(new URL("../ui/", import.meta.url)).filter(name => /\.jsx?$/.test(name))) {
+  const components = readdirSync(new URL("../ui/", import.meta.url), { recursive: true })
+    .filter(name => /\.jsx?$/.test(name) && !name.startsWith("legacy"));
+  assert.ok(components.length > 0);
+  for (const name of components) {
     const text = readFileSync(new URL(`../ui/${name}`, import.meta.url), "utf8");
     assert.doesNotMatch(text, /\bstate\.|saveState\(|localStorage\.setItem/, `${name} must go through its bridge / LifeLedgerData`);
   }

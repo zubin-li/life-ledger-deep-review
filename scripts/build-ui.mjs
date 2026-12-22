@@ -24,7 +24,15 @@ export function buildCharts() {
 export async function buildLegacyApp() {
   const dir = resolve(root, "ui/legacy");
   const names = (await readdir(dir)).filter(name => /^\d\d-[\w-]+\.js$/.test(name)).sort();
-  return (await Promise.all(names.map(name => readFile(resolve(dir, name), "utf8")))).join("");
+  const parts = await Promise.all(names.map(name => readFile(resolve(dir, name), "utf8")));
+  parts.slice(0, -1).forEach((text, i) => { if (!text.endsWith("\n")) throw new Error(`ui/legacy/${names[i]} must end with a newline`); });
+  return parts.join("");
+}
+// Packaging scripts copy public/ as is; stop them if public/app.js is older than ui/legacy.
+export async function assertLegacyAppBuilt() {
+  if (await readFile(resolve(root, "public/app.js"), "utf8") !== await buildLegacyApp()) {
+    throw new Error("public/app.js is out of date with ui/legacy — run npm run build:ui");
+  }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await writeFile(resolve(root, "public/app.js"), await buildLegacyApp());

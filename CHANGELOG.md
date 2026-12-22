@@ -4,6 +4,12 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+Mac 3.2.0. Same look, new foundation: the app is smoother, and future features have a defined place instead of being added to one huge script.
+
+- Foundation: the 12,000-line app script is now 26 feature modules (`ui/legacy`) assembled at build time; data loading, sync merge and saving have one owner, and new code changes data only through `LifeLedgerData.update`. New screens are React components (`ui/`); automatic checks keep the old code from growing, keep direct state writes and storage/cloud access from spreading, and fail the build when the assembled script drifts.
+- Speed (real 12-11 data, CPU slowed 4x): tapping a mood 200 → 80 ms; first switch to Review 230 → 115 ms; Money ~150–200 → ~140 ms, with its charts drawn right after the page appears; Week and Today stay under 60 ms on first open. Only the visible page re-renders after a change.
 - Keep weekly reflection drafts and focus intact during sync, clearing and IME input; grow hidden-page text on entry and make animation restarts and deferred layout work reliable across frames.
 
 - Batch animation restarts and post-render geometry reads to reduce forced layouts when switching Review and Money; keep existing styling and storage.

@@ -14,7 +14,7 @@ Read this before any change that touches more than one platform, and before any 
 ## The brain (shared core — must stay identical everywhere)
 
 - Data model and storage keys, ledger/money calculations (`ledger-core.js`), habit and review metrics, long-range goals.
-- Backup format: `BACKUP_SCHEMA_VERSION` in `public/app.js`. Bump it for any format change; older builds refuse newer backups (`unsupported-backup-version`) instead of silently dropping fields. Keep that test green.
+- Backup format: `BACKUP_SCHEMA_VERSION` in `ui/legacy/01-config.js` (built into `public/app.js`). Bump it for any format change; older builds refuse newer backups (`unsupported-backup-version`) instead of silently dropping fields. Keep that test green.
 - Media backup format (`media-backup.js`), i18n keys and meanings.
 
 Rules:

@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertLegacyAppBuilt } from "./build-ui.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "android-dist");
@@ -57,13 +58,14 @@ function replaceExact(source, from, to, label) {
 }
 
 export async function prepare() {
+  await assertLegacyAppBuilt();
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
   await cp(publicDir, dist, { recursive: true });
 
   let html = await readFile(resolve(dist, "index.html"), "utf8");
-  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.1.12"></script>', "", "index tcb env");
-  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.1.12"></script>', "", "index cloudbase");
+  html = replaceExact(html, '\n    <script src="./_init_tcb-env.js?v=2.2.0"></script>', "", "index tcb env");
+  html = replaceExact(html, '\n    <script src="./cloudbase-sync.js?v=2.2.0"></script>', "", "index cloudbase");
   await writeFile(resolve(dist, "index.html"), html);
   await writeFile(resolve(dist, "deployment-mode.js"), LOCAL_MODE_SOURCE);
 
