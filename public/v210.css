@@ -1,3 +1,4 @@
+@layer legacy {
 /* Owner pass — shared enter tokens (r7) */
 :root {
   --ll-anim-enter-38: pageCardIn 0.38s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
@@ -2577,16 +2578,7 @@ html[data-workspace] .habit-settings-row.selected {
     0 10px 28px color-mix(in srgb, var(--accent, var(--w-solid, #3d9b78)) 12%, transparent);
 }
 
-.habit-filter-empty.ll-hint-card {
-  margin: 8px 0 0;
-  padding: 18px 20px;
-  border-radius: 14px;
-  border: 1px dashed var(--separator, var(--line));
-  background: color-mix(in srgb, var(--surface-2, var(--paper-deep)) 88%, transparent);
-  color: var(--secondaryLabel, var(--muted));
-  font: var(--text-secondary-ui, 0.875rem/1.45 system-ui, sans-serif);
-  text-align: center;
-}
+
 
 html.motion-reduced #habitLibraryFilters button:active:not(.active) {
   animation: none !important;
@@ -3539,13 +3531,9 @@ html.motion-reduced #journalFeed.ll-paint-host--stale {
   padding: 18px 12px 6px;
 }
 
-.habit-filter-empty.ll-hint-card.ll-empty-enter {
-  animation: llEmptyReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 
-html.motion-reduced .habit-filter-empty.ll-hint-card.ll-empty-enter {
-  animation: none;
-}
+
+
 
 html.motion-reduced #weekView .week-insight-value.roll-host {
   display: inline;
@@ -3578,36 +3566,17 @@ html.motion-reduced #weekView .week-insight-value.roll-host {
   opacity: 0.85;
 }
 
-.today-insight-hint {
-  margin: 0.55rem 0 0;
-  max-width: 42rem;
-  font-size: var(--text-secondary, 0.92rem);
-  line-height: 1.45;
-  color: var(--text-muted, color-mix(in srgb, var(--ink, #1a1a1a) 62%, transparent));
-}
 
-.today-habit-spend-hint {
-  margin: -0.35rem 0 0.85rem;
-}
 
-.today-mood-spend-hint {
-  margin-top: 0.65rem;
-}
 
-.today-insight-hint-link {
-  margin-inline-start: 0.15rem;
-  vertical-align: baseline;
-}
 
-.today-insight-hint:not([hidden]),
-.today-habit-spend-hint:not([hidden]) {
-  animation: llEmptyReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 
-html.motion-reduced .today-insight-hint:not([hidden]),
-html.motion-reduced .today-habit-spend-hint:not([hidden]) {
-  animation: none;
-}
+
+
+
+
+
+
 
 /* Batch 10 r2 — long-range empty polish + sidebar nav rhythm */
 #longrangeView .horizon-phase-empty.ll-polished {
@@ -4266,27 +4235,14 @@ html.motion-reduced .tc-edit-toggle.tc-edit-saved-flash {
 html.motion-reduced :is(.timeline-list-empty, .journal-calendar-empty).ll-polished {
   animation: none !important;
 }
-
 /* Batch 11 r3 — Today spend insight hints read as soft chips */
-.today-insight-hint:not([hidden]) {
-  padding: 0.55rem 0.75rem 0.6rem;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--edge-soft, rgba(0, 0, 0, 0.08)) 88%, transparent);
-  background: color-mix(in srgb, var(--surface-2, #f5f5f7) 72%, transparent);
-}
 
-html[data-theme="dark"] .today-insight-hint:not([hidden]) {
-  background: color-mix(in srgb, var(--surface-2, #1c1c1e) 88%, transparent);
-  border-color: color-mix(in srgb, var(--edge-soft, rgba(255, 255, 255, 0.12)) 90%, transparent);
-}
 
-.today-mood-spend-hint:not([hidden]) {
-  animation: llEmptyReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 
-html.motion-reduced .today-mood-spend-hint:not([hidden]) {
-  animation: none;
-}
+
+
+
+
 
 /* Batch 11 r5 — Review scatter empty checklist + primary CTA */
 
@@ -4375,9 +4331,7 @@ html.motion-reduced .habit-streak-grid i.done {
 
 /* Batch 11 r8 — journal timeline streak + mood×spend insight chips */
 
-.journal-feed-streak,
-.journal-feed-spend-insight,
-.week-page-spend-insight {
+.journal-feed-streak{
   margin-top: 0.65rem;
   max-width: 36rem;
   font-size: 0.92rem;
@@ -4385,45 +4339,24 @@ html.motion-reduced .habit-streak-grid i.done {
   color: color-mix(in srgb, var(--ink) 78%, transparent);
 }
 
-.journal-feed-spend-insight,
-.week-page-spend-insight {
-  padding: 0.55rem 0.75rem 0.6rem;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--edge-soft, rgba(0, 0, 0, 0.08)) 88%, transparent);
-  background: color-mix(in srgb, var(--surface-2, #f5f5f7) 72%, transparent);
-}
 
-html[data-theme="dark"] :is(.journal-feed-spend-insight, .week-page-spend-insight) {
-  background: color-mix(in srgb, var(--surface-2, #1c1c1e) 88%, transparent);
-  border-color: color-mix(in srgb, var(--edge-soft, rgba(255, 255, 255, 0.12)) 90%, transparent);
-}
+
 
 .journal-feed-streak {
   animation: llEmptyReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.journal-feed-spend-insight {
-  animation: llEmptyReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
-}
 
-html.motion-reduced :is(.journal-feed-streak, .journal-feed-spend-insight, .week-page-spend-insight) {
+
+html.motion-reduced :is(.journal-feed-streak) {
   animation: none;
 }
-
 /* Batch 11 r9 — Week header habit×spend insight (same chip family as timeline) */
 
-.week-page-spend-insight {
-  margin-top: 0.85rem;
-  max-width: 42rem;
-}
 
-#weekView .week-page-header .week-page-spend-insight:not([hidden]) {
-  animation: llEmptyReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-}
 
-html.motion-reduced #weekView .week-page-spend-insight:not([hidden]) {
-  animation: none;
-}
+
+
 
 /* Batch 12 r1 — Money page mood/habit mini scatter correlations (Review-only since 2.1.0 owner pass) */
 
@@ -6098,3 +6031,5 @@ html.motion-reduced .nav-more-sheet { animation: none; }
 #weekView .week-page-header .page-art { position: static; margin-left: auto; }
 .horizon-heading .page-art { order: 1; margin-left: auto; align-self: center; }
 .horizon-heading > .primary-button { order: 2; }
+
+}

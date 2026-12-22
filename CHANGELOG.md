@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Freeze the existing stylesheet cascade in one legacy layer, add isolated foundation tokens for future page migrations, and remove verified unused selectors. CSS layer and important-count guards prevent new override sheets.
+
 - Review and Money reuse read-only ledger calculations during each render and bucket daily spending once; hidden Review details wait until opened. Money chart, logo and import scripts and Today editing drag support load on demand, while remaining in the offline cache.
 
 - Daily Foundations now uses a React island over the existing state and CSS. Habit reordering uses clipped Motion layout animations instead of page-level View Transition snapshots; data and sync formats are unchanged. The checked-in UI bundle has a deterministic rebuild guard.

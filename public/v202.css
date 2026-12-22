@@ -1,3 +1,4 @@
+@layer legacy {
 /* 2.0.2 (user feedback 10/27) — loaded after every other sheet. */
 
 /* C72 mood (user 10/27): the original card unchanged — kicker + title top-left, the three choices, the reason line
@@ -234,3 +235,5 @@ html.ll-mac #settingsInstallApp { display: none !important; }
 /* 2.1.0 — pickers are solid: the translucent card colour let the form below show through the icon grid. */
 :is(.icon-picker-popover, .color-picker-popover) { background: #fff; }
 html[data-theme="dark"] :is(.icon-picker-popover, .color-picker-popover) { background: #2d3037; }
+
+}

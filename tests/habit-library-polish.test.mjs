@@ -9,18 +9,18 @@ test("habit library overview rolls stats on re-render", () => {
   assert.match(app, /habit-overview-stat/);
 });
 
-test("v210 styles habit library entrance and filters", () => {
+test("v210 styles habit library entrance and removes retired filter/spend hints", () => {
   const css = readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   assert.match(css, /batch 4 round 4 — habit library polish/);
   assert.match(css, /\.view\.is-entering #habitLibraryOverview article/);
-  assert.match(css, /\.habit-filter-empty\.ll-hint-card/);
+  assert.doesNotMatch(css, /\.habit-filter-empty\.ll-hint-card/);
   assert.match(css, /Batch 9 r6 — journal filter stale feed/i);
   assert.match(css, /Batch 9 r7 — journal stale shimmer veil/i);
-  assert.match(css, /\.today-insight-hint/);
-  assert.match(css, /\.today-habit-spend-hint/);
-  assert.match(css, /\.today-mood-spend-hint/);
+  assert.doesNotMatch(css, /\.today-insight-hint/);
+  assert.doesNotMatch(css, /\.today-habit-spend-hint/);
+  assert.doesNotMatch(css, /\.today-mood-spend-hint/);
   assert.match(css, /Batch 11 r8 — journal timeline streak/i);
-  assert.match(css, /\.journal-feed-spend-insight/);
+  assert.doesNotMatch(css, /\.journal-feed-spend-insight/);
 });
 
 test("review habit compare hydrates hairline empty state", () => {

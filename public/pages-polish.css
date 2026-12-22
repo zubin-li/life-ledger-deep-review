@@ -1,3 +1,4 @@
+@layer legacy {
 /* Week / Timeline / Insights / Habits — shared card language (.hermes/DESIGN.md §1, §6). Web only. */
 html:not([data-desktop]) #weekView,
 html:not([data-desktop]) #timelineView,
@@ -103,9 +104,6 @@ html:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView)
   line-height: 1.65;
   color: var(--muted);
 }
-
-/* Card surfaces + bubble */
-html:not([data-desktop]) #weekView .weekly-goals-card,
 html:not([data-desktop]) #weekView .weekly-writing-panel,
 html:not([data-desktop]) #reviewView .panel,
 html:not([data-desktop]) #reviewView .score-card,
@@ -132,10 +130,8 @@ html:not([data-desktop]) :is(#weekView, #reviewView, #habitsView) :is(.weekly-go
   opacity: 0.55;
   pointer-events: none;
 }
-html:not([data-desktop]) #weekView .weekly-goals-card {
-  --w-soft: #f4d8d0;
-  --w-solid: #d97861;
-}
+
+
 html:not([data-desktop]) #weekView .weekly-writing-panel {
   --w-soft: #f3e5bf;
   --w-solid: #d7a84c;
@@ -217,8 +213,6 @@ html:not([data-desktop]) #timelineView .timeline-intro h2 {
   font: 600 clamp(22px, 4vw, 40px) "Noto Serif SC", var(--font-display);
   letter-spacing: -0.02em;
 }
-
-html[data-theme="dark"]:not([data-desktop]) #weekView .weekly-goals-card,
 html[data-theme="dark"]:not([data-desktop]) #weekView .weekly-writing-panel,
 html[data-theme="dark"]:not([data-desktop]) #reviewView :is(.panel, .score-card),
 html[data-theme="dark"]:not([data-desktop]) #habitsView :is(.setting-row, .habit-reminder-card) {
@@ -258,4 +252,6 @@ html[data-theme="dark"]:not([data-desktop]) :is(#weekView, #timelineView, #revie
 html.motion-reduced:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView) .ll-art svg :is(path, line, rect, circle, polyline, ellipse)[stroke]:not([stroke="none"]) {
   stroke-dashoffset: 0;
   animation: none;
+}
+
 }

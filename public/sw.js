@@ -74,6 +74,7 @@ const DEMO_MEMORY_ASSETS = [
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./tokens.css?v=2.1.12",
   "./styles.css?v=2.1.12",
   "./app.js?v=2.1.12",
   "./ui/index.js",
