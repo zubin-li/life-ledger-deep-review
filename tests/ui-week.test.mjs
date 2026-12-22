@@ -56,7 +56,7 @@ test("Week deletes legacy render/listener paths and assigns each toggle to one R
   assert.equal((week.match(/data-action="toggle"/g) || []).length, 2);
   assert.equal((week.match(/onClick=\{\(\) => act\("toggle"\)\}/g) || []).length, 2);
   assert.doesNotMatch(week, /renderAll|addEventListener/);
-  assert.match(week, /value=\{outputDraft\}/);
+  assert.match(week, /useReflection\(/); // shared draft/IME/sync logic (ui/reflection.jsx)
   assert.match(week, /data-react-owned|reactOwned/);
 });
 

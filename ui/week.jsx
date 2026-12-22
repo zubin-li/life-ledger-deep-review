@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { createStore } from "./store.js";
+import { useReflection } from "./reflection.jsx";
 
 function Goal({ goal, bridge, week }) {
   const row = useRef(null);
@@ -25,29 +26,16 @@ function Goal({ goal, bridge, week }) {
 export function Week({ bridge, store, targets }) {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [draft, setDraft] = useState("");
-  const [outputDraft, setOutputDraft] = useState(data.output);
-  const focused = useRef(false), composing = useRef(false), draftWeek = useRef(data.key), composeWeek = useRef("");
-  useLayoutEffect(() => {
-    if (draftWeek.current !== data.key || (!focused.current && !composing.current)) {
-      draftWeek.current = data.key;
-      composing.current = false;
-      setOutputDraft(data.output);
-    }
-  }, [data.key, data.output]);
+  const { draft: outputDraft, field } = useReflection({
+    scope: data.key, saved: data.output, lang: data.lang,
+    read: () => { const latest = bridge.read(); return { scope: latest.key, text: latest.output }; },
+    write: bridge.write, show: bridge.syncEmpty,
+  });
   const empty = useRef(null), doneArt = useRef(null), textarea = useRef(null), voice = useRef(null);
   const { tr, languageText: L } = bridge;
   const range = bridge.range(data.key), done = data.goals.filter(goal => goal.done).length;
   const progress = `${done} / ${data.goals.length}`;
   useLayoutEffect(() => { bridge.afterCommit(); }, [data.key, data.lang, data.revision]);
-  // Empty card vs editor: always re-decide on week/language change; content changes (sync, voice)
-  // only while the field is not being edited, so typing never swaps the editor away.
-  const emptyFor = useRef("");
-  useLayoutEffect(() => {
-    const scope = `${data.key}|${data.lang}`;
-    const changed = emptyFor.current !== scope;
-    if (changed || (!focused.current && !composing.current)) bridge.syncEmpty(data.output, changed);
-    emptyFor.current = scope;
-  }, [data.key, data.lang, data.output]);
   useLayoutEffect(() => { bridge.syncOutput(outputDraft); }, [data.key, outputDraft, data.lang, data.revision]);
   useLayoutEffect(() => { bridge.attachVoice(textarea.current, voice.current); }, []);
   useLayoutEffect(() => {
@@ -78,31 +66,7 @@ export function Week({ bridge, store, targets }) {
     {portal("heading", <><span className="kicker" id="weekPageKicker">{L("把一周，过成自己的节奏", "A WEEK AT YOUR OWN PACE", "DEINE WOCHE. DEIN RHYTHMUS.")}</span><h1 id="weekPageTitle">{range}</h1><p className="week-plan-lede" id="weekPlanLede">{L("安排这一周，写下这一周。", "Make room for the week. Put it into words.", "Plane deine Woche. Halte sie fest.")}</p></>)}
     {portal("navigation", <><button className="icon-button" id="previousWorkspaceWeek" type="button" aria-label={tr("week.previous")} onClick={() => bridge.navigate(-1)}>‹</button><button className="secondary-button" id="currentWorkspaceWeek" type="button" onClick={() => bridge.navigate(0)}>{tr("week.relativeCurrent")}</button><button className="icon-button" id="nextWorkspaceWeek" type="button" aria-label={tr("week.next")} onClick={() => bridge.navigate(1)}>›</button></>)}
     {portal("reflection", <><p className="inspector-week-range" id="inspectorWeekRange">{range}</p>
-      <textarea id="weeklyOutputText" ref={textarea} aria-label={L("本周复盘", "Weekly reflection", "Wochenrückblick")} placeholder={L("这一周，什么值得记住？\n什么想继续，什么想改变？", "What is worth remembering this week?\nWhat will you keep, and what will you change?", "Was bleibt von dieser Woche?\nWas möchtest du beibehalten, was ändern?")} value={outputDraft} onChange={() => {}}
-        onFocus={() => { focused.current = true; }}
-        onBlur={() => {
-          focused.current = false;
-          if (composing.current) return;
-          // Every keystroke is already saved, so the store is the truth: adopt a sync that landed while typing.
-          const latest = bridge.read();
-          if (latest.key === draftWeek.current) setOutputDraft(latest.output);
-          // No reset: the card holds the Dictate and Timeline buttons; collapsing it on blur ate their click.
-          bridge.syncEmpty(latest.output);
-        }}
-        onCompositionStart={() => { composing.current = true; composeWeek.current = draftWeek.current; }}
-        onCompositionEnd={event => {
-          composing.current = false;
-          // Week switched mid-composition (Mac menu shortcut keeps focus): never write that text into the new week.
-          if (composeWeek.current !== draftWeek.current) return;
-          setOutputDraft(event.currentTarget.value);
-          bridge.write(data.key, event.currentTarget.value);
-          if (!focused.current) bridge.syncEmpty(event.currentTarget.value);
-        }}
-        onInput={event => {
-          setOutputDraft(event.currentTarget.value);
-          if (!composing.current && !event.nativeEvent.isComposing) bridge.write(data.key, event.currentTarget.value);
-          if (!focused.current && !composing.current) bridge.syncEmpty(event.currentTarget.value);
-        }} />
+      <textarea id="weeklyOutputText" ref={textarea} aria-label={L("本周复盘", "Weekly reflection", "Wochenrückblick")} placeholder={L("这一周，什么值得记住？\n什么想继续，什么想改变？", "What is worth remembering this week?\nWhat will you keep, and what will you change?", "Was bleibt von dieser Woche?\nWas möchtest du beibehalten, was ändern?")} {...field} />
       <button ref={voice} type="button" className="field-voice-button" aria-label={L("语音输入", "Dictate", "Diktieren")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg><span>{L("语音输入", "Dictate", "Diktieren")}</span></button>
       <div className="week-review-footer"><span className="inspector-week-autosave" id="inspectorWeekAutosave">{tr("review.autosaved")}</span><button type="button" className="text-button" id="weekArchiveLink" onClick={bridge.archive}>{L("在时间轴中回看 →", "View in Timeline →", "In der Zeitleiste ansehen →")}</button><span className="inspector-week-status" id="weeklyOutputStatus" hidden>{data.output.trim() ? tr("week.outputStatus", { count: data.output.trim().length }) : tr("week.outputEmpty")}</span></div>
     </>)}

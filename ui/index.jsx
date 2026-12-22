@@ -113,3 +113,4 @@ export function mountToday(bridge, host = document.querySelector("#todayHabitCar
   return { notify: store.notify, unmount: () => root.unmount() };
 }
 export { mountWeek } from "./week.jsx";
+export { mountReview } from "./review.jsx";

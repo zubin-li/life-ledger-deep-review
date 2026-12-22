@@ -2556,7 +2556,7 @@ function applyLanguage() {
   setText(".monthly-reflection-panel .kicker", languageText("月度感想", "MONTHLY REFLECTION", "MONATSREFLEXION"));
   setText(".monthly-reflection-panel h3", tr("review.reflection"));
   setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
-  setPlaceholder("#reviewText", tr("review.placeholder"));
+  
   setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
   setText("#addHabitButton", tr("habits.add"));
   applyDialogLanguage();
@@ -4933,6 +4933,16 @@ const emptyWeekGoals = [];
 
 // A read-only UI projection: state, save/sync and all domain rules remain here during S2.
 globalThis.LifeLedgerFoundation = {
+  review: {
+    read() {
+      const key = monthKey(cursor);
+      // Same title the dashboard used to stamp over the language default once analytics are loaded.
+      const title = analyticsApi()?.dailySummary ? languageText("这个月的复盘", "This month in words", "Der Monat in Worten") : tr("review.narrativeTitle");
+      return { key, text: writtenReview(state.reviews[key]), lang: currentLang, title };
+    },
+    write(key, text) { state.reviews[key] = text; saveState(); globalThis.LifeLedgerUI?.notify(); },
+    tr, languageText, fit: () => fitReviewText(), hydrate: hydrateHairlineMounts,
+  },
   read() {
     const date = selectedPlanningDate;
     return {
@@ -5759,8 +5769,7 @@ function renderReviewBody() {
     renderPeriodicGoals(monthDates);
     renderFocusReview(year, month);
   }
-  syncReviewReflectionEmptyHint(key);
-  $("#reviewText").value = writtenReview(state.reviews[key]);
+  globalThis.LifeLedgerUI?.notify();
   fitReviewText();
   window.LifeLedgerInteraction?.syncSegments($("#reviewView"));
   wirePolishedEmptyCtas();
@@ -8165,7 +8174,6 @@ function bindEvents() {
     renderReview();
   }));
   $("#addPeriodTarget").addEventListener("click", () => openHabitDialog());
-  $("#reviewText").addEventListener("input", e => { state.reviews[monthKey(cursor)] = e.target.value; saveState(); fitReviewText(); });
   $$('[data-goal-horizon]').forEach(button => button.addEventListener("click", () => {
     if (button.dataset.goalHorizon === "long") return openLongTermWorkspace();
     goalHorizon = "week";
@@ -8868,12 +8876,6 @@ function wirePolishedEmptyCtas() {
     requestAnimationFrame(() => openHabitDialog());
   });
   bind("#reviewInspectorEmptyToday", () => switchToView("today"));
-  bind("#reviewReflectionEmptyWrite", () => {
-    requestAnimationFrame(() => {
-      $("#reviewText")?.scrollIntoView({ block: "center" });
-      $("#reviewText")?.focus({ preventScroll: true });
-    });
-  });
 }
 
 function syncWeekReviewEmptyHint(output) {
@@ -8905,34 +8907,6 @@ function syncWeekReviewEmptyHint(output) {
     languageText("本周复盘还是空白", "Weekly reflection is empty", "Wochenrückblick ist leer"),
     languageText("有什么值得记住？什么想继续或改变？", "What is worth remembering? What to keep or change?", "Was bleibt? Was ändern?"),
   )}<button type="button" class="primary-button" id="weekEmptyStartReview">${escapeHtml(cta)}</button>`;
-  hydrateHairlineMounts(hint);
-  hint.querySelector(".hairline-empty")?.classList.add("ll-empty");
-}
-
-function syncReviewReflectionEmptyHint(monthKeyValue) {
-  const narrative = $("#reviewText")?.closest(".review-narrative");
-  if (!narrative) return;
-  let hint = $("#reviewReflectionEmptyHint");
-  if (!hint) {
-    hint = document.createElement("div");
-    hint.id = "reviewReflectionEmptyHint";
-    narrative.insertBefore(hint, $("#reviewText"));
-  }
-  const body = writtenReview(state.reviews[monthKeyValue]);
-  if (body.trim()) {
-    hint.className = "";
-    hint.innerHTML = "";
-    hint.hidden = true;
-    return;
-  }
-  hint.hidden = false;
-  hint.className = "review-reflection-empty ll-polished";
-  const cta = languageText("开始写复盘", "Start writing", "Rückblick beginnen");
-  hint.innerHTML = `${hairlineEmptyMarkup(
-    "./assets/hairline/empty-journal.svg",
-    languageText("月度复盘还是空白", "Monthly reflection is empty", "Monatsrückblick ist leer"),
-    languageText("写下这个月值得保留与想改变的事。", "Capture what to keep and what to change.", "Halte fest, was bleiben soll und was sich ändern soll."),
-  )}<button type="button" class="primary-button" id="reviewReflectionEmptyWrite">${escapeHtml(cta)}</button>`;
   hydrateHairlineMounts(hint);
   hint.querySelector(".hairline-empty")?.classList.add("ll-empty");
 }
@@ -10646,7 +10620,6 @@ function renderInsightDashboard() {
     renderAll();
   }));
   $('#reviewObservations').innerHTML = ''; $('#reviewObservations').hidden = true;
-  $('#reviewNarrativeTitle').textContent = T('这个月的复盘','This month in words','Der Monat in Worten');
   if (!dates.length) {
     $('#reviewInsights').innerHTML = `<p class="rv-empty">${escapeHtml(T('这个月还没开始。','This month has not started yet.','Dieser Monat hat noch nicht begonnen.'))}</p>`;
     ['#reviewTrendChart', '#reviewHabitCompare', '#reviewPeriodHabits'].forEach(q => { $(q).innerHTML = ''; });
@@ -11314,8 +11287,8 @@ setAria("#analyticsPeriod", tr("review.windowAria"));
 setText("#habitColName", tr("habits.colName"));
 setText("#habitColTarget", tr("habits.colTarget"));
 setText("#habitColActive", tr("habits.colActive"));
-setText("#reviewNarrativeTitle", tr("review.narrativeTitle"));
-setText("#reviewNarrativeAutosave", tr("review.autosaved"));
+
+
 setText("#habitInspectorBasicsLegend", languageText("基础", "Basics", "Grundlagen"));
 setText("#habitInspectorTrackingLegend", languageText("追踪", "Tracking", "Tracking"));
 setText("#habitInspectorScheduleLegend", languageText("计划", "Schedule", "Rhythmus"));
@@ -11342,7 +11315,7 @@ setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
 setText("#analyticsMetricLabel", tr("review.selectMetrics"));
 setText("#addPeriodTarget", tr("review.addMetric"));
 setAria("#analyticsChartMode", tr("review.chartType"));
-setPlaceholder("#reviewText", tr("review.placeholder"));
+
 setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedKicker", languageText("本周进展", "THIS WEEK", "DIESE WOCHE"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));

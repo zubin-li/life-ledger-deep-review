@@ -51,9 +51,10 @@ test("week and review empty states wire polished CTAs", () => {
   assert.match(app, /function wirePolishedEmptyCtas\(/);
   const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
   assert.match(week, /id="weekEmptyAddFirstGoal"/);
-  assert.match(app, /#reviewReflectionEmptyWrite/);
+  const review = readFileSync(new URL("../ui/review.jsx", import.meta.url), "utf8");
+  assert.match(review, /id="reviewReflectionEmptyWrite"/);
   assert.match(week, /weekly-goals-empty ll-polished/);
-  assert.match(app, /review-reflection-empty ll-polished/);
+  assert.match(review, /review-reflection-empty ll-polished/);
 });
 
 test("v210 week and review empty polish styles", () => {

@@ -16,7 +16,7 @@ test("monthly review shows only what the user wrote (old machine drafts hidden)"
   assert.equal(writtenReview("我自己写的九月复盘"), "我自己写的九月复盘");
   assert.equal(writtenReview(oldZh + "我补了一段自己的想法"), oldZh + "我补了一段自己的想法");
   assert.equal(writtenReview(undefined), "");
-  assert.match(app, /\$\("#reviewText"\)\.value = writtenReview\(state\.reviews\[key\]\)/);
+  assert.match(app, /text: writtenReview\(state\.reviews\[key\]\)/); // React review bridge reads the written text only
 });
 
 test("first-run Today layout is the owner's arrangement", () => {

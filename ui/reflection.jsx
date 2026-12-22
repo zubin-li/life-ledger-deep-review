@@ -1,0 +1,57 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
+// One editable reflection (week, month): every keystroke is saved, so the store is the truth.
+// While the field is focused or an IME is composing, outside updates (sync, voice, re-render) never
+// replace the text; they are adopted when editing ends. `show(text, reset)` lets the page decide
+// between its empty card and the editor; reset is true only when the scope or language changed.
+export function useReflection({ scope, saved, lang, read, write, show }) {
+  const [draft, setDraft] = useState(saved);
+  const focused = useRef(false), composing = useRef(false), draftScope = useRef(scope), composeScope = useRef("");
+  useLayoutEffect(() => {
+    if (draftScope.current !== scope || (!focused.current && !composing.current)) {
+      draftScope.current = scope;
+      composing.current = false;
+      setDraft(saved);
+    }
+  }, [scope, saved]);
+  const shownFor = useRef("");
+  useLayoutEffect(() => {
+    const key = `${scope}|${lang}`;
+    const changed = shownFor.current !== key;
+    if (changed || (!focused.current && !composing.current)) show(saved, changed);
+    shownFor.current = key;
+  }, [scope, lang, saved]);
+  const field = {
+    value: draft,
+    onChange() {},
+    onFocus() { focused.current = true; },
+    onBlur() {
+      focused.current = false;
+      if (composing.current) return;
+      const latest = read();
+      if (latest.scope === draftScope.current) setDraft(latest.text);
+      // No reset: an empty card may hold buttons (Dictate, Timeline); collapsing it on blur ate their click.
+      show(latest.text);
+    },
+    onCompositionStart() { composing.current = true; composeScope.current = draftScope.current; },
+    onCompositionEnd(event) {
+      composing.current = false;
+      // Scope switched mid-composition (Mac menu shortcut keeps focus): never write that text into the new scope.
+      if (composeScope.current !== draftScope.current) {
+        // The browser already put the committed text into the field; React state never saw it, so put back what is saved.
+        const latest = read();
+        if (latest.scope === draftScope.current) event.currentTarget.value = latest.text;
+        return;
+      }
+      setDraft(event.currentTarget.value);
+      write(scope, event.currentTarget.value);
+      if (!focused.current) show(event.currentTarget.value);
+    },
+    onInput(event) {
+      setDraft(event.currentTarget.value);
+      if (!composing.current && !event.nativeEvent.isComposing) write(scope, event.currentTarget.value);
+      if (!focused.current && !composing.current) show(event.currentTarget.value);
+    },
+  };
+  return { draft, field };
+}
