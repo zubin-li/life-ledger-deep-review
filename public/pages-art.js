@@ -250,8 +250,6 @@
         schedule();
       }).observe(node, { childList: true, subtree: true, characterData: true });
     });
-    const output = document.getElementById("weeklyOutputText");
-    output?.addEventListener("input", schedule);
     enhance();
   }
 

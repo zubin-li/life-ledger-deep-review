@@ -4,41 +4,59 @@
   const NAV_VIEW_ORDER = ["today", "week", "longrange", "timeline", "ledger", "review", "habits"];
 
   // One frame for all post-render measurements, then all mutations.
-  const layoutReads = [];
+  const layoutReads = new Map();
   let layoutFrame = 0;
-  function afterRender(read) {
-    layoutReads.push(read);
+  function afterRender(read, key = Symbol()) {
+    layoutReads.set(key, read);
     if (layoutFrame) return;
     layoutFrame = root.requestAnimationFrame(() => {
       layoutFrame = 0;
-      const writes = layoutReads.splice(0).map(measure => measure());
-      writes.forEach(write => { if (typeof write === "function") write(); });
+      const reads = [...layoutReads.values()];
+      layoutReads.clear();
+      const writes = [];
+      for (const measure of reads) {
+        try { writes.push(measure()); } catch (error) { root.console?.error(error); }
+      }
+      for (const write of writes) {
+        try { if (typeof write === "function") write(); } catch (error) { root.console?.error(error); }
+      }
     });
   }
 
-  const restartQueue = new Map();
+  const restartQueue = new Map(), restartReady = new Map(), restartTimers = new WeakMap();
   let restartFrame = 0;
-  function restartClass(element, className) {
-    if (!element) return;
-    // Normal case: the class is already gone (its cleanup timer ran), so adding it starts the
-    // animation this frame with no forced layout, and the caller's cleanup timer stays aligned.
-    if (!element.classList.contains(className) && !restartQueue.get(element)?.has(className)) {
-      element.classList.add(className);
+  function addRestartClass(node, name, duration) {
+    if (node.isConnected === false) return;
+    node.classList.add(name);
+    if (duration != null) {
+      let timers = restartTimers.get(node);
+      if (!timers) restartTimers.set(node, timers = new Map());
+      timers.set(name, root.setTimeout(() => {
+        node.classList.remove(name); timers.delete(name);
+      }, duration));
+    }
+  }
+  function flushRestarts() {
+    restartFrame = 0;
+    restartReady.forEach((classes, node) => classes.forEach((duration, name) => addRestartClass(node, name, duration)));
+    restartReady.clear();
+    restartQueue.forEach((classes, node) => restartReady.set(node, classes));
+    restartQueue.clear();
+    if (restartReady.size) restartFrame = root.requestAnimationFrame(flushRestarts);
+  }
+  function restartClass(element, className, duration) {
+    if (!element || element.isConnected === false) return;
+    const timers = restartTimers.get(element);
+    if (timers?.has(className)) { root.clearTimeout(timers.get(className)); timers.delete(className); }
+    if (!element.classList.contains(className) && !restartQueue.get(element)?.has(className) && !restartReady.get(element)?.has(className)) {
+      addRestartClass(element, className, duration);
       return;
     }
     element.classList.remove(className);
-    if (!restartQueue.has(element)) restartQueue.set(element, new Set());
-    restartQueue.get(element).add(className);
-    if (restartFrame) return;
-    // A single rAF can run before the removal has been painted and fail to
-    // restart an existing animation. Commit that state before adding classes.
-    restartFrame = root.requestAnimationFrame(() => root.requestAnimationFrame(() => {
-      restartFrame = 0;
-      restartQueue.forEach((classes, node) => {
-        if (node.isConnected !== false) node.classList.add(...classes);
-      });
-      restartQueue.clear();
-    }));
+    restartReady.get(element)?.delete(className);
+    if (!restartQueue.has(element)) restartQueue.set(element, new Map());
+    restartQueue.get(element).set(className, duration);
+    if (!restartFrame) restartFrame = root.requestAnimationFrame(flushRestarts);
   }
 
   function navViewDirection(from, to) {
@@ -470,9 +488,7 @@
     button.dataset.iconState = next;
     button.classList.toggle("icon-morph-on", next === options.onState);
     if (reduced) return;
-    restartClass(button, "icon-morphing");
-    root.clearTimeout?.(button._morphTimer);
-    button._morphTimer = root.setTimeout?.(() => button.classList.remove("icon-morphing"), options.duration || 160);
+    restartClass(button, "icon-morphing", options.duration || 160);
   }
 
   let slideIndicatorRaf = 0;
@@ -542,15 +558,17 @@
     const button = nav?.querySelector(".nav-item.active");
     if (!nav || !indicator || !button) return null;
     afterRender(() => {
+      if (!nav.isConnected || !button.isConnected || !indicator.isConnected) return;
       const next = navTargetBox(nav, button);
       const previous = indicator.dataset.frame ? JSON.parse(indicator.dataset.frame) : null;
       const plan = motionPlan(previous, next, { reduced: options.animate === false || motionReduced() });
       return () => {
+        if (!nav.isConnected || !button.isConnected || !indicator.isConnected) return;
         applyFrame(indicator, plan.frame, plan);
         indicator.dataset.frame = JSON.stringify(plan.frame);
         indicator.hidden = false;
       };
-    });
+    }, nav);
   }
 
   function mountNavIndicator(nav = root.document?.querySelector(".main-nav")) {
@@ -577,6 +595,7 @@
       container._selectionGlide = indicator;
     }
     afterRender(() => {
+      if (!container.isConnected || !target.isConnected) return;
       const containerRect = container.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       const next = indicatorGeometry(containerRect, {
@@ -590,6 +609,7 @@
       const previous = container.dataset.glideFrame ? JSON.parse(container.dataset.glideFrame) : null;
       const reduced = options.animate === false || motionTravelDisabled();
       return () => {
+        if (!container.isConnected || !target.isConnected) return;
         if (!indicator.parentNode) container.append(indicator);
         if (options.elastic !== false && !reduced) {
           slideIndicator(indicator, next, { reduced, duration: options.duration ?? 240 });
@@ -601,7 +621,7 @@
         container.dataset.glideFrame = JSON.stringify(plan.frame);
         return plan;
       };
-    });
+    }, container);
   }
 
   function syncSegments(rootNode = root.document) {
@@ -777,22 +797,10 @@
     return `<div class="${className}" aria-hidden="true"></div>`;
   }
 
-  const pressBumpTimers = new WeakMap();
-
-  /** Brief scale/opacity press — pass legacy class e.g. is-nav-press for existing CSS hooks. */
+  /** Brief scale/opacity press — pass legacy class for existing CSS hooks. */
   function pressBump(node, className = "ll-press-bump") {
     if (!node || motionTravelDisabled()) return;
-    const token = String(className || "ll-press-bump");
-    restartClass(node, token);
-    const prev = pressBumpTimers.get(node);
-    if (prev) clearTimeout(prev);
-    pressBumpTimers.set(
-      node,
-      setTimeout(() => {
-        node.classList.remove(token);
-        pressBumpTimers.delete(node);
-      }, 420),
-    );
+    restartClass(node, String(className || "ll-press-bump"), 420);
   }
 
   function paintWithSkeleton(host, paint, options = {}) {

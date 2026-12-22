@@ -258,7 +258,7 @@
     if(!list)return;
     const shown=visible(d,weeks);
     list.innerHTML=`${banner(d,weeks,shown)}<p class="insights-count">${t(`${shown.length} 条`,`${shown.length} items`,`${shown.length} Einträge`)}</p>${body(d,weeks,shown)}`;
-    list.classList.remove('is-animating'); if(animate) window.LifeLedgerInteraction.restartClass(list,'is-animating');
+    if(animate) window.LifeLedgerInteraction.restartClass(list,'is-animating'); else list.classList.remove('is-animating');
     list.querySelectorAll('img[data-media]').forEach(img=>io?io.observe(img):loadImg(img));
     host.querySelectorAll('[data-verdict]').forEach(b=>{const on=b.dataset.verdict===filter.verdict;b.classList.toggle('is-active',on);if(b.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed',on);});
     host.querySelector('.ins-verdicts')?.classList.toggle('has-filter',!!filter.verdict);
@@ -273,10 +273,12 @@
     const s=ctx.state(); ids.forEach(id=>remove(s,id)); ctx.save();
     const cards=ids.map(id=>host.querySelector(`.insight-card[data-id="${CSS.escape(id)}"]`)).filter(Boolean);
     window.LifeLedgerInteraction.afterRender(() => {
-      const heights=cards.map(c=>c.offsetHeight);
+      if (!host.isConnected) return;
+      const heights=cards.map(c=>c.isConnected ? c.offsetHeight : 0);
       return () => cards.forEach((c,i)=>{
+        if (!host.isConnected || !c.isConnected) return;
         c.style.height=heights[i]+'px';
-        requestAnimationFrame(()=>window.LifeLedgerInteraction.restartClass(c,'is-leaving'));
+        requestAnimationFrame(()=>{ if(host.isConnected && c.isConnected) window.LifeLedgerInteraction.restartClass(c,'is-leaving'); });
       });
     });
     setTimeout(()=>{paintBody(host,false);refreshCounts(host);},cards.length?380:0);

@@ -216,7 +216,7 @@ test("Batch 13 r4 — habit check pulse + weekly goal toggle polish", () => {
   assert.match(app, /function applyHabitCardPulse\(/);
   assert.match(app, /function pulseProgressOrbit\(/);
   const week = fs.readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
-  assert.match(week, /classList.add\("just-toggled"\)/);
+  assert.match(week, /restartClass\(row.current, "just-toggled", 340\)/);
 });
 
 test("Batch 13 r5 — all habits celebration + review stat press", () => {

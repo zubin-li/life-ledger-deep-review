@@ -2644,7 +2644,7 @@ function applyLanguage() {
 }
 // Strings that are created once (static HTML, one-off widgets) and so are missed by the page renderers.
 function applyStaticLanguage() {
-  const L = languageText, each = (sel, fn) => $$(sel).forEach(fn);
+  const L = languageText, each = (sel, fn) => $$(sel).filter(n => !n.closest("[data-react-owned]")).forEach(fn);
   setAria(".daily-planning-grid", L("今日日程与复盘", "Daily calendar and reflection", "Tagesplan und Reflexion"));
   setAria("#weekCalendar", L("周日历", "Week calendar", "Wochenkalender"));
   setAria("#weekAgenda", L("本周日程", "Week agenda", "Wochenagenda"));
@@ -4708,8 +4708,7 @@ function pulseWeekWorkspaceMotion() {
 
 function pulseModalDialog(dialog) {
   if (!dialog || document.documentElement.classList.contains("motion-reduced")) return;
-  window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter");
-  setTimeout(() => dialog.classList.remove("is-modal-enter"), 520);
+  window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter", 520);
 }
 
 let lastBackupTab = "";
@@ -4719,8 +4718,7 @@ function pulseBackupTabSwitch(selected) {
   window.LifeLedgerInteraction?.retarget?.(panel);
   const tabs = $(".backup-tabs");
   if (!tabs || document.documentElement.classList.contains("motion-reduced")) return;
-  window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch");
-  setTimeout(() => tabs.classList.remove("is-tab-switch"), 440);
+  window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch", 440);
 }
 
 function pulseNavItemPress(button) {
@@ -4731,25 +4729,19 @@ function pulseShellNav(view) {
   if (!lastShownView || view === lastShownView) return;
   const title = $("#viewTitle");
   if (title) {
-    window.LifeLedgerInteraction.restartClass(title, "is-view-switch");
-    setTimeout(() => title.classList.remove("is-view-switch"), 520);
+    window.LifeLedgerInteraction.restartClass(title, "is-view-switch", 520);
   }
   const nav = $(`.nav-item[data-view="${view}"]`);
   if (nav) {
-    window.LifeLedgerInteraction.restartClass(nav, "is-landing");
-    setTimeout(() => nav.classList.remove("is-landing"), 480);
+    window.LifeLedgerInteraction.restartClass(nav, "is-landing", 480);
   }
 }
 
 function spotlightReviewScatterSection(section) {
   if (!section) return;
   const reduced = document.documentElement.classList.contains("motion-reduced");
-  section.classList.remove("is-scatter-spotlight", "is-scatter-spotlight-static");
-  window.LifeLedgerInteraction.restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight");
-  setTimeout(
-    () => section.classList.remove(reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight"),
-    reduced ? 1400 : 720,
-  );
+  section.classList.remove(reduced ? "is-scatter-spotlight" : "is-scatter-spotlight-static");
+  window.LifeLedgerInteraction.restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight", reduced ? 1400 : 720);
 }
 
 function applyGoalHorizon() {
@@ -4999,7 +4991,22 @@ globalThis.LifeLedgerFoundation = {
       if (weekNavPulse) { weekNavPulse = false; pulseWeekWorkspaceMotion(); }
       wirePolishedEmptyCtas();
     },
-    syncOutput(output) { syncWeekReviewEmptyHint(output); autoGrowTextarea($("#weeklyOutputText")); wirePolishedEmptyCtas(); },
+    syncEmpty(output, reset = false) {
+      const body = $("#module-body-review");
+      if (reset && body) delete body.dataset.writing;
+      syncWeekReviewEmptyHint(output);
+      wirePolishedEmptyCtas();
+    },
+    syncOutput() {
+      const field = $("#weeklyOutputText");
+      if (!field || !field.getClientRects().length) return;
+      field.style.height = "auto";
+      window.LifeLedgerInteraction.afterRender(() => {
+        if (!field.isConnected || !field.getClientRects().length) return;
+        const height = field.scrollHeight;
+        return () => { if (field.isConnected && field.getClientRects().length) field.style.height = `${height}px`; };
+      }, field);
+    },
     attachVoice: attachVoiceInput,
     hydrateGoals(host, key) {
       hydrateHairlineMounts(host);
@@ -5070,8 +5077,7 @@ function renderToday() {
   $("#todayDateChip").textContent = formatDateChip(selected);
   const heroCardEl = $(".hero-card");
   if (heroCardEl && heroCardEl.dataset.planDate && heroCardEl.dataset.planDate !== date) {
-    window.LifeLedgerInteraction.restartClass(heroCardEl, "is-day-retarget");
-    window.setTimeout(() => heroCardEl.classList.remove("is-day-retarget"), 480);
+    window.LifeLedgerInteraction.restartClass(heroCardEl, "is-day-retarget", 480);
   }
   if (heroCardEl) heroCardEl.dataset.planDate = date;
   // Future day (user 10/22: "什么都点不了"): say why, and point to what can be done — goals and schedule.
@@ -5369,7 +5375,6 @@ function initVoiceReflection() {
   if (!button) return;
   button.hidden = !hostedCloudMode;
   button.addEventListener("click", () => { voiceTarget = null; }, true); // Today's own voice button always writes the day note
-  attachVoiceInput($("#weeklyOutputText"));
   if (!hostedCloudMode) return;
   if (!window.LifeLedgerVoiceCheckin || !dialog) {
     button.disabled = true;
@@ -5448,16 +5453,14 @@ function applyHabitCardPulse(card, nowDone) {
   if (!card || card.classList.contains("future-locked")) return;
   card.classList.toggle("completed", nowDone);
   card.setAttribute("aria-pressed", nowDone ? "true" : "false");
-  card.classList.remove("just-checked", "just-unchecked");
+  card.classList.remove(nowDone ? "just-unchecked" : "just-checked");
   window.LifeLedgerInteraction.restartClass(card, nowDone ? "just-checked" : "just-unchecked");
 }
 
 function pulseProgressOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump");
-  clearTimeout(pulseProgressOrbit.timer);
-  pulseProgressOrbit.timer = setTimeout(() => orbit.classList.remove("is-progress-bump"), 560);
+  window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump", 560);
 }
 
 function toggleHabit(date, id) {
@@ -5543,17 +5546,13 @@ function openMoodReasonDialog(date, mood) {
 function pulseMoodButton(button) {
   if (!button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   LifeLedgerInteraction?.retarget?.(button);
-  window.LifeLedgerInteraction.restartClass(button, "just-picked");
-  clearTimeout(pulseMoodButton.timer);
-  pulseMoodButton.timer = setTimeout(() => button.classList.remove("just-picked"), 480);
+  window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
 }
 
 function pulseHomeJournalSaved() {
   const badge = $("#homeJournalSave");
   if (!badge) return;
-  window.LifeLedgerInteraction.restartClass(badge, "is-saved");
-  clearTimeout(pulseHomeJournalSaved.timer);
-  pulseHomeJournalSaved.timer = setTimeout(() => badge.classList.remove("is-saved"), 900);
+  window.LifeLedgerInteraction.restartClass(badge, "is-saved", 900);
 }
 
 function setMood(date, mood, promptReason = true, sourceButton = null) {
@@ -6277,18 +6276,14 @@ function updateHabitFormPreview() {
 function pulseAllCompleteOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  orbit.classList.remove("is-all-complete-orbit", "is-progress-bump");
-  window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit");
-  clearTimeout(pulseAllCompleteOrbit.timer);
-  pulseAllCompleteOrbit.timer = setTimeout(() => orbit.classList.remove("is-all-complete-orbit"), 1900);
+  orbit.classList.remove("is-progress-bump");
+  window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit", 1900);
 }
 
 function pulseHabitsAllCompleteCard() {
   const card = document.querySelector('[data-card="habits"]');
   if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  window.LifeLedgerInteraction.restartClass(card, "is-all-complete");
-  clearTimeout(pulseHabitsAllCompleteCard.timer);
-  pulseHabitsAllCompleteCard.timer = setTimeout(() => card.classList.remove("is-all-complete"), 1900);
+  window.LifeLedgerInteraction.restartClass(card, "is-all-complete", 1900);
 }
 
 function showCelebration() {
@@ -6296,9 +6291,7 @@ function showCelebration() {
   if (!celebration || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   pulseAllCompleteOrbit();
   pulseHabitsAllCompleteCard();
-  window.LifeLedgerInteraction.restartClass(celebration, "show");
-  clearTimeout(showCelebration.timer);
-  showCelebration.timer = setTimeout(() => celebration.classList.remove("show"), 1900);
+  window.LifeLedgerInteraction.restartClass(celebration, "show", 1900);
 }
 
 function pulseReviewLedgerStatBtn(btn) {
@@ -8006,11 +7999,10 @@ function bindEvents() {
     const url = new URL(location.href);
     url.searchParams.set("lang", currentLang);
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    window.LifeLedgerInteraction.restartClass(document.body, "language-changing");
+    window.LifeLedgerInteraction.restartClass(document.body, "language-changing", 260);
     voiceReflection?.setLanguage(currentLang);
     renderAll();
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
-    window.setTimeout(() => document.body.classList.remove("language-changing"), 260);
   });
   $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => switchToView(button.dataset.view)));
   wireNavMore();
@@ -8851,7 +8843,13 @@ function wireJournalFeedEmptyActions() {
 }
 
 function wirePolishedEmptyCtas() {
-  $("#weekEmptyStartReview")?.addEventListener("click", () => {
+  const bind = (selector, handler) => {
+    const button = $(selector);
+    if (!button || button.dataset.emptyCtaBound) return;
+    button.dataset.emptyCtaBound = "1";
+    button.addEventListener("click", handler);
+  };
+  bind("#weekEmptyStartReview", () => {
     const body = $("#module-body-review");
     if (body) body.dataset.writing = "1";
     syncWeekReviewEmptyHint("");
@@ -8860,17 +8858,17 @@ function wirePolishedEmptyCtas() {
       $("#weeklyOutputText")?.focus({ preventScroll: true });
     });
   });
-  $("#longTermEmptyAddFirst")?.addEventListener("click", () => openLongTermGoalDialog());
-  $("#reviewScoreEmptyAddHabit")?.addEventListener("click", () => {
+  bind("#longTermEmptyAddFirst", () => openLongTermGoalDialog());
+  bind("#reviewScoreEmptyAddHabit", () => {
     switchToView("habits");
     requestAnimationFrame(() => openHabitDialog());
   });
-  $("#reviewMetricEmptyAddHabit")?.addEventListener("click", () => {
+  bind("#reviewMetricEmptyAddHabit", () => {
     switchToView("habits");
     requestAnimationFrame(() => openHabitDialog());
   });
-  $("#reviewInspectorEmptyToday")?.addEventListener("click", () => switchToView("today"));
-  $("#reviewReflectionEmptyWrite")?.addEventListener("click", () => {
+  bind("#reviewInspectorEmptyToday", () => switchToView("today"));
+  bind("#reviewReflectionEmptyWrite", () => {
     requestAnimationFrame(() => {
       $("#reviewText")?.scrollIntoView({ block: "center" });
       $("#reviewText")?.focus({ preventScroll: true });
@@ -8891,7 +8889,7 @@ function syncWeekReviewEmptyHint(output) {
   }
   // Empty state XOR editor: the empty card's button opens the editor (it was shown under the empty card too).
   const promoted = body.querySelector(".week-review-promoted-card");
-  if (output.trim() || body.dataset.writing) {
+  if (output.trim() || body.dataset.writing || document.activeElement?.id === "weeklyOutputText") {
     if (promoted) promoted.hidden = false;
     hint.hidden = true;
     hint.className = "";
@@ -9582,7 +9580,7 @@ function bindReviewScatterDotTips(host) {
         const live = host.querySelector(".review-scatter-live, .ledger-scatter-live");
         if (live) live.textContent = `${dot.dataset.tipLine1 || ""} — ${dot.dataset.tipLine2 || ""}`.trim();
       };
-    });
+    }, tip);
   };
   host._scatterTipOver = event => {
     const dot = event.target.closest?.(".review-scatter-dot-hit");
@@ -9686,9 +9684,10 @@ function bindReviewScatterJumpSpy(panel) {
     }
     panel._reviewJumpHoldId = "";
     window.LifeLedgerInteraction.afterRender(() => {
+      if (!panel.isConnected) return;
       const id = pickSectionByViewport();
       return () => { if (panel.isConnected) setActive(id); };
-    });
+    }, panel);
   };
   const observer = new IntersectionObserver(
     () => syncActiveFromScroll(),
@@ -10742,7 +10741,7 @@ function renderInsightTrend(model) {
     plotLine.classList.add("insight-plot-line--draw");
     dotGroup?.classList.add("insight-plot-dots--draw");
     dotGroup?.querySelectorAll("circle").forEach((node, i) => { node.style.setProperty("--dot-i", String(i)); });
-    requestAnimationFrame(() => { plotLine.style.strokeDashoffset = "0"; });
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (plotLine.isConnected) plotLine.style.strokeDashoffset = "0"; }));
   }
   const input=$('#insightDateScrubber'),readout=$('#insightPointReadout'),line=$('#insightCursorLine');
   const update=i=>{const point=points[i];input.value=i;const label=formatLocalizedDate(parseDate(point.date),{month:'short',day:'numeric'});const value=point.eligible===0?languageText('无日常计划','No daily plan','Kein Tagesplan'):!point.recorded?languageText('未记录','Not recorded','Nicht erfasst'):`${point.percent}% · ${point.completed}/${point.eligible}`;readout.textContent=`${label} · ${value}`;input.setAttribute('aria-valuetext',readout.textContent);line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));};
@@ -11272,10 +11271,7 @@ function switchToView(view) {
       setTimeout(() => entering.classList.remove("is-entering"), 900);
     }
     document.body.dataset.activeView = view;
-    if (view !== previous) window.LifeLedgerInteraction.afterRender(() => {
-      const needsReset = window.scrollY !== 0;
-      return () => { if (needsReset && lastShownView === view) window.scrollTo({ top: 0, behavior: "instant" }); };
-    });
+    if (view !== previous && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
     lastShownView = view;
     $("#viewTitle").textContent = tr(`viewTitles.${view}`);
     if (view === "week") renderWeeklyWorkspace();
@@ -11293,7 +11289,6 @@ function switchToView(view) {
 }
 
 function applyPortedPageLanguage() {
-  const thisWeek = document.getElementById("currentWorkspaceWeek"); if (thisWeek) thisWeek.textContent = tr("week.relativeCurrent");
   $$("[data-analytics-window]").forEach(button => { button.textContent = tr(`review.window${button.dataset.analyticsWindow}`); });
 setText("#journalModeWeeks", languageText("周度", "Weekly", "Wöchentlich"));
 setText("#journalModeTimeline", languageText("日度", "Daily", "Täglich"));
@@ -11446,10 +11441,10 @@ if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__T
 // Monthly reflection grows with its text instead of scrolling inside a small box (user 10/27).
 function fitReviewText() {
   const field = $("#reviewText");
-  if (!field) return;
+  if (!field || !field.offsetParent) return;
   field.style.height = "auto";
   window.LifeLedgerInteraction.afterRender(() => {
-    if (!field.offsetParent) return;
+    if (!field.isConnected || !field.offsetParent) return;
     const height = field.scrollHeight + 2;
     return () => { field.style.height = `${height}px`; };
   });

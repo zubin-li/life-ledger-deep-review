@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Keep weekly reflection drafts and focus intact during sync, clearing and IME input; grow hidden-page text on entry and make animation restarts and deferred layout work reliable across frames.
+
 - Batch animation restarts and post-render geometry reads to reduce forced layouts when switching Review and Money; keep existing styling and storage.
 
 - Week goals, reflection and navigation now use the existing React foundation without changing storage or styling. Habit pagination realigns after resizing or returning to Today, and React owns its motion decorations.

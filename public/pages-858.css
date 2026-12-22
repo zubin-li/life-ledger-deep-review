@@ -2540,6 +2540,8 @@ html[data-workspace] #weekView .week-day-detail { background: transparent; borde
 #weekView .week-review-promoted-card { grid-template-columns: 66px minmax(0px, 1fr); gap: 16px; padding: 18px 14px; }
 #weekView .week-review-art { max-width: 66px; }
 #weekView #weeklyOutputText { min-height: 140px; max-height: none; overflow: hidden; resize: none; color: var(--desk-text); font: 400 13px/1.8 var(--font-body); }
+/* Desktop workspace caps the card height, so auto-grow can't show long text: scroll inside instead of clipping. */
+html[data-workspace] #weekView #weeklyOutputText { overflow-y: auto; }
 
 
 #weekView .primary-button { border-radius: 20px; background: var(--desk-accent); color: var(--desk-canvas); padding: 9px 14px; white-space: normal; }
