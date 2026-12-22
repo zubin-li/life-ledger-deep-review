@@ -1,0 +1,33 @@
+# Builds the Mac redesign sample (mac-next/) in the cloud; the built page is uploaded as an artifact for design review.
+name: Mac next sample
+
+on:
+  push:
+    branches: [feat/mac-next-sample]
+    paths: [mac-next/**, .github/workflows/mac-next-sample.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mac-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mac-next/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-next-dist
+          path: mac-next/dist
+          retention-days: 14

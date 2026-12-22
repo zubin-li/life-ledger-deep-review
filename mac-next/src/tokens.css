@@ -1,59 +1,65 @@
-/* Life Ledger Mac — design tokens (layer ⑤). Every colour, shape, depth and timing lives here.
-   Colour rule: colour carries data (mood, each habit, money), surfaces stay calm. */
+/* Life Ledger Mac — design tokens (layer ⑤).
+   Colours are taken 1:1 from the current app (public/app.js `colors`, docs/DESIGN.md mood colours,
+   today-cards.css card material) and the GitHub profile/README banner (sage waves, deep green, Instrument Serif).
+   Rule: one soft/solid tone per module; mood colours identical everywhere; surfaces are frosted white. */
 :root {
-  /* ink & paper */
-  --ink: #1c1c1e;
-  --ink-2: #5c5c63;
-  --ink-3: #9a9aa1;
-  --paper: #f4f2ee;
-  --line: rgba(28, 28, 30, 0.08);
-  --card: rgba(255, 255, 255, 0.82);
-  --card-edge: rgba(255, 255, 255, 0.9);
-  --blur: blur(22px) saturate(1.5);
+  /* ink & paper (current app) */
+  --ink: #1d1d1f;
+  --ink-2: #636366;
+  --ink-3: #9a9aa0;
+  --paper: #f5f5f7;
+  --line: rgba(29, 29, 31, 0.09);
 
-  /* brand night (sidebar) */
-  --night-1: #26312b;
-  --night-2: #171a18;
-  --sage: #8fb59a;
+  /* card material (current .daily-goals-card / .mood-card) */
+  --card: rgba(255, 255, 255, 0.76);
+  --card-edge: rgba(255, 255, 255, 0.66);
+  --blur: blur(24px) saturate(1.4);
+  --shadow-card: 0 18px 55px rgba(29, 29, 31, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --shadow-soft: 0 12px 38px rgba(29, 29, 31, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-lift: 0 30px 70px rgba(16, 35, 29, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
-  /* mood scale: cool (low) → warm (high) */
-  --mood-1: #7b7ff0;
-  --mood-2: #4fa8e8;
-  --mood-3: #2fc4a2;
-  --mood-4: #ffb547;
-  --mood-5: #ff6b6b;
+  /* night material (current sidebar + Today hero) */
+  --night-a: rgba(41, 49, 44, 0.96);
+  --night-b: rgba(25, 29, 27, 0.97);
+  --hero: radial-gradient(circle at 78% 52%, rgba(65, 137, 255, 0.23), transparent 384px),
+          linear-gradient(135deg, #26312b, #202522 62%, #171a18);
 
-  /* habit palette — each habit owns one */
-  --h-coral: #ff6b57;
-  --h-amber: #ffaa1f;
-  --h-lime: #30c85a;
-  --h-teal: #00b3a6;
-  --h-sky: #2f9bff;
-  --h-indigo: #6a5cff;
-  --h-pink: #ff4f9a;
+  /* GitHub banner sage family */
+  --sage-mist: #eef2ea;
+  --sage-wave: #c8dcc8;
+  --sage-line: #a9c7b0;
+  --forest: #173d36;
+  --rust: #b5452d;
 
-  /* money */
-  --spend: #ff6b57;
-  --income: #30c85a;
+  /* module tones (current app `colors`) */
+  --sage-solid: #6f8f7d;   --sage-soft: #dbe6dc;
+  --amber-solid: #d7a84c;  --amber-soft: #f3e5bf;
+  --coral-solid: #d97861;  --coral-soft: #f4d8d0;
+  --blue-solid: #6e8c98;   --blue-soft: #d9e4e7;
+  --violet-solid: #8b79c6; --violet-soft: #e7e0f4;
+  --cyan-solid: #4d9db3;   --cyan-soft: #d9eef3;
 
-  /* shape: 3 radii */
-  --r-s: 10px;
-  --r-m: 16px;
-  --r-card: 22px;
+  /* mood (docs/DESIGN.md: same everywhere) */
+  --mood-good: #f4a900;
+  --mood-calm: #1fb76a;
+  --mood-low: #2f80ed;
 
-  /* depth */
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 30px rgba(40, 30, 20, 0.07), 0 1px 3px rgba(40, 30, 20, 0.06);
-  --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 60px rgba(40, 30, 20, 0.16);
+  /* shape: big soft radii like the current app (cards 26, hero/sidebar 30) */
+  --r-s: 12px;
+  --r-m: 18px;
+  --r-card: 26px;
+  --r-hero: 30px;
 
-  /* type scale (SF on Mac) */
+  /* type */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
-  --font-serif: "New York", "Songti SC", Georgia, serif;
-  --t-label: 600 11px/1.2 var(--font);
-  --t-body: 400 13px/1.4 var(--font);
+  --font-serif: "Instrument Serif", "New York", "Songti SC", Georgia, serif;
+  --t-label: 600 12px/1.2 var(--font);
+  --t-body: 400 13px/1.45 var(--font);
   --t-title: 600 15px/1.25 var(--font-display);
 
-  /* motion (CSS side; springs live in motion.js) */
+  /* motion (current app) */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1);
   --dur: 220ms;
 }

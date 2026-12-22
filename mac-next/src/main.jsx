@@ -5,24 +5,30 @@ import { motion, AnimatePresence } from "motion/react";
 import GridLayout, { useContainerWidth } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { Button, DialogTrigger, Popover, Dialog, ToggleButton, Tooltip, TooltipTrigger } from "react-aria-components";
-import { Sun, Wallet, Clock3, BookMarked, Lightbulb, Settings, LayoutGrid, Plus, Undo2, RotateCcw, X } from "lucide-react";
+import { LayoutGrid, CheckSquare, Flag, ListTree, Euro, TrendingUp, Repeat, Settings, Plus, Undo2, RotateCcw, X, ChevronLeft } from "lucide-react";
 import { useStore, actions, tierOf, snapToTiers, TIERS } from "./store.js";
-import { MODULES } from "./modules.jsx";
+import { MODULES, tone } from "./modules.jsx";
 import "./tokens.css";
 import "./app.css";
 
 const TIER_NAME = { S: "小", M: "中", T: "竖", L: "大", W: "长条", X: "整行" };
 
 function Sidebar() {
-  const items = [["今日", Sun], ["记账", Wallet], ["时间线", Clock3], ["复盘", BookMarked], ["洞见", Lightbulb]];
+  const groups = [[["今日", LayoutGrid], ["本周", CheckSquare], ["长期", Flag]], [["时间线", ListTree], ["记账", Euro], ["复盘", TrendingUp]], [["习惯", Repeat]]];
   return (
     <nav className="sidebar">
-      <div className="brand"><span className="logo" />Life Ledger</div>
-      {items.map(([n, I], k) => <a key={n} className={k === 0 ? "on" : ""}><I size={16} strokeWidth={1.9} />{n}</a>)}
-      <a className="bottom"><Settings size={16} strokeWidth={1.9} />设置</a>
+      <div className="brand"><span className="logo"><Sprout2 /></span><span><b>Life Ledger</b><small>DEEP REVIEW</small></span><ChevronLeft size={14} className="collapse" /></div>
+      {groups.map((g, gi) => (
+        <div key={gi} className="nav-group">{g.map(([n, I]) => (
+          <a key={n} className={n === "今日" ? "on" : ""}>{n === "今日" && <motion.span layoutId="nav-on" className="nav-on" />}<I size={16} strokeWidth={1.9} /><span>{n}</span></a>
+        ))}</div>
+      ))}
+      <div className="side-quote"><p>Nothing is worth more than this day.</p><small>Goethe</small></div>
+      <a className="bottom"><Settings size={16} strokeWidth={1.9} /><span>设置</span></a>
     </nav>
   );
 }
+const Sprout2 = () => (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="13" cy="4" r="1.6" /><path d="M8 21l3-6 3 2v4M11 15l-1-5 4 2 3 1M10 10l-3 2" /></svg>);
 
 function Library() {
   const hidden = useStore((s) => s.hidden);
@@ -55,6 +61,9 @@ function EditBar({ id, tier }) {
   );
 }
 
+// Pointer glow + lift like the current app's decorateMotionSurfaces (CSS reads --mx/--my).
+const glow = (e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`); e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`); };
+
 function Board({ editing }) {
   const layout = useStore((s) => s.layout);
   const { width, containerRef, mounted } = useContainerWidth();
@@ -63,7 +72,7 @@ function Board({ editing }) {
     <div ref={containerRef} className={`board ${editing ? "editing" : ""}`}>
       {mounted && (
         <GridLayout width={width} layout={items}
-          gridConfig={{ cols: 4, rowHeight: 150, margin: [14, 14], containerPadding: [0, 0] }}
+          gridConfig={{ cols: 4, rowHeight: 158, margin: [18, 18], containerPadding: [0, 0] }}
           dragConfig={{ enabled: editing, cancel: ".no-drag", enableUserSelectHack: false }}
           resizeConfig={{ enabled: editing, handles: ["se"] }}
           onDragStart={() => actions.remember()} onResizeStart={() => actions.remember()}
@@ -72,7 +81,8 @@ function Board({ editing }) {
           {layout.map((it) => {
             const tier = tierOf(it.w, it.h); const { C } = MODULES[it.i];
             return (
-              <div key={it.i} className="card">
+              <div key={it.i} className={`card ${MODULES[it.i].dark ? "dark" : ""}`} style={MODULES[it.i].tone ? tone(MODULES[it.i].tone) : undefined}
+                onPointerMove={glow}>
                 {editing && <EditBar id={it.i} tier={tier} />}
                 <motion.div key={tier} className="card-body" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.22 }}>
                   <C tier={tier} />
@@ -101,7 +111,7 @@ function App() {
       <Sidebar />
       <main>
         <header className="toolbar">
-          <div><h1>今日</h1><p>12月20日 星期日</p></div>
+          <div><h1>今日</h1><p>12月22日 星期二 · 已保存在本机</p></div>
           <div className="tb-actions">
             <AnimatePresence>{editing && (
               <motion.div className="tb-edit" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }}>

@@ -2,7 +2,7 @@
 // In the product this is the shared core (save / sync / merge); here it persists demo data to localStorage.
 import { useSyncExternalStore } from "react";
 
-const KEY = "ll-next-demo-v2";
+const KEY = "ll-next-demo-v3";
 export const TIERS = { S: [1, 1], M: [2, 1], T: [1, 2], L: [2, 2], W: [4, 1], X: [4, 2] };
 
 export const DEFAULT_LAYOUT = [
@@ -24,7 +24,7 @@ function initial() {
   ["move", "read", "water", "sleep", "german", "walk", "journal"].forEach((h) => {
     history[h] = Array.from({ length: 35 }, () => r() < 0.68);
   });
-  const moodMonth = Array.from({ length: 19 }, () => 1 + Math.floor(r() * 5));
+  const moodMonth = Array.from({ length: 21 }, () => ["good", "good", "calm", "calm", "low"][Math.floor(r() * 5)]); // same 3 moods as the app
   return {
     layout: DEFAULT_LAYOUT,
     hidden: [],
