@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Daily Foundations now uses a React island over the existing state and CSS. Habit reordering uses clipped Motion layout animations instead of page-level View Transition snapshots; data and sync formats are unchanged. The checked-in UI bundle has a deterministic rebuild guard.
+
 ## [2.1.11] - 2026-12-17
 
 - Steps and vitals from the same Apple Health import. Daily steps count each stretch of time once (Watch first, then iPhone, then other apps by volume; a lower source only adds the part of its record no higher source covered), the rule public export checkers use to match the Health app instead of adding the Watch and iPhone together. New Steps card: the day's steps, the last 7 days, and the 30-day average against the same 30 days last year. New Vitals card: resting heart rate and HRV over the last 7 days against the 60 days before (arrows only for real changes), VO2 max against a year ago. The Sleep card note now shows the 7-night average and how far apart the bedtimes were. About 13 months are kept (~20 KB). Both cards stay hidden until an import has data.

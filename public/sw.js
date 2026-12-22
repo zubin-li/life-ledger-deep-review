@@ -76,6 +76,7 @@ const APP_SHELL = [
   "./index.html",
   "./styles.css?v=2.1.11",
   "./app.js?v=2.1.11",
+  "./ui/index.js",
   "./demo-workspace.js?v=demo10",
   "./demo-persona.js?v=10",
   "./demo-life.js?v=10",
@@ -130,6 +131,7 @@ const APP_SHELL = [
 
 const NETWORK_FIRST_SUFFIXES = [
   "/app.js",
+  "/ui/index.js",
   "/state-store.js",
   "/demo-workspace.js",
   "/demo-persona.js",

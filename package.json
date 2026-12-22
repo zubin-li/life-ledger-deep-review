@@ -15,6 +15,7 @@
   "scripts": {
     "predev": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev",
+    "build:ui": "node scripts/build-ui.mjs",
     "build:cloudbase-sdk": "node scripts/build-cloudbase-sdk.mjs",
     "build:heic-vendor": "node scripts/build-heic-vendor.mjs",
     "build:cloudbase": "npm run build:cloudbase-sdk && node scripts/build-cloudbase.mjs",

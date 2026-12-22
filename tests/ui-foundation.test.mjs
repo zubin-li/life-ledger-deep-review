@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { basename } from "node:path";
+import { gzipSync } from "node:zlib";
+import vm from "node:vm";
+import { createStore, orderedTodayHabits } from "../ui/store.js";
+import { buildUI } from "../scripts/build-ui.mjs";
+
+const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+
+test("external store caches immutable projections, deduplicates save/render and unsubscribes", () => {
+  const state = { completed: [] };
+  const store = createStore(() => ({ completed: [...state.completed] }));
+  const before = store.getSnapshot();
+  let calls = 0;
+  const unsubscribe = store.subscribe(() => calls++);
+  store.notify();
+  assert.equal(store.getSnapshot(), before);
+  state.completed.push("read");
+  store.notify(); store.notify();
+  assert.equal(calls, 1);
+  assert.deepEqual(before.completed, []);
+  assert.deepEqual(store.getSnapshot().completed, ["read"]);
+  unsubscribe();
+  state.completed.push("walk"); store.notify();
+  assert.equal(calls, 1);
+});
+
+test("real legacy toggle publishes completion order, undo, inactive IDs and future locking", () => {
+  const habits = ["read", "walk", "write", "sleep", "move"].map(id => ({ id }));
+  const state = { logs: { today: { completed: [] } } };
+  const store = createStore(() => ({ completed: [...state.logs.today.completed] }));
+  let calls = 0;
+  store.subscribe(() => calls++);
+  const context = {
+    state, isFutureDate: date => date === "future", getLog: date => state.logs[date],
+    activeHabits: () => habits, countsTowardDaily: () => true,
+    saveState: store.notify, renderAll: store.notify,
+    document: { querySelector: () => null }, CSS: { escape: id => id },
+    $: () => ({ classList: { contains: () => false } }),
+    showCelebration() {}, showToast() {}, tr: key => key,
+  };
+  vm.createContext(context);
+  vm.runInContext(app.slice(app.indexOf("function toggleHabit("), app.indexOf("function renderMoodReasonSummary(")), context);
+  const order = () => orderedTodayHabits(habits, store.getSnapshot().completed).map(h => h.id);
+  context.toggleHabit("today", "read");
+  assert.deepEqual(order(), ["walk", "write", "sleep", "move", "read"]);
+  context.toggleHabit("today", "walk");
+  assert.deepEqual(order(), ["write", "sleep", "move", "read", "walk"]);
+  context.toggleHabit("today", "read");
+  assert.deepEqual(order(), ["read", "write", "sleep", "move", "walk"]);
+  context.toggleHabit("future", "read");
+  assert.equal(calls, 3);
+  assert.deepEqual(orderedTodayHabits(habits, ["deleted", "walk"]).map(h => h.id), order());
+});
+
+// Budget = React 19 DOM (~65 KB gz) + Motion layout (~45 KB gz) + our code; raise only with a measured reason.
+test("checked-in UI bundle is byte-identical to rebuild and within 130 KiB gzip", async () => {
+  const files = (await buildUI()).outputFiles;
+  assert.deepEqual((await readdir(new URL("../public/ui/", import.meta.url))).sort(), files.map(f => basename(f.path)).sort());
+  let gzipBytes = 0;
+  for (const file of files) {
+    assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), `${basename(file.path)} is stale; run npm run build:ui`);
+    gzipBytes += gzipSync(file.contents).length;
+  }
+  assert.ok(gzipBytes <= 130 * 1024, `UI bundle gzip ${gzipBytes} exceeds 130 KiB`);
+});
+
+test("habit path keeps legacy ownership notifications and removes snapshot animation", () => {
+  assert.match(app.slice(app.indexOf("function saveState("), app.indexOf("async function requestPersistentStorage")), /LifeLedgerUI\?\.notify/);
+  assert.match(app.slice(app.indexOf("function renderAll("), app.indexOf("const motionSurfaceSelector")), /LifeLedgerUI\?\.notify/);
+  assert.doesNotMatch(app, /startViewTransition|function habitCard\(|function renderHabitCarousel\(/);
+});

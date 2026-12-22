@@ -2327,13 +2327,8 @@ let pendingMood = "";
 let persistenceRequested = false;
 let mobileToolbarOpen = false;
 let demoLanguageSynced = null; // reconcile once on boot too (a stale stored tag stranded old-language text)
-const HABITS_PER_PAGE = 4;
-let todayHabitPage = 0;
-let habitCarouselScrollFrame = 0;
 let dailyToolPage = "journal";
 let dailyToolScrollFrame = 0;
-let habitCarouselDrag = null;
-let suppressHabitCardClick = false;
 let habitDrag = null;
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -3596,6 +3591,7 @@ function saveState(options = {}) {
   catch (error) { reportLocalSaveFailure(error); }
   requestPersistentStorage();
   cloudSyncRuntime.afterLocalSave(options);
+  globalThis.LifeLedgerUI?.notify();
 }
 async function requestPersistentStorage() {
   if (persistenceRequested || location.protocol === "file:" || !navigator.storage?.persist) return;
@@ -4613,6 +4609,7 @@ function renderAll() {
   if (document.body.dataset.activeView === "ledger") renderLedger();
   if ($("#timelineView")?.classList.contains("active")) void renderTimeline();
   decorateMotionSurfaces();
+  globalThis.LifeLedgerUI?.notify();
   window.dispatchEvent(new Event("life-ledger-rendered"));
 }
 
@@ -5019,76 +5016,32 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
 }
 
-function orderedTodayHabits(habits, completedIds) {
-  const byId = new Map(habits.map(habit => [habit.id, habit]));
-  const completed = new Set(completedIds);
-  const remaining = habits.filter(habit => !completed.has(habit.id));
-  const finished = completedIds.map(id => byId.get(id)).filter(Boolean);
-  return [...remaining, ...finished];
-}
-
-function updateHabitCarouselNavigation(pageCount) {
-  const nav = $("#habitCarouselNav");
-  const previous = $("#previousHabitPage");
-  const next = $("#nextHabitPage");
-  const status = $("#habitCarouselStatus");
-  const pages = $("#habitCarouselPages");
-  if (!nav || !previous || !next || !status || !pages) return;
-  nav.hidden = pageCount <= 1;
-  previous.disabled = todayHabitPage === 0;
-  next.disabled = todayHabitPage >= pageCount - 1;
-  status.textContent = `${todayHabitPage + 1} / ${pageCount}`;
-  pages.innerHTML = Array.from({ length: pageCount }, (_, index) => `<button type="button" class="habit-carousel-page ${index === todayHabitPage ? "active" : ""}" data-page="${index}" aria-label="${escapeHtml(tr("foundations.page", { page: index + 1, total: pageCount }))}" ${index === todayHabitPage ? 'aria-current="page"' : ""}><span></span></button>`).join("");
-  $$(".habit-carousel-page", pages).forEach(button => button.addEventListener("click", () => setTodayHabitPage(Number(button.dataset.page))));
-}
-
-function setTodayHabitPage(page, behavior = "smooth") {
-  const viewport = $("#todayHabitViewport");
-  const pageCount = Number($("#todayHabitCarousel")?.dataset.pageCount || 1);
-  todayHabitPage = Math.max(0, Math.min(page, pageCount - 1));
-  updateHabitCarouselNavigation(pageCount);
-  if (viewport) viewport.scrollTo({ left: viewport.clientWidth * todayHabitPage, behavior });
-}
-
-function syncHabitCarouselPageFromScroll() {
-  const viewport = $("#todayHabitViewport");
-  if (!viewport?.clientWidth) return;
-  const pageCount = Number($("#todayHabitCarousel")?.dataset.pageCount || 1);
-  const page = Math.max(0, Math.min(Math.round(viewport.scrollLeft / viewport.clientWidth), pageCount - 1));
-  if (page === todayHabitPage) return;
-  todayHabitPage = page;
-  updateHabitCarouselNavigation(pageCount);
-}
-
-function renderHabitCarousel(habits, date, completedIds, locked = false) {
-  const ordered = orderedTodayHabits(habits, completedIds);
-  // Web Today cards set how many fit the foundations card's size (data-per); elsewhere 4.
-  const perPage = Number(document.querySelector('[data-card="habits"]')?.dataset.per) || HABITS_PER_PAGE;
-  const pageCount = Math.max(1, Math.ceil(ordered.length / perPage));
-  todayHabitPage = Math.min(todayHabitPage, pageCount - 1);
-  const carousel = $("#todayHabitCarousel");
-  const viewport = $("#todayHabitViewport");
-  carousel.dataset.pageCount = String(pageCount);
-  $("#todayHabits").innerHTML = Array.from({ length: pageCount }, (_, page) => {
-    const group = ordered.slice(page * perPage, (page + 1) * perPage);
-    return `<div class="habit-page" data-page="${page}" aria-label="${escapeHtml(tr("foundations.page", { page: page + 1, total: pageCount }))}">${group.map(habit => habitCard(habit, date, completedIds.includes(habit.id), locked)).join("")}</div>`;
-  }).join("");
-  if (viewport) viewport.scrollLeft = viewport.clientWidth * todayHabitPage;
-  updateHabitCarouselNavigation(pageCount);
-  $$("#todayHabits .habit-card").forEach(card => {
-    const activate = () => {
-      if (suppressHabitCardClick) return;
-      toggleHabit(date, card.dataset.id);
+// A read-only UI projection: state, save/sync and all domain rules remain here during S2.
+globalThis.LifeLedgerFoundation = {
+  read() {
+    const date = selectedPlanningDate;
+    return {
+      date, locked: isFutureDate(date), completed: [...getLog(date).completed],
+      perPage: Number(document.querySelector('[data-card="habits"]')?.dataset.per) || 4,
+      labels: { carousel: tr("foundations.carousel"), previous: tr("foundations.previousPage"), next: tr("foundations.nextPage") },
+      habits: activeHabits(date).map(habit => {
+        const color = colors[habit.color] || colors.sage;
+        return {
+          id: habit.id, name: displayHabitName(habit), icon: renderIcon(iconKey(habit)),
+          target: habitMetaLabel(versionFor(habit, date)),
+          period: countsTowardDaily(habit, date) ? "" : tr("foundations.periodNote"),
+          style: { "--habit-color": color.solid, "--habit-soft": color.soft },
+        };
+      }),
     };
-    card.addEventListener("click", activate);
-    card.addEventListener("keydown", event => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      activate();
-    });
-  });
-}
-
+  },
+  pageLabel: (page, total) => tr("foundations.page", { page, total }),
+  toggle: (date, id) => toggleHabit(date, id),
+  openSettings() {
+    if (!$("#todayView")?.classList.contains("tc-editing")) $("#foundationsCardHit")?.click();
+  },
+  decorate: () => decorateMotionSurfaces(),
+};
 
 function spendInsightDailyRows(endIso, dayCount = 30) {
   const L = globalThis.LifeLedgerLedger;
@@ -5123,7 +5076,6 @@ function renderToday() {
   const viewingToday = date === isoDate(new Date());
   const future = isFutureDate(date);
   const log = getLog(date);
-  const habits = activeHabits(date);
   const scoredHabits = dailyHabits(date);
   const complete = log.completed.filter(id => scoredHabits.some(h => h.id === id)).length;
   const progress = scoredHabits.length ? Math.round(complete / scoredHabits.length * 100) : 0;
@@ -5183,7 +5135,7 @@ function renderToday() {
     progressNumber.classList.add("number-pop");
   }
   $("#progressOrbit").style.setProperty("--progress", progress);
-  renderHabitCarousel(habits, date, log.completed, future);
+  globalThis.LifeLedgerUI?.notify();
   $$("#quickMood button").forEach(button => {
     button.classList.toggle("selected", button.dataset.mood === log.mood);
     button.disabled = future;
@@ -5522,16 +5474,6 @@ async function loadCalendarPhotoMonth(date) {
   }
 }
 
-function habitCard(habit, date, done, locked = false) {
-  const v = versionFor(habit, date);
-  const target = habitMetaLabel(v);
-  const periodNote = countsTowardDaily(habit, date) ? "" : `<span class="period-note">${tr("foundations.periodNote")}</span>`;
-  const transitionName = `habit-${String(habit.id).replace(/[^a-z0-9_-]/gi, "-")}`;
-  return `<article class="habit-card ${done ? "completed" : ""} ${locked ? "future-locked" : ""}" data-id="${habit.id}" role="button" tabindex="${locked ? "-1" : "0"}" aria-pressed="${done}" ${locked ? 'aria-disabled="true"' : ""} style="${habitStyle(habit)};view-transition-name:${transitionName}">
-    <div class="habit-card-top"><span class="habit-icon">${renderIcon(iconKey(habit))}</span><span class="habit-check">✓</span></div>
-    <h3>${escapeHtml(displayHabitName(habit))}</h3><p>${target}</p>${periodNote}
-  </article>`;
-}
 function applyHabitCardPulse(card, nowDone) {
   if (!card || card.classList.contains("future-locked")) return;
   card.classList.toggle("completed", nowDone);
@@ -5573,37 +5515,18 @@ function toggleHabit(date, id) {
     renderAll();
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
   };
-  // Reorder animation only when no card changes carousel page; a card moving to another page
-  // would otherwise visibly fly out of the foundations card.
-  const perPage = Number(document.querySelector('[data-card="habits"]')?.dataset.per) || HABITS_PER_PAGE;
-  const pageOf = ids => new Map(orderedTodayHabits(activeHabits(date), ids).map((h, n) => [h.id, Math.floor(n / perPage)]));
-  const pagesBefore = pageOf(getLog(date).completed), pagesAfter = pageOf(log.completed);
-  const staysOnPage = [...pagesBefore].every(([hid, pg]) => pagesAfter.get(hid) === pg);
-  const animateReorder = date === isoDate(new Date())
-    && staysOnPage
-    && $("#todayView").classList.contains("active")
-    && typeof document.startViewTransition === "function"
-    && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nowDone = log.completed.includes(id);
   const card = document.querySelector(`#todayHabits .habit-card[data-id="${CSS.escape(id)}"]`);
-  if (animateReorder) {
-    if (nowDone) pulseProgressOrbit();
-    if (card && nowDone) applyHabitCardPulse(card, true);
-    document.documentElement.classList.add("habit-reordering");
-    const finishReorder = () => document.documentElement.classList.remove("habit-reordering");
-    document.startViewTransition(commit).finished.then(finishReorder, finishReorder);
-  } else {
-    const motionOk = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (card && motionOk) {
-      applyHabitCardPulse(card, nowDone);
-      if (nowDone) pulseProgressOrbit();
-      setTimeout(commit, 420);
-    } else if (card && !staysOnPage) {
-      card.classList.toggle("completed", nowDone);
-      card.classList.add("just-checked");
-      setTimeout(commit, 420);
-    } else commit();
-  }
+  // Checking: the card pops in place, then moves to the end. Unchecking moves at once (as before
+  // S2), so a quick re-click is never swallowed by the "pop in flight" guard.
+  if (card && nowDone && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    applyHabitCardPulse(card, true);
+    pulseProgressOrbit();
+    setTimeout(() => {
+      card.classList.remove("just-checked", "just-unchecked");
+      commit();
+    }, 420);
+  } else commit();
   const isComplete = scored.length > 0 && scored.every(habit => log.completed.includes(habit.id));
   if (!wasComplete && isComplete) showCelebration();
   showToast(i >= 0 ? tr("toast.habitOff") : tr("toast.habitOn"));
@@ -8135,8 +8058,6 @@ function bindEvents() {
     renderAll();
     void loadGoogleCalendarMonth(cursor);
   });
-  $("#previousHabitPage").addEventListener("click", () => setTodayHabitPage(todayHabitPage - 1));
-  $("#nextHabitPage").addEventListener("click", () => setTodayHabitPage(todayHabitPage + 1));
   $$('[data-daily-tool]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyTool)));
   $$('[data-daily-tool-page]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyToolPage)));
   $("#focusMiniStatus").addEventListener("click", () => setDailyToolPage("focus"));
@@ -8178,41 +8099,6 @@ function bindEvents() {
     releaseFocusWakeLock();
     $("#focusDialog").close();
   });
-  $("#todayHabitViewport").addEventListener("scroll", () => {
-    cancelAnimationFrame(habitCarouselScrollFrame);
-    habitCarouselScrollFrame = requestAnimationFrame(syncHabitCarouselPageFromScroll);
-  }, { passive: true });
-  $("#todayHabitViewport").addEventListener("keydown", event => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    if (event.target.closest(".habit-card")) return;
-    event.preventDefault();
-    setTodayHabitPage(todayHabitPage + (event.key === "ArrowRight" ? 1 : -1));
-  });
-  $("#todayHabitViewport").addEventListener("pointerdown", event => {
-    if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest(".habit-card")) return;
-    const viewport = event.currentTarget;
-    habitCarouselDrag = { pointerId: event.pointerId, startX: event.clientX, startScroll: viewport.scrollLeft, moved: false };
-    viewport.setPointerCapture(event.pointerId);
-    viewport.classList.add("dragging");
-  });
-  $("#todayHabitViewport").addEventListener("pointermove", event => {
-    if (!habitCarouselDrag || event.pointerId !== habitCarouselDrag.pointerId) return;
-    const delta = event.clientX - habitCarouselDrag.startX;
-    if (Math.abs(delta) > 5) habitCarouselDrag.moved = true;
-    if (habitCarouselDrag.moved) event.currentTarget.scrollLeft = habitCarouselDrag.startScroll - delta;
-  });
-  const finishHabitDrag = event => {
-    if (!habitCarouselDrag || event.pointerId !== habitCarouselDrag.pointerId) return;
-    const viewport = event.currentTarget;
-    suppressHabitCardClick = habitCarouselDrag.moved;
-    viewport.classList.remove("dragging");
-    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
-    habitCarouselDrag = null;
-    setTodayHabitPage(Math.round(viewport.scrollLeft / Math.max(1, viewport.clientWidth)));
-    window.setTimeout(() => { suppressHabitCardClick = false; }, 0);
-  };
-  $("#todayHabitViewport").addEventListener("pointerup", finishHabitDrag);
-  $("#todayHabitViewport").addEventListener("pointercancel", finishHabitDrag);
   $$("#quickMood button").forEach(b => b.addEventListener("click", () => setMood(selectedPlanningDate, b.dataset.mood, true, b)));
   $("#moodCardHit")?.addEventListener("click", () => {
     if ($("#todayView")?.classList.contains("tc-editing")) return;
@@ -8226,12 +8112,6 @@ function bindEvents() {
   $("#foundationsCardHit")?.addEventListener("click", () => {
     if ($("#todayView")?.classList.contains("tc-editing")) return;
     switchToView("habits");
-  });
-  $("#todayHabitViewport")?.addEventListener("click", event => {
-    if (suppressHabitCardClick) return;
-    if (event.target.closest(".habit-card, button, a, input, select, textarea")) return;
-    if ($("#todayView")?.classList.contains("tc-editing")) return;
-    $("#foundationsCardHit")?.click();
   });
   $$("#drawerMood button").forEach(b => b.addEventListener("click", () => setMood(selectedDate, b.dataset.mood, true, b)));
   $("#quickMoodReason").addEventListener("click", () => {
