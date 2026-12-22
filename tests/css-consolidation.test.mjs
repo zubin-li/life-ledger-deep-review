@@ -133,3 +133,12 @@ test("important declarations stay within the post-S4 budget", () => {
   const count = allSheets.reduce((sum, url) => sum + (withoutComments(readFileSync(url, "utf8")).match(/!\s*important\b/gi) || []).length, 0);
   assert.ok(count <= budget, `${count} important declarations exceeds the S4 ceiling of ${budget}`);
 });
+
+test("legacy CSS only shrinks; new styles go to a named layer", () => {
+  // 2026-12-22 after S8a: legacy sheets + Mac shell measured below. New features add their own
+  // component/view sheet (layer components|views); editing legacy may only remove. Only lower this ceiling.
+  const budget = 815512;
+  const legacy = linkedSheets.filter(name => name !== "tokens.css" && !name.startsWith("vendor/")).map(name => new URL(name, publicRoot));
+  const bytes = [...legacy, shellSheet].reduce((sum, url) => sum + readFileSync(url).length, 0);
+  assert.ok(bytes <= budget, `legacy CSS grew to ${bytes} bytes (ceiling ${budget}); put new rules in a components/views layer sheet`);
+});
