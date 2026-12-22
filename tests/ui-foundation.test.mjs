@@ -4,14 +4,14 @@ import { readFile, readdir } from "node:fs/promises";
 import { basename } from "node:path";
 import { gzipSync } from "node:zlib";
 import vm from "node:vm";
-import { createStore, orderedTodayHabits } from "../ui/store.js";
+import { createStore, orderedTodayHabits, shallowEqual } from "../ui/store.js";
 import { buildUI } from "../scripts/build-ui.mjs";
 
 const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 
 test("external store caches immutable projections, deduplicates save/render and unsubscribes", () => {
   const state = { completed: [] };
-  const store = createStore(() => ({ completed: [...state.completed] }));
+  const store = createStore(() => ({ completed: [...state.completed] }), (a, b) => shallowEqual(a.completed, b.completed));
   const before = store.getSnapshot();
   let calls = 0;
   const unsubscribe = store.subscribe(() => calls++);
@@ -30,7 +30,7 @@ test("external store caches immutable projections, deduplicates save/render and 
 test("real legacy toggle publishes completion order, undo, inactive IDs and future locking", () => {
   const habits = ["read", "walk", "write", "sleep", "move"].map(id => ({ id }));
   const state = { logs: { today: { completed: [] } } };
-  const store = createStore(() => ({ completed: [...state.logs.today.completed] }));
+  const store = createStore(() => ({ completed: [...state.logs.today.completed] }), (a, b) => shallowEqual(a.completed, b.completed));
   let calls = 0;
   store.subscribe(() => calls++);
   const context = {

@@ -49,9 +49,10 @@ test("journal feed empty markup wires CTAs", () => {
 test("week and review empty states wire polished CTAs", () => {
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(app, /function wirePolishedEmptyCtas\(/);
-  assert.match(app, /#weekEmptyAddFirstGoal/);
+  const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
+  assert.match(week, /id="weekEmptyAddFirstGoal"/);
   assert.match(app, /#reviewReflectionEmptyWrite/);
-  assert.match(app, /weekly-goals-empty ll-polished/);
+  assert.match(week, /weekly-goals-empty ll-polished/);
   assert.match(app, /review-reflection-empty ll-polished/);
 });
 

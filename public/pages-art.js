@@ -82,7 +82,7 @@
       prependArt(empty, "empty-week-goals", PALETTE.coral.solid);
     }
     const goalHairline = root.querySelector("#weeklyGoalList .hairline-empty");
-    if (goalHairline && !goalHairline.dataset.llEnter) {
+    if (goalHairline && !goalHairline.closest("[data-react-owned]") && !goalHairline.dataset.llEnter) {
       goalHairline.dataset.llEnter = "1";
       goalHairline.classList.add("ll-empty-enter");
     }
@@ -93,7 +93,7 @@
       prependArt(ltEmpty, "empty-week-goals", PALETTE.sage.solid);
     }
     const list = root.querySelector("#weeklyGoalList");
-    if (list) {
+    if (list && !list.closest("[data-react-owned]")) {
       const goals = list.querySelectorAll(".weekly-goal");
       const done = list.querySelectorAll(".weekly-goal.done");
       let banner = list.querySelector(".ll-week-all-done");
@@ -209,7 +209,7 @@
   function shouldIgnoreMutation(mutations) {
     return mutations.every(m => {
       const node = m.target.nodeType === 3 ? m.target.parentElement : m.target;
-      return node?.closest?.(".ll-art, .ll-chip, .ll-writing-art");
+      return node?.closest?.("[data-react-owned], .ll-art, .ll-chip, .ll-writing-art");
     });
   }
 

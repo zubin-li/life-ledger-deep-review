@@ -1,13 +1,9 @@
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { LayoutGroup, MotionConfig, LazyMotion, domLayout, m } from "motion/react";
-import { createStore, orderedTodayHabits } from "./store.js";
+import { createStore, orderedTodayHabits, sameToday } from "./store.js";
 
-const bridge = globalThis.LifeLedgerFoundation;
-const store = createStore(bridge.read);
-globalThis.LifeLedgerUI = { notify: store.notify };
-
-function Foundations() {
+export function Foundations({ bridge, store }) {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const ordered = orderedTodayHabits(data.habits, data.completed);
   const count = Math.max(1, Math.ceil(ordered.length / data.perPage));
@@ -24,8 +20,18 @@ function Foundations() {
   useLayoutEffect(() => {
     document.querySelector("#todayHabitCarousel").dataset.pageCount = String(count);
     viewport.current.scrollLeft = viewport.current.clientWidth * page;
-    bridge.decorate();
-  }, [data, count]);
+    selectPage(page);
+  }, [data, count, page]);
+  const currentPage = useRef(page);
+  currentPage.current = page;
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    const observer = new ResizeObserver(() => {
+      if (node.clientWidth) node.scrollLeft = node.clientWidth * currentPage.current;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const finishDrag = event => {
     if (!drag.current || drag.current.id !== event.pointerId) return;
     const node = event.currentTarget;
@@ -71,13 +77,14 @@ function Foundations() {
             const activate = () => { if (!suppressed.current && !data.locked) bridge.toggle(data.date, habit.id); };
             return <m.article key={habit.id} layout="position" layoutId={habit.id} initial={false}
               transition={{ layout: { duration: .33, ease: [.22, 1, .36, 1] } }}
-              className={`habit-card ${done ? "completed" : ""} ${data.locked ? "future-locked" : ""}`}
+              data-react-owned="" className={`habit-card ${data.motion ? "apple-interactive apple-tilt" : ""} ${done ? "completed" : ""} ${data.locked ? "future-locked" : ""}`}
               data-id={habit.id} role="button" tabIndex={data.locked ? -1 : 0} aria-pressed={done}
               aria-disabled={data.locked ? true : undefined} style={habit.style} onClick={activate}
               onKeyDown={event => {
                 if (event.key !== "Enter" && event.key !== " ") return;
                 event.preventDefault(); activate();
               }}>
+              {data.motion && <span className="pointer-aura" aria-hidden="true" />}
               <div className="habit-card-top"><span className="habit-icon" dangerouslySetInnerHTML={{ __html: habit.icon }} /><span className="habit-check">✓</span></div>
               <h3>{habit.name}</h3><p>{habit.target}</p>
               {habit.period && <span className="period-note">{habit.period}</span>}
@@ -97,4 +104,12 @@ function Foundations() {
   </LayoutGroup></LazyMotion></MotionConfig>;
 }
 
-createRoot(document.querySelector("#todayHabitCarousel")).render(<Foundations />);
+export function mountToday(bridge, host = document.querySelector("#todayHabitCarousel")) {
+  if (!host) return;
+  host.dataset.reactOwned = "";
+  const store = createStore(bridge.read, sameToday);
+  const root = createRoot(host);
+  root.render(<Foundations bridge={bridge} store={store} />);
+  return { notify: store.notify, unmount: () => root.unmount() };
+}
+export { mountWeek } from "./week.jsx";

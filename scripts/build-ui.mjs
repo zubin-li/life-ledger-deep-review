@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 export async function buildUI() {
-  // ponytail: one file so the service worker precaches it whole; split per page once a second page moves to React.
+  // One shared file preserves the existing service-worker precache contract.
   return build({
-    absWorkingDir: root, entryPoints: { index: "ui/index.jsx" }, outdir: "public/ui",
+    absWorkingDir: root, entryPoints: { index: "ui/bootstrap.jsx" }, outdir: "public/ui",
     bundle: true, splitting: false, format: "esm", minify: true, target: "es2022",
     define: { "process.env.NODE_ENV": '"production"' }, legalComments: "linked", write: false,
   });
