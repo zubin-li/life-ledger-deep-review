@@ -6,7 +6,7 @@ const read = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "u
 
 test("money page assets are loaded on demand and precached by the service worker", () => {
   const html = read("index.html"), loader = read("state-store.js"), sw = read("sw.js");
-  for (const asset of ["vendor/echarts.min.js", "brand-logos.js", "bank-import.js"]) {
+  for (const asset of ["vendor/echarts.lite.js", "brand-logos.js", "bank-import.js"]) {
     assert.ok(!html.includes(`./${asset}`), `${asset} is not eager`);
     assert.ok(loader.includes(`./${asset}`), `loader owns ${asset}`);
     assert.ok(sw.includes(`./${asset}`), `sw.js precaches ${asset}`);

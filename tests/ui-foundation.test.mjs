@@ -5,7 +5,7 @@ import { basename } from "node:path";
 import { gzipSync } from "node:zlib";
 import vm from "node:vm";
 import { createStore, orderedTodayHabits, shallowEqual } from "../ui/store.js";
-import { buildUI } from "../scripts/build-ui.mjs";
+import { buildUI, buildCharts } from "../scripts/build-ui.mjs";
 
 const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 
@@ -65,6 +65,13 @@ test("checked-in UI bundle is byte-identical to rebuild and within 130 KiB gzip"
     gzipBytes += gzipSync(file.contents).length;
   }
   assert.ok(gzipBytes <= 130 * 1024, `UI bundle gzip ${gzipBytes} exceeds 130 KiB`);
+});
+
+// Money donuts only: pie + tooltip + graphic + canvas. Full ECharts was 336 KB gz; measured 157 KB gz 2026-12-22.
+test("checked-in chart bundle is byte-identical to rebuild and within 165 KiB gzip", async () => {
+  const [file] = (await buildCharts()).outputFiles;
+  assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), "echarts.lite.js is stale; run npm run build:ui");
+  assert.ok(gzipSync(file.contents).length <= 165 * 1024, `chart bundle gzip ${gzipSync(file.contents).length} exceeds 165 KiB`);
 });
 
 test("habit path keeps legacy ownership notifications and removes snapshot animation", () => {

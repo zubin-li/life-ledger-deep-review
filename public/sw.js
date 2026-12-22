@@ -108,7 +108,7 @@ const APP_SHELL = [
   "./brand-logos.js?v=2.1.12",
   "./money-ui.js?v=2.1.12",
   "./money.css?v=2.1.12",
-  "./vendor/echarts.min.js?v=5",
+  "./vendor/echarts.lite.js?v=2.1.12",
   "./habit-analytics.js?v=2.1.12",
   "./interaction.js?v=2.1.12",
   "./vendor/sortable.min.js",

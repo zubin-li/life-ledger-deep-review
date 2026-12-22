@@ -12,7 +12,15 @@ export async function buildUI() {
     define: { "process.env.NODE_ENV": '"production"' }, legalComments: "linked", write: false,
   });
 }
+// Money's charts: classic script loaded on demand (window.echarts), only the parts the donuts use.
+export function buildCharts() {
+  return build({
+    absWorkingDir: root, entryPoints: ["ui/echarts-lite.js"], outfile: "public/vendor/echarts.lite.js",
+    bundle: true, format: "iife", minify: true, target: "es2020", legalComments: "none", write: false,
+  });
+}
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const file of (await buildCharts()).outputFiles) await writeFile(file.path, file.contents);
   const files = (await buildUI()).outputFiles;
   const output = resolve(root, "public/ui");
   await mkdir(output, { recursive: true });
