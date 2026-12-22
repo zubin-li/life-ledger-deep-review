@@ -822,13 +822,9 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tw-sleep-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--muted); }
 .tw-sleep-legend .is-nap::before { background: var(--w-soft); }
 .tw-sleep-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
-.tw-sleep-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; margin: 4px 0 0; padding: 0; list-style: none; }
-.tw-sleep-week li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-height: 0; }
-.tw-sleep-week i { display: block; width: 100%; max-width: 18px; min-height: 2px; border-radius: 4px 4px 2px 2px; background: var(--w-soft); }
-.tw-sleep-week li.is-today i { background: var(--w-solid); }
-.tw-sleep-week span { font-size: 10px; color: var(--muted); }
 .tw-sleep-note { margin-top: auto; }
-.tc-grid > .tc-card:is([data-size="S"], [data-size="M"]) .tw-sleep-week:not(.tw-steps-week), .tc-grid > .tc-card[data-size="S"] .tw-steps-week { display: none; }
+.tc-grid > .tc-card[data-size="S"] :is(.tw-sleep-week, .tw-steps-week, .tw-steps-baseline, .tw-steps-note) { display: none; }
+.tc-grid > .tc-card[data-size="M"] :is(.tw-sleep-bar, .tw-sleep-legend, .tw-steps-note) { display: none; }
 .tc-grid .tw-steps.is-empty .tw-sleep-main { display: none; }
 .tw-vital-list { display: grid; gap: 8px; margin: 2px 0 6px; }
 .tw-vital { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -840,3 +836,73 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tw-vital.is-better dd span { color: #15803d; }
 .tc-grid > .tc-card[data-size="S"] :is(.tw-sleep-bar, .tw-sleep-legend) { display: none; }
 .tc-grid .tw-sleep.is-empty :is(.tw-sleep-main, .tw-sleep-bar, .tw-sleep-legend) { display: none; }
+
+/* Health contract: one full-detail two-column card; charts and copy remain visible. */
+.health-chart { display: block; width: 100%; height: auto; overflow: visible; color: var(--w-solid, var(--sage, #3a8f7a)); }
+.health-chart rect { fill: currentColor; }
+.health-chart text { fill: var(--muted); font: 11px sans-serif; font-variant-numeric: tabular-nums; }
+.health-chart circle { fill: currentColor; opacity: .35; }
+.health-chart .health-band { opacity: .12; }
+.health-chart .health-reference { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.health-chart .health-grid { fill: none; stroke: var(--muted); opacity: .15; }
+.health-chart .health-trend { fill: none; stroke: currentColor; stroke-width: 2; }
+.tc-grid :is(.tw-sleep, .tw-steps, .tw-vitals) .tw-body { gap: 6px; padding-top: 4px; }
+.tc-grid :is(.tw-sleep, .tw-steps, .tw-vitals) .tw-caption { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.review-health { margin-block: 24px; min-width: 0; }
+.review-health[hidden] { display: none; }
+.health-periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.health-periods button { border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; background: transparent; color: var(--ink); cursor: pointer; }
+.health-periods button[aria-pressed="true"] { background: var(--sage, #3a8f7a); color: white; }
+.health-metric { padding-block: 20px; border-top: 1px solid var(--border); scroll-margin-top: 90px; }
+.health-metric:focus-visible { outline: 2px solid var(--sage, #3a8f7a); }
+.health-metric[id$="steps"] { --w-solid: #3a8f7a; }
+.health-metric[id$="sleep"] { --w-solid: #637bb7; }
+.health-metric[id$="vitals"] { --w-solid: #b16a67; }
+.health-metric p { color: var(--muted); line-height: 1.6; }
+.health-metric .health-headline { margin-block: 12px; color: var(--ink); font-size: 30px; font-variant-numeric: tabular-nums; }
+.health-headline small { font-size: 13px; }
+.health-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 14px; margin-block: 20px; }
+.health-stats dt { color: var(--muted); font-size: 12px; }
+.health-stats dd { margin: 5px 0 0; font-variant-numeric: tabular-nums; }
+.health-daily summary { cursor: pointer; padding-block: 12px; }
+.health-table-scroll { overflow-x: auto; }
+.health-daily table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.health-daily :is(td,th) { text-align: start; padding: 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.health-daily .is-selected { background: color-mix(in srgb, var(--sage, #3a8f7a) 12%, transparent); }
+@media (max-width: 600px) { .review-health .panel-heading { flex-wrap: wrap; gap: 12px; } }
+
+/* Card mini charts (HTML): fill the remaining card height; labels keep a fixed size. */
+.tw-sleep-week, .tw-steps-week { flex: 1 1 64px; min-height: 52px; display: flex; }
+.tw-hchart { flex: 1; display: flex; margin: 2px 0 0; padding: 0; list-style: none; min-height: 0; }
+.tw-hchart li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.tw-hchart em { position: relative; flex: 1; width: 100%; min-height: 0; font-style: normal; }
+.tw-steps-week .tw-hchart em::before { content: ""; position: absolute; inset-inline: 0; bottom: var(--base); border-top: 1.5px dashed color-mix(in srgb, var(--w-solid) 70%, transparent); z-index: 1; }
+.tw-hchart i { position: absolute; left: 22%; right: 22%; bottom: 0; min-height: 2px; border-radius: 4px 4px 2px 2px; background: var(--w-soft); }
+.tw-hchart li.is-today i { background: var(--w-solid); }
+.tw-hchart b { position: absolute; inset-inline: -4px; margin-bottom: 2px; text-align: center; font-size: 10px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tw-hchart li.is-today b { color: var(--ink); font-weight: 650; }
+.tw-hchart span { font-size: 10px; line-height: 1; color: var(--muted); }
+.tw-timing i { bottom: auto; border-radius: 4px; background: color-mix(in srgb, var(--w-solid) 45%, transparent); }
+.tw-timing li.tw-axis { flex: 0 0 34px; align-items: flex-start; }
+.tw-timing li.tw-axis b { inset-inline: 0; margin: 0; text-align: start; transform: translateY(-50%); font-weight: 400; }
+.tw-timing li.tw-axis b:first-child { transform: none; }
+.tw-timing li.tw-axis b:last-child { transform: translateY(-100%); }
+.tw-vital { display: grid; grid-template-columns: 6.5em minmax(40px, 1fr) 5.5em; column-gap: 10px; align-items: center; }
+.tw-vital dd { text-align: end; }
+.tw-spark { width: 100%; height: 26px; }
+.tw-vital dd { grid-column: 3; }
+.tw-spark rect { fill: var(--w-solid); opacity: .12; }
+.tw-spark path { fill: none; stroke: var(--w-solid); stroke-width: 1.6; }
+
+/* M (2×1): two columns like the freq card — numbers and notes left, chart gets the full height right. */
+.tc-grid:not(.tc-2col) > .tc-card[data-size="M"] :is(.tw-sleep, .tw-steps) .tw-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 18px; align-content: start; }
+.tc-grid:not(.tc-2col) > .tc-card[data-size="M"] :is(.tw-sleep, .tw-steps) .tw-body > * { grid-column: 1; }
+.tc-grid:not(.tc-2col) > .tc-card[data-size="M"] :is(.tw-sleep, .tw-steps) .tw-body > :is(.tw-sleep-week, .tw-steps-week) { grid-column: 2; grid-row: 1 / -1; align-self: stretch; }
+.tc-grid:not(.tc-2col) > .tc-card[data-size="M"] .tw-sleep-note { margin-top: 0; }
+
+/* Phone (2 columns, short rows): sleep/steps M take two rows so the wake-time and baseline lines stay visible;
+   vitals M puts "usual" beside the value to fit three rows. */
+.tc-grid.tc-2col > .tc-card[data-size="M"]:is([data-card="sleep"], [data-card="steps"]) { grid-row: span 2 !important; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital-list { gap: 4px; margin: 0; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital { grid-template-columns: 5.5em minmax(30px, 1fr) auto; }
+.tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital dd span { display: inline; margin-inline-start: 6px; }

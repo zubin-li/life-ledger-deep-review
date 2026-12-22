@@ -5728,6 +5728,12 @@ function renderCalendar() {
   }));
 }
 
+function renderReviewHealth() {
+  const today = effectiveDemoTodayIso();
+  const end = monthKey(cursor) === today.slice(0, 7) ? today : isoDate(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 12));
+  globalThis.LifeLedgerHealthReview?.render(state.health, end, analyticsWindow);
+}
+
 function renderReview() {
   return window.LifeLedgerLedger.withReadCache(renderReviewBody);
 }
@@ -5743,6 +5749,7 @@ function renderReviewBody() {
   setInsightView(insightView);
   if (!reviewUsesInsightPanels()) renderReviewInsights();
   renderReviewLedgerSummary();
+  renderReviewHealth();
   if (!reviewUsesInsightPanels()) renderReviewTrendChart();
   renderReviewInspectorTable();
   renderInsightDashboard();

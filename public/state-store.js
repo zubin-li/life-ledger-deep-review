@@ -22,7 +22,7 @@
     return scriptLoads.get(src);
   };
   root.LifeLedgerLoadMoney = () => Promise.all([
-    "./vendor/echarts.min.js?v=5", "./brand-logos.js?v=2.1.11", "./bank-import.js?v=2.1.11",
+    "./vendor/echarts.min.js?v=5", "./brand-logos.js?v=2.1.12", "./bank-import.js?v=2.1.12",
   ].map(root.LifeLedgerLoadScript));
   // Startup stays light; Money's scripts are parsed once the app is idle, so the first visit is not slow either.
   if (typeof root.addEventListener === "function") {
