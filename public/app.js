@@ -3584,6 +3584,7 @@ function reportLocalSaveFailure(error) {
 }
 stateStorage.onError?.(reportLocalSaveFailure);
 function saveState(options = {}) {
+  window.LifeLedgerLedger?.invalidateReadCache();
   const priorUpdatedAt = state.meta?.updatedAt || 0;
   const touchUpdatedAt = cloudSyncRuntime.shouldTouchUpdatedAt(options);
   state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
@@ -4345,7 +4346,11 @@ function activeHabits(date) {
   return state.habits.filter(h => h.active && h.versions.some(v => v.effectiveDate <= date));
 }
 function versionFor(habit, date) {
-  return [...habit.versions].filter(v => v.effectiveDate <= date).sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0];
+  let latest;
+  for (const version of habit.versions) {
+    if (version.effectiveDate <= date && (!latest || version.effectiveDate.localeCompare(latest.effectiveDate) > 0)) latest = version;
+  }
+  return latest;
 }
 function countsTowardDaily(habit, date) {
   const version = versionFor(habit, date);
@@ -5724,6 +5729,10 @@ function renderCalendar() {
 }
 
 function renderReview() {
+  return window.LifeLedgerLedger.withReadCache(renderReviewBody);
+}
+
+function renderReviewBody() {
   const key = monthKey(cursor), year = cursor.getFullYear(), month = cursor.getMonth();
   $("#reviewTitle").textContent = tr("review.title", { year, month: month + 1, monthName: monthName(month) });
   const days = new Date(year, month + 1, 0).getDate();
@@ -5732,14 +5741,15 @@ function renderReview() {
   const elapsedDates = monthDates.filter(date => date <= todayKey);
   const habits = activeHabits(monthDates[monthDates.length - 1]);
   setInsightView(insightView);
-  renderReviewInsights();
+  if (!reviewUsesInsightPanels()) renderReviewInsights();
   renderReviewLedgerSummary();
-  renderReviewTrendChart();
+  if (!reviewUsesInsightPanels()) renderReviewTrendChart();
   renderReviewInspectorTable();
   renderInsightDashboard();
   const scoreHost = $("#scoreGrid");
   const previewRates = [];
-  scoreHost.innerHTML = habits.length ? habits.map((h, idx) => {
+  const detailsOpen = $("#reviewDetailedMetrics")?.open;
+  const scoreHtml = habits.length ? habits.map((h, idx) => {
     const version = versionFor(h, monthDates[monthDates.length - 1]);
     const count = elapsedDates.filter(date => getLog(date).completed.includes(h.id)).length;
     const stagger = ` style="--score-i:${idx}"`;
@@ -5747,6 +5757,7 @@ function renderReview() {
       const denominator = Math.max(1, elapsedDates.length);
       const rate = Math.round(count / denominator * 100);
       previewRates.push(rate);
+      if (!detailsOpen) return "";
       return `<article class="score-card score-card--enter"${stagger} data-habit-id="${escapeHtml(h.id)}"><div class="score-card-header"><span class="inline-habit-label">${renderIcon(iconKey(h))} ${escapeHtml(displayHabitName(h))}</span><span class="score-rate">${rate}%</span></div><strong><span class="score-count">${count}</span><small> / ${denominator}</small></strong></article>`;
     }
     const groups = periodDateGroups(elapsedDates, version?.frequency);
@@ -5754,15 +5765,19 @@ function renderReview() {
     const met = groups.filter(group => group.filter(date => getLog(date).completed.includes(h.id)).length >= target).length;
     const rate = Math.round(met / Math.max(1, groups.length) * 100);
     previewRates.push(rate);
+    if (!detailsOpen) return "";
     return `<article class="score-card period-score-card score-card--enter"${stagger} data-habit-id="${escapeHtml(h.id)}"><div class="score-card-header"><span class="inline-habit-label">${renderIcon(iconKey(h))} ${escapeHtml(displayHabitName(h))}</span><span class="score-rate">${rate}%</span></div><strong><span class="score-count">${count}</span></strong><p>${tr("review.periodSummary", { met, periods: groups.length })}</p></article>`;
-  }).join("") : `<div class="review-score-empty ll-polished">${hairlineEmptyMarkup(
+  }).join("") : !detailsOpen ? "" : `<div class="review-score-empty ll-polished">${hairlineEmptyMarkup(
     "./assets/hairline/empty-habits.svg",
     languageText("还没有习惯分数", "No habit scores yet", "Noch keine Gewohnheitswerte"),
     languageText("在习惯页添加日常习惯后，这里会显示本月完成率。", "Add daily habits on the Habits page to see completion rates here.", "Lege Gewohnheiten an — hier erscheinen die Monatsquoten."),
   )}<button type="button" class="primary-button" id="reviewScoreEmptyAddHabit">${escapeHtml(languageText("去习惯页添加", "Add habits", "Gewohnheiten anlegen"))}</button></div>`;
-  rollScoreGridValues(scoreHost);
-  hydrateHairlineMounts(scoreHost);
-  scoreHost.querySelector(".hairline-empty")?.classList.add("ll-empty", "ll-empty-enter");
+  if (detailsOpen) {
+    scoreHost.innerHTML = scoreHtml;
+    rollScoreGridValues(scoreHost);
+    hydrateHairlineMounts(scoreHost);
+    scoreHost.querySelector(".hairline-empty")?.classList.add("ll-empty", "ll-empty-enter");
+  }
   const monthEnd = isoDate(new Date(year, month + 1, 0, 12));
   const focusMinutes = focusSessionsBetween(`${key}-01`, monthEnd).reduce((sum, session) => sum + focusSessionMinutes(session), 0);
   const avgRate = window.LifeLedgerReviewMetricsPreview?.averageRate(previewRates);
@@ -5773,19 +5788,21 @@ function renderReview() {
   }));
   const habitChips = window.LifeLedgerReviewMetricsPreview?.pickTopHabitScores(habitChipModels, 3) || [];
   updateReviewDetailedMetricsSummary(avgRate, focusMinutes, habitChips);
-  const barHost = $("#barChart");
-  barHost.innerHTML = monthDates.map((d, i) => {
-    const p = completionFor(d);
-    return `<i class="bar ${p >= 75 ? "high" : ""}" title="${tr("calendar.dayPercent", { day: i + 1, month: month + 1, percent: p })}" style="height:${Math.max(3, p)}%;--bar-i:${i}"></i>`;
-  }).join("");
-  pulseReviewRhythmBars();
-  requestAnimationFrame(() => requestAnimationFrame(() => pulseReviewRhythmBars()));
-  renderPeriodicGoals(monthDates);
+  if (detailsOpen) {
+    const barHost = $("#barChart");
+    barHost.innerHTML = monthDates.map((d, i) => {
+      const p = completionFor(d);
+      return `<i class="bar ${p >= 75 ? "high" : ""}" title="${tr("calendar.dayPercent", { day: i + 1, month: month + 1, percent: p })}" style="height:${Math.max(3, p)}%;--bar-i:${i}"></i>`;
+    }).join("");
+    pulseReviewRhythmBars();
+    requestAnimationFrame(() => requestAnimationFrame(() => pulseReviewRhythmBars()));
+    renderPeriodicGoals(monthDates);
+    renderFocusReview(year, month);
+  }
   syncReviewReflectionEmptyHint(key);
   $("#reviewText").value = writtenReview(state.reviews[key]);
   fitReviewText();
-  renderFocusReview(year, month);
-  window.LifeLedgerInteraction?.syncSegments(document);
+  window.LifeLedgerInteraction?.syncSegments($("#reviewView"));
   wirePolishedEmptyCtas();
   if (pendingReviewScatterFocus) {
     requestAnimationFrame(() => tryFocusPendingReviewScatter());
@@ -7926,7 +7943,10 @@ function bindEvents() {
   if (reviewMetricsDetails && !reviewMetricsDetails.dataset.metricsBound) {
     reviewMetricsDetails.dataset.metricsBound = "1";
     reviewMetricsDetails.addEventListener("toggle", () => {
-      if (reviewMetricsDetails.open) localStorage.setItem(REVIEW_METRICS_OPENED_KEY, "1");
+      if (reviewMetricsDetails.open) {
+        localStorage.setItem(REVIEW_METRICS_OPENED_KEY, "1");
+        renderReview();
+      }
       syncReviewDetailedMetricsHint();
     });
   }
@@ -9410,6 +9430,7 @@ function setInsightView(view) {
   const layoutView = deskUnified ? "trend" : insightView;
   if (review) review.dataset.insightView = layoutView;
   syncReviewScoreDetailsOpen();
+  if (reviewUsesInsightPanels()) renderReviewCalendar();
   $$("#insightViewSwitch [data-insight-view]").forEach(button => {
     const active = button.dataset.insightView === insightView;
     button.classList.toggle("active", active);
@@ -9543,7 +9564,6 @@ function pulseReviewRhythmBars() {
     barHost.querySelectorAll(".bar").forEach((el, index) => el.style.setProperty("--bar-i", String(index)));
     retarget?.(barHost);
   }
-  pulseReviewHabitCompareMotion();
 }
 
 function pulseReviewHabitCompareMotion() {
@@ -9571,8 +9591,7 @@ function pulseReviewInsightMotion() {
     delete title.dataset.rvMonthPulse;
     retarget?.(title);
   }
-  pulseReviewHabitCompareMotion();
-  requestAnimationFrame(() => requestAnimationFrame(() => pulseReviewHabitCompareMotion()));
+  requestAnimationFrame(() => pulseReviewHabitCompareMotion());
 }
 
 function pulsePeriodicAnalyticsChart() {
@@ -9786,9 +9805,15 @@ function ledgerViewMonthDates(ym) {
 function buildLedgerMonthDailyRows(ym) {
   const L = globalThis.LifeLedgerLedger;
   if (!L || !state.ledger?.transactions?.length) return null;
-  const ledger = L.normalize(state.ledger, { lang: currentLang });
+  const ledger = L.readNormalized(state.ledger, { lang: currentLang });
   const dates = ledgerViewMonthDates(ym);
   if (!dates.length) return null;
+  const spending = L.dailySpendHeatmap(ledger, ym);
+  const focusByDate = new Map();
+  for (const session of focusSessionsBetween(dates[0], dates.at(-1))) {
+    const date = session.date;
+    focusByDate.set(date, (focusByDate.get(date) || 0) + focusSessionMinutes(session));
+  }
   return dates.map(date => {
     const scored = dailyHabits(date);
     const done = scored.filter(h => getLog(date).completed.includes(h.id)).length;
@@ -9796,8 +9821,8 @@ function buildLedgerMonthDailyRows(ym) {
     return {
       date,
       mood: getLog(date).mood,
-      spendMinor: L.spendingTodayMinor(ledger, date),
-      focusMinutes: focusSessionsBetween(date, date).reduce((sum, session) => sum + focusSessionMinutes(session), 0),
+      spendMinor: spending.get(date) || 0,
+      focusMinutes: focusByDate.get(date) || 0,
       completionPercent,
     };
   });
@@ -10103,7 +10128,7 @@ function renderReviewLedgerSummary() {
   if (!host || !L) return;
   globalThis.LifeLedgerMoneyUI?.disposeReviewAnalysis(host.querySelector("[data-review-money-analysis]"));
   const ym = monthKey(cursor);
-  const ledger = state.ledger ? L.normalize(state.ledger, { lang: currentLang }) : null;
+  const ledger = state.ledger ? L.readNormalized(state.ledger, { lang: currentLang }) : null;
   if (!ledger?.transactions?.length) {
     cancelReviewScatterHydrate(host);
     disconnectReviewScatterJumpSpy(host);
@@ -10437,6 +10462,13 @@ function paintReviewAnalyticsPanels(dates, points) {
   }
 }
 
+function renderReviewCalendar() {
+  if ($("#reviewView")?.dataset.insightView !== "heatmap") return;
+  const dates = analyticsDates();
+  const heatmap = $("#reviewHeatmap");
+  if (heatmap) heatmap.innerHTML = slotTotals(dates).eligible ? renderConsistencyHeatmap(dates) : "";
+}
+
 function renderReviewTrendChart() {
   const chart = $("#reviewTrendChart");
   if (!chart || !analyticsApi()) return;
@@ -10700,6 +10732,7 @@ function renderInsightDashboard() {
   const delta = v => v == null ? '<small class="rv-delta">—</small>' : `<small class="rv-delta ${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${v}</small>`;
   const minutesIn = ds => ds.length ? Math.round(focusSessionsBetween(ds[0], ds.at(-1)).reduce((n, x) => n + focusSessionMinutes(x), 0)) : 0;
   const minutes = minutesIn(dates), prevMinutes = minutesIn(prevDates);
+  const sessionCount = focusSessionsBetween(dates[0], dates.at(-1)).length;
   const moods = { '很好': 0, '平静': 0, '低落': 0 };
   dates.forEach(d => { const m = getLog(d).mood; if (m in moods) moods[m] += 1; });
   const range = reportRangeSentence(dates), over = dates.length === new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
@@ -10707,7 +10740,7 @@ function renderInsightDashboard() {
   insightsHost.innerHTML = `<p class="rv-range">${escapeHtml(range)} · ${escapeHtml(over ? T(`整月 ${dates.length} 天`, `whole month, ${dates.length} days`, `ganzer Monat, ${dates.length} Tage`) : T(`本月进行中，截至今天 ${dates.length} 天`, `month in progress, ${dates.length} days so far`, `Monat läuft, ${dates.length} Tage bisher`))} · ${escapeHtml(T(`与 ${monthLabel(prevMonth)} 比较`, `compared with ${monthLabel(prevMonth)}`, `im Vergleich zu ${monthLabel(prevMonth)}`))}</p>
   <div class="insight-metrics rv-metrics">
     <article><span>${escapeHtml(T('习惯完成率','Habit completion','Gewohnheiten erfüllt'))}</span><strong><span class="insight-metric-roll">${model.percent ?? 0}</span><em>%</em>${delta(diff(model.percent, previous.percent))}</strong><small>${escapeHtml(T(`完成 ${model.completed} 次 · 应做 ${model.eligible} 次`, `${model.completed} done of ${model.eligible} planned`, `${model.completed} von ${model.eligible} geplant`))}</small></article>
-    <article><span>${escapeHtml(T('专注时长','Focus time','Fokuszeit'))}</span><strong><span class="insight-metric-roll">${(minutes / 60).toFixed(1)}</span><em> ${escapeHtml(T('小时','h','Std.'))}</em>${delta(hasPrev ? Math.round((minutes - prevMinutes) / 6) / 10 : null)}</strong><small>${escapeHtml(T(`${focusSessionsBetween(dates[0], dates.at(-1)).length} 次专注`, `${focusSessionsBetween(dates[0], dates.at(-1)).length} sessions`, `${focusSessionsBetween(dates[0], dates.at(-1)).length} Einheiten`))}</small></article>
+    <article><span>${escapeHtml(T('专注时长','Focus time','Fokuszeit'))}</span><strong><span class="insight-metric-roll">${(minutes / 60).toFixed(1)}</span><em> ${escapeHtml(T('小时','h','Std.'))}</em>${delta(hasPrev ? Math.round((minutes - prevMinutes) / 6) / 10 : null)}</strong><small>${escapeHtml(T(`${sessionCount} 次专注`, `${sessionCount} sessions`, `${sessionCount} Einheiten`))}</small></article>
     <article><span>${escapeHtml(T('有记录的天数','Days with an entry','Tage mit Eintrag'))}</span><strong><span class="insight-metric-roll">${model.recordedDays}</span><em> / ${dates.length}</em></strong><small>${escapeHtml(T('打卡、日记或心情','Check-in, journal or mood','Check-in, Tagebuch oder Stimmung'))}</small></article>
     <article class="rv-mood"><span>${escapeHtml(T('心情','Mood','Stimmung'))}</span><div>${Object.entries(moods).map(([m, n]) => `<b class="${{ '很好': 'mood-good', '平静': 'mood-calm', '低落': 'mood-low' }[m]}"><i>${moodCalendarIcon(m)}</i>${n}<small>${escapeHtml(moodLabel(m))}</small></b>`).join('')}</div></article>
   </div>`;
@@ -11314,7 +11347,7 @@ function switchToView(view) {
     if (view === "longrange") renderLongRange();
     if (view === "insights") renderInsights();
     if (view === "timeline") void renderTimeline();
-    if (view === "review") { renderReview(); requestAnimationFrame(fitReviewText); }
+    if (view === "review") renderReview();
     if (view === "habits") renderHabitSettings();
     if (view === "ledger") renderLedger();
   };

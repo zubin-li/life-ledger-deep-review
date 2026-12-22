@@ -1662,7 +1662,17 @@
     });
   }
 
+  let moneyLoading = null;
   function render() {
+    if (root.LifeLedgerLoadMoney && (!root.echarts || !root.BRAND_LOGOS || !root.LifeLedgerBankImport)) {
+      if (!moneyLoading) {
+        moneyLoading = root.LifeLedgerLoadMoney().then(() => {
+          moneyLoading = null;
+          if (document.querySelector("#ledgerView.active")) render();
+        }).catch(error => { moneyLoading = null; ctx?.toast?.(error.message); });
+      }
+      return;
+    }
     const host = $("#ledgerView .ledger-page");
     if (!host || !ctx) return;
     let ledger = ledgerState();

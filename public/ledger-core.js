@@ -259,6 +259,27 @@
       && typeof tx.note === "string";
   }
 
+  // Read results live only for one synchronous render. Writers always use normalize's copy.
+  let readMemo = null;
+  function invalidateReadCache() { if (readMemo) readMemo = new WeakMap(); }
+  function withReadCache(render) {
+    if (readMemo) return render();
+    readMemo = new WeakMap();
+    try { return render(); } finally { readMemo = null; }
+  }
+  function readNormalized(raw, options = {}) {
+    if (!readMemo || !raw || typeof raw !== "object") return normalize(raw, options);
+    const lang = options.lang || "";
+    let variants = readMemo.get(raw);
+    if (variants?.has(lang)) return variants.get(lang);
+    const value = normalize(raw, options);
+    if (!variants) readMemo.set(raw, variants = new Map());
+    variants.set(lang, value);
+    // Nested read helpers receive this normalized snapshot, often without a language option.
+    readMemo.set(value, new Map([[lang, value], ["", value]]));
+    return value;
+  }
+
   function normalize(raw, options = {}) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       const fresh = emptyLedger();
@@ -770,7 +791,7 @@
   }
 
   function monthSummary(ledger, ym) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const inMonth = transactionsInMonth(base, ym);
     const rows = inMonth.filter(tx => txInReportingCurrency(base, tx));
     const otherCurrencyCount = inMonth.filter(tx => !txInReportingCurrency(base, tx)).length;
@@ -791,7 +812,7 @@
   }
 
   function rangeSummary(ledger, startIso, endIso) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const start = startIso <= endIso ? startIso : endIso;
     const end = startIso <= endIso ? endIso : startIso;
     const inRange = base.transactions.filter(tx => tx.date >= start && tx.date <= end);
@@ -911,7 +932,7 @@
     if (!prevMonthEnd) return null;
     const prevEndDay = Math.min(endDay, Number(prevMonthEnd.slice(8, 10)));
     const prevEnd = `${prevYm}-${String(prevEndDay).padStart(2, "0")}`;
-    const coverage = moneyCoverage(normalize(ledger));
+    const coverage = moneyCoverage(readNormalized(ledger));
     if (!coverage.months.includes(ym) || !coverage.months.includes(prevYm) || coverage.start > prevStart || coverage.end < end) return null;
     const curExp = -rangeSummary(ledger, start, end).expenseMinor;
     const prevExp = -rangeSummary(ledger, prevStart, prevEnd).expenseMinor;
@@ -966,7 +987,7 @@
   }
 
   function dailySpendHeatmap(ledger, ym) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const map = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (!isSpendTx(base, tx)) return;
@@ -976,7 +997,7 @@
   }
 
   function categoryBreakdown(ledger, ym, kind = "expense") {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const totals = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (tx.transfer || !txInReportingCurrency(base, tx)) return;
@@ -992,7 +1013,7 @@
   }
 
   function categoryBreakdownRange(ledger, startIso, endIso, kind = "expense") {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const totals = new Map();
     base.transactions.forEach(tx => {
       if (!tx || tx.date < startIso || tx.date > endIso) return;
@@ -1276,18 +1297,18 @@
     if (rec.cadence === "weekly") {
       const dates = weeklyOccurrenceDatesInMonth(rec, ym);
       if (!dates.length) return true;
-      const base = normalize(ledger, options);
+      const base = readNormalized(ledger, options);
       return dates.every(occ => base.transactions.some(
         tx => transactionFulfillsRecurringOccurrence(tx, rec, occ),
       ));
     }
-    const base = normalize(ledger, options);
+    const base = readNormalized(ledger, options);
     return base.transactions.some(tx => transactionFulfillsRecurring(tx, rec, ym));
   }
 
   function recurringPendingForMonth(ledger, ym, options = {}) {
     if (!/^\d{4}-\d{2}$/.test(ym || "")) return [];
-    const base = normalize(ledger, options);
+    const base = readNormalized(ledger, options);
     return (base.recurring || []).filter(rec => rec && rec.id && !recurringPostedInMonth(base, rec, ym, options));
   }
 
@@ -1981,7 +2002,7 @@
   }
 
   function spendingTodayDetail(ledger, isoDate, options = {}) {
-    const base = normalize(ledger, options);
+    const base = readNormalized(ledger, options);
     const lang = options.lang || "en";
     const txs = base.transactions.filter(
       tx => tx.date === isoDate && isSpendTx(base, tx),
@@ -2015,7 +2036,7 @@
 
   /** Last N calendar days ending at endIso (inclusive), reporting-currency expenses only. */
   function dailyExpenseSeries(ledger, endIso, days = 7) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const end = ISO_DATE.test(endIso || "") ? endIso : isoDateFromDate(new Date());
     const count = Math.max(1, Math.min(31, Number(days) || 7));
     const spendByDate = new Map();
@@ -2059,7 +2080,7 @@
   }
 
   function budgetProgress(ledger, ym) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const spentByCat = new Map();
     transactionsInMonth(base, ym).forEach(tx => {
       if (!isSpendTx(base, tx)) return;
@@ -2092,7 +2113,7 @@
   }
 
   function datesWithCategorySpend(ledger, ym, categoryIds) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const dates = new Set();
     if (!categoryIds?.size) return dates;
     transactionsInMonth(base, ym).forEach(tx => {
@@ -2204,7 +2225,7 @@
   }
 
   function monthlyTrendSeries(ledger, endYm, months = 6) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const out = [];
     let ym = endYm;
     for (let i = 0; i < months; i += 1) {
@@ -2222,7 +2243,7 @@
 
   function filterTransactions(ledger, ym, query, dayIso, categoryId) {
     const q = String(query || "").trim().toLowerCase();
-    let rows = transactionsInMonth(normalize(ledger), ym);
+    let rows = transactionsInMonth(readNormalized(ledger), ym);
     const day = String(dayIso || "").trim();
     if (day) rows = rows.filter(tx => tx.date === day);
     const catId = String(categoryId || "").trim();
@@ -2847,7 +2868,7 @@
   }
 
   function moneyMonth(ledger, ym, options = {}) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const [y, m] = ym.split("-").map(Number);
     const dayCount = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const days = Array.from({ length: dayCount }, (_, i) => ({
@@ -2914,7 +2935,7 @@
 
   /** One normalization and one transaction pass, then calendar buckets (including empty months). */
   function moneyHistory(ledger, range = "all") {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const expenseIds = new Set(base.categories.filter(c => c.kind === "expense").map(c => c.id));
     const buckets = new Map();
     let first = "", last = "";
@@ -2953,7 +2974,7 @@
 
   /** Positive receipts, keeping merchant refunds separate from income and excluding transfers/foreign totals. */
   function incomeBreakdown(ledger, ym) {
-    const base = normalize(ledger), groups = new Map();
+    const base = readNormalized(ledger), groups = new Map();
     for (const tx of transactionsInMonth(base, ym)) {
       if (tx.amountMinor <= 0 || tx.transfer || isExpenseTx(base, tx) || !txInReportingCurrency(base, tx)) continue;
       const categoryId = tx.categoryId;
@@ -2998,7 +3019,7 @@
 
   /** Actual monthly debits; unmatched category-based fixed charges are retained, never silently dropped. */
   function fixedMonth(ledger, ym) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const items = subscriptionSources(base).filter(r => r.enabled !== false).map(r => ({ ...r, actualMinor: 0, transactionIds: [], group: recurringGroup(base, r), configuredMinor: r.cadence === "weekly" ? Math.round(-r.amountMinor * 52 / 12) : -r.amountMinor }));
     for (const tx of transactionsInMonth(base, ym)) {
       if (tx.transfer || tx.amountMinor >= 0 || !txInReportingCurrency(base, tx) || !isFixedTx(base, tx)) continue;
@@ -3015,8 +3036,8 @@
     return { items, actualMinor: items.reduce((sum, r) => sum + r.actualMinor, 0) };
   }
 
-  function moneyMonthComparison(ledger, ym, range = "12") {
-    const history = moneyHistory(ledger, range), month = moneyMonth(ledger, ym);
+  function moneyMonthComparison(ledger, ym, range = "12", computed = {}) {
+    const history = computed.history || moneyHistory(ledger, range), month = computed.month || moneyMonth(ledger, ym);
     const complete = history.months.some(m => m.ym === ym && m.complete);
     const amounts = new Map(month.categories.map(c => [c.categoryId, c.amountMinor]));
     const averages = new Map(history.categories.map(c => [c.categoryId, c.averageMinor]));
@@ -3089,7 +3110,7 @@
   /** Leaf ids included when filtering by a group category id. */
   function categoryFilterIds(ledger, categoryId) {
     if (!categoryId) return null;
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const cat = base.categories.find(c => c.id === categoryId);
     if (!cat) return new Set([categoryId]);
     if (cat.isGroup) {
@@ -3713,7 +3734,7 @@
 
   /** List rows grouped by day (newest first) with a labelled daily subtotal. */
   function filterMoneyRows(ledger, ym, filters = {}) {
-    const base = normalize(ledger);
+    const base = readNormalized(ledger);
     const q = String(filters.search || "").trim().toLowerCase();
     let catSet = null;
     if (filters.categoryIds instanceof Set) catSet = filters.categoryIds;
@@ -3861,6 +3882,9 @@
     LEDGER_VERSION,
     emptyLedger,
     normalize,
+    readNormalized,
+    withReadCache,
+    invalidateReadCache,
     parseQuickEntry,
     inferCategoryFromNote,
     rememberCategoryHint,

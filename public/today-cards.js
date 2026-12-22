@@ -307,7 +307,14 @@
     }
   }
 
-  function setEditing(on, { focus = true, saved = false } = {}) {
+  let editRequest = 0;
+  async function setEditing(on, { focus = true, saved = false } = {}) {
+    const request = ++editRequest;
+    if (on && !window.Sortable) {
+      try { await window.LifeLedgerLoadScript("./vendor/sortable.min.js"); }
+      catch (error) { console.warn(error); return; }
+      if (request !== editRequest || !view.classList.contains("active")) return;
+    }
     if (editing === on) return;
     const wasEditing = editing;
     if (!on && wasEditing && saved) pulseEditSaved();
@@ -348,7 +355,10 @@
   }
   // Leaving Today ends editing, so the toolbar never floats over another view.
   new MutationObserver(() => {
-    if (editing && !view.classList.contains("active")) setEditing(false, { focus: false });
+    if (!view.classList.contains("active")) {
+      ++editRequest;
+      if (editing) setEditing(false, { focus: false });
+    }
     syncOnboard();
   }).observe(view, { attributes: true, attributeFilter: ["class"] });
   const drawer = document.getElementById("dayDrawer");

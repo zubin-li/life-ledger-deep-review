@@ -839,10 +839,12 @@ test("n26 keeps the older Date/Payee header and maps Partner Iban", () => {
   assert.equal(B.isRepaymentTransferRow(viaIban[0], ledger), false);
 });
 
-test("bank-import assets wired in index.html and sw.js", () => {
+test("bank-import assets wired in lazy loader and sw.js", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.ok(html.includes("./bank-import.js"));
+  assert.ok(!html.includes("./bank-import.js"));
+  const loader = fs.readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8");
+  assert.ok(loader.includes("./bank-import.js"));
   assert.ok(sw.includes("./bank-import.js"));
   assert.ok(sw.includes("/bank-import.js"));
 });

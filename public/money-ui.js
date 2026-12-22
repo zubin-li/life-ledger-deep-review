@@ -726,13 +726,10 @@
     const axisFormat = v => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.max(0, v) / 100);
     const history = L.moneyHistory(ledger, reviewAnalysis.range);
     const mm = L.moneyMonth(ledger, ym);
-    const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, reviewAnalysis.range), ["amountMinor", "averageMinor", "differenceMinor"])
+    const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, reviewAnalysis.range, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])
       .filter(c => c.amountMinor !== 0 || (c.averageMinor !== null && c.averageMinor !== 0));
     const showDifference = comparison.some(c => c.differenceMinor !== null);
     const averageText = value => value < 0 ? `${text("退款", "Refund", "Erstattung")} ${format(Math.abs(value))}` : format(value);
-    const coverage = L.moneyCoverage(ledger);
-    const end = `${ym}-${String(mm.days.length).padStart(2, "0")}`;
-    const complete = coverage.months.includes(ym) && coverage.start <= `${ym}-01` && coverage.end >= end && end < today;
     const name = id => L.localizedCategoryName(ledger.categories.find(c => c.id === id), lang);
     host.innerHTML = `<section class="money-review-analysis">
       <header class="module-header"><div><span class="kicker">${text("历史分析", "History analysis", "Verlaufsanalyse")}</span><h3>${escape(history.startMonth)} — ${escape(history.endMonth)}</h3></div>
@@ -2590,6 +2587,10 @@
 
   let resizeBound = false;
   function render(host_, ctx_, nav_) {
+    return core().withReadCache(() => renderBody(host_, ctx_, nav_));
+  }
+
+  function renderBody(host_, ctx_, nav_) {
     if (ctx_) ctx = ctx_;
     if (nav_) nav = nav_;
     const host = host_ || document.querySelector("#ledgerView .ledger-page");
