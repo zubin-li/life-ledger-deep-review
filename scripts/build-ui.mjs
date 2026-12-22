@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, writeFile, readdir, unlink } from "node:fs/promises";
+import { mkdir, writeFile, readdir, unlink, readFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +19,15 @@ export function buildCharts() {
     bundle: true, format: "iife", minify: true, target: "es2020", legalComments: "none", write: false,
   });
 }
+// The classic app script is assembled from ui/legacy/NN-*.js in file-name order (one script, so the
+// runtime is unchanged: same hoisting, same globals). Edit those files, never public/app.js.
+export async function buildLegacyApp() {
+  const dir = resolve(root, "ui/legacy");
+  const names = (await readdir(dir)).filter(name => /^\d\d-[\w-]+\.js$/.test(name)).sort();
+  return (await Promise.all(names.map(name => readFile(resolve(dir, name), "utf8")))).join("");
+}
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await writeFile(resolve(root, "public/app.js"), await buildLegacyApp());
   for (const file of (await buildCharts()).outputFiles) {
     await writeFile(file.path, file.contents);
     // ponytail: same bundle under the pre-S7 name for pages opened before the update (they still request it);

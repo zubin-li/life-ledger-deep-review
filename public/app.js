@@ -3594,6 +3594,14 @@ function saveState(options = {}) {
   cloudSyncRuntime.afterLocalSave(options);
   globalThis.LifeLedgerUI?.notify();
 }
+// The data API for new code (React islands, new features): read the current state, or change it inside
+// update(); the change is then saved, queued for sync and every mounted view is notified. One write path.
+function updateState(change, options) {
+  const result = change(state);
+  saveState(options);
+  return result;
+}
+globalThis.LifeLedgerData = { read: () => state, update: updateState };
 async function requestPersistentStorage() {
   if (persistenceRequested || location.protocol === "file:" || !navigator.storage?.persist) return;
   persistenceRequested = true;
@@ -4940,7 +4948,7 @@ globalThis.LifeLedgerFoundation = {
       const title = analyticsApi()?.dailySummary ? languageText("这个月的复盘", "This month in words", "Der Monat in Worten") : tr("review.narrativeTitle");
       return { key, text: writtenReview(state.reviews[key]), lang: currentLang, title };
     },
-    write(key, text) { state.reviews[key] = text; saveState(); globalThis.LifeLedgerUI?.notify(); },
+    write(key, text) { updateState(data => { data.reviews[key] = text; }); },
     tr, languageText, fit: () => fitReviewText(), hydrate: hydrateHairlineMounts,
   },
   read() {
@@ -4973,19 +4981,19 @@ globalThis.LifeLedgerFoundation = {
     add(key, text) {
       text = text.trim();
       if (!text) return;
-      state.weeklyGoals[key] = [...(state.weeklyGoals[key] || []), { id: createId(), text, done: false }];
-      saveState(); globalThis.LifeLedgerUI?.notify(); showToast(tr("week.added"));
+      updateState(data => { data.weeklyGoals[key] = [...(data.weeklyGoals[key] || []), { id: createId(), text, done: false }]; });
+      showToast(tr("week.added"));
     },
     act(key, id, action) {
       const goals = state.weeklyGoals[key] || [];
       if (!goals.some(goal => goal.id === id)) return;
-      state.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :
-        goals.map(goal => goal.id === id ? { ...goal, done: !goal.done } : goal);
-      saveState(); globalThis.LifeLedgerUI?.notify();
+      updateState(data => {
+        data.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :
+          goals.map(goal => goal.id === id ? { ...goal, done: !goal.done } : goal);
+      });
     },
     write(key, text) {
-      state.weeklyOutputs[key] = text;
-      saveState(); globalThis.LifeLedgerUI?.notify();
+      updateState(data => { data.weeklyOutputs[key] = text; });
     },
     navigate(delta) {
       const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(selectedWorkspaceWeek, delta);

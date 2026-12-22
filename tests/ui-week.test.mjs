@@ -14,6 +14,8 @@ function setup() {
     createId: () => "goal", showToast() {}, saveState() { saved = structuredClone(state); saves++; },
     isoWeekKey: () => "one", shiftWeekKey: (_, delta) => delta > 0 ? "two" : "one",
     renderWeeklyWorkspace() { context.weekRevision++; context.LifeLedgerUI.notify(); },
+    // Same contract as the real data API: change, save (which notifies mounted views).
+    updateState(change) { const result = change(state); context.saveState(); context.LifeLedgerUI.notify(); return result; },
   };
   vm.createContext(context);
   const source = app.slice(app.indexOf("  week: {", app.indexOf("globalThis.LifeLedgerFoundation")) + 8, app.indexOf("  pageLabel: (page, total)"));
