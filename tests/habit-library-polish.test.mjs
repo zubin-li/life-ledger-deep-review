@@ -68,7 +68,7 @@ test("today cards onboarding and review scatter empty polish", () => {
   assert.match(cards, /life-ledger-today-cards-onboarding-dismissed/);
   assert.match(cards, /function syncOnboard\(/);
   assert.match(cards, /data-tc-onboard-library/);
-  assert.match(cards, /bar\.classList\.add\("is-saved"\)/);
+  assert.match(cards, /restartClass\(bar, "is-saved"\)/);
   assert.match(cards, /tc-edit-saved-flash/);
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(app, /reviewScatterEmptyHint/);

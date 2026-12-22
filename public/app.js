@@ -4708,9 +4708,7 @@ function pulseWeekWorkspaceMotion() {
 
 function pulseModalDialog(dialog) {
   if (!dialog || document.documentElement.classList.contains("motion-reduced")) return;
-  dialog.classList.remove("is-modal-enter");
-  void dialog.offsetWidth;
-  dialog.classList.add("is-modal-enter");
+  window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter");
   setTimeout(() => dialog.classList.remove("is-modal-enter"), 520);
 }
 
@@ -4721,9 +4719,7 @@ function pulseBackupTabSwitch(selected) {
   window.LifeLedgerInteraction?.retarget?.(panel);
   const tabs = $(".backup-tabs");
   if (!tabs || document.documentElement.classList.contains("motion-reduced")) return;
-  tabs.classList.remove("is-tab-switch");
-  void tabs.offsetWidth;
-  tabs.classList.add("is-tab-switch");
+  window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch");
   setTimeout(() => tabs.classList.remove("is-tab-switch"), 440);
 }
 
@@ -4735,16 +4731,12 @@ function pulseShellNav(view) {
   if (!lastShownView || view === lastShownView) return;
   const title = $("#viewTitle");
   if (title) {
-    title.classList.remove("is-view-switch");
-    void title.offsetWidth;
-    title.classList.add("is-view-switch");
+    window.LifeLedgerInteraction.restartClass(title, "is-view-switch");
     setTimeout(() => title.classList.remove("is-view-switch"), 520);
   }
   const nav = $(`.nav-item[data-view="${view}"]`);
   if (nav) {
-    nav.classList.remove("is-landing");
-    void nav.offsetWidth;
-    nav.classList.add("is-landing");
+    window.LifeLedgerInteraction.restartClass(nav, "is-landing");
     setTimeout(() => nav.classList.remove("is-landing"), 480);
   }
 }
@@ -4753,8 +4745,7 @@ function spotlightReviewScatterSection(section) {
   if (!section) return;
   const reduced = document.documentElement.classList.contains("motion-reduced");
   section.classList.remove("is-scatter-spotlight", "is-scatter-spotlight-static");
-  void section.offsetWidth;
-  section.classList.add(reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight");
+  window.LifeLedgerInteraction.restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight");
   setTimeout(
     () => section.classList.remove(reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight"),
     reduced ? 1400 : 720,
@@ -5079,9 +5070,7 @@ function renderToday() {
   $("#todayDateChip").textContent = formatDateChip(selected);
   const heroCardEl = $(".hero-card");
   if (heroCardEl && heroCardEl.dataset.planDate && heroCardEl.dataset.planDate !== date) {
-    heroCardEl.classList.remove("is-day-retarget");
-    void heroCardEl.offsetWidth;
-    heroCardEl.classList.add("is-day-retarget");
+    window.LifeLedgerInteraction.restartClass(heroCardEl, "is-day-retarget");
     window.setTimeout(() => heroCardEl.classList.remove("is-day-retarget"), 480);
   }
   if (heroCardEl) heroCardEl.dataset.planDate = date;
@@ -5113,9 +5102,7 @@ function renderToday() {
       LifeLedgerInteraction?.rollText(completeEl, nextComplete, prevComplete);
     }
     progressNumber.dataset.complete = nextComplete;
-    progressNumber.classList.remove("number-pop");
-    void progressNumber.offsetWidth;
-    progressNumber.classList.add("number-pop");
+    window.LifeLedgerInteraction.restartClass(progressNumber, "number-pop");
   }
   $("#progressOrbit").style.setProperty("--progress", progress);
   globalThis.LifeLedgerUI?.notify();
@@ -5462,16 +5449,13 @@ function applyHabitCardPulse(card, nowDone) {
   card.classList.toggle("completed", nowDone);
   card.setAttribute("aria-pressed", nowDone ? "true" : "false");
   card.classList.remove("just-checked", "just-unchecked");
-  void card.offsetWidth;
-  card.classList.add(nowDone ? "just-checked" : "just-unchecked");
+  window.LifeLedgerInteraction.restartClass(card, nowDone ? "just-checked" : "just-unchecked");
 }
 
 function pulseProgressOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  orbit.classList.remove("is-progress-bump");
-  void orbit.offsetWidth;
-  orbit.classList.add("is-progress-bump");
+  window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump");
   clearTimeout(pulseProgressOrbit.timer);
   pulseProgressOrbit.timer = setTimeout(() => orbit.classList.remove("is-progress-bump"), 560);
 }
@@ -5559,9 +5543,7 @@ function openMoodReasonDialog(date, mood) {
 function pulseMoodButton(button) {
   if (!button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   LifeLedgerInteraction?.retarget?.(button);
-  button.classList.remove("just-picked");
-  void button.offsetWidth;
-  button.classList.add("just-picked");
+  window.LifeLedgerInteraction.restartClass(button, "just-picked");
   clearTimeout(pulseMoodButton.timer);
   pulseMoodButton.timer = setTimeout(() => button.classList.remove("just-picked"), 480);
 }
@@ -5569,9 +5551,7 @@ function pulseMoodButton(button) {
 function pulseHomeJournalSaved() {
   const badge = $("#homeJournalSave");
   if (!badge) return;
-  badge.classList.remove("is-saved");
-  void badge.offsetWidth;
-  badge.classList.add("is-saved");
+  window.LifeLedgerInteraction.restartClass(badge, "is-saved");
   clearTimeout(pulseHomeJournalSaved.timer);
   pulseHomeJournalSaved.timer = setTimeout(() => badge.classList.remove("is-saved"), 900);
 }
@@ -6298,8 +6278,7 @@ function pulseAllCompleteOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   orbit.classList.remove("is-all-complete-orbit", "is-progress-bump");
-  void orbit.offsetWidth;
-  orbit.classList.add("is-all-complete-orbit");
+  window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit");
   clearTimeout(pulseAllCompleteOrbit.timer);
   pulseAllCompleteOrbit.timer = setTimeout(() => orbit.classList.remove("is-all-complete-orbit"), 1900);
 }
@@ -6307,9 +6286,7 @@ function pulseAllCompleteOrbit() {
 function pulseHabitsAllCompleteCard() {
   const card = document.querySelector('[data-card="habits"]');
   if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  card.classList.remove("is-all-complete");
-  void card.offsetWidth;
-  card.classList.add("is-all-complete");
+  window.LifeLedgerInteraction.restartClass(card, "is-all-complete");
   clearTimeout(pulseHabitsAllCompleteCard.timer);
   pulseHabitsAllCompleteCard.timer = setTimeout(() => card.classList.remove("is-all-complete"), 1900);
 }
@@ -6319,9 +6296,7 @@ function showCelebration() {
   if (!celebration || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   pulseAllCompleteOrbit();
   pulseHabitsAllCompleteCard();
-  celebration.classList.remove("show");
-  void celebration.offsetWidth;
-  celebration.classList.add("show");
+  window.LifeLedgerInteraction.restartClass(celebration, "show");
   clearTimeout(showCelebration.timer);
   showCelebration.timer = setTimeout(() => celebration.classList.remove("show"), 1900);
 }
@@ -7688,9 +7663,7 @@ function handleFocusComplete(session) {
   sendFocusNotification(tr("focus.completed"), tr("focus.notificationBody", { label, minutes: Math.round(session.actualMinutes) }), `life-ledger-focus-${session.id}`);
   showToast(session.outcome === "completed" ? tr("focus.completed") : tr("focus.interrupted"));
   const clock = $("#focusClock");
-  clock?.classList.remove("focus-complete");
-  void clock?.offsetWidth;
-  clock?.classList.add("focus-complete");
+  window.LifeLedgerInteraction.restartClass(clock, "focus-complete");
 }
 
 function handleFocusPhaseComplete(phase) {
@@ -7948,7 +7921,7 @@ function bindEvents() {
     event.preventDefault();
     const collapsed = !card.classList.contains("is-collapsed");
     applyWeekCollapse(card, collapsed);
-    if (!collapsed) { const body = card.querySelector(".module-body"); body?.classList.remove("module-open"); void body?.offsetWidth; body?.classList.add("module-open"); }
+    if (!collapsed) { const body = card.querySelector(".module-body"); window.LifeLedgerInteraction.restartClass(body, "module-open"); }
     weekCollapsed = collapsed ? [...new Set([...weekCollapsed, card.dataset.module])] : weekCollapsed.filter(id => id !== card.dataset.module);
     try { localStorage.setItem(weekCollapseKey, JSON.stringify(weekCollapsed)); } catch {}
   });
@@ -8033,9 +8006,7 @@ function bindEvents() {
     const url = new URL(location.href);
     url.searchParams.set("lang", currentLang);
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    document.body.classList.remove("language-changing");
-    void document.body.offsetWidth;
-    document.body.classList.add("language-changing");
+    window.LifeLedgerInteraction.restartClass(document.body, "language-changing");
     voiceReflection?.setLanguage(currentLang);
     renderAll();
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
@@ -9277,7 +9248,7 @@ async function renderTimelineDetail() {
 
 // Timeline day detail is editable in place (user 10/21): habits toggle, mood, note autosave, full drawer.
 function wireTimelineDetail(container, date) {
-  const pop = el => { el.classList.remove("tl-pop"); void el.offsetWidth; el.classList.add("tl-pop"); };
+  const pop = el => { window.LifeLedgerInteraction.restartClass(el, "tl-pop"); };
   const refreshList = () => {
     const monthEntries = timelineEntriesForMonth(timelineCursor);
     renderTimelineEntryList(applyTimelineFilter(monthEntries), monthEntries);
@@ -9558,6 +9529,7 @@ function disconnectReviewScatterJumpSpy(host) {
 }
 
 function hideReviewScatterTip(host) {
+  if (host) host._scatterTipVersion = (host._scatterTipVersion || 0) + 1;
   const tip = host?.querySelector(".review-scatter-tip");
   if (tip) {
     tip.hidden = true;
@@ -9589,21 +9561,28 @@ function bindReviewScatterDotTips(host) {
     grid.removeEventListener("keydown", host._scatterTipKey);
   }
   const placeTip = (dot, clientX, clientY) => {
-    const strong = tip.querySelector("strong");
-    const span = tip.querySelector("span");
-    if (strong) strong.textContent = dot.dataset.tipLine1 || "";
-    if (span) span.textContent = dot.dataset.tipLine2 || "";
-    tip.hidden = false;
-    tip.removeAttribute("aria-hidden");
-    const gridRect = grid.getBoundingClientRect();
-    const x = Math.min(Math.max(clientX - gridRect.left, 12), gridRect.width - 12);
-    const y = Math.max(clientY - gridRect.top - 8, 12);
-    tip.style.left = `${x}px`;
-    tip.style.top = `${y}px`;
-    grid.querySelectorAll(".review-scatter-dot-hit.is-active").forEach(el => el.classList.remove("is-active"));
-    dot.classList.add("is-active");
-    const live = host.querySelector(".review-scatter-live, .ledger-scatter-live");
-    if (live) live.textContent = `${dot.dataset.tipLine1 || ""} — ${dot.dataset.tipLine2 || ""}`.trim();
+    const version = host._scatterTipVersion = (host._scatterTipVersion || 0) + 1;
+    window.LifeLedgerInteraction.afterRender(() => {
+      if (host._scatterTipVersion !== version || !dot.isConnected) return;
+      const gridRect = grid.getBoundingClientRect();
+      const dotRect = clientX == null ? dot.getBoundingClientRect() : null;
+      const x = Math.min(Math.max((clientX ?? dotRect.left + dotRect.width / 2) - gridRect.left, 12), gridRect.width - 12);
+      const y = Math.max((clientY ?? dotRect.top + dotRect.height / 2) - gridRect.top - 8, 12);
+      return () => {
+        const strong = tip.querySelector("strong");
+        const span = tip.querySelector("span");
+        if (strong) strong.textContent = dot.dataset.tipLine1 || "";
+        if (span) span.textContent = dot.dataset.tipLine2 || "";
+        tip.hidden = false;
+        tip.removeAttribute("aria-hidden");
+        tip.style.left = `${x}px`;
+        tip.style.top = `${y}px`;
+        grid.querySelectorAll(".review-scatter-dot-hit.is-active").forEach(el => el.classList.remove("is-active"));
+        dot.classList.add("is-active");
+        const live = host.querySelector(".review-scatter-live, .ledger-scatter-live");
+        if (live) live.textContent = `${dot.dataset.tipLine1 || ""} — ${dot.dataset.tipLine2 || ""}`.trim();
+      };
+    });
   };
   host._scatterTipOver = event => {
     const dot = event.target.closest?.(".review-scatter-dot-hit");
@@ -9619,10 +9598,7 @@ function bindReviewScatterDotTips(host) {
     placeTip(dot, event.clientX, event.clientY);
   };
   host._scatterTipLeave = () => hideReviewScatterTip(host);
-  const placeTipFromDot = dot => {
-    const rect = dot.getBoundingClientRect();
-    placeTip(dot, rect.left + rect.width / 2, rect.top + rect.height / 2);
-  };
+  const placeTipFromDot = dot => placeTip(dot);
   const dotsInChart = dot => [...(dot.closest("svg")?.querySelectorAll(".review-scatter-dot-hit") || [])];
   const focusScatterDot = dot => {
     if (!dot) return;
@@ -9686,15 +9662,14 @@ function bindReviewScatterJumpSpy(panel) {
     const vh = window.innerHeight || document.documentElement.clientHeight || 800;
     const anchor = vh * 0.36;
     let lineHit = "";
-    sections.forEach(sec => {
-      const rect = sec.getBoundingClientRect();
+    const rects = sections.map(sec => ({ sec, rect: sec.getBoundingClientRect() }));
+    rects.forEach(({ sec, rect }) => {
       if (rect.top <= anchor && rect.bottom >= anchor) lineHit = sec.id;
     });
     if (lineHit) return lineHit;
     let bestId = sections[0].id;
     let bestScore = Infinity;
-    sections.forEach(sec => {
-      const rect = sec.getBoundingClientRect();
+    rects.forEach(({ sec, rect }) => {
       const centerDist = Math.abs((rect.top + rect.bottom) / 2 - anchor);
       if (centerDist < bestScore) {
         bestScore = centerDist;
@@ -9710,7 +9685,10 @@ function bindReviewScatterJumpSpy(panel) {
       return;
     }
     panel._reviewJumpHoldId = "";
-    setActive(pickSectionByViewport());
+    window.LifeLedgerInteraction.afterRender(() => {
+      const id = pickSectionByViewport();
+      return () => { if (panel.isConnected) setActive(id); };
+    });
   };
   const observer = new IntersectionObserver(
     () => syncActiveFromScroll(),
@@ -10566,52 +10544,57 @@ function renderCompactValues(points) {
 function renderReviewInspectorTable() {
   const table = $("#inspectorReviewTable");
   if (!table || !analyticsApi()) return;
-  const tableVisible = table.offsetParent !== null;
-  const dates = analyticsDates();
-  const current = slotTotals(dates);
-  if (!tableVisible) {
-    const focusPanelHidden = $("#inspectorReviewFocus");
-    if (focusPanelHidden && focusPanelHidden.offsetParent !== null) {
+  window.LifeLedgerInteraction.afterRender(() => {
+    const tableVisible = table.offsetParent !== null;
+    const focusVisible = $("#inspectorReviewFocus")?.offsetParent != null;
+    return () => {
+    const dates = analyticsDates();
+    const current = slotTotals(dates);
+    if (!tableVisible) {
+      const focusPanelHidden = $("#inspectorReviewFocus");
+      if (focusPanelHidden && focusVisible) {
+        const sessions = focusSessionsBetween(dates[0], dates[dates.length - 1]);
+        const byTopic = focusTopics(sessions);
+        const rows = byTopic.slice(0, 4).map(([label, minutes]) => `<span>${escapeHtml(label)} · ${Math.round(minutes)} ${escapeHtml(tr("focus.reviewUnit"))}</span>`).join("");
+        focusPanelHidden.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
+      }
+      return;
+    }
+    if (!current.eligible) {
+      const todayCta = languageText("去 Today 打卡", "Check in on Today", "Heute einchecken");
+      table.innerHTML = `<div class="review-inspector-empty ll-polished">${hairlineEmptyMarkup(
+        "./assets/hairline/empty-insights.svg",
+        tr("review.insufficient"),
+        languageText(
+          "这个月还没有足够的打卡或习惯计划。坚持记录几天后再来看明细。",
+          "Not enough check-ins or planned habits this month yet. Keep logging for a few days.",
+          "Noch zu wenig Check-ins oder geplante Gewohnheiten in diesem Monat. Halte ein paar Tage durch.",
+        ),
+      )}<button type="button" class="primary-button" id="reviewInspectorEmptyToday">${escapeHtml(todayCta)}</button></div>`;
+      hydrateHairlineMounts(table);
+      table.querySelector(".hairline-empty")?.classList.add("ll-empty");
+      const focusPanel = $("#inspectorReviewFocus");
+      if (focusPanel) focusPanel.innerHTML = "";
+      return;
+    }
+    const habits = activeHabits(dates[dates.length - 1]);
+    table.innerHTML = `<div class="inspector-stat-list inspector-stat-list--live">${habits.map(habit => {
+      const stats = habitWindowStats(habit, dates);
+      if (!stats.eligible) return "";
+      return `<article><strong>${escapeHtml(displayHabitName(habit))}</strong><span>${stats.completed}/${stats.eligible} · ${formatRate(stats)}</span><span>${escapeHtml(tr("review.streakLabel"))} ${stats.streaks.current} · ${escapeHtml(tr("review.bestStreakLabel"))} ${stats.streaks.best}</span></article>`;
+    }).join("")}</div>`;
+    requestAnimationFrame(() => {
+      table.querySelector(".inspector-stat-list--live")?.classList.add("inspector-stat-list--enter");
+    });
+    const focusPanel = $("#inspectorReviewFocus");
+    if (focusPanel) {
       const sessions = focusSessionsBetween(dates[0], dates[dates.length - 1]);
       const byTopic = focusTopics(sessions);
       const rows = byTopic.slice(0, 4).map(([label, minutes]) => `<span>${escapeHtml(label)} · ${Math.round(minutes)} ${escapeHtml(tr("focus.reviewUnit"))}</span>`).join("");
-      focusPanelHidden.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
+      focusPanel.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
     }
-    return;
-  }
-  if (!current.eligible) {
-    const todayCta = languageText("去 Today 打卡", "Check in on Today", "Heute einchecken");
-    table.innerHTML = `<div class="review-inspector-empty ll-polished">${hairlineEmptyMarkup(
-      "./assets/hairline/empty-insights.svg",
-      tr("review.insufficient"),
-      languageText(
-        "这个月还没有足够的打卡或习惯计划。坚持记录几天后再来看明细。",
-        "Not enough check-ins or planned habits this month yet. Keep logging for a few days.",
-        "Noch zu wenig Check-ins oder geplante Gewohnheiten in diesem Monat. Halte ein paar Tage durch.",
-      ),
-    )}<button type="button" class="primary-button" id="reviewInspectorEmptyToday">${escapeHtml(todayCta)}</button></div>`;
-    hydrateHairlineMounts(table);
-    table.querySelector(".hairline-empty")?.classList.add("ll-empty");
-    const focusPanel = $("#inspectorReviewFocus");
-    if (focusPanel) focusPanel.innerHTML = "";
-    return;
-  }
-  const habits = activeHabits(dates[dates.length - 1]);
-  table.innerHTML = `<div class="inspector-stat-list inspector-stat-list--live">${habits.map(habit => {
-    const stats = habitWindowStats(habit, dates);
-    if (!stats.eligible) return "";
-    return `<article><strong>${escapeHtml(displayHabitName(habit))}</strong><span>${stats.completed}/${stats.eligible} · ${formatRate(stats)}</span><span>${escapeHtml(tr("review.streakLabel"))} ${stats.streaks.current} · ${escapeHtml(tr("review.bestStreakLabel"))} ${stats.streaks.best}</span></article>`;
-  }).join("")}</div>`;
-  requestAnimationFrame(() => {
-    table.querySelector(".inspector-stat-list--live")?.classList.add("inspector-stat-list--enter");
+    };
   });
-  const focusPanel = $("#inspectorReviewFocus");
-  if (focusPanel) {
-    const sessions = focusSessionsBetween(dates[0], dates[dates.length - 1]);
-    const byTopic = focusTopics(sessions);
-    const rows = byTopic.slice(0, 4).map(([label, minutes]) => `<span>${escapeHtml(label)} · ${Math.round(minutes)} ${escapeHtml(tr("focus.reviewUnit"))}</span>`).join("");
-    focusPanel.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
-  }
 }
 
 function habitMonthSparkSvg(habit, dates, options = {}) {
@@ -10749,14 +10732,13 @@ function renderInsightTrend(model) {
   const circles = points.map((p, i) => (p.recorded && p.percent != null ? `<circle cx="${x(i)}" cy="${y(p.percent)}" r="3"/>` : "")).join("");
   const grid = [0, 50, 100].map(p => `<line x1="${left}" y1="${y(p)}" x2="${w - right}" y2="${y(p)}"/><text x="0" y="${y(p) + 4}">${p}%</text>`).join("");
   const labels = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])].map(i => `<text x="${x(i)}" y="${h - 4}" text-anchor="${i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}">${escapeHtml(formatLocalizedDate(parseDate(points[i].date), { month: "short", day: "numeric" }))}</text>`).join("");
-  chart.innerHTML = `<header class="insight-chart-heading"><div><h3>${escapeHtml(trendTitle)}</h3><p>${escapeHtml(trendHelp)}</p></div><output id="insightPointReadout" aria-live="polite"></output></header><svg id="insightTrendSvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(tr("review.trendTitle"))}"><g class="insight-plot-grid">${grid}${labels}</g><path class="insight-plot-line" d="${path}"/><g class="insight-plot-dots">${circles}</g><line id="insightCursorLine" y1="${top}" y2="${h - bottom}"/></svg><label class="insight-chart-explore"><span>${escapeHtml(languageText("左右探索日期", "Explore dates", "Datum erkunden"))}</span><input id="insightDateScrubber" type="range" min="0" max="${points.length - 1}" value="${points.length - 1}" step="1"></label>`;
+  chart.innerHTML = `<header class="insight-chart-heading"><div><h3>${escapeHtml(trendTitle)}</h3><p>${escapeHtml(trendHelp)}</p></div><output id="insightPointReadout" aria-live="polite"></output></header><svg id="insightTrendSvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(tr("review.trendTitle"))}"><g class="insight-plot-grid">${grid}${labels}</g><path class="insight-plot-line" pathLength="1" d="${path}"/><g class="insight-plot-dots">${circles}</g><line id="insightCursorLine" y1="${top}" y2="${h - bottom}"/></svg><label class="insight-chart-explore"><span>${escapeHtml(languageText("左右探索日期", "Explore dates", "Datum erkunden"))}</span><input id="insightDateScrubber" type="range" min="0" max="${points.length - 1}" value="${points.length - 1}" step="1"></label>`;
   const plotLine = chart.querySelector(".insight-plot-line");
   const dotGroup = chart.querySelector(".insight-plot-dots");
   const motionOff = document.documentElement.classList.contains("motion-reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (plotLine && path && !motionOff) {
-    const len = plotLine.getTotalLength();
-    plotLine.style.strokeDasharray = `${len}`;
-    plotLine.style.strokeDashoffset = `${len}`;
+    plotLine.style.strokeDasharray = "1";
+    plotLine.style.strokeDashoffset = "1";
     plotLine.classList.add("insight-plot-line--draw");
     dotGroup?.classList.add("insight-plot-dots--draw");
     dotGroup?.querySelectorAll("circle").forEach((node, i) => { node.style.setProperty("--dot-i", String(i)); });
@@ -10883,28 +10865,34 @@ function captureSiblingRects(selector, key = node => node.dataset.id || node.dat
 function playFlipFromMap(previous, selector, key = node => node.dataset.id || node.dataset.date) {
   if (!previous?.size || window.LifeLedgerInteraction?.motionTravelDisabled()) return;
   // ponytail: first 24 nodes travel, the rest snap; enough for any on-screen list.
-  $$(selector).slice(0, 24).forEach(node => {
-    const before = previous.get(key(node));
-    if (!before) return;
-    const rect = node.getBoundingClientRect();
-    const dx = before.x - rect.left;
-    const dy = before.y - rect.top;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    node.classList.add("is-moving");
-    node.style.transition = "none";
-    node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-    node.offsetWidth;
-    node.style.transition = "transform 220ms var(--ease-spring)";
-    node.style.transform = "translate3d(0, 0, 0)";
-    const clear = () => {
-      node.style.transition = "";
-      node.style.transform = "";
-      node.classList.remove("is-moving");
-      node.removeEventListener("transitionend", clear);
-      node.removeEventListener("transitioncancel", clear);
-    };
-    node.addEventListener("transitionend", clear);
-    node.addEventListener("transitioncancel", clear);
+  window.LifeLedgerInteraction.afterRender(() => {
+    const moves = $$(selector).slice(0, 24).map(node => {
+      const before = previous.get(key(node));
+      if (!before) return;
+      const rect = node.getBoundingClientRect();
+      const dx = before.x - rect.left;
+      const dy = before.y - rect.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      return { node, dx, dy };
+    }).filter(Boolean);
+    return () => moves.forEach(({ node, dx, dy }) => {
+      node.classList.add("is-moving");
+      node.style.transition = "none";
+      node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      requestAnimationFrame(() => {
+        node.style.transition = "transform 220ms var(--ease-spring)";
+        node.style.transform = "translate3d(0, 0, 0)";
+      });
+      const clear = () => {
+        node.style.transition = "";
+        node.style.transform = "";
+        node.classList.remove("is-moving");
+        node.removeEventListener("transitionend", clear);
+        node.removeEventListener("transitioncancel", clear);
+      };
+      node.addEventListener("transitionend", clear);
+      node.addEventListener("transitioncancel", clear);
+    });
   });
 }
 
@@ -11284,7 +11272,10 @@ function switchToView(view) {
       setTimeout(() => entering.classList.remove("is-entering"), 900);
     }
     document.body.dataset.activeView = view;
-    if (view !== previous) window.scrollTo({ top: 0, behavior: "instant" });
+    if (view !== previous) window.LifeLedgerInteraction.afterRender(() => {
+      const needsReset = window.scrollY !== 0;
+      return () => { if (needsReset && lastShownView === view) window.scrollTo({ top: 0, behavior: "instant" }); };
+    });
     lastShownView = view;
     $("#viewTitle").textContent = tr(`viewTitles.${view}`);
     if (view === "week") renderWeeklyWorkspace();
@@ -11455,9 +11446,13 @@ if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__T
 // Monthly reflection grows with its text instead of scrolling inside a small box (user 10/27).
 function fitReviewText() {
   const field = $("#reviewText");
-  if (!field || !field.offsetParent) return;
+  if (!field) return;
   field.style.height = "auto";
-  field.style.height = `${field.scrollHeight + 2}px`;
+  window.LifeLedgerInteraction.afterRender(() => {
+    if (!field.offsetParent) return;
+    const height = field.scrollHeight + 2;
+    return () => { field.style.height = `${height}px`; };
+  });
 }
 
 // Sidebar profile (restored 10/27; first shipped in 858ede8, lost in the 10/18 revert): a display name and photo.

@@ -3,6 +3,44 @@
   /** Sidebar order including long-range + ledger (owner nav spec A6). */
   const NAV_VIEW_ORDER = ["today", "week", "longrange", "timeline", "ledger", "review", "habits"];
 
+  // One frame for all post-render measurements, then all mutations.
+  const layoutReads = [];
+  let layoutFrame = 0;
+  function afterRender(read) {
+    layoutReads.push(read);
+    if (layoutFrame) return;
+    layoutFrame = root.requestAnimationFrame(() => {
+      layoutFrame = 0;
+      const writes = layoutReads.splice(0).map(measure => measure());
+      writes.forEach(write => { if (typeof write === "function") write(); });
+    });
+  }
+
+  const restartQueue = new Map();
+  let restartFrame = 0;
+  function restartClass(element, className) {
+    if (!element) return;
+    // Normal case: the class is already gone (its cleanup timer ran), so adding it starts the
+    // animation this frame with no forced layout, and the caller's cleanup timer stays aligned.
+    if (!element.classList.contains(className) && !restartQueue.get(element)?.has(className)) {
+      element.classList.add(className);
+      return;
+    }
+    element.classList.remove(className);
+    if (!restartQueue.has(element)) restartQueue.set(element, new Set());
+    restartQueue.get(element).add(className);
+    if (restartFrame) return;
+    // A single rAF can run before the removal has been painted and fail to
+    // restart an existing animation. Commit that state before adding classes.
+    restartFrame = root.requestAnimationFrame(() => root.requestAnimationFrame(() => {
+      restartFrame = 0;
+      restartQueue.forEach((classes, node) => {
+        if (node.isConnected !== false) node.classList.add(...classes);
+      });
+      restartQueue.clear();
+    }));
+  }
+
   function navViewDirection(from, to) {
     const start = NAV_VIEW_ORDER.indexOf(from);
     const end = NAV_VIEW_ORDER.indexOf(to);
@@ -247,14 +285,17 @@
     return nextContainer => {
       const host = nextContainer || container;
       if (!host?.querySelectorAll || reduced || !before.size) return;
-      requestAnimationFrame(() => {
-        host.querySelectorAll(itemSelector).forEach(node => {
+      afterRender(() => {
+        const moves = [...host.querySelectorAll(itemSelector)].map(node => {
           const key = keyFromNode ? keyFromNode(node) : node;
           const prev = before.get(String(key));
           if (!prev) return;
           const next = node.getBoundingClientRect();
           const invert = flipDelta(prev, next);
           if (!invert.x && !invert.y) return;
+          return { node, invert };
+        }).filter(Boolean);
+        return () => moves.forEach(({ node, invert }) => {
           node.classList.add("ll-flip-play");
           node.style.transform = `translate(${invert.x}px, ${invert.y}px)`;
           node.style.transition = "transform 0s";
@@ -429,9 +470,7 @@
     button.dataset.iconState = next;
     button.classList.toggle("icon-morph-on", next === options.onState);
     if (reduced) return;
-    button.classList.remove("icon-morphing");
-    button.offsetWidth;
-    button.classList.add("icon-morphing");
+    restartClass(button, "icon-morphing");
     root.clearTimeout?.(button._morphTimer);
     button._morphTimer = root.setTimeout?.(() => button.classList.remove("icon-morphing"), options.duration || 160);
   }
@@ -471,18 +510,14 @@
     const transform = `translate3d(${frame.x}px, ${frame.y}px, 0)`;
     indicator.style.width = `${frame.width}px`;
     indicator.style.height = `${frame.height}px`;
-    if (!animate || !invert) {
-      indicator.style.transition = "none";
-      indicator.style.transform = transform;
-      indicator.offsetWidth;
-      indicator.style.transition = "";
-      return;
-    }
     indicator.style.transition = "none";
-    indicator.style.transform = `translate3d(${frame.x + invert.x}px, ${frame.y + invert.y}px, 0) scale(${invert.scaleX}, ${invert.scaleY})`;
-    indicator.offsetWidth;
-    indicator.style.transition = "";
-    indicator.style.transform = transform;
+    indicator.style.transform = !animate || !invert ? transform
+      : `translate3d(${frame.x + invert.x}px, ${frame.y + invert.y}px, 0) scale(${invert.scaleX}, ${invert.scaleY})`;
+    root.cancelAnimationFrame?.(indicator._frameRaf);
+    indicator._frameRaf = root.requestAnimationFrame(() => {
+      indicator.style.transition = "";
+      indicator.style.transform = transform;
+    });
   }
 
   function navTargetBox(nav, button) {
@@ -506,13 +541,16 @@
     const indicator = nav?.querySelector(":scope > .nav-indicator");
     const button = nav?.querySelector(".nav-item.active");
     if (!nav || !indicator || !button) return null;
-    const next = navTargetBox(nav, button);
-    const previous = indicator.dataset.frame ? JSON.parse(indicator.dataset.frame) : null;
-    const plan = motionPlan(previous, next, { reduced: options.animate === false || motionReduced() });
-    applyFrame(indicator, plan.frame, plan);
-    indicator.dataset.frame = JSON.stringify(plan.frame);
-    indicator.hidden = false;
-    return plan;
+    afterRender(() => {
+      const next = navTargetBox(nav, button);
+      const previous = indicator.dataset.frame ? JSON.parse(indicator.dataset.frame) : null;
+      const plan = motionPlan(previous, next, { reduced: options.animate === false || motionReduced() });
+      return () => {
+        applyFrame(indicator, plan.frame, plan);
+        indicator.dataset.frame = JSON.stringify(plan.frame);
+        indicator.hidden = false;
+      };
+    });
   }
 
   function mountNavIndicator(nav = root.document?.querySelector(".main-nav")) {
@@ -531,34 +569,39 @@
 
   function glideTo(container, target, options = {}) {
     if (!container || !target) return null;
-    let indicator = container.querySelector(":scope > .selection-glide");
+    let indicator = container.querySelector(":scope > .selection-glide") || container._selectionGlide;
     if (!indicator) {
       indicator = root.document.createElement("span");
       indicator.className = "selection-glide";
       indicator.setAttribute("aria-hidden", "true");
-      container.append(indicator);
+      container._selectionGlide = indicator;
     }
-    const containerRect = container.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const next = indicatorGeometry(containerRect, {
-      left: targetRect.left,
-      top: targetRect.top,
-      width: targetRect.width,
-      height: targetRect.height,
+    afterRender(() => {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const next = indicatorGeometry(containerRect, {
+        left: targetRect.left,
+        top: targetRect.top,
+        width: targetRect.width,
+        height: targetRect.height,
+      });
+      next.y += container.scrollTop;
+      next.x += container.scrollLeft;
+      const previous = container.dataset.glideFrame ? JSON.parse(container.dataset.glideFrame) : null;
+      const reduced = options.animate === false || motionTravelDisabled();
+      return () => {
+        if (!indicator.parentNode) container.append(indicator);
+        if (options.elastic !== false && !reduced) {
+          slideIndicator(indicator, next, { reduced, duration: options.duration ?? 240 });
+          container.dataset.glideFrame = JSON.stringify(next);
+          return { animate: true, frame: next };
+        }
+        const plan = motionPlan(previous, next, { reduced });
+        applyFrame(indicator, plan.frame, plan);
+        container.dataset.glideFrame = JSON.stringify(plan.frame);
+        return plan;
+      };
     });
-    next.y += container.scrollTop;
-    next.x += container.scrollLeft;
-    const previous = container.dataset.glideFrame ? JSON.parse(container.dataset.glideFrame) : null;
-    const reduced = options.animate === false || motionTravelDisabled();
-    if (options.elastic !== false && !reduced) {
-      slideIndicator(indicator, next, { reduced, duration: options.duration ?? 240 });
-      container.dataset.glideFrame = JSON.stringify(next);
-      return { animate: true, frame: next };
-    }
-    const plan = motionPlan(previous, next, { reduced });
-    applyFrame(indicator, plan.frame, plan);
-    container.dataset.glideFrame = JSON.stringify(plan.frame);
-    return plan;
   }
 
   function syncSegments(rootNode = root.document) {
@@ -571,9 +614,7 @@
 
   function retarget(element) {
     if (!element || motionReduced()) return;
-    element.classList.remove("is-retargeting");
-    element.offsetWidth;
-    element.classList.add("is-retargeting");
+    restartClass(element, "is-retargeting");
   }
 
   function rollText(element, nextText, previousText) {
@@ -742,9 +783,7 @@
   function pressBump(node, className = "ll-press-bump") {
     if (!node || motionTravelDisabled()) return;
     const token = String(className || "ll-press-bump");
-    node.classList.remove(token);
-    void node.offsetWidth;
-    node.classList.add(token);
+    restartClass(node, token);
     const prev = pressBumpTimers.get(node);
     if (prev) clearTimeout(prev);
     pressBumpTimers.set(
@@ -778,6 +817,8 @@
   }
 
   const exported = {
+    afterRender,
+    restartClass,
     VIEW_ORDER,
     NAV_VIEW_ORDER,
     navViewDirection,

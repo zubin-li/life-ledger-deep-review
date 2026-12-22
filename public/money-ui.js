@@ -746,7 +746,11 @@
     }));
     const strip = host.querySelector(".money-history-months");
     const selected = strip?.querySelector('[aria-current="true"]');
-    if (selected) strip.scrollLeft = selected.offsetLeft - strip.clientWidth / 2;
+    if (selected) root.LifeLedgerInteraction.afterRender(() => {
+      if (!strip.isConnected) return;
+      const left = selected.offsetLeft - strip.clientWidth / 2;
+      return () => { strip.scrollLeft = left; };
+    });
   }
 
 
@@ -2449,7 +2453,12 @@
     }));
     host.querySelectorAll("[data-category-mode]").forEach(b => b.addEventListener("click", () => setCategoryMode(b.dataset.categoryMode, host)));
     const strip = host.querySelector(".money-history-months");
-    if (strip) { const cur = strip.querySelector('[aria-current="true"]'); strip.scrollLeft = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth; }
+    if (strip) root.LifeLedgerInteraction.afterRender(() => {
+      if (!strip.isConnected) return;
+      const cur = strip.querySelector('[aria-current="true"]');
+      const left = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth;
+      return () => { strip.scrollLeft = left; };
+    });
     host.querySelector("[data-history-range]")?.addEventListener("change", e => {
       try { root.localStorage?.setItem(HISTORY_YEAR_KEY, e.target.value); } catch {}
       render();

@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Batch animation restarts and post-render geometry reads to reduce forced layouts when switching Review and Money; keep existing styling and storage.
+
 - Week goals, reflection and navigation now use the existing React foundation without changing storage or styling. Habit pagination realigns after resizing or returning to Today, and React owns its motion decorations.
 
 - Freeze the existing stylesheet cascade in one legacy layer, add isolated foundation tokens for future page migrations, and remove verified unused selectors. CSS layer and important-count guards prevent new override sheets.

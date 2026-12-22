@@ -365,15 +365,12 @@
   const drawer = document.getElementById("dayDrawer");
   if (drawer) new MutationObserver(syncOnboard).observe(drawer, { attributes: true, attributeFilter: ["class"] });
 
-  const flash = el => { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("tc-new"); void el.offsetWidth; el.classList.add("tc-new"); setTimeout(() => el.classList.remove("tc-new"), 1600); };
+  const flash = el => { el.scrollIntoView({ behavior: "smooth", block: "center" }); window.LifeLedgerInteraction.restartClass(el, "tc-new"); setTimeout(() => el.classList.remove("tc-new"), 1600); };
 
   const pulseEditSaved = () => {
-    bar.classList.remove("is-saved");
-    toggle.classList.remove("tc-edit-saved-flash");
-    void bar.offsetWidth;
-    bar.classList.add("is-saved");
+    window.LifeLedgerInteraction.restartClass(bar, "is-saved");
+    window.LifeLedgerInteraction.restartClass(toggle, "tc-edit-saved-flash");
     bar.querySelector(".tc-done")?.classList.add("tc-done--pulse");
-    toggle.classList.add("tc-edit-saved-flash");
     setTimeout(() => {
       bar.classList.remove("is-saved");
       bar.querySelector(".tc-done")?.classList.remove("tc-done--pulse");
@@ -383,9 +380,7 @@
 
   const pulseCardReorder = card => {
     if (!card) return;
-    card.classList.remove("tc-drop-success");
-    void card.offsetWidth;
-    card.classList.add("tc-drop-success");
+    window.LifeLedgerInteraction.restartClass(card, "tc-drop-success");
     setTimeout(() => card.classList.remove("tc-drop-success"), 560);
   };
 

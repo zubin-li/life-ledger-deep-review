@@ -258,7 +258,7 @@
     if(!list)return;
     const shown=visible(d,weeks);
     list.innerHTML=`${banner(d,weeks,shown)}<p class="insights-count">${t(`${shown.length} 条`,`${shown.length} items`,`${shown.length} Einträge`)}</p>${body(d,weeks,shown)}`;
-    list.classList.remove('is-animating'); if(animate){void list.offsetWidth; list.classList.add('is-animating');}
+    list.classList.remove('is-animating'); if(animate) window.LifeLedgerInteraction.restartClass(list,'is-animating');
     list.querySelectorAll('img[data-media]').forEach(img=>io?io.observe(img):loadImg(img));
     host.querySelectorAll('[data-verdict]').forEach(b=>{const on=b.dataset.verdict===filter.verdict;b.classList.toggle('is-active',on);if(b.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed',on);});
     host.querySelector('.ins-verdicts')?.classList.toggle('has-filter',!!filter.verdict);
@@ -272,7 +272,13 @@
   function deleteIds(host,ids){
     const s=ctx.state(); ids.forEach(id=>remove(s,id)); ctx.save();
     const cards=ids.map(id=>host.querySelector(`.insight-card[data-id="${CSS.escape(id)}"]`)).filter(Boolean);
-    cards.forEach(c=>{c.style.height=c.offsetHeight+'px';void c.offsetWidth;c.classList.add('is-leaving');});
+    window.LifeLedgerInteraction.afterRender(() => {
+      const heights=cards.map(c=>c.offsetHeight);
+      return () => cards.forEach((c,i)=>{
+        c.style.height=heights[i]+'px';
+        requestAnimationFrame(()=>window.LifeLedgerInteraction.restartClass(c,'is-leaving'));
+      });
+    });
     setTimeout(()=>{paintBody(host,false);refreshCounts(host);},cards.length?380:0);
     ctx.toast(ids.length>1?t(`已删除 ${ids.length} 条`,`Deleted ${ids.length}`,`${ids.length} gelöscht`):t('已删除 1 条','Deleted 1 insight','1 gelöscht'),
       {actionLabel:t('撤销','Undo','Rückgängig'),onAction:()=>{const s2=ctx.state();ids.forEach(id=>restore(s2,id));ctx.save();paintBody(host,true);refreshCounts(host);}});
