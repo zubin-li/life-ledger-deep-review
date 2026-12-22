@@ -4602,10 +4602,13 @@ function renderAll() {
   renderToday();
   updateDailyToolControls(dailyToolPage);
   renderFocusOverview();
-  renderWeeklyWorkspace();
   renderCalendar();
-  renderReview();
-  renderHabitSettings();
+  // Only the page on screen is redrawn; switchToView() redraws a page when it is opened
+  // (a mood click used to rebuild Week + Review too: 62 ms, 340 ms at 4x CPU throttle, 2026-12-22).
+  const view = document.body.dataset.activeView || "today";
+  if (view === "week") renderWeeklyWorkspace();
+  if (view === "review") renderReview();
+  if (view === "habits") renderHabitSettings();
   if (document.body.dataset.activeView === "longrange") renderLongRange();
   if (document.body.dataset.activeView === "ledger") renderLedger();
   if ($("#timelineView")?.classList.contains("active")) void renderTimeline();
