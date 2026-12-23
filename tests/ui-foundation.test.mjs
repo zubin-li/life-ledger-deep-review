@@ -56,8 +56,10 @@ test("real legacy toggle publishes completion order, undo, inactive IDs and futu
   assert.deepEqual(orderedTodayHabits(habits, ["deleted", "walk"]).map(h => h.id), order());
 });
 
-// Budget = React 19 DOM (~65 KB gz) + Motion layout (~45 KB gz) + our code; raise only with a measured reason.
-test("checked-in UI bundle is byte-identical to rebuild and within 160 KiB gzip (it now carries the page markup that left index.html)", async () => {
+// Page code moves from public/app.js into the UI bundle as each page becomes a React component, so the budget
+// covers both: React 19 DOM (~65 KB gz) + Motion (~45 KB gz) + the pages. Measured 2026-12-23: 264.3 KiB
+// (app.js 113.4 + UI 150.9) before the review/journal moves, 264.0 KiB after. It must not grow.
+test("checked-in UI bundle is byte-identical to rebuild; UI bundle + old page script within 265 KiB gzip", async () => {
   const files = (await buildUI()).outputFiles;
   assert.deepEqual((await readdir(new URL("../public/ui/", import.meta.url))).sort(), files.map(f => basename(f.path)).sort());
   let gzipBytes = 0;
@@ -65,7 +67,8 @@ test("checked-in UI bundle is byte-identical to rebuild and within 160 KiB gzip 
     assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), `${basename(file.path)} is stale; run npm run build:ui`);
     gzipBytes += gzipSync(file.contents).length;
   }
-  assert.ok(gzipBytes <= 160 * 1024, `UI bundle gzip ${gzipBytes} exceeds 160 KiB`);
+  gzipBytes += gzipSync(await readFile(new URL("../public/app.js", import.meta.url))).length;
+  assert.ok(gzipBytes <= 265 * 1024, `UI bundle + app.js gzip ${gzipBytes} exceeds 265 KiB`);
 });
 
 // Money donuts only: pie + tooltip + graphic + canvas. Full ECharts was 336 KB gz; measured 157 KB gz 2026-12-22.

@@ -5,17 +5,18 @@ import assert from "node:assert/strict";
 
 test("review money panel uses scatter grid and insight stack markup", () => {
   const app = appSource();
-  assert.match(app, /class="review-scatter-grid is-retargeting(?: is-scatter-pending)?"/);
-  assert.match(app, /reviewScatterChartBlockJobs/);
-  assert.match(app, /insertAdjacentHTML\("beforeend"/);
-  assert.match(app, /class="review-ledger-insights is-retargeting(?: is-insights-pending)?"/);
-  assert.match(app, /buildReviewLedgerInsightLines/);
-  assert.match(app, /runWhenIdle/);
-  assert.match(app, /applyReviewLedgerInsights/);
-  assert.match(app, /class="review-ledger-insight-kicker"/);
-  assert.match(app, /class="review-scatter-jump"/);
-  assert.match(app, /id="review-scatter-mood"/);
-  assert.match(app, /data-review-scatter-jump/);
+  const panel = readFileSync(new URL("../ui/views/ReviewLedgerSummary.jsx", import.meta.url), "utf8");
+  // Scatter charts hydrate chart by chart into the pending grid; insight lines render when the browser is idle.
+  assert.match(panel, /review-scatter-grid is-retargeting\$\{done \? "" : " is-scatter-pending"\}/);
+  assert.match(panel, /function ScatterGrid\(/);
+  assert.match(panel, /requestAnimationFrame\(\(\) => step\(n \+ 1\)\)/);
+  assert.match(panel, /id=\{`review-scatter-\$\{chart\.key\}`\}/);
+  assert.match(panel, /review-ledger-insights is-retargeting\$\{ready \? "" : " is-insights-pending"\}/);
+  assert.match(panel, /function insightLines\(/);
+  assert.match(panel, /runWhenIdle\(/);
+  assert.match(panel, /className="review-ledger-insight-kicker"/);
+  assert.match(panel, /className="review-scatter-jump"/);
+  assert.match(panel, /data-review-scatter-jump=\{id\}/);
   const css = readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   assert.match(css, /grid-template-columns: repeat\(3/);
   assert.match(css, /max-width: 959px/);

@@ -59,7 +59,6 @@ setAria("#analyticsChartMode", tr("review.chartType"));
 
 setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
-setText("#weekStreakLabel", tr("week.streak"));
 }
 
 function bootApplication() {

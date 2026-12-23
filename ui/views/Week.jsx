@@ -1,5 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { WeekInsights } from "./WeekInsights.jsx";
 import { T, L } from "../kit/T.jsx";
 export function WeekView() {
   return (
@@ -135,44 +136,7 @@ export function WeekView() {
             </svg>
           </button>
         </header>
-        <div className="module-body" id="module-body-insights">
-          <div className="week-insights-empty hairline-mount is-empty" id="weekInsightsEmptyArt" hidden aria-hidden="true"></div>
-          <ol className="week-top-insights" id="weekTopInsights" hidden></ol>
-          <div className="week-insights-grid" id="weekInsightsGrid">
-            <div className="week-insight-card">
-              <span className="week-insight-label" id="weekRateLabel"><T k="week.completionRate">{"Completion Rate"}</T></span>
-              {" "}
-              <strong className="week-insight-value" id="weekCompletionRate">{"0%"}</strong>
-              {" "}
-              <small className="week-insight-hint" id="weekCompletionHint" hidden></small>
-            </div>
-            <div className="week-insight-card">
-              <span className="week-insight-label" id="weekBestDayLabel"><T k="week.bestDay">{"Best Day"}</T></span>
-              {" "}
-              <strong className="week-insight-value" id="weekBestDay">{"—"}</strong>
-            </div>
-            <div className="week-insight-card">
-              <span className="week-insight-label" id="weekStreakLabel">{"Active Streak"}</span>
-              {" "}
-              <strong className="week-insight-value" id="weekStreak">{"0 days"}</strong>
-            </div>
-            <div className="week-insight-card">
-              <span className="week-insight-label" id="weekFocusMinutesLabel"><T k="week.focusTime">{"Focus Time"}</T></span>
-              {" "}
-              <strong className="week-insight-value" id="weekFocusMinutes">{"0 min"}</strong>
-              {" "}
-              <small className="week-insight-hint" id="weekJournalHint" hidden></small>
-            </div>
-            {" "}
-            <button type="button" className="week-insight-card week-insight-card--ledger" id="weekSpendingCard" aria-label="">
-              <span className="week-insight-label" id="weekSpendingLabel"><T k="week.spending">{"Week spending"}</T></span>
-              {" "}
-              <strong className="week-insight-value" id="weekSpendingValue">{"—"}</strong>
-              {" "}
-              <small className="week-insight-hint" id="weekSpendingHint" hidden></small>
-            </button>
-          </div>
-        </div>
+        <WeekInsights />
       </article>
     </section>
   );

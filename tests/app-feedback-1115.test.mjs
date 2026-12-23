@@ -28,7 +28,7 @@ test("first-run Today layout is the owner's arrangement", () => {
 test("timeline opens on Daily and skips mood-only days", () => {
   assert.match(app, /let journalMode = "timeline";/);
   assert.match(html, /class="active" role="tab" data-journal-mode="timeline" aria-selected="true"/);
-  assert.match(app, /filter\(\(\[,log\]\) => String\(log\.note \|\| log\.moodReason \|\| ''\)\.trim\(\)\)/);
+  assert.match(readFileSync(new URL("../ui/views/JournalFeed.jsx", import.meta.url), "utf8"), /filter\(\(\[, log\]\) => String\(log\.note \|\| log\.moodReason \|\| ""\)\.trim\(\)\)/);
 });
 
 test("day photos: paste, framing synced with view prefs", () => {

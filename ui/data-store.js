@@ -28,18 +28,43 @@ export function useData() {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+// Named repaint requests from the old page renderers: LifeLedgerViews.render("reviewLedger") repaints the
+// components using useViewTick("reviewLedger"), synchronously, at the moment the old renderer ran.
+const ticks = new Map();
+const tickListeners = new Map();
+const tickSubscribers = new Map();
+export function renderView(name) {
+  ticks.set(name, (ticks.get(name) || 0) + 1);
+  const set = tickListeners.get(name);
+  if (set?.size) flushSync(() => set.forEach(listener => listener()));
+}
+function tickSubscriber(name) {
+  if (!tickSubscribers.has(name)) {
+    tickSubscribers.set(name, listener => {
+      if (!tickListeners.has(name)) tickListeners.set(name, new Set());
+      tickListeners.get(name).add(listener);
+      return () => tickListeners.get(name).delete(listener);
+    });
+  }
+  return tickSubscribers.get(name);
+}
+export function useViewTick(name) {
+  return useSyncExternalStore(tickSubscriber(name), () => ticks.get(name) || 0, () => 0);
+}
+
 // True once the data API is up (the old page scripts define their helpers first); false in server-side renders.
 export const dataReady = () => Boolean(globalThis.LifeLedgerData?.read);
 // The data API (ui/legacy/07-data-save-cloud.js): read() for the current state, update(change) to write.
 export const readData = () => globalThis.LifeLedgerData.read();
 export const updateData = (change, options) => globalThis.LifeLedgerData.update(change, options);
 
-// "--a:1;--b:2" (old style strings) → React style object.
+// "--a:1;object-fit:cover" (old style strings) → React style object (custom properties kept, others camelCased).
 export function cssVars(text) {
   return Object.fromEntries(String(text || "").split(";").filter(Boolean).map(pair => {
     const at = pair.indexOf(":");
-    return [pair.slice(0, at).trim(), pair.slice(at + 1).trim()];
+    const name = pair.slice(0, at).trim();
+    return [name.startsWith("--") ? name : name.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase()), pair.slice(at + 1).trim()];
   }));
 }
 
-globalThis.LifeLedgerViews = { notify: notifyData };
+globalThis.LifeLedgerViews = { notify: notifyData, render: renderView };

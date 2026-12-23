@@ -1,6 +1,6 @@
 import { navOrder } from "../core/navigation.js";
 import { NAV_PAGES } from "../core/config.js";
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -101,7 +101,7 @@ test("Batch 12 r1 — Money wellness mini scatters + shared daily rows", () => {
   assert.match(css, /#reviewView \.review-scatter-empty/);
   assert.match(app, /function buildLedgerMonthDailyRows/);
   assert.match(app, /openReviewScatterForMonth/);
-  assert.match(app, /review-scatter-jump-chip/);
+  assert.match(uiSource(), /review-scatter-jump-chip/);
 });
 
 test("Batch 12 r3 — Money wellness scatter empty checklist", () => {
@@ -109,7 +109,7 @@ test("Batch 12 r3 — Money wellness scatter empty checklist", () => {
   const app = appSource();
   assert.match(css, /Batch 12 r3 — Money wellness scatter empty/);
   assert.match(css, /#reviewView \.review-scatter-empty/);
-  assert.match(app, /review-scatter-empty-step/);
+  assert.match(uiSource(), /review-scatter-empty-step/);
   assert.match(app, /switchView: switchToView/);
 });
 
@@ -177,8 +177,8 @@ test("Batch 12 r9 — Review Money stats open ledger month", () => {
   assert.match(ledgerUi, /function openToMonth\(/);
   assert.match(ledgerUi, /openToMonth,/);
   assert.match(app, /function openLedgerForReviewMonth\(/);
-  assert.match(app, /review-ledger-stat-btn/);
-  assert.match(app, /data-open-ledger-month/);
+  assert.match(uiSource(), /review-ledger-stat-btn/);
+  assert.match(uiSource(), /data-open-ledger-month/);
 });
 
 test("Batch 13 r1 — Money sample entry onboarding", () => {

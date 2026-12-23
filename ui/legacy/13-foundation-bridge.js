@@ -67,7 +67,7 @@ globalThis.LifeLedgerFoundation = {
       if (document.body.dataset.activeView !== "week") return;
       renderWeekCalendar();
       if (googleCalendar.connected) void loadGoogleCalendarMonth(weekDatesFromKey(selectedWorkspaceWeek).monday);
-      renderWeekInsights(); renderWeekPromotedReview();
+      window.LifeLedgerViews.render("weekInsights"); renderWeekPromotedReview();
       if (weekNavPulse) { weekNavPulse = false; pulseWeekWorkspaceMotion(); }
       wirePolishedEmptyCtas();
     },

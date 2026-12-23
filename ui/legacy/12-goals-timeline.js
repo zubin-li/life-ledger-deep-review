@@ -26,7 +26,7 @@ async function renderTimeline() {
   if (['weeks','months','timeline'].includes(journalMode)) {
     const version = ++timelineRenderVersion;
     timelineRendering = false;
-    await renderJournalFeed(version);
+    await window.LifeLedgerViews.journalFeed(version);
     return;
   }
   const version = ++timelineRenderVersion;

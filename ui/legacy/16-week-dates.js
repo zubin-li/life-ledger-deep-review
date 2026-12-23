@@ -38,18 +38,6 @@ function formatWeekRange(key) {
   return sameYear ? `${dayMonth(monday)} — ${dayMonth(sunday)} ${sunday.getFullYear()}` : `${fullDate(monday)} — ${fullDate(sunday)}`;
 }
 
-function formatCompactWeekRange(key) {
-  const { monday, sunday } = weekDatesFromKey(key);
-  if (currentLang === "zh") {
-    return monday.getMonth() === sunday.getMonth()
-      ? `${monday.getMonth() + 1}月${monday.getDate()}—${sunday.getDate()}日`
-      : `${monday.getMonth() + 1}月${monday.getDate()}日—${sunday.getMonth() + 1}月${sunday.getDate()}日`;
-  }
-  const locale = currentLang === "de" ? "de-DE" : "en-GB";
-  const formatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
-  return `${formatter.format(monday)} — ${formatter.format(sunday)}`;
-}
-
 function formatCompactDateSpan(startValue, endValue) {
   const start = typeof startValue === "string" ? parseDate(startValue) : startValue;
   const end = typeof endValue === "string" ? parseDate(endValue) : endValue;

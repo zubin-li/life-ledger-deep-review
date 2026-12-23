@@ -111,19 +111,17 @@ function renderReview() {
 
 function renderReviewBody() {
   const key = monthKey(cursor), year = cursor.getFullYear(), month = cursor.getMonth();
-  $("#reviewTitle").textContent = tr("review.title", { year, month: month + 1, monthName: monthName(month) });
   const days = new Date(year, month + 1, 0).getDate();
   const monthDates = Array.from({ length: days }, (_, i) => isoDate(new Date(year, month, i + 1, 12)));
   const todayKey = isoDate(new Date());
   const elapsedDates = monthDates.filter(date => date <= todayKey);
   const habits = activeHabits(monthDates[monthDates.length - 1]);
   setInsightView(insightView);
-  if (!reviewUsesInsightPanels()) renderReviewInsights();
-  renderReviewLedgerSummary();
+  window.LifeLedgerViews?.render("reviewLedger");
   renderReviewHealth();
-  if (!reviewUsesInsightPanels()) renderReviewTrendChart();
   renderReviewInspectorTable();
-  renderInsightDashboard();
+  window.LifeLedgerViews.render("reviewDashboard");
+  pulseReviewInsightMotion();
   const scoreHost = $("#scoreGrid");
   const previewRates = [];
   const detailsOpen = $("#reviewDetailedMetrics")?.open;

@@ -2,7 +2,8 @@
 // LifeLedgerInteraction.mountHairline once the mount is on screen.
 import React, { useLayoutEffect, useRef } from "react";
 
-export function HairlineEmpty({ asset, title, help }) {
+// empty={false}: without the "ll-empty" look (the old markup only added it in some places).
+export function HairlineEmpty({ asset, title, help, empty = true }) {
   const mount = useRef(null);
   useLayoutEffect(() => {
     const host = mount.current;
@@ -11,7 +12,7 @@ export function HairlineEmpty({ asset, title, help }) {
     globalThis.LifeLedgerInteraction?.mountHairline?.(host, asset);
   }, [asset]);
   return (
-    <div className="hairline-empty ll-empty-enter ll-empty">
+    <div className={`hairline-empty ll-empty-enter${empty ? " ll-empty" : ""}`}>
       <div className="hairline-mount is-empty" data-hairline-src={asset} aria-hidden="true" ref={mount}></div>
       <strong>{title}</strong>
       <p>{help}</p>

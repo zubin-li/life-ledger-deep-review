@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -25,9 +25,11 @@ test("v210 styles habit library entrance and removes retired filter/spend hints"
 });
 
 test("review habit compare hydrates hairline empty state", () => {
-  const app = appSource();
-  assert.match(app, /hydrateHairlineMounts\(\$\("#reviewHabitCompare"\)\)/);
-  assert.match(app, /\.insight-habit-panel \.hairline-empty"\)\?\.classList\.add\("ll-empty"\)/);
+  const view = readFileSync(new URL("../ui/views/ReviewDashboard.jsx", import.meta.url), "utf8");
+  const kit = readFileSync(new URL("../ui/kit/HairlineEmpty.jsx", import.meta.url), "utf8");
+  // The habit table's empty state keeps the "ll-empty" look (HairlineEmpty's default).
+  assert.match(view, /<HairlineEmpty asset="\.\/assets\/hairline\/empty-insights\.svg" title=\{tr\("review\.insufficient"\)\}/);
+  assert.match(kit, /empty = true/);
 });
 
 test("v210 journal feed empty polish styles", () => {
@@ -38,13 +40,12 @@ test("v210 journal feed empty polish styles", () => {
 
 test("journal feed empty markup wires CTAs", () => {
   const app = appSource();
-  assert.match(app, /function journalFeedEmptyMarkup\(/);
+  assert.match(uiSource(), /function FeedEmpty\(/);
   assert.match(app, /function wireJournalFeedEmptyActions\(/);
-  assert.match(app, /function wireJournalFeedSpendInsight\(/);
-  assert.match(app, /journal-feed-filter-quiet ll-polished/);
-  assert.match(app, /id="journalEmptyWriteToday"/);
+  assert.match(uiSource(), /journal-feed-filter-quiet ll-polished/);
+  assert.match(uiSource(), /id="journalEmptyWriteToday" onClick=\{goTodayJournal\}/);
   assert.match(app, /timelineCalendarEmptyWriteToday/);
-  assert.match(app, /journal-feed-pane--empty/);
+  assert.match(uiSource(), /journal-feed-pane--empty/);
 });
 
 test("week and review empty states wire polished CTAs", () => {
@@ -73,9 +74,9 @@ test("today cards onboarding and review scatter empty polish", () => {
   assert.match(cards, /restartClass\(bar, "is-saved", 720\)/);
   assert.match(cards, /tc-edit-saved-flash/);
   const app = appSource();
-  assert.match(app, /reviewScatterEmptyHint/);
-  assert.match(app, /summary\.expenseMinor < 0/);
-  assert.match(app, /#reviewScatterEmptyToday/);
+  assert.match(uiSource(), /reviewScatterEmptyHint/);
+  assert.match(uiSource(), /hasSpending: summary\.expenseMinor < 0/);
+  assert.match(uiSource(), /id="reviewScatterEmptyToday"/);
   assert.match(app, /timelineEmptyWriteToday/);
   assert.match(app, /timelineCalendarEmptyWriteToday/);
   assert.match(app, /journal-calendar-empty ll-polished/);
@@ -90,11 +91,8 @@ test("today cards onboarding and review scatter empty polish", () => {
 });
 
 test("journal feed avoids clearing ready on sync re-render", () => {
-  const app = appSource();
-  const block = app.slice(app.indexOf("async function renderJournalFeed"), app.indexOf("function journalTextMarkup"));
-  assert.match(block, /keepStaleJournalFeed/);
-  assert.match(block, /ll-paint-host--stale/);
-  assert.match(block, /ll-stale-veil/);
-  assert.match(block, /if \(feedNeedsAsync\)/);
-  assert.doesNotMatch(block, /host\.classList\.remove\('ll-paint-host--ready'\);\s*\n\s*if \(feedNeedsAsync\)/);
+  const feed = uiSource();
+  assert.match(feed, /ll-paint-host--stale/);
+  assert.match(feed, /ll-stale-veil/);
+  assert.match(feed, /const ready = painted && pending !== "skeleton";/);
 });

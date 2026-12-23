@@ -1,31 +1,4 @@
 
-function spendInsightDailyRows(endIso, dayCount = 30) {
-  const L = globalThis.LifeLedgerLedger;
-  if (!state.ledger || !L) return [];
-  const ledger = L.normalize(state.ledger, { lang: currentLang });
-  if (!ledger.transactions?.length) return [];
-  const cursor = parseDate(endIso);
-  const rows = [];
-  for (let i = 0; i < dayCount; i += 1) {
-    const date = isoDate(cursor);
-    const scored = dailyHabits(date);
-    const done = scored.filter(h => getLog(date).completed.includes(h.id)).length;
-    const completionPercent = scored.length ? Math.round((done / scored.length) * 100) : null;
-    rows.push({
-      date,
-      mood: getLog(date).mood,
-      spendMinor: L.spendingTodayMinor(ledger, date),
-      completionPercent,
-    });
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return rows;
-}
-
-
-
-
-
 function renderToday() {
   const date = selectedPlanningDate;
   const selected = parseDate(date);

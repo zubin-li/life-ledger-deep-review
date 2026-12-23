@@ -13,7 +13,7 @@ test('no standalone offsetWidth animation flushes in first-party animation modul
     assert.doesNotMatch(readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8'), /(?:void\s+)?[\w.$]+(?:\?\.)?\.?offsetWidth\s*;/, file);
   }
   assert.doesNotMatch(read('app.js'), /\.getTotalLength\(/);
-  assert.match(read('app.js'), /class="insight-plot-line" pathLength="1"/);
+  assert.match(readFileSync(new URL('../ui/views/ReviewDashboard.jsx', import.meta.url), 'utf8'), /className="insight-plot-line" pathLength="1"/);
 });
 
 function fixture() {

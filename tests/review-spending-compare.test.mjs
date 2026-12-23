@@ -1,9 +1,9 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const app = appSource();
+const app = `${appSource()}\n${uiSource()}`;
 
 test("review ledger summary compares month spending to previous month", () => {
   assert.match(app, /alignedMonthSpendCompare/);

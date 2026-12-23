@@ -1,25 +1,4 @@
 
-function datesForReview(scope, key) {
-  const today = isoDate(new Date());
-  let start;
-  let end;
-  if (scope === "week") {
-    const range = weekDatesFromKey(key);
-    start = new Date(range.monday);
-    end = new Date(range.sunday);
-  } else {
-    const [year, month] = key.split("-").map(Number);
-    start = new Date(year, month - 1, 1, 12);
-    end = new Date(year, month, 0, 12);
-  }
-  const dates = [];
-  for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-    const value = isoDate(date);
-    if (value <= today) dates.push(value);
-  }
-  return dates;
-}
-
 function reviewPeriodLabel(scope, key) {
   if (scope === "week") {
     const { monday, sunday } = weekDatesFromKey(key);

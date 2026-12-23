@@ -1,5 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
+import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { T, L } from "../kit/T.jsx";
 export function ReviewView() {
   return (
@@ -12,7 +14,7 @@ export function ReviewView() {
       <div className="review-intro quiet-intro">
         <img className="review-page-art" src="./assets/hairline/review-section-quiet.svg" alt="" aria-hidden="true" />
         {" "}
-        <h2 id="reviewTitle">{"June 2026"}</h2>
+        <ReviewTitle />
         <div className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view">
           <button type="button" className="active" role="tab" data-insight-view="trend" aria-selected="true" id="insightViewTrend"><T k="review.viewTrend">{"Trend"}</T></button>
           {" "}
@@ -28,14 +30,14 @@ export function ReviewView() {
           <button type="button" data-analytics-window="90">{"90 days"}</button>
         </div>
       </div>
-      <div className="review-insights" id="reviewInsights" aria-live="polite"></div>
-      <section className="review-ledger-summary" id="reviewLedgerSummary" hidden></section>
+      <ReviewMetrics />
+      <ReviewLedgerSummary />
       <section className="panel review-health" id="reviewHealth" hidden aria-label="Health"></section>
-      <section id="reviewObservations" className="insight-observations" aria-live="polite"></section>
-      <div className="review-trend-chart" id="reviewTrendChart" aria-label="Monthly completion trend"></div>
+      <ReviewObservations />
+      <ReviewTrendChart />
       <div className="review-heatmap-card" id="reviewHeatmap"></div>
-      <div className="review-habit-compare" id="reviewHabitCompare"></div>
-      <section id="reviewPeriodHabits" className="insight-period-habits"></section>
+      <ReviewHabitCompare />
+      <ReviewPeriodHabits />
       <section className="review-narrative monthly-reflection-panel">
         <header className="review-narrative-header">
           <h3 id="reviewNarrativeTitle">{"Monthly reflection"}</h3>

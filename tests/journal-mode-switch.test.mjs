@@ -1,14 +1,16 @@
 import { appSource } from "./helpers/app-source.mjs";
+import { readFileSync } from "node:fs";
+
+const feedSource = readFileSync(new URL("../ui/views/JournalFeed.jsx", import.meta.url), "utf8");
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
 test("journal feed async repaint clears ready only when not keeping stale feed", () => {
-  const app = appSource();
-  const block = app.slice(app.indexOf("async function renderJournalFeed"), app.indexOf("function journalTextMarkup"));
-  assert.match(block, /keepStaleJournalFeed/);
-  assert.match(block, /if \(feedNeedsAsync\)/);
-  assert.doesNotMatch(block, /host\.classList\.remove\('ll-paint-host--ready'\);\s*\n\s*if \(feedNeedsAsync\)/);
+  // Only the daily feed (which waits for photos) shows a skeleton or a veiled stale feed; ready is dropped
+  // only for the skeleton.
+  assert.match(feedSource, /if \(daily\) \{\s*const keep = feed\.painted && feed\.list && journalFeedFilterEntering;\s*publish\(\{ header, pending: keep \? "stale" : "skeleton" \}\);/);
+  assert.match(feedSource, /const ready = painted && pending !== "skeleton";/);
 });
 
 test("setJournalMode marks feed pane when switching weeks, months, or daily feed", () => {

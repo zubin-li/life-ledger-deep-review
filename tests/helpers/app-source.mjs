@@ -15,6 +15,13 @@ export function appSource() {
   return `${read(new URL("../../public/app.js", import.meta.url))}\n${coreSource()}`;
 }
 
+// The React page components (ui/**/*.jsx), for source checks on code that moved out of the old page scripts.
+export function uiSource() {
+  const dir = new URL("../../ui/", import.meta.url);
+  return readdirSync(dir, { recursive: true }).filter(name => name.endsWith(".jsx")).sort()
+    .map(name => read(new URL(name, dir))).join("\n");
+}
+
 // public/index.html as the browser sees it after React rendered the document (ui/app.jsx), for tests that
 // check markup. Rendered once per test process, synchronously (tests read it at module level).
 let indexHtml;

@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource } from "./helpers/app-source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -289,12 +289,15 @@ test('Round 2 Review hides zero-current zero-average categories and uses the cor
   UI.renderReviewAnalysis(host, ledger, '2026-01', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10' });
   assert.doesNotMatch(host.innerHTML, new RegExp(`data-review-category="${id('health')}"`));
   assert.match(host.innerHTML, new RegExp(`data-review-category="${ledger.categories.find(c => c.id === id('groceries')).parentId}"`));
-  const app = appSource();
-  const expression = app.match(/const spendText = ([^;]+);/)[1];
-  assert.equal(vm.runInNewContext(expression, { L, summary: L.monthSummary(ledger, '2026-01'), cur: 'EUR', locale: 'en-GB' }), '€845.28');
-  const topExpression = app.match(/const topAmt = ([^;]+);/)[1];
-  assert.equal(vm.runInNewContext(topExpression, { L, topBreakdown: L.categoryBreakdown(ledger, '2026-01', 'expense'), cur: 'EUR', locale: 'en-GB' }), '€700.00');
-  assert.doesNotMatch(app, /formatMoney\(-(greatAvg|lowAvg|highFocusAvg|lowFocusAvg|highCompletionAvg|lowCompletionAvg|totalOver)/);
+  // Review panel (ui/views/ReviewLedgerSummary.jsx): money(minor) = L.formatMoney(minor, cur, locale).
+  const panel = uiSource();
+  const money = minor => L.formatMoney(minor, 'EUR', 'en-GB');
+  const spend = panel.match(/stats: \[money\(([^)]+)\)/)[1];
+  assert.equal(vm.runInNewContext(spend, { summary: L.monthSummary(ledger, '2026-01') }), -L.monthSummary(ledger, '2026-01').expenseMinor);
+  assert.equal(money(vm.runInNewContext(spend, { summary: L.monthSummary(ledger, '2026-01') })), '€845.28');
+  const top = panel.match(/amount: money\(([^)]+)\)/)[1];
+  assert.equal(money(vm.runInNewContext(top, { top: L.categoryBreakdown(ledger, '2026-01', 'expense')[0] })), '€700.00');
+  assert.doesNotMatch(panel, /money\(-(greatAvg|lowAvg|high|low|total)/);
 });
 
 test('Round 2 short category bars have a six-pixel floor without stretching their rounded ends', () => {

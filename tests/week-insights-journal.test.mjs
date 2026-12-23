@@ -1,9 +1,9 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const app = appSource();
+const app = readFileSync(new URL("../ui/views/WeekInsights.jsx", import.meta.url), "utf8");
 const html = renderedIndex();
 
 test("week insights focus tile shows journal days vs last week", () => {

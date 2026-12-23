@@ -393,7 +393,6 @@ function applyStaticLanguage() {
   setAria("#timelineEntryList", L("时间轴条目", "Timeline entries", "Einträge"));
   setAria("#timelineDetail", L("条目详情", "Entry detail", "Eintrag"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
-  setAria("#reviewTrendChart", L("本月每天的完成率", "Completion, day by day", "Erfüllung Tag für Tag"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
   setAria("#journalCalendarViewSwitch", tr("calendar.viewMode"));
@@ -1446,7 +1445,7 @@ async function renderTimeline() {
   if (['weeks','months','timeline'].includes(journalMode)) {
     const version = ++timelineRenderVersion;
     timelineRendering = false;
-    await renderJournalFeed(version);
+    await window.LifeLedgerViews.journalFeed(version);
     return;
   }
   const version = ++timelineRenderVersion;
@@ -1582,7 +1581,7 @@ globalThis.LifeLedgerFoundation = {
       if (document.body.dataset.activeView !== "week") return;
       renderWeekCalendar();
       if (googleCalendar.connected) void loadGoogleCalendarMonth(weekDatesFromKey(selectedWorkspaceWeek).monday);
-      renderWeekInsights(); renderWeekPromotedReview();
+      window.LifeLedgerViews.render("weekInsights"); renderWeekPromotedReview();
       if (weekNavPulse) { weekNavPulse = false; pulseWeekWorkspaceMotion(); }
       wirePolishedEmptyCtas();
     },
@@ -1618,33 +1617,6 @@ globalThis.LifeLedgerFoundation = {
   },
   decorate: () => decorateMotionSurfaces(),
 };
-
-function spendInsightDailyRows(endIso, dayCount = 30) {
-  const L = globalThis.LifeLedgerLedger;
-  if (!state.ledger || !L) return [];
-  const ledger = L.normalize(state.ledger, { lang: currentLang });
-  if (!ledger.transactions?.length) return [];
-  const cursor = parseDate(endIso);
-  const rows = [];
-  for (let i = 0; i < dayCount; i += 1) {
-    const date = isoDate(cursor);
-    const scored = dailyHabits(date);
-    const done = scored.filter(h => getLog(date).completed.includes(h.id)).length;
-    const completionPercent = scored.length ? Math.round((done / scored.length) * 100) : null;
-    rows.push({
-      date,
-      mood: getLog(date).mood,
-      spendMinor: L.spendingTodayMinor(ledger, date),
-      completionPercent,
-    });
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return rows;
-}
-
-
-
-
 
 function renderToday() {
   const date = selectedPlanningDate;
@@ -2283,19 +2255,17 @@ function renderReview() {
 
 function renderReviewBody() {
   const key = monthKey(cursor), year = cursor.getFullYear(), month = cursor.getMonth();
-  $("#reviewTitle").textContent = tr("review.title", { year, month: month + 1, monthName: monthName(month) });
   const days = new Date(year, month + 1, 0).getDate();
   const monthDates = Array.from({ length: days }, (_, i) => isoDate(new Date(year, month, i + 1, 12)));
   const todayKey = isoDate(new Date());
   const elapsedDates = monthDates.filter(date => date <= todayKey);
   const habits = activeHabits(monthDates[monthDates.length - 1]);
   setInsightView(insightView);
-  if (!reviewUsesInsightPanels()) renderReviewInsights();
-  renderReviewLedgerSummary();
+  window.LifeLedgerViews?.render("reviewLedger");
   renderReviewHealth();
-  if (!reviewUsesInsightPanels()) renderReviewTrendChart();
   renderReviewInspectorTable();
-  renderInsightDashboard();
+  window.LifeLedgerViews.render("reviewDashboard");
+  pulseReviewInsightMotion();
   const scoreHost = $("#scoreGrid");
   const previewRates = [];
   const detailsOpen = $("#reviewDetailedMetrics")?.open;
@@ -2594,18 +2564,6 @@ function formatWeekRange(key) {
   const dayMonth = date => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
   const fullDate = date => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(date);
   return sameYear ? `${dayMonth(monday)} — ${dayMonth(sunday)} ${sunday.getFullYear()}` : `${fullDate(monday)} — ${fullDate(sunday)}`;
-}
-
-function formatCompactWeekRange(key) {
-  const { monday, sunday } = weekDatesFromKey(key);
-  if (currentLang === "zh") {
-    return monday.getMonth() === sunday.getMonth()
-      ? `${monday.getMonth() + 1}月${monday.getDate()}—${sunday.getDate()}日`
-      : `${monday.getMonth() + 1}月${monday.getDate()}日—${sunday.getMonth() + 1}月${sunday.getDate()}日`;
-  }
-  const locale = currentLang === "de" ? "de-DE" : "en-GB";
-  const formatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
-  return `${formatter.format(monday)} — ${formatter.format(sunday)}`;
 }
 
 function formatCompactDateSpan(startValue, endValue) {
@@ -2947,27 +2905,6 @@ function saveHabitFromForm(event) {
 }
 async function deleteHabit() {
   return confirmAndDeleteHabit(editingHabitId, { source: "dialog", closeDialog: true });
-}
-
-function datesForReview(scope, key) {
-  const today = isoDate(new Date());
-  let start;
-  let end;
-  if (scope === "week") {
-    const range = weekDatesFromKey(key);
-    start = new Date(range.monday);
-    end = new Date(range.sunday);
-  } else {
-    const [year, month] = key.split("-").map(Number);
-    start = new Date(year, month - 1, 1, 12);
-    end = new Date(year, month, 0, 12);
-  }
-  const dates = [];
-  for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-    const value = isoDate(date);
-    if (value <= today) dates.push(value);
-  }
-  return dates;
 }
 
 function reviewPeriodLabel(scope, key) {
@@ -4172,13 +4109,6 @@ function bindEvents() {
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
-  $("#weekSpendingCard")?.addEventListener("click", () => {
-    if (!state.ledger?.transactions?.length) return;
-    const { monday } = weekDatesFromKey(selectedWorkspaceWeek);
-    const ym = isoDate(monday).slice(0, 7);
-    window.LifeLedgerLedgerUI?.setViewMonth?.(ym);
-    switchToView("ledger");
-  });
   $("#habitInspectorForm")?.addEventListener("submit", saveHabitFromInspector);
   $("#habitInspectorForm")?.elements.frequency?.addEventListener("change", updateHabitInspectorRules);
   $$('#habitInspectorForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitInspectorRules));
@@ -4669,238 +4599,6 @@ function temporalSpendCompareHint(cmp, keys) {
   return "";
 }
 
-/** Days in [startIso, endIso] with journal note or mood reason (matches timeline feed). */
-function journalEntryDaysInRange(startIso, endIso) {
-  if (!startIso || !endIso || startIso > endIso) return 0;
-  let count = 0;
-  const cursor = parseDate(startIso);
-  const end = parseDate(endIso);
-  while (cursor <= end) {
-    const key = isoDate(cursor);
-    const log = getLog(key);
-    if (String(log.note || "").trim() || String(log.moodReason || "").trim()) count += 1;
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return count;
-}
-
-function alignedWeekJournalCompare(startDay, rangeEnd) {
-  const current = journalEntryDaysInRange(startDay, rangeEnd);
-  const prevStart = isoDate(parseDate(startDay));
-  const prevEnd = isoDate(parseDate(rangeEnd));
-  const ps = parseDate(prevStart);
-  ps.setDate(ps.getDate() - 7);
-  const pe = parseDate(prevEnd);
-  pe.setDate(pe.getDate() - 7);
-  const previous = journalEntryDaysInRange(isoDate(ps), isoDate(pe));
-  if (current === previous) return { direction: "same", current, previous, deltaDays: 0 };
-  return {
-    direction: current > previous ? "up" : "down",
-    current,
-    previous,
-    deltaDays: Math.abs(current - previous),
-  };
-}
-
-function habitCompletionStatsInRange(startIso, endIso) {
-  const todayKey = isoDate(new Date());
-  let totalScored = 0;
-  let totalDone = 0;
-  const cursor = parseDate(startIso);
-  const end = parseDate(endIso);
-  while (cursor <= end) {
-    const dayIso = isoDate(cursor);
-    if (dayIso <= todayKey) {
-      const scored = dailyHabits(dayIso);
-      const done = scored.filter(h => getLog(dayIso).completed.includes(h.id)).length;
-      totalScored += scored.length;
-      totalDone += done;
-    }
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  const rate = totalScored > 0 ? Math.round((totalDone / totalScored) * 100) : null;
-  return { totalScored, totalDone, rate };
-}
-
-function alignedWeekCompletionCompare(startDay, rangeEnd) {
-  const current = habitCompletionStatsInRange(startDay, rangeEnd);
-  if (current.rate == null) return null;
-  const ps = parseDate(startDay);
-  ps.setDate(ps.getDate() - 7);
-  const pe = parseDate(rangeEnd);
-  pe.setDate(pe.getDate() - 7);
-  const previous = habitCompletionStatsInRange(isoDate(ps), isoDate(pe));
-  if (previous.rate == null) return null;
-  if (current.rate === previous.rate) {
-    return { direction: "same", current: current.rate, previous: previous.rate, deltaPoints: 0 };
-  }
-  return {
-    direction: current.rate > previous.rate ? "up" : "down",
-    current: current.rate,
-    previous: previous.rate,
-    deltaPoints: Math.abs(current.rate - previous.rate),
-  };
-}
-
-function renderWeekInsights() {
-  const grid = $("#weekInsightsGrid");
-  if (!grid) return;
-  renderWeekTopInsights();
-  grid.classList.add("week-insights--loading");
-
-  const key = selectedWorkspaceWeek;
-  const { monday } = weekDatesFromKey(key);
-  const todayKey = isoDate(new Date());
-
-  let bestDayName = "—";
-  let maxDayDone = 0;
-
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  const startDay = isoDate(monday);
-  const endDay = isoDate(sunday);
-  const rangeEnd = endDay > todayKey ? todayKey : endDay;
-
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const dayIso = isoDate(d);
-    const scored = dailyHabits(dayIso);
-    const done = scored.filter(h => getLog(dayIso).completed.includes(h.id)).length;
-
-    if (dayIso <= todayKey && done > maxDayDone) {
-      maxDayDone = done;
-      bestDayName = formatLocalizedDate(d, { weekday: "short" });
-    }
-  }
-
-  const completion = startDay <= rangeEnd ? habitCompletionStatsInRange(startDay, rangeEnd) : { rate: 0, totalScored: 0 };
-  const rate = completion.rate ?? 0;
-  setText("#weekCompletionRate", `${rate}%`);
-  setText("#weekBestDay", bestDayName);
-
-  let completionHint = "";
-  if (startDay <= rangeEnd && completion.totalScored > 0) {
-    const ccmp = alignedWeekCompletionCompare(startDay, rangeEnd);
-    if (ccmp) {
-      if (ccmp.direction === "same") {
-        completionHint = tr("week.completionSamePeriod");
-      } else if (ccmp.direction === "up") {
-        completionHint = tr("week.completionMorePeriod", { n: ccmp.deltaPoints });
-      } else {
-        completionHint = tr("week.completionLessPeriod", { n: ccmp.deltaPoints });
-      }
-    }
-  }
-  const completionHintEl = $("#weekCompletionHint");
-  if (completionHintEl) {
-    completionHintEl.textContent = completionHint;
-    completionHintEl.hidden = !completionHint;
-  }
-
-  const streakEnd = new Date(monday);
-  streakEnd.setDate(monday.getDate() + 6);
-  const streakDate = isoDate(streakEnd) < todayKey ? isoDate(streakEnd) : todayKey;
-  const activeHabitList = activeHabits(streakDate);
-  const maxStreak = isoDate(monday) > todayKey ? 0 : activeHabitList.length ? Math.max(0, ...activeHabitList.map(h => habitStreak(h.id, streakDate))) : 0;
-  setText("#weekStreak", languageText(`${maxStreak} 天`, `${maxStreak} days`, `${maxStreak} Tage`));
-
-  const weekSessions = (state.focusSessions || []).filter(s => s.date >= startDay && s.date <= endDay && (s.outcome === "completed" || s.outcome === "finishedEarly"));
-  const weekFocusMinutes = weekSessions.reduce((acc, s) => acc + Math.round(s.actualMinutes || s.durationMinutes || 0), 0);
-  setText("#weekFocusMinutes", languageText(`${weekFocusMinutes} 分钟`, `${weekFocusMinutes} min`, `${weekFocusMinutes} Min.`));
-
-  const L = globalThis.LifeLedgerLedger;
-  let weekExpenseTotal = 0;
-  let weekSpendDisplay = "—";
-  let spendHint = "";
-  let journalDays = 0;
-  let journalHint = "";
-  const totalDone = completion.totalDone ?? 0;
-  if (startDay <= rangeEnd) {
-    journalDays = journalEntryDaysInRange(startDay, rangeEnd);
-    if (journalDays > 0) {
-      const base = journalDays === 1 ? tr("week.journalDaysOne") : tr("week.journalDaysMany", { n: journalDays });
-      const jcmp = alignedWeekJournalCompare(startDay, rangeEnd);
-      let delta = "";
-      if (jcmp.direction === "same") {
-        delta = tr("week.journalSamePeriod");
-      } else if (jcmp.direction === "up") {
-        delta = tr("week.journalMorePeriod", { n: jcmp.deltaDays });
-      } else {
-        delta = tr("week.journalLessPeriod", { n: jcmp.deltaDays });
-      }
-      journalHint = delta ? `${base} · ${delta}` : base;
-    }
-  }
-  const journalHintEl = $("#weekJournalHint");
-  if (journalHintEl) {
-    journalHintEl.textContent = journalHint;
-    journalHintEl.hidden = !journalHint;
-  }
-  if (state.ledger && L && startDay <= rangeEnd) {
-    const ledger = L.normalize(state.ledger, { lang: currentLang });
-    if (ledger.transactions.length) {
-      const summary = L.rangeSummary(ledger, startDay, rangeEnd);
-      weekExpenseTotal = Math.abs(summary.expenseMinor);
-      const locale = i18n[currentLang]?.locale || "de-DE";
-      const cur = ledger.settings.defaultCurrency;
-      weekSpendDisplay = weekExpenseTotal
-        ? L.formatMoney(-weekExpenseTotal, cur, locale)
-        : L.formatMoney(0, cur, locale);
-      const cmp = L.alignedWeekSpendCompare(ledger, startDay, rangeEnd);
-      spendHint = temporalSpendCompareHint(cmp, {
-        same: "week.spendingSamePeriod",
-        less: "week.spendingLessPeriod",
-        more: "week.spendingMorePeriod",
-        moreAmount: "week.spendingMorePeriodAmount",
-        new: "week.spendingNewPeriod",
-      });
-    }
-  }
-  setText("#weekSpendingValue", weekSpendDisplay);
-  const spendCard = $("#weekSpendingCard");
-  if (spendCard) {
-    const canOpen = Boolean(state.ledger?.transactions?.length);
-    spendCard.disabled = !canOpen;
-    spendCard.setAttribute("aria-disabled", canOpen ? "false" : "true");
-    setAria("#weekSpendingCard", tr("week.openMoney"));
-  }
-  const spendHintEl = $("#weekSpendingHint");
-  if (spendHintEl) {
-    spendHintEl.textContent = spendHint;
-    spendHintEl.hidden = !spendHint;
-  }
-
-  setText("#weekStreakLabel", languageText('最长习惯连续', 'Best habit streak', 'Längste Gewohnheitsserie'));
-
-  const emptyArt = $("#weekInsightsEmptyArt");
-  if (emptyArt) {
-    const hasData = totalDone > 0 || weekFocusMinutes > 0 || weekExpenseTotal > 0 || journalDays > 0;
-    emptyArt.hidden = hasData;
-    if (!hasData) {
-      emptyArt.classList.add("ll-empty-enter");
-      window.LifeLedgerInteraction?.mountHairline(emptyArt, "./assets/hairline/week-insights-empty.svg");
-    } else {
-      emptyArt.classList.remove("ll-empty-enter");
-    }
-  }
-  rollWeekInsightValues();
-  requestAnimationFrame(() => grid.classList.remove("week-insights--loading"));
-}
-
-function rollWeekInsightValues() {
-  const roll = globalThis.LifeLedgerInteraction?.rollText;
-  if (!roll) return;
-  ["weekCompletionRate", "weekBestDay", "weekSpendingValue", "weekStreak", "weekFocusMinutes"].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const next = el.textContent.trim();
-    const prev = el.dataset.rollPrev || "";
-    if (prev && prev !== next) roll(el, next, prev);
-    el.dataset.rollPrev = next;
-  });
-}
-
 function habitStreak(habitId, date) {
   let streak = 0;
   const cursorDate = parseDate(date);
@@ -4976,88 +4674,18 @@ function feedMoodClass(mood) {
   return "";
 }
 
-function wireJournalFeedExpand(host) {
-  if (!host) return;
-  const measure = () => host.querySelectorAll("[data-feed-body]").forEach(body => {
-    const btn = body.parentElement?.querySelector("[data-feed-expand]");
-    if (!btn) return;
-    body.classList.remove("is-expanded");
-    const needsClamp = body.scrollHeight > body.clientHeight + 4;
-    btn.hidden = !needsClamp;
-    btn.textContent = languageText("展开", "Expand", "Ausklappen");
-    btn.onclick = () => {
-      const open = body.classList.toggle("is-expanded");
-      btn.textContent = open
-        ? languageText("收起", "Collapse", "Einklappen")
-        : languageText("展开", "Expand", "Ausklappen");
-    };
-  });
-  requestAnimationFrame(measure);
-}
-
-function journalFeedEmptyMarkup(mode, month) {
-  if (month) {
-    const title = languageText("这个月没有记录", "Nothing this month", "Nichts in diesem Monat");
-    const help = languageText(
-      "试试「全部月份」，或换一个月看看。",
-      "Try All months, or pick another month.",
-      "„Alle Monate“ wählen oder einen anderen Monat.",
-    );
-    return `<div class="journal-feed-filter-quiet ll-polished" role="status">${hairlineEmptyMarkup("./assets/hairline/search-empty.svg", title, help)}</div>`;
-  }
-  const title = languageText("这里，留给以后的回看", "Room for the next chapter", "Platz für das nächste Kapitel");
-  const help = languageText(
-    "这个范围还没有文字或照片。先在今天写下一段复盘吧。",
-    "No writing or photos here yet. Start with today's reflection.",
-    "Noch keine Texte oder Fotos. Beginne mit der heutigen Reflexion.",
-  );
-  const ctaTimeline = languageText("去写今日复盘", "Write today's reflection", "Heutige Reflexion schreiben");
-  const ctaWeek = languageText("打开本周视图", "Open this week", "Diese Woche öffnen");
-  const ctaMonth = languageText("打开月度复盘", "Open monthly review", "Monatsrückblick öffnen");
-  let cta = "";
-  if (mode === "timeline") {
-    cta = `<button type="button" class="primary-button" id="journalEmptyWriteToday">${escapeHtml(ctaTimeline)}</button>`;
-  } else if (mode === "weeks") {
-    cta = `<button type="button" class="primary-button" id="journalEmptyOpenWeek">${escapeHtml(ctaWeek)}</button>`;
-  } else if (mode === "months") {
-    cta = `<button type="button" class="primary-button" id="journalEmptyOpenReview">${escapeHtml(ctaMonth)}</button>`;
-  }
-  return `<div class="feed-empty ll-polished">${hairlineEmptyMarkup("./assets/hairline/empty-journal.svg", title, help)}${cta}</div>`;
-}
-
-function wireJournalFeedSpendInsight() {
-  const host = $("#journalFeedDescription");
-  if (!host || host.dataset.spendInsightWired === "1") return;
-  host.dataset.spendInsightWired = "1";
-  host.addEventListener("click", (ev) => {
-    if (!ev.target.closest(".journal-feed-spend-link")) return;
-    switchToView("review");
-    requestAnimationFrame(() => {
-      const target = document.getElementById("review-scatter-mood");
-      spotlightReviewScatterSection(target);
-      const reduced = document.documentElement.classList.contains("motion-reduced");
-      target?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
-      target?.focus?.({ preventScroll: true });
-    });
-  });
+function goTodayJournal() {
+  switchToView("today");
+  setDailyToolPage("journal", { smooth: false });
+  requestAnimationFrame(() => ($("#homeDayNote") || $("#dayNote"))?.focus({ preventScroll: true }));
 }
 
 function wireJournalFeedEmptyActions() {
-  const goTodayJournal = () => {
-    switchToView("today");
-    setDailyToolPage("journal", { smooth: false });
-    requestAnimationFrame(() => ($("#homeDayNote") || $("#dayNote"))?.focus({ preventScroll: true }));
-  };
-  ["journalEmptyWriteToday", "timelineEmptyWriteToday", "timelineCalendarEmptyWriteToday"].forEach(id => {
+  ["timelineEmptyWriteToday", "timelineCalendarEmptyWriteToday"].forEach(id => {
     const btn = document.getElementById(id);
     if (!btn || btn.dataset.emptyCtaWired === "1") return;
     btn.dataset.emptyCtaWired = "1";
     btn.addEventListener("click", goTodayJournal);
-  });
-  $("#journalEmptyOpenWeek")?.addEventListener("click", () => switchToView("week"));
-  $("#journalEmptyOpenReview")?.addEventListener("click", () => {
-    switchToView("review");
-    requestAnimationFrame(() => $("#reviewText")?.scrollIntoView({ block: "center" }));
   });
 }
 
@@ -5119,148 +4747,6 @@ function syncWeekReviewEmptyHint(output) {
   )}<button type="button" class="primary-button" id="weekEmptyStartReview">${escapeHtml(cta)}</button>`;
   hydrateHairlineMounts(hint);
   hint.querySelector(".hairline-empty")?.classList.add("ll-empty");
-}
-
-async function renderJournalFeed(version) {
-  syncJournalMonthOptions();
-  const mode = journalMode, month = $('#journalMonthFilter').value;
-  const host = $('#journalFeed');
-  const feedNeedsAsync = mode === 'timeline';
-  let keepStaleJournalFeed = false;
-  if (host) {
-    keepStaleJournalFeed = feedNeedsAsync
-      && host.classList.contains('ll-paint-host--ready')
-      && Boolean(host.querySelector('.journal-feed-entry, .feed-empty, .journal-feed-filter-quiet'))
-      && journalFeedFilterEntering;
-    host.classList.remove('ll-paint-host--stale');
-    host.querySelector('.ll-stale-veil')?.remove();
-    if (feedNeedsAsync) {
-      if (keepStaleJournalFeed) {
-        host.classList.add('ll-paint-host--stale');
-        if (!host.querySelector('.ll-stale-veil')) {
-          host.insertAdjacentHTML(
-            'beforeend',
-            '<div class="ll-stale-veil" aria-hidden="true"><span class="ll-skeleton ll-skeleton--feed-stale"></span></div>',
-          );
-        }
-      } else {
-        host.querySelector('.ll-stale-veil')?.remove();
-        host.classList.remove('ll-paint-host--ready');
-        host.innerHTML = window.LifeLedgerInteraction?.skeletonMarkup?.('ll-skeleton ll-skeleton--feed')
-          || '<div class="ll-skeleton ll-skeleton--feed" aria-hidden="true"></div>';
-      }
-    }
-  }
-  const words = mode === 'weeks' ? languageText('周度','Weekly','Wöchentlich') : mode === 'months' ? languageText('月度','Monthly','Monatlich') : languageText('日度','Daily','Täglich');
-  $('#journalFeedKicker').textContent = languageText('留下来的，都是生活','LIFE, IN YOUR OWN WORDS','DAS LEBEN, IN EIGENEN WORTEN');
-  $('#journalFeedTitle').textContent = languageText(`${words}时间轴`,`${words} timeline`,`${words}e Zeitleiste`);
-  const baseDesc = languageText('沿着时间向下读。文字在前，照片是偶尔的注脚。','Read down through time. Your words lead; photos are little footnotes.','Durch die Zeit nach unten lesen. Worte zuerst, Fotos als kleine Fußnoten.');
-  let streakHtml = '';
-  let insightHtml = '';
-  if (mode === "timeline" || mode === "weeks" || mode === "months") {
-    if (mode === "timeline") {
-      const streak = window.LifeLedgerAnalytics?.reflectionStreak?.(state.logs, isoDate(new Date())) || 0;
-      if (streak >= 2) {
-        streakHtml = `<p class="journal-feed-streak" role="status">${escapeHtml(languageText(
-          `连续 ${streak} 天有记录`,
-          `${streak}-day reflection streak`,
-          `${streak} Tage in Folge notiert`,
-        ))}</p>`;
-      }
-    }
-  }
-  $('#journalFeedDescription').innerHTML = `${escapeHtml(baseDesc)}${streakHtml}${insightHtml}`;
-  wireJournalFeedSpendInsight();
-  $('#journalMonthFilterLabel').textContent = languageText('定位月份','Go to month','Monat wählen');
-  $('#journalAllMonths').textContent = languageText('全部月份','All months','Alle Monate');
-  $('#journalAllMonths').disabled = !month;
-  let entries = [], photos = [], photoError = false;
-  if (mode === 'weeks') {
-    entries = Object.keys(state.weeklyOutputs || {})
-      .filter(key => /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(key))
-      .map(key => {
-        const { monday, sunday } = weekDatesFromKey(key);
-        const from = isoDate(monday);
-        const to = isoDate(sunday);
-        return {
-          key, from, to,
-          text: state.weeklyOutputs?.[key] || "",
-          mood: dominantMoodBetween(from, to),
-          label: formatWeekRange(key),
-        };
-      });
-  } else if (mode === 'months') {
-    entries = Object.entries(state.reviews || {}).filter(([key]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key))
-      .map(([key,text]) => ({key,from:`${key}-01`,to:isoDate(new Date(Number(key.slice(0,4)),Number(key.slice(5,7)),0,12)),text:writtenReview(text),label:formatLocalizedDate(parseDate(`${key}-01`),{year:'numeric',month:'long'})}));
-  } else {
-    entries = Object.entries(state.logs || {}).filter(([,log]) => String(log.note || log.moodReason || '').trim())
-      .map(([date,log]) => ({key:date,from:date,to:date,text:log.note || log.moodReason || '',mood:log.mood,label:formatLocalizedDate(parseDate(date),{weekday:'short',month:'long',day:'numeric',year:'numeric'})}));
-  }
-  entries = entries.filter(e => String(e.text).trim() || String(e.extra || '').trim())
-    .filter(e => !month || (e.from.slice(0,7) <= month && e.to.slice(0,7) >= month)).sort((a,b) => b.from.localeCompare(a.from));
-  // Only daily mode fetches the month's photos up front. Weekly photos are optional,
-  // loaded on request; monthly reviews never duplicate daily media.
-  if (mode === 'timeline') {
-    const from = month ? `${month}-01` : '1970-01-01';
-    const to = month ? isoDate(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0,12)) : [isoDate(new Date()),entries[0]?.to || ''].sort().at(-1);
-    try { photos = await photoMemories?.listRange(from,to) || []; } catch { photoError = true; }
-    photos = mergeDemoTimelinePhotos(photos, from, to);
-    if (version !== timelineRenderVersion) return;
-    photos.forEach(photo => { if (!entries.some(e => e.key === photo.date)) entries.push({key:photo.date,from:photo.date,to:photo.date,text:'',label:formatLocalizedDate(parseDate(photo.date),{weekday:'short',month:'long',day:'numeric',year:'numeric'})}); });
-    entries.sort((a,b) => b.from.localeCompare(a.from));
-  }
-  const visible = entries.slice(0,journalVisibleCount);
-  const appendFrom = journalFeedRevealFrom;
-  if (host) {
-    if (appendFrom > 0) host.dataset.feedMotion = "append";
-    else delete host.dataset.feedMotion;
-  }
-  host.innerHTML = visible.length ? visible.map((e, index) => {
-    const text = journalTextMarkup(e.text), extra = e.extra && e.extra !== e.text ? journalTextMarkup(e.extra) : '';
-    const images = photos.filter(p => p.date === e.key);
-    const photoDetails = mode === 'weeks' ? `<details class="feed-week-photos" data-from="${e.from}" data-to="${e.to}"><summary>${escapeHtml(languageText('看看这一周的照片','Photos from this week','Fotos dieser Woche'))}</summary><div class="feed-photo-list"></div></details>` : '';
-    const appendClass = appendFrom > 0 && index >= appendFrom ? " journal-feed-entry--append" : "";
-    const moodDot = feedMoodClass(e.mood);
-    return `<article class="journal-feed-entry ll-scroll-reveal${appendClass}" data-key="${escapeHtml(e.key)}"><div class="feed-date"><time datetime="${e.from}">${escapeHtml(e.key)}</time><span class="feed-axis-dot ${moodDot}" ${e.mood ? `data-mood="${escapeHtml(e.mood)}"` : ""} aria-hidden="true"></span></div><section class="feed-paper"><header><h3>${escapeHtml(e.label)}</h3>${e.mood ? `<span class="feed-mood ${moodCalendarClass(e.mood)}" aria-label="${escapeHtml(moodLabel(e.mood))}">${moodCalendarIcon(e.mood)}</span>` : ""}</header><div class="archive-writing feed-body-clamp" data-feed-body>${text}${extra}</div><button type="button" class="text-button feed-body-expand" data-feed-expand hidden>${escapeHtml(languageText("展开", "Expand", "Ausklappen"))}</button>${images.length ? `<div class="feed-photo-list">${images.map(p => `<button type="button" data-feed-day="${p.date}" aria-label="${escapeHtml(e.label)}"><img style="${photoFrameStyle(p)}" src="${escapeHtml(p.url)}" loading="lazy" alt=""></button>`).join("")}</div>` : ""}${photoDetails}<footer><button class="text-button" type="button" data-feed-open="${escapeHtml(e.key)}">${escapeHtml(languageText("打开记录 →", "Open entry →", "Eintrag öffnen →"))}</button></footer></section></article>`;
-  }).join('') : journalFeedEmptyMarkup(mode, month);
-  if (photoError) host.insertAdjacentHTML('afterbegin',`<p role="status">${escapeHtml(languageText('照片暂时无法读取，文字仍可浏览。','Photos could not be loaded. Your writing is still available.','Fotos konnten nicht geladen werden. Die Texte sind weiterhin verfügbar.'))}</p>`);
-  host?.classList.remove('ll-paint-host--stale');
-  host?.querySelector('.ll-stale-veil')?.remove();
-  host?.classList.add('ll-paint-host--ready');
-  $("#journalFeedPane")?.classList.toggle("journal-feed-pane--empty", !visible.length);
-  hydrateHairlineMounts(host);
-  host?.querySelector(".feed-empty .hairline-empty, .journal-feed-filter-quiet .hairline-empty")?.classList.add("ll-empty");
-  wireJournalFeedEmptyActions();
-  finishJournalFeedFilterMotion();
-  journalFeedRevealFrom = 0;
-  $('#journalLoadMore').hidden = entries.length <= visible.length;
-  $('#journalLoadMore').textContent = languageText('继续向前翻','Read further back','Weiter zurücklesen');
-  host.querySelectorAll('[data-feed-open]').forEach(button => button.addEventListener('click',()=>{
-    const key=button.dataset.feedOpen;
-    if(mode==='weeks') openWeekFromTimeline(key);
-    else if(mode==='months'){const [y,m]=key.split('-').map(Number);cursor=new Date(y,m-1,15,12);renderAll();switchToView('review');requestAnimationFrame(()=>$('#reviewText')?.scrollIntoView({block:'center'}));}
-    else openDrawer(key);
-  }));
-  host.querySelectorAll('[data-feed-day]').forEach(button=>button.addEventListener('click',()=>openDrawer(button.dataset.feedDay)));
-  wireJournalFeedExpand(host);
-  window.LifeLedgerViewHeaders?.observeScrollReveal?.(host);
-  host.querySelectorAll('.feed-week-photos').forEach(details=>details.addEventListener('toggle',async()=>{
-    if(!details.open || details.dataset.loaded==='true') return;
-    details.dataset.loaded='true';const list=details.querySelector('.feed-photo-list');
-    list.textContent=languageText('读取照片…','Loading photos…','Fotos werden geladen…');
-    try {
-      const items=mergeDemoTimelinePhotos(await photoMemories?.listRange(details.dataset.from,details.dataset.to) || [],details.dataset.from,details.dataset.to);
-      if(!details.isConnected)return;
-      list.innerHTML=items.length?items.map(p=>`<button type="button" data-date="${escapeHtml(p.date)}" aria-label="${escapeHtml(p.date)}"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"><span>${escapeHtml(formatLocalizedDate(parseDate(p.date),{month:'short',day:'numeric'}))}</span></button>`).join(''):escapeHtml(languageText('这一周没有照片。','No photos this week.','Keine Fotos in dieser Woche.'));
-      list.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>openDrawer(button.dataset.date)));
-    } catch {details.dataset.loaded='false';list.textContent=languageText('读取失败。收起后重试。','Could not load. Close and reopen to retry.','Laden fehlgeschlagen. Schließen und erneut öffnen.');}
-  }));
-}
-
-function journalTextMarkup(text) {
-  return String(text).split(/\n\s*\n/).map(block => /^#{1,6}\s/.test(block)
-    ? `<h3>${escapeHtml(block.replace(/^#{1,6}\s*/, ''))}</h3>`
-    : `<p>${escapeHtml(block)}</p>`).join('');
 }
 
 function openWeekFromTimeline(key) {
@@ -5527,54 +5013,12 @@ function setInsightView(view) {
   const layoutView = deskUnified ? "trend" : insightView;
   if (review) review.dataset.insightView = layoutView;
   syncReviewScoreDetailsOpen();
-  if (reviewUsesInsightPanels()) renderReviewCalendar();
+  renderReviewCalendar();
   $$("#insightViewSwitch [data-insight-view]").forEach(button => {
     const active = button.dataset.insightView === insightView;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
   });
-}
-
-function renderReviewInsights() {
-  const container = $("#reviewInsights");
-  if (!container || !analyticsApi()) return;
-  const dates = analyticsDates();
-  const current = slotTotals(dates);
-  const previous = slotTotals(analyticsApi().previousWindow(dates));
-  const summary = reportSummaryMarkup(dates, current);
-  const recordedDays = Object.keys(state.logs || {}).filter(k => (state.logs[k].completed?.length || state.logs[k].note || state.logs[k].mood)).length;
-  if (!current.eligible || recordedDays < 7) {
-    const artSrc = recordedDays < 7 ? "./assets/hairline/insights-first-week.svg" : "./assets/hairline/empty-insights.svg";
-    container.innerHTML = `${summary}${hairlineEmptyMarkup(
-      artSrc,
-      languageText("洞察", "Insights", "Einblicke"),
-      tr("review.insufficient"),
-    )}`;
-    hydrateHairlineMounts(container);
-    return;
-  }
-  const habits = activeHabits(dates[dates.length - 1]).filter(habit => countsTowardDaily(habit, dates[dates.length - 1]));
-  const ranked = habits.map(habit => ({ habit, stats: habitWindowStats(habit, dates) }))
-    .sort((a, b) => b.stats.streaks.current - a.stats.streaks.current || b.stats.streaks.best - a.stats.streaks.best);
-  const lead = ranked[0];
-  const delta = analyticsDeltaLabel(current, previous);
-  const deltaClass = current.percent != null && previous.percent != null && current.percent > previous.percent ? "up" : current.percent < previous.percent ? "down" : "";
-  const previousRate = container.dataset.rateValue || "";
-  const nextRate = formatRate(current);
-  const nextStreak = String(lead ? lead.stats.streaks.current : 0);
-  const nextBest = String(lead ? lead.stats.streaks.best : 0);
-  container.innerHTML = `${summary}
-    <div class="review-insight-block"><strong class="review-insight-value">${escapeHtml(nextRate)}</strong><span class="review-insight-label">${escapeHtml(tr("review.rateLabel"))}</span><span class="review-insight-delta">${escapeHtml(`${current.completed}/${current.eligible}`)}</span>${delta ? `<span class="review-insight-delta ${deltaClass}">${escapeHtml(delta)}</span>` : ""}</div>
-    <div class="review-insight-block"><strong class="review-insight-value">${escapeHtml(nextStreak)}</strong><span class="review-insight-label">${escapeHtml(tr("review.streakLabel"))}</span><span class="review-insight-delta">${escapeHtml(lead ? displayHabitName(lead.habit) : "—")}</span></div>
-    <div class="review-insight-block"><strong class="review-insight-value">${escapeHtml(nextBest)}</strong><span class="review-insight-label">${escapeHtml(tr("review.bestStreakLabel"))}</span><span class="review-insight-delta">${escapeHtml(lead ? countLabel(lead.stats.streaks.best) : "")}</span></div>`;
-  const roll = LifeLedgerInteraction?.rollText;
-  const values = container.querySelectorAll(".review-insight-value");
-  if (roll && values[0]) roll(values[0], nextRate, previousRate);
-  if (roll && values[1]) roll(values[1], nextStreak, container.dataset.streakCurrent || "");
-  if (roll && values[2]) roll(values[2], nextBest, container.dataset.streakBest || "");
-  container.dataset.rateValue = nextRate;
-  container.dataset.streakCurrent = nextStreak;
-  container.dataset.streakBest = nextBest;
 }
 
 function rollInsightMetricValues(container, selector, storageKey) {
@@ -5967,502 +5411,9 @@ function tryFocusPendingReviewScatter() {
   target?.focus?.({ preventScroll: true });
 }
 
-function cancelReviewScatterHydrate(host) {
-  if (host) host._reviewScatterHydrateGen = null;
-}
-
-function reviewScatterChartBlockJobs({ moodScatter, habitScatter, focusScatter, scatterRenderOpts, L }) {
-  const jobs = [];
-  if (moodScatter) {
-    jobs.push(() => {
-      const scatterSvg = L.renderMoodSpendScatterSvg(moodScatter, scatterRenderOpts);
-      const legend = moodScatter.moodOrder.map(mood => {
-        const label = mood === "很好"
-          ? languageText("很好", "Good", "Gut")
-          : mood === "平静"
-            ? languageText("平静", "Calm", "Ruhig")
-            : languageText("低落", "Low", "Schwer");
-        return `<span class="review-mood-scatter-legend-item" data-mood="${escapeHtml(mood)}">${escapeHtml(label)}</span>`;
-      }).join("");
-      return `<div class="review-mood-scatter-wrap" id="review-scatter-mood" tabindex="-1">
-      <p class="review-mood-scatter-caption">${escapeHtml(languageText("心情与当日支出", "Mood vs daily spending", "Stimmung und Tagesausgaben"))}</p>
-      ${scatterSvg}
-      <div class="review-mood-scatter-legend" aria-hidden="true">${legend}</div>
-    </div>`;
-    });
-  }
-  if (habitScatter) {
-    jobs.push(() => {
-      const habitSvg = L.renderHabitCompletionSpendScatterSvg(habitScatter, scatterRenderOpts);
-      const habitLegend = [
-        { band: "high", label: languageText("习惯完成高", "High habit completion", "Hohe Gewohnheitsquote") },
-        { band: "low", label: languageText("习惯完成低", "Low habit completion", "Niedrige Gewohnheitsquote") },
-      ].map(({ band, label }) => `<span class="review-habit-scatter-legend-item" data-band="${band}">${escapeHtml(label)}</span>`).join("");
-      return `<div class="review-habit-scatter-wrap" id="review-scatter-habit" tabindex="-1">
-      <p class="review-habit-scatter-caption">${escapeHtml(languageText("习惯完成度与当日支出", "Habit completion vs daily spending", "Gewohnheitsquote und Tagesausgaben"))}</p>
-      ${habitSvg}
-      <div class="review-habit-scatter-legend" aria-hidden="true">${habitLegend}</div>
-    </div>`;
-    });
-  }
-  if (focusScatter) {
-    jobs.push(() => {
-      const focusSvg = L.renderFocusSpendScatterSvg(focusScatter, scatterRenderOpts);
-      const focusLegend = [
-        { band: "high", label: languageText("专注较多", "More focus time", "Mehr Fokuszeit") },
-        { band: "low", label: languageText("专注较少", "Less focus time", "Weniger Fokuszeit") },
-      ].map(({ band, label }) => `<span class="review-focus-scatter-legend-item" data-band="${band}">${escapeHtml(label)}</span>`).join("");
-      return `<div class="review-focus-scatter-wrap" id="review-scatter-focus" tabindex="-1">
-      <p class="review-focus-scatter-caption">${escapeHtml(languageText("专注时长与当日支出", "Focus time vs daily spending", "Fokuszeit und Tagesausgaben"))}</p>
-      ${focusSvg}
-      <div class="review-focus-scatter-legend" aria-hidden="true">${focusLegend}</div>
-    </div>`;
-    });
-  }
-  return jobs;
-}
-
-function scheduleReviewScatterHydrate(host, gen, buildPayload) {
-  cancelReviewScatterHydrate(host);
-  host._reviewScatterHydrateGen = gen;
-  const scatterTipMarkup = '<div class="review-scatter-tip" hidden aria-hidden="true"><strong></strong><span></span></div>';
-  const finishScatterHydrate = grid => {
-    bindReviewScatterDotTips(host);
-    bindReviewScatterJumpSpy(host);
-    requestAnimationFrame(() => {
-      globalThis.LifeLedgerInteraction?.retarget?.(grid);
-      tryFocusPendingReviewScatter();
-    });
-  };
-  const step = (jobIndex = 0, gridRef = null, jobsRef = null) => {
-    if (host._reviewScatterHydrateGen !== gen) return;
-    if (host.dataset.reviewScatterGen !== String(gen)) return;
-    let grid = gridRef;
-    if (!grid) {
-      grid = host.querySelector(".review-scatter-grid.is-scatter-pending");
-      if (!grid) return;
-    }
-    const jobs = jobsRef || reviewScatterChartBlockJobs(buildPayload());
-    if (jobIndex === 0) {
-      grid.innerHTML = scatterTipMarkup;
-      // Dots arrive one chart per frame; bind tips now so a dot focused mid-hydrate still shows its readout.
-      bindReviewScatterDotTips(host);
-    }
-    if (jobIndex >= jobs.length) {
-      grid.classList.remove("is-scatter-pending");
-      grid.removeAttribute("aria-busy");
-      host._reviewScatterHydrateGen = null;
-      finishScatterHydrate(grid);
-      return;
-    }
-    grid.insertAdjacentHTML("beforeend", jobs[jobIndex]());
-    requestAnimationFrame(() => step(jobIndex + 1, grid, jobs));
-  };
-  requestAnimationFrame(() => requestAnimationFrame(() => step(0)));
-}
-
-function buildReviewScatterChartBlocks(payload) {
-  const scatterParts = reviewScatterChartBlockJobs(payload).map(job => job());
-  return { scatterParts };
-}
-
 function runWhenIdle(fn, { timeout = 120 } = {}) {
   if (typeof requestIdleCallback === "function") requestIdleCallback(() => fn(), { timeout });
   else requestAnimationFrame(() => requestAnimationFrame(() => fn()));
-}
-
-function buildReviewLedgerInsightLines({
-  moodCompare,
-  focusCompare,
-  habitCompare,
-  overs,
-  ledger,
-  ym,
-  dailyRows,
-  L,
-  locale,
-  cur,
-}) {
-  let moodLine = "";
-  if (moodCompare) {
-    const { greatAvg, lowAvg } = moodCompare;
-    const moodBody = languageText(
-      `心情较好日平均支出 ${L.formatMoney(greatAvg, cur, locale)}，较低落日 ${L.formatMoney(lowAvg, cur, locale)}。`,
-      `On great-mood days you spent ${L.formatMoney(greatAvg, cur, locale)} on average vs ${L.formatMoney(lowAvg, cur, locale)} on low-mood days.`,
-      `An sehr guten Tagen im Schnitt ${L.formatMoney(greatAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(lowAvg, cur, locale)}.`,
-    );
-    const moodDeltaPct = L.spendInsightDeltaPercent(Math.max(greatAvg, lowAvg), Math.min(greatAvg, lowAvg));
-    const moodDelta = moodDeltaPct
-      ? (lowAvg > greatAvg
-        ? languageText(`较低落日约高出 ${moodDeltaPct}%。`, `Low-mood days ran about ${moodDeltaPct}% higher.`, `An schwachen Tagen etwa ${moodDeltaPct} % mehr.`)
-        : languageText(`心情较好日约高出 ${moodDeltaPct}%。`, `Great-mood days ran about ${moodDeltaPct}% higher.`, `An sehr guten Tagen etwa ${moodDeltaPct} % mehr.`))
-      : "";
-    const moodDeltaHtml = moodDelta ? `<span class="review-ledger-insight-delta"> ${escapeHtml(moodDelta)}</span>` : "";
-    moodLine = `<p class="review-ledger-mood" style="--insight-i:0"><span class="review-ledger-insight-kicker">${escapeHtml(languageText("心情", "Mood", "Stimmung"))}</span><span class="review-ledger-insight-body">${escapeHtml(moodBody)}${moodDeltaHtml}</span></p>`;
-  }
-  let focusLine = "";
-  if (focusCompare) {
-    const { highFocusAvg, lowFocusAvg } = focusCompare;
-    const focusBody = languageText(
-      `专注较多日平均支出 ${L.formatMoney(highFocusAvg, cur, locale)}，专注较少日 ${L.formatMoney(lowFocusAvg, cur, locale)}。`,
-      `On your most focused days you spent ${L.formatMoney(highFocusAvg, cur, locale)} on average vs ${L.formatMoney(lowFocusAvg, cur, locale)} when focus was lighter.`,
-      `An fokussierten Tagen im Schnitt ${L.formatMoney(highFocusAvg, cur, locale)} Ausgaben, an ruhigeren ${L.formatMoney(lowFocusAvg, cur, locale)}.`,
-    );
-    const focusDeltaPct = L.spendInsightDeltaPercent(Math.max(highFocusAvg, lowFocusAvg), Math.min(highFocusAvg, lowFocusAvg));
-    const focusDelta = focusDeltaPct
-      ? (lowFocusAvg > highFocusAvg
-        ? languageText(`专注较少日约高出 ${focusDeltaPct}%。`, `Lighter-focus days ran about ${focusDeltaPct}% higher.`, `An ruhigeren Tagen etwa ${focusDeltaPct} % mehr.`)
-        : languageText(`专注较多日约高出 ${focusDeltaPct}%。`, `Focused days ran about ${focusDeltaPct}% higher.`, `An fokussierten Tagen etwa ${focusDeltaPct} % mehr.`))
-      : "";
-    const focusDeltaHtml = focusDelta ? `<span class="review-ledger-insight-delta"> ${escapeHtml(focusDelta)}</span>` : "";
-    focusLine = `<p class="review-ledger-focus" style="--insight-i:1"><span class="review-ledger-insight-kicker">${escapeHtml(languageText("专注", "Focus", "Fokus"))}</span><span class="review-ledger-insight-body">${escapeHtml(focusBody)}${focusDeltaHtml}</span></p>`;
-  }
-  let habitLine = "";
-  if (habitCompare) {
-    const { highCompletionAvg, lowCompletionAvg } = habitCompare;
-    const habitBody = languageText(
-      `习惯完成度较高日平均支出 ${L.formatMoney(highCompletionAvg, cur, locale)}，完成度较低日 ${L.formatMoney(lowCompletionAvg, cur, locale)}。`,
-      `On days you completed more habits you spent ${L.formatMoney(highCompletionAvg, cur, locale)} on average vs ${L.formatMoney(lowCompletionAvg, cur, locale)} when completion was lower.`,
-      `An Tagen mit hoher Gewohnheitsquote im Schnitt ${L.formatMoney(highCompletionAvg, cur, locale)} Ausgaben, an schwachen ${L.formatMoney(lowCompletionAvg, cur, locale)}.`,
-    );
-    const habitDeltaPct = L.spendInsightDeltaPercent(Math.max(highCompletionAvg, lowCompletionAvg), Math.min(highCompletionAvg, lowCompletionAvg));
-    const habitDelta = habitDeltaPct
-      ? (lowCompletionAvg > highCompletionAvg
-        ? languageText(`完成度较低日约高出 ${habitDeltaPct}%。`, `Lower-completion days ran about ${habitDeltaPct}% higher.`, `An schwachen Gewohnheitstagen etwa ${habitDeltaPct} % mehr.`)
-        : languageText(`完成度较高日约高出 ${habitDeltaPct}%。`, `Higher-completion days ran about ${habitDeltaPct}% higher.`, `An starken Gewohnheitstagen etwa ${habitDeltaPct} % mehr.`))
-      : "";
-    const habitDeltaHtml = habitDelta ? `<span class="review-ledger-insight-delta"> ${escapeHtml(habitDelta)}</span>` : "";
-    habitLine = `<p class="review-ledger-habits" style="--insight-i:2"><span class="review-ledger-insight-kicker">${escapeHtml(languageText("习惯", "Habits", "Gewohnheiten"))}</span><span class="review-ledger-insight-body">${escapeHtml(habitBody)}${habitDeltaHtml}</span></p>`;
-  }
-  let budgetLine = "";
-  if (overs.length) {
-    const totalOver = overs.reduce((sum, row) => sum + row.overMinor, 0);
-    const worst = overs[0];
-    const worstCat = ledger.categories.find(c => c.id === worst.categoryId);
-    const worstName = L.localizedCategoryName(worstCat, currentLang);
-    const overText = L.formatMoney(totalOver, cur, locale);
-    const budgetBody = languageText(
-      `${overs.length} 个分类超预算，共超出 ${overText}；最多的是 ${worstName}。`,
-      `${overs.length} ${overs.length === 1 ? "category" : "categories"} over budget (${overText} total); ${worstName} led.`,
-      `${overs.length} ${overs.length === 1 ? "Kategorie" : "Kategorien"} über Budget (${overText} gesamt); ${worstName} führt.`,
-    );
-    const moodBudget = L.moodOverspendCategoryInsight(ledger, ym, dailyRows);
-    let moodBudgetHtml = "";
-    if (moodBudget) {
-      const hotPct = Math.round(moodBudget.hotRate * 100);
-      const otherPct = Math.round(moodBudget.otherRate * 100);
-      const posHotPct = Math.round((moodBudget.positiveHotRate || 0) * 100);
-      const posOtherPct = Math.round((moodBudget.positiveOtherRate || 0) * 100);
-      let moodExtra = "";
-      if (moodBudget.hotRate > moodBudget.otherRate + 0.08) {
-        const extra = L.spendInsightDeltaPercent(hotPct, Math.max(1, otherPct));
-        moodExtra = extra
-          ? languageText(
-            `在这些分类有支出的日子里，记录「低落」的比例约高出 ${extra}%。`,
-            `On days you spent in those categories, low mood was logged about ${extra}% more often.`,
-            `An Tagen mit Ausgaben dort war „schwer“ etwa ${extra} % häufiger.`,
-          )
-          : languageText(
-            `在这些分类有支出的日子里，「低落」占比 ${hotPct}%，其它支出日 ${otherPct}%。`,
-            `Low mood on those spend days ${hotPct}% vs ${otherPct}% on other spending days.`,
-            `„Schwer“ an diesen Tagen ${hotPct} % vs ${otherPct} % an anderen Ausgabetagen.`,
-          );
-      } else if (moodBudget.otherRate > moodBudget.hotRate + 0.08) {
-        const extra = L.spendInsightDeltaPercent(otherPct, Math.max(1, hotPct));
-        moodExtra = extra
-          ? languageText(
-            `在这些分类有支出的日子里，「低落」记录约少 ${extra}%。`,
-            `On those category spend days, low mood was logged about ${extra}% less often.`,
-            `An diesen Kategorie-Tagen wurde „schwer“ etwa ${extra} % seltener notiert.`,
-          )
-          : languageText(
-            `在这些分类有支出的日子里，「低落」占比 ${hotPct}%，其它支出日 ${otherPct}%。`,
-            `Low mood on those spend days ${hotPct}% vs ${otherPct}% on other spending days.`,
-            `„Schwer“ an diesen Tagen ${hotPct} % vs ${otherPct} % an anderen Ausgabetagen.`,
-          );
-      } else if (moodBudget.positiveHotRate > moodBudget.positiveOtherRate + 0.08) {
-        const extra = L.spendInsightDeltaPercent(posHotPct, Math.max(1, posOtherPct));
-        moodExtra = extra
-          ? languageText(
-            `在这些分类有支出的日子里，「很好 / 平静」约多出 ${extra}%。`,
-            `On those category spend days, calm or good mood was logged about ${extra}% more often.`,
-            `An diesen Kategorie-Tagen waren „gut / ruhig“ etwa ${extra} % häufiger.`,
-          )
-          : languageText(
-            `在这些分类有支出的日子里，「很好 / 平静」占比 ${posHotPct}%，其它支出日 ${posOtherPct}%。`,
-            `Calm or good mood on those days ${posHotPct}% vs ${posOtherPct}% on other spending days.`,
-            `„Gut / ruhig“ an diesen Tagen ${posHotPct} % vs ${posOtherPct} % an anderen Ausgabetagen.`,
-          );
-      } else if (moodBudget.positiveOtherRate > moodBudget.positiveHotRate + 0.08) {
-        const extra = L.spendInsightDeltaPercent(posOtherPct, Math.max(1, posHotPct));
-        moodExtra = extra
-          ? languageText(
-            `在其它支出日，「很好 / 平静」约多出 ${extra}%。`,
-            `On other spending days, calm or good mood was logged about ${extra}% more often.`,
-            `An anderen Ausgabetagen waren „gut / ruhig“ etwa ${extra} % häufiger.`,
-          )
-          : languageText(
-            `在这些分类有支出的日子里，「很好 / 平静」占比 ${posHotPct}%，其它支出日 ${posOtherPct}%。`,
-            `Calm or good mood on those days ${posHotPct}% vs ${posOtherPct}% on other spending days.`,
-            `„Gut / ruhig“ an diesen Tagen ${posHotPct} % vs ${posOtherPct} % an anderen Ausgabetagen.`,
-          );
-      }
-      if (moodExtra) moodBudgetHtml = `<span class="review-ledger-insight-delta"> ${escapeHtml(moodExtra)}</span>`;
-    }
-    budgetLine = `<p class="review-ledger-budget" style="--insight-i:3"><span class="review-ledger-insight-kicker">${escapeHtml(languageText("预算", "Budget", "Budget"))}</span><span class="review-ledger-insight-body">${escapeHtml(budgetBody)}${moodBudgetHtml}</span></p>`;
-  }
-  return [moodLine, habitLine, focusLine, budgetLine].filter(Boolean);
-}
-
-function applyReviewLedgerInsights(host, gen, buildLines) {
-  if (host.dataset.reviewScatterGen !== String(gen)) return;
-  const el = host.querySelector("#review-ledger-insights.is-insights-pending");
-  if (!el) return;
-  const insightParts = buildLines();
-  el.classList.remove("is-insights-pending");
-  el.removeAttribute("aria-busy");
-  el.innerHTML = insightParts.join("");
-  requestAnimationFrame(() => {
-    globalThis.LifeLedgerInteraction?.retarget?.(el);
-  });
-}
-
-function renderReviewLedgerSummary() {
-  const host = $("#reviewLedgerSummary");
-  const L = globalThis.LifeLedgerLedger;
-  if (!host || !L) return;
-  globalThis.LifeLedgerMoneyUI?.disposeReviewAnalysis(host.querySelector("[data-review-money-analysis]"));
-  const ym = monthKey(cursor);
-  const ledger = state.ledger ? L.readNormalized(state.ledger, { lang: currentLang }) : null;
-  if (!ledger?.transactions?.length) {
-    cancelReviewScatterHydrate(host);
-    disconnectReviewScatterJumpSpy(host);
-    host.hidden = true;
-    host.innerHTML = "";
-    return;
-  }
-  cancelReviewScatterHydrate(host);
-  const reviewScatterGen = (Number(host.dataset.reviewScatterGen) || 0) + 1;
-  host.dataset.reviewScatterGen = String(reviewScatterGen);
-  host.hidden = false;
-  const summary = L.monthSummary(ledger, ym);
-  const locale = i18n[currentLang]?.locale || "de-DE";
-  const cur = ledger.settings.defaultCurrency;
-  const todayIso = effectiveDemoTodayIso();
-  const coverage = L.moneyCoverage(ledger);
-  const monthEnd = `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()).padStart(2, "0")}`;
-  const analysisEnd = todayIso.startsWith(ym) ? todayIso : monthEnd;
-  const analysisCovered = coverage.months.includes(ym) && coverage.start <= `${ym}-01` && coverage.end >= analysisEnd;
-  const dailyRows = analysisCovered ? (buildLedgerMonthDailyRows(ym) || []) : [];
-  const moodCompare = L.moodSpendComparison(dailyRows);
-  const moodScatter = L.moodSpendScatter(dailyRows);
-  const habitScatter = L.habitCompletionSpendScatter(dailyRows);
-  const focusScatter = L.focusSpendScatter(dailyRows);
-  const focusCompare = L.focusSpendInsight(dailyRows);
-  const habitCompare = L.habitCompletionSpendInsight(dailyRows);
-  const scatterRenderOpts = { lang: currentLang, locale, currency: cur };
-  const scatterChartPayload = () => ({ moodScatter, habitScatter, focusScatter, scatterRenderOpts, L });
-  const scatterHasCharts = !!(moodScatter || habitScatter || focusScatter);
-  const overs = L.budgetOverspendList(ledger, ym);
-  const hasInsightContent = !!(moodCompare || focusCompare || habitCompare || overs.length);
-  const scatterSection = scatterHasCharts
-    ? `<div class="review-scatter-grid is-retargeting is-scatter-pending" aria-busy="true"><div class="review-scatter-pending-skeleton ll-skeleton" aria-hidden="true"></div></div>`
-    : "";
-  let scatterEmptyBlock = "";
-  if (analysisCovered && !scatterHasCharts && summary.expenseMinor < 0) {
-    const scatterEmptyCta = languageText("去 Today 记录", "Log on Today", "Auf Heute erfassen");
-    const scatterStepLabels = [
-      languageText("记录心情", "Log mood", "Stimmung notieren"),
-      languageText("完成习惯", "Complete habits", "Gewohnheiten abhaken"),
-      languageText("记一笔支出", "Log spending", "Ausgabe erfassen"),
-    ];
-    const scatterStepTargets = ["today", "habits", "ledger"];
-    const scatterSteps = scatterStepLabels
-      .map(
-        (label, i) =>
-          `<li><button type="button" class="review-scatter-empty-step" data-scatter-empty-target="${scatterStepTargets[i]}" style="--step-i:${i}">${escapeHtml(label)}</button></li>`,
-      )
-      .join("");
-    scatterEmptyBlock = `<div class="review-scatter-empty ll-polished" id="reviewScatterEmptyHint">${hairlineEmptyMarkup(
-      "./assets/hairline/empty-insights.svg",
-      languageText("散点图还需要一点数据", "Scatter charts need a few more days", "Streudiagramme brauchen noch Tage"),
-      languageText("连续记录心情、习惯完成与支出后，心情 / 习惯 / 专注与支出的对照图会自动出现。", "Log mood, habit completion, and spending on more days and mood, habit, and focus vs spend charts will appear.", "Erfasse an mehr Tagen Stimmung, Gewohnheiten und Ausgaben — dann erscheinen die Vergleichsdiagramme."),
-    )}<ul class="review-scatter-empty-steps" aria-label="${escapeHtml(languageText("还需要的数据", "Still needed", "Noch nötig"))}">${scatterSteps}</ul><button type="button" class="primary-button review-scatter-empty-cta" id="reviewScatterEmptyToday">${escapeHtml(scatterEmptyCta)}</button></div>`;
-  }
-  const insightSection = hasInsightContent
-    ? `<div class="review-ledger-insights is-retargeting is-insights-pending" id="review-ledger-insights" tabindex="-1" aria-busy="true"><div class="review-insights-pending-skeleton ll-skeleton" aria-hidden="true"></div></div>`
-    : "";
-  const spendText = L.formatMoney(-summary.expenseMinor, cur, locale);
-  const incomeText = L.formatMoney(summary.incomeMinor, cur, locale);
-  const netText = L.formatMoney(summary.netMinor, cur, locale);
-  let spendHint = "";
-  const spendCmp = L.alignedMonthSpendCompare(ledger, ym, todayIso);
-  spendHint = temporalSpendCompareHint(spendCmp, {
-    same: "review.spendingSameMonth",
-    less: "review.spendingLessMonth",
-    more: "review.spendingMoreMonth",
-    moreAmount: "review.spendingMoreMonthAmount",
-    new: "review.spendingNewMonth",
-  });
-  const reviewIsCurrentMonth = ym === monthKey(parseDate(todayIso));
-  let recurringDueBlock = "";
-  if (reviewIsCurrentMonth) {
-    const pending = L.recurringPendingForMonth(ledger, ym, { lang: currentLang });
-    if (pending.length) {
-      const n = L.recurringPendingOccurrenceCount(ledger, ym, { lang: currentLang });
-      const pendingCopy = n === 1
-        ? languageText("还有 1 笔固定收支尚未记入本月。", "1 fixed entry is not posted for this month yet.", "1 Buchung ist diesen Monat noch nicht erfasst.")
-        : languageText(
-          `还有 ${n} 笔固定收支尚未记入本月。`,
-          `${n} fixed entries are not posted for this month yet.`,
-          `${n} Buchungen sind diesen Monat noch nicht erfasst.`,
-        );
-      recurringDueBlock = `<div class="review-ledger-recurring-due ll-insight-enter" role="status">
-        <p class="review-ledger-recurring-due-copy">${escapeHtml(pendingCopy)}</p>
-        <button type="button" class="secondary-button review-ledger-recurring-open" data-open-ledger-recurring>${escapeHtml(languageText("去记账", "Open Money", "Finanzen öffnen"))}</button>
-      </div>`;
-    }
-  }
-  const topBreakdown = L.categoryBreakdown(ledger, ym, "expense");
-  let topCategoryLine = "";
-  if (topBreakdown[0]?.amountMinor) {
-    const topCat = ledger.categories.find(c => c.id === topBreakdown[0].categoryId);
-    const topName = L.localizedCategoryName(topCat, currentLang);
-    const topAmt = L.formatMoney(topBreakdown[0].amountMinor, cur, locale);
-    topCategoryLine = `<p class="review-ledger-topcat">${escapeHtml(languageText(
-      `本月最大支出：${topName} · ${topAmt}`,
-      `Top category: ${topName} · ${topAmt}`,
-      `Größte Ausgabe: ${topName} · ${topAmt}`,
-    ))}</p>`;
-  }
-  const jumpLabel = (id, label) => `<button type="button" class="review-scatter-jump-chip" data-review-scatter-jump="${id}">${escapeHtml(label)}</button>`;
-  const jumpChips = [];
-  if (moodScatter) jumpChips.push(jumpLabel("review-scatter-mood", languageText("心情", "Mood", "Stimmung")));
-  if (habitScatter) jumpChips.push(jumpLabel("review-scatter-habit", languageText("习惯", "Habits", "Gewohnheiten")));
-  if (focusScatter) jumpChips.push(jumpLabel("review-scatter-focus", languageText("专注", "Focus", "Fokus")));
-  if (hasInsightContent) jumpChips.push(jumpLabel("review-ledger-insights", languageText("洞察", "Insights", "Einblicke")));
-  const jumpNav = jumpChips.length >= 2
-    ? `<nav class="review-scatter-jump" aria-label="${escapeHtml(languageText("本月相关图表", "Monthly chart sections", "Monatsdiagramme"))}">${jumpChips.join("")}</nav>`
-    : "";
-  const statBtn = (text, label) => `<button type="button" class="review-ledger-stat-btn roll-host" data-open-ledger-month aria-label="${escapeHtml(label)}">${escapeHtml(text)}</button>`;
-  const openMonthLabel = languageText("打开本月记账", "Open Money for this month", "Finanzen für diesen Monat öffnen");
-  host.innerHTML = `<article class="panel review-ledger-panel">
-    <div class="panel-heading"><div><span class="kicker">${escapeHtml(languageText("记账", "Money", "Geld"))}</span><h3>${escapeHtml(languageText("本月支出摘要", "Monthly spending", "Monatsausgaben"))}</h3></div>
-    <button type="button" class="text-button" data-open-ledger>${escapeHtml(languageText("打开记账", "Open Money", "Finanzen öffnen"))}</button></div>
-    <div class="review-ledger-stats is-retargeting">
-      <span style="--stat-i:0"><small>${escapeHtml(languageText("支出", "Spending", "Ausgaben"))}</small>${statBtn(spendText, openMonthLabel)}<small class="review-ledger-spend-hint" id="reviewLedgerSpendHint"${spendHint ? "" : " hidden"}>${escapeHtml(spendHint)}</small></span>
-      <span style="--stat-i:1"><small>${escapeHtml(languageText("收入", "Income", "Einnahmen"))}</small>${statBtn(incomeText, openMonthLabel)}</span>
-      <span style="--stat-i:2"><small>${escapeHtml(languageText("结余", "Net", "Saldo"))}</small>${statBtn(netText, openMonthLabel)}</span>
-    </div>${!analysisCovered && !reviewIsCurrentMonth ? `<p class="money-coverage">${escapeHtml(languageText("所选月的账户记录不完整；这里只显示已记录金额，暂不做支出与心情、习惯或专注的对比。", "Account records are incomplete for this month. Amounts reflect recorded entries; spending comparisons with mood, habits and focus are paused.", "Die Kontoeinträge für diesen Monat sind unvollständig. Beträge zeigen erfasste Einträge; Ausgabenvergleiche mit Stimmung, Gewohnheiten und Fokus pausieren."))}</p>` : ""}${recurringDueBlock}${topCategoryLine}<div data-review-money-analysis></div>${jumpNav}<p class="sr-only review-scatter-live" aria-live="polite" aria-atomic="true"></p>${scatterSection}${scatterEmptyBlock}${insightSection}</article>`;
-  globalThis.LifeLedgerMoneyUI?.renderReviewAnalysis(host.querySelector("[data-review-money-analysis]"), ledger, ym, {
-    text: languageText, escape: escapeHtml, lang: currentLang, locale, today: todayIso,
-    onMonth: month => {
-      const [year, value] = month.split("-").map(Number);
-      cursor = new Date(year, value - 1, 15, 12);
-      renderAll();
-      requestAnimationFrame(() => $("#reviewLedgerSummary")?.querySelector(`[data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
-    },
-    onDay: day => {
-      window.LifeLedgerLedgerUI?.openToDay?.(day);
-      switchToView("ledger");
-    },
-  });
-  host.querySelector("[data-open-ledger]")?.addEventListener("click", event => {
-    pulseReviewLedgerStatBtn(event.currentTarget);
-    openLedgerForReviewMonth(ym);
-  });
-  host.querySelectorAll("[data-open-ledger-month]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      pulseReviewLedgerStatBtn(btn);
-      openLedgerForReviewMonth(ym);
-    });
-  });
-  host.querySelector("[data-open-ledger-recurring]")?.addEventListener("click", event => {
-    pulseReviewLedgerStatBtn(event.currentTarget);
-    window.LifeLedgerLedgerUI?.openToMonth?.(ym, { scrollToList: false, pulseMonth: true });
-    switchToView("ledger");
-    requestAnimationFrame(() => requestAnimationFrame(scrollToLedgerRecurringDue));
-  });
-  const roll = globalThis.LifeLedgerInteraction?.rollText;
-  const statKeys = ["reviewStatSpend", "reviewStatIncome", "reviewStatNet"];
-  const statTexts = [spendText, incomeText, netText];
-  host.querySelectorAll(".review-ledger-stat-btn").forEach((el, i) => {
-    const prev = host.dataset[statKeys[i]] || "";
-    if (roll && prev && prev !== statTexts[i]) roll(el, statTexts[i], prev);
-    host.dataset[statKeys[i]] = statTexts[i];
-  });
-  const motionReduced = document.documentElement.classList.contains("motion-reduced");
-  host.querySelectorAll("[data-review-scatter-jump]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      pulseReviewScatterJumpChip(btn);
-      const id = btn.getAttribute("data-review-scatter-jump");
-      host._reviewJumpHoldId = id;
-      host._reviewJumpHoldUntil = performance.now() + 650;
-      host.querySelectorAll(".review-scatter-jump-chip").forEach(chip => {
-        const on = chip === btn;
-        chip.classList.toggle("is-active", on);
-        if (on) chip.setAttribute("aria-current", "location");
-        else chip.removeAttribute("aria-current");
-      });
-      let target = document.getElementById(id);
-      if (!target && host.querySelector(".review-scatter-grid.is-scatter-pending")) {
-        pendingReviewScatterFocus = id;
-        return;
-      }
-      spotlightReviewScatterSection(target);
-      if (motionReduced) {
-        const live = host.querySelector(".review-scatter-live");
-        if (live) live.textContent = btn.textContent.trim();
-      }
-      target?.scrollIntoView({ behavior: motionReduced ? "auto" : "smooth", block: "nearest" });
-      target?.focus?.({ preventScroll: true });
-    });
-  });
-  if (scatterHasCharts) {
-    runWhenIdle(() => {
-      if (host.dataset.reviewScatterGen !== String(reviewScatterGen)) return;
-      scheduleReviewScatterHydrate(host, reviewScatterGen, scatterChartPayload);
-    }, { timeout: 100 });
-  } else {
-    bindReviewScatterDotTips(host);
-    bindReviewScatterJumpSpy(host);
-  }
-  if (hasInsightContent) {
-    const insightCtx = {
-      moodCompare,
-      focusCompare,
-      habitCompare,
-      overs,
-      ledger,
-      ym,
-      dailyRows,
-      L,
-      locale,
-      cur,
-    };
-    runWhenIdle(() => {
-      applyReviewLedgerInsights(host, reviewScatterGen, () => buildReviewLedgerInsightLines(insightCtx));
-    }, { timeout: 120 });
-  }
-  const scatterEmptyHint = host.querySelector("#reviewScatterEmptyHint");
-  if (scatterEmptyHint) {
-    hydrateHairlineMounts(scatterEmptyHint);
-    scatterEmptyHint.querySelector(".hairline-empty")?.classList.add("ll-empty");
-    host.querySelector("#reviewScatterEmptyToday")?.addEventListener("click", () => switchToView("today"));
-    scatterEmptyHint.querySelectorAll("[data-scatter-empty-target]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const view = btn.getAttribute("data-scatter-empty-target");
-        if (view) switchToView(view);
-      });
-    });
-  }
-  requestAnimationFrame(() => {
-    const retarget = globalThis.LifeLedgerInteraction?.retarget;
-    retarget?.(host.querySelector(".review-ledger-stats.is-retargeting"));
-    const grid = host.querySelector(".review-scatter-grid.is-retargeting:not(.is-scatter-pending)");
-    retarget?.(grid);
-    retarget?.(host.querySelector(".review-ledger-insights.is-retargeting:not(.is-insights-pending)"));
-  });
 }
 
 function analyticsApi() {
@@ -6478,12 +5429,6 @@ function reviewMonthDates(date) {
   return Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => isoDate(new Date(year, month, i + 1, 12))).filter(d => d <= today);
 }
 
-function analyticsEndIso() {
-  const today = effectiveDemoTodayIso();
-  const cursorIso = isoDate(cursor);
-  return cursorIso > today ? today : cursorIso;
-}
-
 function slotTotals(dates) {
   let completed = 0;
   let eligible = 0;
@@ -6494,12 +5439,6 @@ function slotTotals(dates) {
     completed += habits.filter(habit => done.has(habit.id)).length;
   });
   return analyticsApi().rate(completed, eligible);
-}
-
-function reportSummaryMarkup(dates, current) {
-  const raw = dates.length ? (current?.completed || 0) / dates.length : 0;
-  const average = new Intl.NumberFormat(dateLocale(), { maximumFractionDigits: 1 }).format(raw);
-  return `<p class="review-range-line">${escapeHtml(reportRangeSentence(dates))}</p><p class="review-period-line"><strong>${escapeHtml(tr("review.forPeriod"))}</strong><span>${escapeHtml(tr("review.perDay", { count: average }))}</span></p>`;
 }
 
 function reportRangeSentence(dates) {
@@ -6525,14 +5464,6 @@ function habitWindowStats(habit, dates) {
   return { ...rated, flags, streaks: analyticsApi().streaks(flags, { ignoreTrailingMiss }) };
 }
 
-function analyticsDeltaLabel(current, previous) {
-  if (current.percent == null || previous.percent == null) return "";
-  const delta = current.percent - previous.percent;
-  if (delta > 0) return tr("review.vsPreviousUp", { delta });
-  if (delta < 0) return tr("review.vsPreviousDown", { delta });
-  return tr("review.samePrevious");
-}
-
 function formatRate(stats) {
   if (!stats || stats.percent == null) return "—";
   return `${stats.percent}%`;
@@ -6546,119 +5477,11 @@ function countLabel(count) {
   return `${value} 次`;
 }
 
-function reviewUsesInsightPanels() {
-  return Boolean(analyticsApi()?.dailySummary);
-}
-
-function paintReviewAnalyticsPanels(dates, points) {
-  const paint = window.LifeLedgerInteraction?.paintWithSkeleton;
-  const heatmap = $("#reviewHeatmap");
-  const compare = $("#reviewHabitCompare");
-  if (heatmap) {
-    const body = () => { heatmap.innerHTML = renderConsistencyHeatmap(dates); };
-    if (paint) paint(heatmap, body, { skeletonClass: "ll-skeleton ll-skeleton--heatmap" });
-    else body();
-  }
-  if (compare && !reviewUsesInsightPanels()) {
-    const html = `${renderHabitBars(dates)}${renderWeekdayBars(points)}`;
-    const body = () => { compare.innerHTML = html; };
-    if (paint) paint(compare, body, { skeletonClass: "ll-skeleton ll-skeleton--habit-bars" });
-    else body();
-  }
-}
-
 function renderReviewCalendar() {
   if ($("#reviewView")?.dataset.insightView !== "heatmap") return;
   const dates = analyticsDates();
   const heatmap = $("#reviewHeatmap");
   if (heatmap) heatmap.innerHTML = slotTotals(dates).eligible ? renderConsistencyHeatmap(dates) : "";
-}
-
-function renderReviewTrendChart() {
-  const chart = $("#reviewTrendChart");
-  if (!chart || !analyticsApi()) return;
-  const dates = analyticsDates();
-  const current = slotTotals(dates);
-  if (!current.eligible) {
-    chart.innerHTML = "";
-    const heatmap = $("#reviewHeatmap");
-    const compare = $("#reviewHabitCompare");
-    if (heatmap) heatmap.innerHTML = "";
-    if (compare && !reviewUsesInsightPanels()) compare.innerHTML = "";
-    return;
-  }
-  if (reviewUsesInsightPanels()) {
-    const points = dates.map(date => ({ date, value: completionFor(date) }));
-    paintReviewAnalyticsPanels(dates, points);
-    return;
-  }
-  if (!current.completed) {
-    const points = dates.map(date => ({ date, value: completionFor(date) }));
-    const range = tr("review.trendSummary", {
-      start: formatLocalizedDate(parseDate(dates[0]), { day: "numeric", month: "short" }),
-      end: formatLocalizedDate(parseDate(dates[dates.length - 1]), { day: "numeric", month: "short" }),
-      completed: current.completed,
-      eligible: current.eligible,
-    });
-    chart.innerHTML = `<h3 class="review-trend-title">${escapeHtml(tr("review.trendTitle"))} <span class="review-trend-range">${escapeHtml(range)}</span></h3><div class="review-trend-plot review-trend-with-note">${renderTrendSvg(points, range)}<aside class="review-trend-note">${hairlineEmptyMarkup("./assets/hairline/empty-insights.svg", tr("review.trendTitle"), tr("review.insufficient"))}</aside></div>`;
-    hydrateHairlineMounts(chart);
-    paintReviewAnalyticsPanels(dates, points);
-    return;
-  }
-  const points = dates.map(date => ({ date, value: completionFor(date) }));
-  const summary = tr("review.trendSummary", {
-    start: formatLocalizedDate(parseDate(dates[0]), { day: "numeric", month: "short" }),
-    end: formatLocalizedDate(parseDate(dates[dates.length - 1]), { day: "numeric", month: "short" }),
-    completed: current.completed,
-    eligible: current.eligible,
-  });
-  const mode = analyticsApi().chartMode(points.length);
-  const trend = mode === "line" ? renderTrendSvg(points, summary) : renderCompactValues(points);
-  const minutes = Math.round(focusSessionsBetween(dates[0], dates[dates.length - 1]).reduce((sum, session) => sum + focusSessionMinutes(session), 0));
-  const focus = minutes > 0 ? `<p class="analytics-focus">${escapeHtml(tr("review.focusWindow", { minutes }))}</p>` : "";
-  const plot = chart.querySelector(".review-trend-plot");
-  if (!chart.querySelector(".review-trend-title") || !plot) {
-    chart.innerHTML = `<h3 class="review-trend-title"></h3><div class="review-trend-plot"></div>`;
-  }
-  chart.querySelector(".review-trend-title").textContent = tr("review.trendTitle");
-  const host = chart.querySelector(".review-trend-plot");
-  if (host.dataset.signature && host.dataset.signature !== String(dates.length)) {
-    window.LifeLedgerInteraction?.retarget(host);
-  }
-  host.dataset.signature = String(dates.length);
-  host.innerHTML = `${trend}${focus}`;
-  paintReviewAnalyticsPanels(dates, points);
-}
-
-function renderTrendSvg(points, summary) {
-  const width = 640;
-  const height = 200;
-  const left = 48;
-  const right = 36;
-  const top = 16;
-  const bottom = 32;
-  const plotW = width - left - right;
-  const plotH = height - top - bottom;
-  const coords = points.map((point, index) => {
-    const x = left + (points.length === 1 ? plotW / 2 : (index / (points.length - 1)) * plotW);
-    const y = top + (1 - Math.max(0, Math.min(100, point.value)) / 100) * plotH;
-    return { ...point, x, y };
-  });
-  const path = coords.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const last = coords[coords.length - 1];
-  const grid = [0, 50, 100].map(pct => {
-    const y = top + (1 - pct / 100) * plotH;
-    return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" class="review-trend-gridline"/><text x="4" y="${(y + 4).toFixed(1)}" class="review-trend-axis">${pct}%</text>`;
-  }).join("");
-  const labelIndexes = points.length <= 3 ? points.map((_, index) => index) : [0, Math.floor((points.length - 1) / 2), points.length - 1];
-  const labels = labelIndexes.map(index => {
-    const point = coords[index];
-    const label = formatLocalizedDate(parseDate(point.date), { day: "numeric", month: "short" });
-    const anchor = index === 0 ? "start" : index === points.length - 1 ? "end" : "middle";
-    const x = index === 0 ? left : index === points.length - 1 ? width - 8 : point.x;
-    return `<text x="${x.toFixed(1)}" y="${height - 8}" text-anchor="${anchor}" class="review-trend-axis">${escapeHtml(label)}</text>`;
-  }).join("");
-  return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(summary)}"><title>${escapeHtml(summary)}</title>${grid}<path d="${path}" pathLength="1" class="review-trend-line"/><circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="4" class="review-trend-dot"/>${labels}</svg>`;
 }
 
 function renderConsistencyHeatmap(dates) {
@@ -6692,36 +5515,6 @@ function renderConsistencyHeatmap(dates) {
 
 function insightDailyModel(dates) {
   return analyticsApi().dailySummary(dates,state.habits,state.logs,(habit,date)=>Boolean(versionFor(habit,date)) && countsTowardDaily(habit,date));
-}
-
-function renderHabitBars(dates) {
-  const habits = activeHabits(dates[dates.length - 1]);
-  const rows = habits.map(habit => ({ habit, stats: habitWindowStats(habit, dates) })).filter(row => row.stats.eligible > 0);
-  if (!rows.length) return "";
-  return `<section class="analytics-bars" aria-label="${escapeHtml(tr("review.habitCompare"))}"><h3>${escapeHtml(tr("review.habitCompare"))}</h3>${rows.map(({ habit, stats }) => `
-    <div class="analytics-bar-row">
-      <strong title="${escapeHtml(displayHabitName(habit))}">${escapeHtml(displayHabitName(habit))}</strong>
-      <span>${formatRate(stats)} · ${stats.completed}/${stats.eligible} · ${escapeHtml(tr("review.streakLabel"))} ${stats.streaks.current}</span>
-      <div class="analytics-bar-track" aria-hidden="true"><i style="width:${stats.percent || 0}%"></i></div>
-    </div>`).join("")}</section>`;
-}
-
-function renderWeekdayBars(points) {
-  const averages = analyticsApi().weekdayAverages(points);
-  const names = i18n[currentLang].calendar.weekdays;
-  return `<section class="analytics-bars" aria-label="${escapeHtml(tr("review.weekdayTitle"))}"><h3>${escapeHtml(tr("review.weekdayTitle"))}</h3>${averages.map((value, index) => `
-    <div class="analytics-bar-row">
-      <strong>${escapeHtml(names[index] || "")}</strong>
-      <span>${value == null ? "—" : `${value}%`}</span>
-      <div class="analytics-bar-track" aria-hidden="true"><i style="width:${value == null ? 0 : value}%"></i></div>
-    </div>`).join("")}</section>`;
-}
-
-function renderCompactValues(points) {
-  return `<ul class="analytics-compact">${points.map(point => {
-    const label = formatLocalizedDate(parseDate(point.date), { day: "numeric", month: "short" });
-    return `<li><span>${escapeHtml(label)}</span><strong>${point.value}%</strong></li>`;
-  }).join("")}</ul>`;
 }
 
 function renderReviewInspectorTable() {
@@ -6780,178 +5573,14 @@ function renderReviewInspectorTable() {
   });
 }
 
-function habitMonthSparkSvg(habit, dates, options = {}) {
-  if (!dates?.length) return "";
-  const animate = options.animate !== false;
-  const w = 84;
-  const h = 14;
-  const n = dates.length;
-  const gap = 1;
-  const bw = Math.max(1, (w - gap * (n - 1)) / n);
-  let x = 0;
-  let i = 0;
-  const doneLabel = languageText("已完成", "Done", "Erledigt");
-  const missLabel = languageText("未完成", "Missed", "Offen");
-  const gapLabel = languageText("未计划", "Not planned", "Nicht geplant");
-  const sparkTitle = (date, planned, done) => {
-    const dateLabel = formatLocalizedDate(parseDate(date), { month: "short", day: "numeric" });
-    const status = !planned ? gapLabel : done ? doneLabel : missLabel;
-    return `${dateLabel} · ${status}`;
-  };
-  const xmlTitle = value => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const rects = dates.map(date => {
-    const planned = versionFor(habit, date) && countsTowardDaily(habit, date);
-    const rx = x;
-    x += bw + gap;
-    const idx = i++;
-    const delay = animate ? ` style="--spark-i:${idx}"` : "";
-    const title = `<title>${xmlTitle(sparkTitle(date, planned, planned && getLog(date).completed.includes(habit.id)))}</title>`;
-    if (!planned) return `<rect x="${rx.toFixed(1)}" y="${h - 3}" width="${bw.toFixed(1)}" height="3" class="rv-spark-gap"${delay}>${title}</rect>`;
-    const done = getLog(date).completed.includes(habit.id);
-    const barH = done ? h - 3 : 4;
-    const y = done ? 1 : h - barH - 1;
-    return `<rect x="${rx.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${barH}" class="${done ? "rv-spark-on" : "rv-spark-miss"}"${delay}>${title}</rect>`;
-  }).join("");
-  const sparkClass = animate ? " rv-habit-spark--enter" : "";
-  return `<svg class="rv-habit-spark${sparkClass}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeHtml(displayHabitName(habit))}"><g>${rects}</g></svg>`;
-}
-
-function renderInsightDashboard() {
-  if (!analyticsApi()?.dailySummary) return;
-  const T = languageText, monthLabel = d => formatLocalizedDate(d, { year: 'numeric', month: 'long' });
-  const prevMonth = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 15, 12);
-  const dates = analyticsDates(), prevDates = reviewMonthDates(prevMonth);
-  $('#reviewTitle').innerHTML = `<button type="button" class="rv-month-step" data-rv-month="-1" aria-label="${escapeHtml(T('上个月','Previous month','Vormonat'))}">‹</button><span>${escapeHtml(monthLabel(cursor))} · ${escapeHtml(T('月度复盘','Monthly review','Monatsrückblick'))}</span><button type="button" class="rv-month-step" data-rv-month="1" aria-label="${escapeHtml(T('下个月','Next month','Nächster Monat'))}" ${monthKey(cursor) >= monthKey(new Date()) ? 'disabled' : ''}>›</button>`;
-  $$('#reviewTitle [data-rv-month]').forEach(b => b.addEventListener('click', () => {
-    const title = $("#reviewTitle");
-    if (title) title.dataset.rvMonthPulse = "1";
-    cursor.setDate(15);
-    cursor.setMonth(cursor.getMonth() + Number(b.dataset.rvMonth));
-    renderAll();
-  }));
-  $('#reviewObservations').innerHTML = ''; $('#reviewObservations').hidden = true;
-  if (!dates.length) {
-    $('#reviewInsights').innerHTML = `<p class="rv-empty">${escapeHtml(T('这个月还没开始。','This month has not started yet.','Dieser Monat hat noch nicht begonnen.'))}</p>`;
-    ['#reviewTrendChart', '#reviewHabitCompare', '#reviewPeriodHabits'].forEach(q => { $(q).innerHTML = ''; });
-    return;
-  }
-  const model = insightDailyModel(dates), previous = insightDailyModel(prevDates);
-  const hasPrev = previous.eligible > 0;
-  const diff = (a, b) => (hasPrev && b != null && a != null) ? a - b : null;
-  const delta = v => v == null ? '<small class="rv-delta">—</small>' : `<small class="rv-delta ${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${v}</small>`;
-  const minutesIn = ds => ds.length ? Math.round(focusSessionsBetween(ds[0], ds.at(-1)).reduce((n, x) => n + focusSessionMinutes(x), 0)) : 0;
-  const minutes = minutesIn(dates), prevMinutes = minutesIn(prevDates);
-  const sessionCount = focusSessionsBetween(dates[0], dates.at(-1)).length;
-  const moods = { '很好': 0, '平静': 0, '低落': 0 };
-  dates.forEach(d => { const m = getLog(d).mood; if (m in moods) moods[m] += 1; });
-  const range = reportRangeSentence(dates), over = dates.length === new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
-  const insightsHost = $('#reviewInsights');
-  insightsHost.innerHTML = `<p class="rv-range">${escapeHtml(range)} · ${escapeHtml(over ? T(`整月 ${dates.length} 天`, `whole month, ${dates.length} days`, `ganzer Monat, ${dates.length} Tage`) : T(`本月进行中，截至今天 ${dates.length} 天`, `month in progress, ${dates.length} days so far`, `Monat läuft, ${dates.length} Tage bisher`))} · ${escapeHtml(T(`与 ${monthLabel(prevMonth)} 比较`, `compared with ${monthLabel(prevMonth)}`, `im Vergleich zu ${monthLabel(prevMonth)}`))}</p>
-  <div class="insight-metrics rv-metrics">
-    <article><span>${escapeHtml(T('习惯完成率','Habit completion','Gewohnheiten erfüllt'))}</span><strong><span class="insight-metric-roll">${model.percent ?? 0}</span><em>%</em>${delta(diff(model.percent, previous.percent))}</strong><small>${escapeHtml(T(`完成 ${model.completed} 次 · 应做 ${model.eligible} 次`, `${model.completed} done of ${model.eligible} planned`, `${model.completed} von ${model.eligible} geplant`))}</small></article>
-    <article><span>${escapeHtml(T('专注时长','Focus time','Fokuszeit'))}</span><strong><span class="insight-metric-roll">${(minutes / 60).toFixed(1)}</span><em> ${escapeHtml(T('小时','h','Std.'))}</em>${delta(hasPrev ? Math.round((minutes - prevMinutes) / 6) / 10 : null)}</strong><small>${escapeHtml(T(`${sessionCount} 次专注`, `${sessionCount} sessions`, `${sessionCount} Einheiten`))}</small></article>
-    <article><span>${escapeHtml(T('有记录的天数','Days with an entry','Tage mit Eintrag'))}</span><strong><span class="insight-metric-roll">${model.recordedDays}</span><em> / ${dates.length}</em></strong><small>${escapeHtml(T('打卡、日记或心情','Check-in, journal or mood','Check-in, Tagebuch oder Stimmung'))}</small></article>
-    <article class="rv-mood"><span>${escapeHtml(T('心情','Mood','Stimmung'))}</span><div>${Object.entries(moods).map(([m, n]) => `<b class="${{ '很好': 'mood-good', '平静': 'mood-calm', '低落': 'mood-low' }[m]}"><i>${moodCalendarIcon(m)}</i>${n}<small>${escapeHtml(moodLabel(m))}</small></b>`).join('')}</div></article>
-  </div>`;
-  rollInsightMetricValues(insightsHost, ".insight-metric-roll", "rvMetric");
-  const rows = [...model.rows].sort((a, b) => b.percent - a.percent).map(row => {
-    const habit = state.habits.find(h => h.id === row.id), old = previous.rows.find(p => p.id === row.id);
-    return `<tr style="${habitStyle(habit)}"><th scope="row"><span class="insight-habit-icon">${renderIcon(iconKey(habit))}</span>${escapeHtml(displayHabitName(habit))}</th><td class="rv-spark-cell">${habitMonthSparkSvg(habit, dates)}</td><td>${row.completed} / ${row.eligible}</td><td><span class="rv-bar"><i style="width:${row.percent}%"></i></span><b>${row.percent}%</b></td><td>${delta(old ? diff(row.percent, old.percent) : null)}</td></tr>`;
-  }).join('');
-  const weekday = model.weekdays.map((r, i) => `<div class="rv-weekday"><span>${escapeHtml(i18n[currentLang].calendar.weekdays[i])}</span><div class="insight-weekday-track" aria-hidden="true"><i style="height:${r.percent || 0}%"></i></div><strong>${r.eligible ? `${r.percent}%` : '—'}</strong></div>`).join('');
-  $('#reviewHabitCompare').innerHTML = `<section class="insight-habit-panel rv-panel"><header><h3>${escapeHtml(T('每个习惯','Habit by habit','Gewohnheit für Gewohnheit'))}</h3><p>${escapeHtml(T('完成率 = 完成次数 ÷ 这个月按计划应做的次数；右列是和上个月相比的百分点。','Completion = times done ÷ times planned this month; the last column is the change vs last month in percentage points.','Quote = erledigt ÷ in diesem Monat geplant; rechts die Änderung zum Vormonat in Prozentpunkten.'))}</p></header>${rows ? `<table class="rv-table rv-table--sparks"><thead><tr><th>${escapeHtml(T('习惯','Habit','Gewohnheit'))}</th><th>${escapeHtml(T('每日','Daily','Täglich'))}</th><th>${escapeHtml(T('完成 / 应做','Done / planned','Erledigt / geplant'))}</th><th>${escapeHtml(T('完成率','Rate','Quote'))}</th><th>${escapeHtml(T('比上月（百分点）','vs last month (pp)','zum Vormonat (Pp.)'))}</th></tr></thead><tbody>${rows}</tbody></table>` : hairlineEmptyMarkup("./assets/hairline/empty-insights.svg", tr("review.insufficient"), languageText("这个月还没有足够的习惯数据。先坚持打卡几天再来看对比。", "Not enough habit data this month yet. Check in for a few days to see comparisons.", "Noch zu wenig Gewohnheitsdaten in diesem Monat. Halte ein paar Tage durch, dann siehst du Vergleiche."))}</section><section class="insight-weekday-panel rv-panel"><header><h3>${escapeHtml(T('一周里哪天最稳','Your steadiest weekday','Dein stärkster Wochentag'))}</h3><p>${escapeHtml(T('这个月每个星期几的平均完成率。','Average completion per weekday this month.','Durchschnitt je Wochentag in diesem Monat.'))}</p></header><div class="rv-weekdays rv-weekdays--enter">${weekday}</div></section>`;
-  hydrateHairlineMounts($("#reviewHabitCompare"));
-  $("#reviewHabitCompare")?.querySelector(".insight-habit-panel .hairline-empty")?.classList.add("ll-empty");
-  const end = dates.at(-1);
-  const periodic = activeHabits(end).filter(h => !countsTowardDaily(h, end) && ['weekly', 'monthly'].includes(versionFor(h, end)?.frequency)).map(h => {
-    const v = versionFor(h, end), start = v.frequency === 'monthly' ? dates[0] : isoDate(weekDatesFromKey(isoWeekKey(parseDate(end))).monday);
-    const count = dates.filter(d => d >= start && versionFor(h, d)?.frequency === v.frequency && getLog(d).completed.includes(h.id)).length;
-    const total = v.frequency === 'monthly' ? count : dates.filter(d => versionFor(h, d)?.frequency === 'weekly' && getLog(d).completed.includes(h.id)).length;
-    return `<article style="${habitStyle(h)}"><span class="insight-habit-icon">${renderIcon(iconKey(h))}</span><div><strong>${escapeHtml(displayHabitName(h))}</strong><small>${escapeHtml(frequencyLabel(v))}</small></div><b>${escapeHtml(v.frequency === 'monthly' ? `${count} / ${periodTargetFor(v)}` : T(`本月 ${total} 次`, `${total} this month`, `${total} im Monat`))}</b></article>`;
-  }).join('');
-  $('#reviewPeriodHabits').innerHTML = periodic ? `<h3>${escapeHtml(T('按周、按月计的习惯','Weekly & monthly habits','Wöchentliche & monatliche Gewohnheiten'))}</h3><div class="review-period-habits-list review-period-habits-list--live">${periodic}</div>` : '';
-  requestAnimationFrame(() => {
-    $("#reviewPeriodHabits")?.querySelector(".review-period-habits-list--live")?.classList.add("review-period-habits-list--enter");
-  });
-  renderInsightTrend(model);
-  pulseReviewInsightMotion();
-}
-
-function renderInsightTrend(model) {
-  const chart = $("#reviewTrendChart");
-  const points = model.points;
-  const trendTitle = languageText("每天的完成率", "Completion, day by day", "Erfüllung Tag für Tag");
-  const trendHelp = languageText(
-    "移动鼠标查看某一天；空白是没有记录的日子。",
-    "Hover to read a day; gaps are days without an entry.",
-    "Mit der Maus einen Tag ansehen; Lücken sind Tage ohne Eintrag.",
-  );
-  const trendEmptyHelp = languageText(
-    "这个月还没有带完成率的日子。先打卡几天，折线会在这里连起来。",
-    "No days with completion data yet this month. Check in for a few days and the line will appear here.",
-    "Noch keine Tage mit Erfüllungsdaten in diesem Monat. Halte ein paar Tage durch, dann erscheint die Linie.",
-  );
-  const w = 640;
-  const h = 200;
-  const left = 42;
-  const right = 20;
-  const top = 20;
-  const bottom = 32;
-  const x = i => left + i / Math.max(1, points.length - 1) * (w - left - right);
-  const y = p => top + (1 - p / 100) * (h - top - bottom);
-  let drawing = false;
-  const path = points.map((p, i) => {
-    if (!p.recorded || p.percent == null) { drawing = false; return ""; }
-    const command = drawing ? "L" : "M";
-    drawing = true;
-    return `${command}${x(i)},${y(p.percent)}`;
-  }).join(" ");
-  if (!path.trim()) {
-    chart.innerHTML = `<header class="insight-chart-heading"><div><h3>${escapeHtml(trendTitle)}</h3><p>${escapeHtml(trendHelp)}</p></div></header>${hairlineEmptyMarkup("./assets/hairline/empty-insights.svg", tr("review.trendTitle"), trendEmptyHelp)}`;
-    hydrateHairlineMounts(chart);
-    return;
-  }
-  const circles = points.map((p, i) => (p.recorded && p.percent != null ? `<circle cx="${x(i)}" cy="${y(p.percent)}" r="3"/>` : "")).join("");
-  const grid = [0, 50, 100].map(p => `<line x1="${left}" y1="${y(p)}" x2="${w - right}" y2="${y(p)}"/><text x="0" y="${y(p) + 4}">${p}%</text>`).join("");
-  const labels = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])].map(i => `<text x="${x(i)}" y="${h - 4}" text-anchor="${i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}">${escapeHtml(formatLocalizedDate(parseDate(points[i].date), { month: "short", day: "numeric" }))}</text>`).join("");
-  chart.innerHTML = `<header class="insight-chart-heading"><div><h3>${escapeHtml(trendTitle)}</h3><p>${escapeHtml(trendHelp)}</p></div><output id="insightPointReadout" aria-live="polite"></output></header><svg id="insightTrendSvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(tr("review.trendTitle"))}"><g class="insight-plot-grid">${grid}${labels}</g><path class="insight-plot-line" pathLength="1" d="${path}"/><g class="insight-plot-dots">${circles}</g><line id="insightCursorLine" y1="${top}" y2="${h - bottom}"/></svg><label class="insight-chart-explore"><span>${escapeHtml(languageText("左右探索日期", "Explore dates", "Datum erkunden"))}</span><input id="insightDateScrubber" type="range" min="0" max="${points.length - 1}" value="${points.length - 1}" step="1"></label>`;
-  const plotLine = chart.querySelector(".insight-plot-line");
-  const dotGroup = chart.querySelector(".insight-plot-dots");
-  const motionOff = document.documentElement.classList.contains("motion-reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (plotLine && path && !motionOff) {
-    plotLine.style.strokeDasharray = "1";
-    plotLine.style.strokeDashoffset = "1";
-    plotLine.classList.add("insight-plot-line--draw");
-    dotGroup?.classList.add("insight-plot-dots--draw");
-    dotGroup?.querySelectorAll("circle").forEach((node, i) => { node.style.setProperty("--dot-i", String(i)); });
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (plotLine.isConnected) plotLine.style.strokeDashoffset = "0"; }));
-  }
-  const input=$('#insightDateScrubber'),readout=$('#insightPointReadout'),line=$('#insightCursorLine');
-  const update=i=>{const point=points[i];input.value=i;const label=formatLocalizedDate(parseDate(point.date),{month:'short',day:'numeric'});const value=point.eligible===0?languageText('无日常计划','No daily plan','Kein Tagesplan'):!point.recorded?languageText('未记录','Not recorded','Nicht erfasst'):`${point.percent}% · ${point.completed}/${point.eligible}`;readout.textContent=`${label} · ${value}`;input.setAttribute('aria-valuetext',readout.textContent);line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));};
-  input.addEventListener('input',()=>update(Number(input.value)));
-  const explore=event=>{const rect=event.currentTarget.getBoundingClientRect(),px=(event.clientX-rect.left)/rect.width*w;update(Math.max(0,Math.min(points.length-1,Math.round((px-left)/(w-left-right)*(points.length-1)))));};
-  $('#insightTrendSvg').addEventListener('pointermove',event=>{if(event.pointerType!=='touch')explore(event);});
-  $('#insightTrendSvg').addEventListener('click',explore);update(points.length-1);
-}
-
 function renderInsights() {
   window.LifeLedgerInsights?.render({
     state: () => state, save: () => saveState(), text: languageText, escape: escapeHtml,
-    toast: showToast, changed: () => renderWeekTopInsights(), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
+    toast: showToast, changed: () => window.LifeLedgerViews.render("weekInsights"), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
     // same rule as the photo wall: cloud edition → R2, everything else → this device
     cloud: () => !window.LifeLedgerStorageSuffix && cloudMode && cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
   });
 }
-function renderWeekTopInsights() {
-  const list = $("#weekTopInsights");
-  if (!list) return;
-  if (!hostedCloudMode) { list.hidden = true; list.innerHTML = ""; return; }
-  const items = window.LifeLedgerInsights?.top(state, selectedWorkspaceWeek) || [];
-  list.hidden = !items.length;
-  list.innerHTML = items.map(item => `<li><button type="button" class="week-top-insight" data-insight-open>${escapeHtml(item.title)}</button></li>`).join("");
-  list.onclick = event => { if (event.target.closest("[data-insight-open]")) switchToView("insights"); };
-}
-
 function renderLongRange() {
   window.LifeLedgerLongRange?.render({
     state:()=>state,save:()=>saveState(),text:languageText,escape:escapeHtml,iso:isoDate,
@@ -7489,7 +6118,6 @@ setAria("#analyticsChartMode", tr("review.chartType"));
 
 setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
-setText("#weekStreakLabel", tr("week.streak"));
 }
 
 function bootApplication() {

@@ -114,13 +114,6 @@ function bindEvents() {
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
-  $("#weekSpendingCard")?.addEventListener("click", () => {
-    if (!state.ledger?.transactions?.length) return;
-    const { monday } = weekDatesFromKey(selectedWorkspaceWeek);
-    const ym = isoDate(monday).slice(0, 7);
-    window.LifeLedgerLedgerUI?.setViewMonth?.(ym);
-    switchToView("ledger");
-  });
   $("#habitInspectorForm")?.addEventListener("submit", saveHabitFromInspector);
   $("#habitInspectorForm")?.elements.frequency?.addEventListener("change", updateHabitInspectorRules);
   $$('#habitInspectorForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitInspectorRules));

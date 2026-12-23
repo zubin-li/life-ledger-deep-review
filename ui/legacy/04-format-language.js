@@ -226,7 +226,6 @@ function applyStaticLanguage() {
   setAria("#timelineEntryList", L("时间轴条目", "Timeline entries", "Einträge"));
   setAria("#timelineDetail", L("条目详情", "Entry detail", "Eintrag"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
-  setAria("#reviewTrendChart", L("本月每天的完成率", "Completion, day by day", "Erfüllung Tag für Tag"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
   setAria("#journalCalendarViewSwitch", tr("calendar.viewMode"));

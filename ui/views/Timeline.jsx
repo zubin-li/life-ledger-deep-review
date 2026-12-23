@@ -1,6 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
+import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">
@@ -23,22 +24,20 @@ export function TimelineView() {
       <section id="journalFeedPane" aria-label="Timeline">
         <header className="journal-feed-heading">
           <div>
-            <span className="kicker" id="journalFeedKicker"></span>
-            <h2 id="journalFeedTitle"></h2>
-            <p id="journalFeedDescription"></p>
+            <JournalFeedHeading />
           </div>
           <img className="journal-page-art" src="./assets/hairline/journal-section-quiet.svg" alt="" aria-hidden="true" />
           <div className="journal-feed-filter">
-            <label htmlFor="journalMonthFilter" id="journalMonthFilterLabel">{"Month"}</label>
+            <JournalMonthFilterLabel />
             <select id="journalMonthFilter">
               <option value="">{"All months"}</option>
             </select>
-            <button type="button" id="journalAllMonths" className="text-button" hidden>{"All months"}</button>
+            <JournalAllMonths />
           </div>
         </header>
-        <div id="journalFeed" className="ll-paint-host" aria-live="polite"></div>
+        <JournalFeed />
         {" "}
-        <button type="button" id="journalLoadMore" className="secondary-button" hidden>{"Load more"}</button>
+        <JournalLoadMore />
       </section>
       <div className="timeline-layout" data-journal-layout="timeline">
         <aside className="timeline-sidebar">
