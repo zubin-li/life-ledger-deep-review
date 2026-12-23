@@ -1,5 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { T, L } from "../kit/T.jsx";
 export function TodayView() {
   return (
     <section className="view active" id="todayView">
@@ -214,10 +215,10 @@ export function TodayView() {
               <section className="daily-tool-page daily-focus-page" id="focusToolPanel" role="tabpanel" aria-labelledby="focusToolTab" aria-hidden="true">
                 <div className="focus-overview-card" id="focusOverview" aria-labelledby="focusOverviewTitle">
                   <div className="focus-overview-copy">
-                    <span className="kicker" id="focusOverviewKicker">{"FOCUS"}</span>
+                    <span className="kicker" id="focusOverviewKicker"><T k="focus.kicker">{"FOCUS"}</T></span>
                     {" "}
-                    <h2 id="focusOverviewTitle">{"Focus Time"}</h2>
-                    <p id="focusOverviewHint">{"Choose one thing. Give it your full attention."}</p>
+                    <h2 id="focusOverviewTitle"><T k="focus.overviewTitle">{"Focus Time"}</T></h2>
+                    <p id="focusOverviewHint"><T k="focus.overviewHint">{"Choose one thing. Give it your full attention."}</T></p>
                     <p className="focus-today-summary" id="focusTodaySummary">{"0 min focused today"}</p>
                     <div className="focus-today-breakdown" id="focusTodayBreakdown" hidden></div>
                     <div className="focus-quick-settings">
@@ -236,7 +237,7 @@ export function TodayView() {
                           <circle cx="8" cy="17" r="2" />
                         </svg>
                         {" "}
-                        <span id="focusSettingsLabel">{"Settings"}</span>
+                        <span id="focusSettingsLabel"><T k="focus.settings">{"Settings"}</T></span>
                       </button>
                     </div>
                   </div>

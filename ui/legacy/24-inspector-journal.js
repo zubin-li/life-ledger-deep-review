@@ -262,7 +262,6 @@ function openHabitContextMenu(event, habitId, date = selectedPlanningDate) {
   setText("#habitContextToggle", done ? tr("drawer.undoComplete") : tr("drawer.markComplete"));
   setText("#habitContextEdit", tr("habits.editLabel", { habit: displayHabitName(habit || { name: "" }) }));
   setText("#habitContextDisable", habit?.active ? tr("habits.inactive") : tr("habits.active"));
-  setText("#habitContextDelete", tr("dialog.delete"));
   menu.hidden = false;
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;

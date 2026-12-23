@@ -36,16 +36,7 @@ function updateReminderStatus() {
 }
 
 function applyReminderLanguage() {
-  setText("#habitReminderKicker", tr("reminder.kicker"));
-  setText("#habitReminderTitle", tr("reminder.title"));
-  setText("#reminderKicker", tr("reminder.kicker"));
-  setText("#reminderDialogTitle", tr("reminder.title"));
-  setText("#reminderEnableTitle", tr("reminder.enable"));
-  setText("#reminderEnableHelp", tr("reminder.enableHelp"));
-  setText("#reminderTimeLabel", tr("reminder.time"));
-  setText("#reminderCaveat", tr("reminder.caveat"));
   setText("#testReminderButton", tr("reminder.test"));
-  setText("#reminderCancel", tr("reminder.cancel"));
   setText("#saveReminderButton", tr("reminder.save"));
   setAria(".close-reminder-dialog", tr("reminder.close"));
   setAria("#habitReminderCard", tr("reminder.title"));

@@ -35,69 +35,31 @@ function switchToView(view) {
 
 function applyPortedPageLanguage() {
   $$("[data-analytics-window]").forEach(button => { button.textContent = tr(`review.window${button.dataset.analyticsWindow}`); });
-setText("#journalModeWeeks", languageText("周度", "Weekly", "Wöchentlich"));
-setText("#journalModeTimeline", languageText("日度", "Daily", "Täglich"));
-setText("#journalModeMonths", languageText("月度", "Monthly", "Monatlich"));
-setText("#journalModePhotos", languageText("照片", "Photos", "Fotos"));
-setText("#journalModeCalendar", languageText("日历", "Calendar", "Kalender"));
-setText("#insightViewTrend", tr("review.viewTrend"));
-setText("#insightViewHeatmap", tr("review.viewCalendar"));
-setText("#insightViewHabits", tr("review.viewHabits"));
 setAria("#insightViewSwitch", languageText("报表视图", "Report view", "Berichtansicht"));
 setPlaceholder("#journalQuickNote", languageText("这一天想记下什么？", "Any thoughts for this day?", "Was möchtest du zu diesem Tag notieren?"));
 setAria("#journalComposerLabel", languageText("日志", "Note", "Notiz"));
 setText("#journalComposerSave", languageText("保存", "Save", "Speichern"));
 setAria("#journalModeSwitch", languageText("时间轴内容", "Timeline content", "Zeitleisteninhalt"));
-setText("#journalScrollTitle", tr("viewTitles.timeline"));
-setText("#insightsScrollTitle", tr("viewTitles.review"));
-setText("#habitsScrollTitle", tr("viewTitles.habits"));
-setText("#ledgerScrollTitle", tr("viewTitles.ledger"));
-setText("#insightsPageTitle", tr("viewTitles.insights"));
 setAria("#analyticsPeriod", tr("review.windowAria"));
-setText("#habitColName", tr("habits.colName"));
-setText("#habitColTarget", tr("habits.colTarget"));
-setText("#habitColActive", tr("habits.colActive"));
 
 
-setText("#habitInspectorBasicsLegend", languageText("基础", "Basics", "Grundlagen"));
-setText("#habitInspectorTrackingLegend", languageText("追踪", "Tracking", "Tracking"));
-setText("#habitInspectorScheduleLegend", languageText("计划", "Schedule", "Rhythmus"));
-setText("#habitInspectorActiveLabel", tr("habits.active"));
-setText("#habitInspectorCountsLabel", languageText("计入分数", "Counts toward score", "Zählt zur Wertung"));
-setText("#habitInspectorEffectiveDateLabel", tr("dialog.effectiveDate"));
 setPlaceholder('#habitInspectorForm input[name="name"]', tr("dialog.namePlaceholder"));
 setText("#timelineKicker", tr("timeline.kicker"));
 setText("#timelineTitle", tr("timeline.title"));
 setText("#timelineDescription", tr("timeline.description"));
 setAria("#timelinePreviousMonth", tr("timeline.previous"));
 setAria("#timelineNextMonth", tr("timeline.next"));
-setText("#weeklyWorkspaceTitle", tr("week.title"));
 setAria("#previousWorkspaceWeek", tr("week.previous"));
 setAria("#nextWorkspaceWeek", tr("week.next"));
 setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Zielhorizont"));
-setText("#longTermKicker", tr("longTerm.kicker"));
-setText("#longTermTitle", tr("longTerm.title"));
-setText("#longTermDescription", tr("longTerm.description"));
-setText("#addLongTermGoal b", tr("longTerm.add"));
 setText("#inspectorWeekHeading", languageText("周复盘", "Weekly reflection", "Wochenreflexion"));
-setText("#inspectorWeekAutosave", tr("review.autosaved"));
 setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
-setText("#analyticsMetricLabel", tr("review.selectMetrics"));
 setText("#addPeriodTarget", tr("review.addMetric"));
 setAria("#analyticsChartMode", tr("review.chartType"));
 
 setText("#addHabitButton", tr("habits.add"));
-setText("#weekCompletedKicker", languageText("本周进展", "THIS WEEK", "DIESE WOCHE"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
-setText("#weekInsightsKicker", languageText("数据洞察", "PROGRESS", "FORTSCHRITT"));
-setText("#weekInsightsTitle", tr("modules.insights"));
-setText("#weekGoalsKicker", languageText("目标与焦点", "FOCUS & TARGETS", "FOKUS & ZIELE"));
-setText("#weekReviewKicker", languageText("深度复盘", "DEEP REVIEW", "TIEFER RÜCKBLICK"));
-setText("#weekRateLabel", tr("week.completionRate"));
-setText("#weekBestDayLabel", tr("week.bestDay"));
 setText("#weekStreakLabel", tr("week.streak"));
-setText("#weekFocusMinutesLabel", tr("week.focusTime"));
-setText("#weekSpendingLabel", tr("week.spending"));
 }
 
 function bootApplication() {

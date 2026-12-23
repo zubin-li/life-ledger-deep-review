@@ -28,8 +28,6 @@ let selectedHabitSettingsId = "";
 let habitContextMenu = { open: false, habitId: "", anchor: null, date: "" };
 let journalSaveTimer = 0;
 let selectedArchiveWeek = '';
-let habitLibraryFilter = 'all';
-let habitLibrarySearch = '';
 
 function renderWeekCalendar() {
   const host = $('#weekCalendar');
@@ -287,11 +285,7 @@ function renderWeekInsights() {
     spendHintEl.hidden = !spendHint;
   }
 
-  setText("#weekRateLabel", tr("week.completionRate"));
-  setText("#weekBestDayLabel", tr("week.bestDay"));
   setText("#weekStreakLabel", languageText('最长习惯连续', 'Best habit streak', 'Längste Gewohnheitsserie'));
-  setText("#weekFocusMinutesLabel", tr("week.focusTime"));
-  setText("#weekSpendingLabel", tr("week.spending"));
 
   const emptyArt = $("#weekInsightsEmptyArt");
   if (emptyArt) {
@@ -497,7 +491,6 @@ function wirePolishedEmptyCtas() {
       $("#weeklyOutputText")?.focus({ preventScroll: true });
     });
   });
-  bind("#longTermEmptyAddFirst", () => openLongTermGoalDialog());
   bind("#reviewScoreEmptyAddHabit", () => {
     switchToView("habits");
     requestAnimationFrame(() => openHabitDialog());

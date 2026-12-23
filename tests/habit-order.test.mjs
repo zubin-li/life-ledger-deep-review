@@ -6,11 +6,12 @@ import { readFile } from "node:fs/promises";
 const index = renderedIndex();
 const app = appSource();
 
-test("stable page layout stays fixed while habits expose a dedicated drag handle", () => {
+test("stable page layout stays fixed while habits expose a dedicated drag handle", async () => {
   assert.doesNotMatch(index, /data-layout-container|data-layout-block|layout-drag-handle/);
-  assert.match(app, /class="habit-drag-handle"/);
-  assert.match(app, /function moveHabitDrag\(/);
-  assert.match(app, /function finishHabitSettingsDrag\(/);
+  const library = await readFile(new URL("../ui/views/HabitLibrary.jsx", import.meta.url), "utf8");
+  assert.match(library, /className="habit-drag-handle"/);
+  assert.match(library, /function useHabitDrag\(/);
+  assert.match(library, /window\.addEventListener\("pointerup", finish\)/);
   assert.match(app, /function moveHabit\(/);
   assert.match(app, /state\.habits\.splice\(nextIndex, 0, habit\)/);
   assert.doesNotMatch(app, /class="habit-order-button"/);

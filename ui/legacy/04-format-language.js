@@ -71,8 +71,6 @@ function applyLanguage() {
     button.setAttribute("title", deferredInstallPrompt ? tr("pwa.ready") : tr("pwa.install"));
     button.setAttribute("aria-label", tr("pwa.install"));
   });
-  setText("#settingsInstallLabel", tr("pwa.install"));
-  setText("#settingsInstallHelp", languageText("放到桌面或主屏幕，像应用一样打开", "Add it to your desktop or home screen and open it like an app", "Auf Desktop oder Home-Bildschirm legen und wie eine App öffnen"));
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
   const heroQuote = quoteFor(0);
@@ -106,9 +104,6 @@ function applyLanguage() {
   setAria("#nextPlanDay", tr("todayGoals.next"));
   setText("#openDayPlan span", tr("dayPlan.open"));
   setAria("#openDayPlan", tr("dayPlan.open"));
-  setText("#dayPlanDialogKicker", tr("todayGoals.kicker"));
-  setText("#dayPlanDialogScheduleTitle", tr("dayPlan.schedule"));
-  setText("#drawerScheduleTitle", tr("dayPlan.schedule"));
   setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
   setText(".daily-journal-card .kicker", tr("journal.kicker"));
@@ -134,7 +129,6 @@ function applyLanguage() {
   const weekdayRow = $(".weekdays");
   if (weekdayRow) weekdayRow.innerHTML = i18n[currentLang].calendar.weekdays.map(day => `<span>${day}</span>`).join("");
   renderCalendarLegend();
-  setText("#weeklyWorkspaceTitle", tr("week.title"));
   setAria("#previousWorkspaceWeek", tr("week.previous"));
   setAria("#nextWorkspaceWeek", tr("week.next"));
   setText(".weekly-card-heading .kicker", tr("week.checklist"));
@@ -142,21 +136,6 @@ function applyLanguage() {
   setText('[data-goal-horizon="week"]', tr("longTerm.tabWeek"));
   setText('[data-goal-horizon="long"]', tr("longTerm.tabLong"));
   setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Zielhorizont"));
-  setText("#longTermKicker", tr("longTerm.kicker"));
-  setText("#longTermTitle", tr("longTerm.title"));
-  setText("#longTermDescription", tr("longTerm.description"));
-  setText("#addLongTermGoal b", tr("longTerm.add"));
-  setText("#longTermDialogKicker", tr("longTerm.dialogKicker"));
-  setText("#longTermNameLabel", tr("longTerm.name"));
-  setText("#longTermNextLabel", tr("longTerm.next"));
-  setText("#longTermReviewLabel", tr("longTerm.review"));
-  setText("#longTermStatusLabel", tr("longTerm.status"));
-  setText('#longTermGoalForm option[value="active"]', tr("longTerm.active"));
-  setText('#longTermGoalForm option[value="paused"]', tr("longTerm.paused"));
-  setText('#longTermGoalForm option[value="completed"]', tr("longTerm.completed"));
-  setText("#deleteLongTermGoal", tr("longTerm.delete"));
-  setText("#longTermGoalForm .secondary-button", tr("longTerm.cancel"));
-  setText("#saveLongTermGoal", tr("longTerm.save"));
   setText(".weekly-writing-heading .kicker", tr("week.outputKicker"));
   setText(".weekly-writing-heading h3", tr("week.outputTitle"));
   setText(".weekly-writing-heading .autosave", tr("week.autosave"));
@@ -168,7 +147,6 @@ function applyLanguage() {
   setText(".chart-panel .panel-meta", tr("review.byDate"));
   setText(".resistance-panel .kicker", tr("review.analyticsKicker"));
   setText(".resistance-panel h3", tr("review.analyticsTitle"));
-  setText("#analyticsMetricLabel", tr("review.selectMetrics"));
   setText("#addPeriodTarget", tr("review.addMetric"));
   setText('[data-analytics-chart="line"]', tr("review.lineView"));
   setText('[data-analytics-chart="bar"]', tr("review.barView"));
@@ -208,40 +186,13 @@ function applyLanguage() {
       fontOptions[2].textContent = languageText("宋体 / New York", "New York", "New York");
     }
   }
-  setText("#exportDialogTitle", tr("export.title"));
-  setText("#backupKicker", tr("backup.kicker"));
-  setText("#backupIntroTitle", tr("backup.introTitle"));
-  setText("#backupIntroHelp", tr("backup.introHelp"));
   setAria(".backup-tabs", tr("backup.tabsAria"));
-  setText("#backupExportTab", tr("backup.tabExport"));
-  setText("#backupImportTab", tr("backup.tabImport"));
-  setText("#exportSectionTitle", tr("backup.exportTitle"));
-  setText("#exportSectionHelp", tr("backup.exportHelp"));
-  setText("#restoreSectionTitle", tr("backup.restoreTitle"));
-  setText("#restoreSectionHelp", tr("backup.restoreHelp"));
-  setText("#chooseImportTitle", tr("backup.chooseTitle"));
-  setText("#chooseImportHelp", tr("backup.chooseHelp"));
   setText("#clearImportFile", tr("backup.reselect"));
   setText("#restoreImport", tr("backup.restore"));
-  setText("#importSafetyNote", tr("backup.safety"));
   setText("#undoRestore", tr("backup.undo"));
-  setText("#conflictRecoveryTitle", tr("backup.conflictTitle"));
-  setText("#conflictRecoveryHelp", tr("backup.conflictHelp"));
   setText("#downloadConflictRecovery", tr("backup.conflictDownload"));
   setText("#dismissConflictRecovery", tr("backup.conflictDismiss"));
-  setText("#mediaBackupTitle", tr("backup.mediaTitle"));
-  setText("#mediaBackupHelp", tr("backup.mediaHelp"));
-  setText("#exportAllTitle", tr("export.all"));
-  setText("#exportAllHelp", tr("export.allHelp"));
-  setText("#exportMonthTitle", tr("export.month"));
-  setText("#exportMonthHelp", tr("export.monthHelp"));
-  setText("#exportWeekTitle", tr("export.week"));
-  setText("#exportWeekHelp", tr("export.weekHelp"));
-  setText("#exportDayTitle", tr("export.day"));
-  setText("#exportDayHelp", tr("export.dayHelp"));
-  setText("#exportCancel", tr("export.cancel"));
   setText("#exportConfirm", tr("export.confirm"));
-  setText("#celebrationText", tr("celebration"));
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
@@ -277,7 +228,6 @@ function applyStaticLanguage() {
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
   setAria("#reviewTrendChart", L("本月每天的完成率", "Completion, day by day", "Erfüllung Tag für Tag"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
-  setAria("#longTermGoalForm header button[aria-label]", L("关闭", "Close", "Schließen"));
   // timeline calendar repeats the Today calendar controls
   setAria("#journalCalendarViewSwitch", tr("calendar.viewMode"));
   each('#journalCalendarViewSwitch [data-calendar-view="mood"] span', n => { n.textContent = tr("calendar.viewMood"); });
@@ -286,7 +236,6 @@ function applyStaticLanguage() {
   each(".weekdays", row => [...row.children].forEach((n, i) => { n.textContent = i18n[currentLang].calendar.weekdays[i]; }));
   // settings dialog
   setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
-  setText("#settingsFontPreview", L("不积跬步，无以至千里。 Aa 123", "Small steady steps. Aa 123", "Kleine, stetige Schritte. Aa 123"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
@@ -296,48 +245,22 @@ function applyStaticLanguage() {
   setText("#focusInlineLabel", focusTimer?.snapshot?.()?.label || state.focusSettings?.defaultTopic || tr("focus.untitled"));
 }
 function applyFocusLanguage() {
-  setText("#focusOverviewKicker", tr("focus.kicker"));
-  setText("#focusOverviewTitle", tr("focus.overviewTitle"));
-  setText("#focusOverviewHint", tr("focus.overviewHint"));
-  setText("#focusSettingsLabel", tr("focus.settings"));
   setAria("#openFocusTimer", tr("focus.settings"));
   setAria("#focusQuickPresets", tr("focus.presetSummary", { focus: 25, break: 5 }));
-  setText("#focusDialogKicker", tr("focus.dialogKicker"));
-  setText("#focusDialogTitle", tr("focus.dialogTitle"));
-  setText("#focusCustomLabelText", tr("focus.customLabel"));
   setPlaceholder("#focusCustomLabel", tr("focus.customPlaceholder"));
-  setText("#focusCustomPresetLabel", tr("focus.custom"));
-  setText("#focusMinutesLabel", tr("focus.focusMinutes"));
-  setText("#focusBreakMinutesLabel", tr("focus.breakMinutes"));
-  setText("#focusSoundLabel", tr("focus.sound"));
-  setText("#focusNotifyLabel", tr("focus.notify"));
-  setText("#focusWakeLockLabel", tr("focus.wakeLock"));
   setText("#focusFinish", tr("focus.finish"));
   setText("#focusInterrupt", tr("focus.interrupt"));
   setText("#focusSkipBreak", tr("focus.skipBreak"));
-  setText("#focusCaveat", tr("focus.caveat"));
   setAria(".close-focus-dialog", tr("focus.close"));
-  setText("#focusReviewKicker", tr("focus.reviewKicker"));
-  setText("#focusReviewTitle", tr("focus.reviewTitle"));
-  setText("#focusReviewWeekLabel", tr("focus.reviewWeek"));
-  setText("#focusReviewMonthLabel", tr("focus.reviewMonth"));
   setAria("#focusReviewScope", tr("focus.reviewScope"));
   $$('[data-focus-review-scope]').forEach(button => { button.textContent = tr(`focus.${button.dataset.focusReviewScope === "week" ? "scopeWeek" : "scopeMonth"}`); });
-  setText("#focusReviewUnit", tr("focus.reviewUnit"));
   setAria("#focusReviewBars", tr("focus.reviewChart"));
   renderFocusOverview();
   renderFocusTimer(focusTimer?.snapshot() || null);
 }
 function applyCloudBaseLanguage() {
-  setText("#cloudbaseAuthKicker", tr("cloudbase.kicker"));
-  setText("#cloudbaseAuthTitle", tr("cloudbase.title"));
-  setText("#cloudbaseAuthIntro", tr("cloudbase.intro"));
-  setText("#cloudbaseEmailLabel", tr("cloudbase.email"));
-  setText("#cloudbaseCodeLabel", tr("cloudbase.code"));
   setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
   setText("#cloudbaseSendCode", tr("cloudbase.send"));
-  setText("#cloudbaseAuthNote", tr("cloudbase.note"));
-  setText("#cloudbaseAuthCancel", tr("cloudbase.later"));
   setText("#cloudbaseAuthConfirm", tr("cloudbase.confirm"));
   setText("#cloudbaseSignOut", tr("cloudbase.signOut"));
   setAria(".close-cloudbase-auth", tr("cloudbase.close"));
@@ -345,23 +268,7 @@ function applyCloudBaseLanguage() {
 function applyDialogLanguage() {
   setText("#habitForm header .kicker", tr("dialog.kicker"));
   setAria(".close-habit-dialog", tr("dialog.close"));
-  setText("#habitNameLabel", tr("dialog.name"));
-  setText("#habitNoteLabel", tr("dialog.note"));
   setPlaceholder('#habitForm textarea[name="note"]', tr("dialog.notePlaceholder"));
-  setText("#habitTrackingModeLabel", tr("dialog.trackingMode"));
-  setText("#habitTrackingCheckLabel", tr("dialog.trackingCheck"));
-  setText("#habitTrackingCheckHelp", tr("dialog.trackingCheckHelp"));
-  setText("#habitTrackingMeasuredLabel", tr("dialog.trackingMeasured"));
-  setText("#habitTrackingMeasuredHelp", tr("dialog.trackingMeasuredHelp"));
-  setText("#habitIconLabel", tr("dialog.icon"));
-  setText("#habitColorLabel", tr("dialog.color"));
-  setText("#habitTargetLabel", tr("dialog.target"));
-  setText("#habitUnitLabel", tr("dialog.unit"));
-  setText("#habitFrequencyLabel", tr("dialog.frequency"));
-  setText("#habitScheduleLabel", tr("dialog.schedule"));
-  setText("#habitPeriodTargetLabel", tr("dialog.periodTarget"));
-  setText("#habitEffectiveDateLabel", tr("dialog.effectiveDate"));
-  setText("#habitPreviewKicker", tr("dialog.preview"));
   setAria("#iconPickerPopover", tr("dialog.icon"));
   setAria("#colorPickerPopover", tr("dialog.color"));
   setPlaceholder('#habitForm input[name="name"]', tr("dialog.namePlaceholder"));
@@ -375,7 +282,6 @@ function applyDialogLanguage() {
   setText(".form-hint", tr("dialog.hint"));
   setText("#deleteHabitButton", tr("dialog.delete"));
   setText("#habitForm .secondary-button", tr("dialog.cancel"));
-  setText("#saveHabit", tr("dialog.save"));
   const habit = state?.habits?.find(h => h.id === editingHabitId);
   setText("#habitDialogTitle", habit ? tr("dialog.editTitle", { habit: displayHabitName(habit) }) : tr("dialog.addTitle"));
   renderColorPicker();

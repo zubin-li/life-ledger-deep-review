@@ -86,12 +86,6 @@
       goalHairline.dataset.llEnter = "1";
       goalHairline.classList.add("ll-empty-enter");
     }
-    const ltEmpty = root.querySelector("#longTermGoalList .long-term-empty");
-    if (ltEmpty && !ltEmpty.dataset.llEmpty) {
-      ltEmpty.dataset.llEmpty = "1";
-      ltEmpty.classList.add("ll-empty", "ll-empty-enter");
-      prependArt(ltEmpty, "empty-week-goals", PALETTE.sage.solid);
-    }
     const list = root.querySelector("#weeklyGoalList");
     if (list && !list.closest("[data-react-owned]")) {
       const goals = list.querySelectorAll(".weekly-goal");

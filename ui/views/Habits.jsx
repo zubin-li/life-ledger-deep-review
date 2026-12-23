@@ -1,18 +1,19 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { T, L } from "../kit/T.jsx";
+import { HabitHeaderCopy, HabitList, HabitOverview, HabitTools } from "./HabitLibrary.jsx";
+
 export function HabitsView() {
   return (
     <section className="view habit-library" id="habitsView">
       <header className="view-scroll-header">
-        <h2 className="view-large-title" id="habitsScrollTitle">{"Habits"}</h2>
+        <h2 className="view-large-title" id="habitsScrollTitle"><T k="viewTitles.habits">{"Habits"}</T></h2>
         {" "}
         <span className="view-scroll-sentinel" data-scroll-title-sentinel="" aria-hidden="true"></span>
       </header>
       <header className="habits-view-header">
         <div>
-          <span className="kicker" id="habitLibraryKicker">{"YOUR DAILY RHYTHM"}</span>
-          <h2 id="habitLibraryTitle">{"Small habits, your own rhythm."}</h2>
-          <p className="habits-view-summary" id="habitSummary">{"4 active habits"}</p>
+          <HabitHeaderCopy />
         </div>
         {" "}
         <img className="habits-page-art" src="./assets/hairline/habits-library-quiet.svg" alt="" aria-hidden="true" />
@@ -28,26 +29,16 @@ export function HabitsView() {
         </span>
         {" "}
         <span className="habit-reminder-copy">
-          <small id="habitReminderKicker">{"DAILY RHYTHM"}</small>
-          <strong id="habitReminderTitle">{"Daily review reminder"}</strong>
+          <small id="habitReminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></small>
+          <strong id="habitReminderTitle"><T k="reminder.title">{"Daily review reminder"}</T></strong>
           <span id="habitReminderStatus">{"Off"}</span>
         </span>
         {" "}
         <span className="habit-reminder-arrow" aria-hidden="true">{"→"}</span>
       </button>
       {" "}
-      <section id="habitLibraryOverview" aria-label="Habit overview"></section>
-      <div className="habit-library-tools">
-        <div id="habitLibraryFilters" role="group" aria-label="Filter habits">
-          <button type="button" className="active" data-habit-filter="all">{"All"}</button>
-          <button type="button" data-habit-filter="active">{"Active"}</button>
-          <button type="button" data-habit-filter="paused">{"Paused"}</button>
-        </div>
-        <label className="habit-library-search">
-          <span id="habitLibrarySearchLabel">{"Find a habit"}</span>
-          <input type="search" id="habitLibrarySearch" />
-        </label>
-      </div>
+      <HabitOverview />
+      <HabitTools />
       <div className="widget-status-card" id="widgetStatusCard" hidden>
         <div className="widget-status-copy">
           <strong id="widgetStatusTitle"></strong>
@@ -63,13 +54,13 @@ export function HabitsView() {
           {" "}
           <span className="habit-col-spacer" aria-hidden="true"></span>
           {" "}
-          <span role="columnheader" id="habitColName">{"Name"}</span>
+          <span role="columnheader" id="habitColName"><T k="habits.colName">{"Name"}</T></span>
           {" "}
-          <span role="columnheader" id="habitColTarget">{"Target"}</span>
+          <span role="columnheader" id="habitColTarget"><T k="habits.colTarget">{"Target"}</T></span>
           {" "}
-          <span role="columnheader" id="habitColActive">{"Active"}</span>
+          <span role="columnheader" id="habitColActive"><T k="habits.colActive">{"Active"}</T></span>
         </div>
-        <div className="habit-settings-list" id="habitSettingsList" role="rowgroup"></div>
+        <HabitList />
       </div>
       <form className="habit-inspector-form habit-management-editor" id="habitInspectorForm">
         <header className="habit-editor-heading">
@@ -78,7 +69,7 @@ export function HabitsView() {
           <p id="habitEditorHelp"></p>
         </header>
         <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorBasicsLegend">{"Basics"}</legend>
+          <legend className="inspector-heading" id="habitInspectorBasicsLegend"><L zh="基础" en="Basics" de="Grundlagen">{"Basics"}</L></legend>
           {" "}
           <label className="habit-form-row">
             <span id="habitInspectorNameLabel">{"Name"}</span>
@@ -106,7 +97,7 @@ export function HabitsView() {
           </div>
         </fieldset>
         <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorTrackingLegend">{"Tracking"}</legend>
+          <legend className="inspector-heading" id="habitInspectorTrackingLegend"><L zh="追踪" en="Tracking" de="Tracking">{"Tracking"}</L></legend>
           <div className="habit-form-row tracking-mode-segmented" role="group" aria-labelledby="habitInspectorTrackingModeLabel">
             <span id="habitInspectorTrackingModeLabel">{"Mode"}</span>
             {" "}
@@ -133,7 +124,7 @@ export function HabitsView() {
           </label>
         </fieldset>
         <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorScheduleLegend">{"Schedule"}</legend>
+          <legend className="inspector-heading" id="habitInspectorScheduleLegend"><L zh="计划" en="Schedule" de="Rhythmus">{"Schedule"}</L></legend>
           {" "}
           <label className="habit-form-row">
             <span id="habitInspectorFrequencyLabel">{"Frequency"}</span>
@@ -156,17 +147,17 @@ export function HabitsView() {
           </label>
           {" "}
           <label className="habit-form-row">
-            <span id="habitInspectorEffectiveDateLabel">{"Effective date"}</span>
+            <span id="habitInspectorEffectiveDateLabel"><T k="dialog.effectiveDate">{"Effective date"}</T></span>
             <input name="effectiveDate" required type="date" />
           </label>
           {" "}
           <label className="habit-form-row habit-switch-row">
-            <span id="habitInspectorCountsLabel">{"Counts toward score"}</span>
+            <span id="habitInspectorCountsLabel"><L zh="计入分数" en="Counts toward score" de="Zählt zur Wertung">{"Counts toward score"}</L></span>
             <input className="desktop-switch" name="countsTowardDaily" type="checkbox" role="switch" />
           </label>
           {" "}
           <label className="habit-form-row habit-switch-row">
-            <span id="habitInspectorActiveLabel">{"Active"}</span>
+            <span id="habitInspectorActiveLabel"><T k="habits.active">{"Active"}</T></span>
             <input className="desktop-switch" name="active" type="checkbox" role="switch" defaultChecked />
           </label>
         </fieldset>

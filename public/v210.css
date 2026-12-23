@@ -1310,19 +1310,6 @@ html.motion-reduced .ledger-quick.is-success-flash button[type="submit"] {
   }
 }
 
-#longTermGoalList .long-term-empty.ll-empty {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  text-align: center;
-  padding: 20px 12px 8px;
-  color: var(--secondaryLabel);
-}
-
-#longTermGoalList .long-term-empty .ll-art {
-  max-width: 120px;
-}
-
 .ledger-onboarding.is-dismissed {
   opacity: 0;
   transform: translateY(-4px);

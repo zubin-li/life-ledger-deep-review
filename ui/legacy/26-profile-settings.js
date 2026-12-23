@@ -48,10 +48,8 @@ function renderDeviceProfile() {
   };
   fill($("#profileDialogAvatar"));
   window.LifeLedgerShell?.notify();
-  setText("#profileDialogTitle", languageText("你的空间", "Your space", "Dein Bereich"));
   setText("#profileChoosePhoto", languageText(deviceProfile.avatar ? "更换头像" : "选择头像", deviceProfile.avatar ? "Change photo" : "Choose photo", deviceProfile.avatar ? "Bild ändern" : "Bild auswählen"));
   setText("#profileRemovePhoto", languageText("移除", "Remove", "Entfernen"));
-  setText("#profileNameLabel", languageText("显示名称", "Display name", "Anzeigename"));
   if (cloudMode) setText("#profileDeviceNote", languageText("名称和头像随云端同步，所有设备显示一样。拖动照片调整位置，滑块放大缩小。", "Name and photo sync through your cloud, so every device shows the same. Drag the photo to move it; use the slider to zoom.", "Name und Bild werden über deine Cloud synchronisiert. Ziehe das Bild zum Verschieben, der Regler zoomt."));
   else setText("#profileDeviceNote", languageText("名称和头像只保存在这台设备上，不会改动登录账户或同步的记录。拖动照片调整位置，滑块放大缩小。PNG、JPEG 或 WebP，最大 5 MB。", "Name and photo stay on this device; they do not change your sign-in or synced records. Drag the photo to move it; use the slider to zoom. PNG, JPEG or WebP, up to 5 MB.", "Name und Bild bleiben auf diesem Gerät; Anmeldung und synchronisierte Einträge bleiben unverändert. PNG, JPEG oder WebP, bis 5 MB."));
   const input = $("#profileDisplayName");
@@ -59,7 +57,6 @@ function renderDeviceProfile() {
   if ($("#profileRemovePhoto")) $("#profileRemovePhoto").hidden = !deviceProfile.avatar;
   const zoom = $("#profilePhotoZoom");
   if (zoom) { zoom.closest("label").hidden = !deviceProfile.avatar; zoom.value = String(deviceProfile.frame.zoom); zoom.setAttribute("aria-label", languageText("缩放头像", "Zoom photo", "Bild zoomen")); }
-  setText("#profileZoomLabel", languageText("缩放", "Zoom", "Zoom"));
 }
 function saveDeviceProfile(next) {
   next = { name: next.name || "", avatar: next.avatar || "", frame: profileFrame(next.frame), updatedAt: Date.now() };
@@ -221,9 +218,6 @@ function initJournalTools() {
     const d = languageText("语音记录", "Dictate", "Diktieren"), o = languageText("展开查看全文", "Open larger", "Größer öffnen");
     [dictate, $("#journalPopoutDictate")].forEach(b => { b?.setAttribute("aria-label", d); b?.setAttribute("title", d); });
     $("#journalPopoutButton")?.setAttribute("aria-label", o); $("#journalPopoutButton")?.setAttribute("title", o);
-    setText("#journalPopoutTitle", tr("journal.title"));
-    setText("#journalPopoutKicker", languageText("每日复盘", "JOURNAL", "TAGEBUCH"));
-    setText("#journalPopoutDone", languageText("完成", "Done", "Fertig"));
   };
   label();
   // the hosted voice button (transcribe + refine) stays; the plain mic covers local and offline use
@@ -258,28 +252,9 @@ function initSettingsDialog() {
   const localOnly = !hostedCloudMode && desktopMode !== "tauri-local";
   const macLocal = desktopMode === "tauri-local";
   const label = () => {
-    setText("#settingsTitle", languageText("设置", "Settings", "Einstellungen"));
-    setText("#settingsAppearanceTitle", languageText("外观", "Appearance", "Darstellung"));
-    setText("#settingsThemeLabel", languageText("颜色模式", "Colour mode", "Farbmodus"));
-    setText("#settingsFontLabel", languageText("字体", "Font", "Schrift"));
-    setText("#settingsDataTitle", languageText("数据", "Data", "Daten"));
-    setText("#settingsQuotesTitle", languageText("名言", "Quotes", "Zitate"));
-    setText("#settingsQuoteModeLabel", languageText("名言来源", "Quote source", "Zitatquelle"));
     const qm = $("#quoteModeSelect");
     if (qm) { qm.options[0].text = languageText("自动", "Automatic", "Automatisch"); qm.options[1].text = languageText("自定义", "My own", "Eigene"); }
     $("#customQuotesText")?.setAttribute("placeholder", languageText("每行一条。出处写在 —— 后面，例如：\n慎终如始，则无败事。——《道德经》", "One per line. Put the source after —, e.g.\nWell begun is half done. — Aristotle", "Eins pro Zeile. Quelle nach —, z. B.\nAller Anfang ist schwer. — Sprichwort"));
-    setText("#customQuotesHelp", languageText("写一条就一直显示它；写几条就每天轮换。", "One quote stays put; several rotate day by day.", "Ein Zitat bleibt stehen; mehrere wechseln täglich."));
-    setText("#settingsNavTitle", languageText("页面顺序", "Page order", "Seitenreihenfolge"));
-    setText("#settingsBackupLabel", languageText("导入与导出", "Import & export", "Import & Export"));
-    setText("#settingsBackupHelp", languageText("备份到文件，或从备份恢复", "Back up to a file or restore one", "In Datei sichern oder wiederherstellen"));
-    setText("#settingsHealthLabel", languageText("导入 Apple 健康睡眠", "Import Apple Health sleep", "Apple-Health-Schlaf importieren"));
-    setText("#settingsHealthHelp", languageText("选 iPhone“健康”导出的 export.zip，只读取睡眠", "Pick the export.zip from iPhone Health; only sleep is read", "export.zip aus iPhone Health wählen; nur Schlaf wird gelesen"));
-    setText("#settingsLoadDemoLabel", languageText("载入示例数据", "Load sample data", "Beispieldaten laden"));
-    setText("#settingsLoadDemoHelp", languageText("看看用了三个月之后的样子", "See what three months of use look like", "So sieht es nach drei Monaten aus"));
-    setText("#settingsRestoreLabel", languageText("恢复之前的本机记录", "Restore earlier records", "Frühere Einträge wiederherstellen"));
-    setText("#settingsRestoreHelp", languageText("换回示例数据出现之前你在这台设备上的记录", "Bring back what you recorded on this device before the sample", "Holt zurück, was du vor den Beispieldaten auf diesem Gerät erfasst hast"));
-    setText("#settingsClearLabel", languageText("清除本机数据，从空白开始", "Clear this device and start fresh", "Gerät leeren und neu beginnen"));
-    setText("#settingsClearHelp", languageText("删除这台设备上的记录、照片和示例数据；外观设置保留", "Removes records, photos and sample data on this device; appearance stays", "Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt"));
   };
   $("#settingsButton").addEventListener("click", () => {
     label();
@@ -406,7 +381,6 @@ function initModeSwitch(settings) {
     const note = $("#modeNote");
     if (cloud) { const a = document.createElement("a"); a.href = `https://github.com/zubin-li/life-ledger-deep-review/blob/main/docs/${guide}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = languageText(" 还没有云端？看部署教程", " No cloud yet? Read the setup guide", " Noch keine Cloud? Zur Anleitung"); note.append(a); }
     $("#modeUrlField").hidden = !cloud;
-    setText("#modeUrlLabel", languageText("你的云端地址", "Your cloud address", "Deine Cloud-Adresse"));
     $("#modeUrl").value = localStorage.getItem(CLOUD_URL_KEY) || "";
     setText("#modeFeedback", "");
     setText("#modeBackup", languageText("先导出备份", "Export a backup first", "Zuerst Backup exportieren"));

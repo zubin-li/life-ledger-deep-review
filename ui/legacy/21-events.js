@@ -4,8 +4,6 @@ function bindEvents() {
   $('#journalMonthFilter').addEventListener('change',()=>{journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalAllMonths').addEventListener('click',()=>{$('#journalMonthFilter').value='';journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalLoadMore').addEventListener('click',()=>{journalFeedRevealFrom=journalVisibleCount;journalVisibleCount+=24;void renderTimeline();});
-  $$('#habitLibraryFilters button').forEach(button=>button.addEventListener('click',()=>{habitLibraryFilter=button.dataset.habitFilter;renderHabitSettings();}));
-  $('#habitLibrarySearch').addEventListener('input',event=>{habitLibrarySearch=event.target.value;renderHabitSettings();});
 
     $$("[data-analytics-window]").forEach(button => button.addEventListener("click", () => {
     const next = Number(button.dataset.analyticsWindow);
@@ -159,9 +157,6 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener("pointermove", moveHabitDrag, { passive: false });
-  window.addEventListener("pointerup", finishHabitSettingsDrag);
-  window.addEventListener("pointercancel", finishHabitSettingsDrag);
   // Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
   const fontSelect = $("#fontSelect");
   if (fontSelect) {
@@ -328,16 +323,8 @@ function bindEvents() {
     renderReview();
   }));
   $("#addPeriodTarget").addEventListener("click", () => openHabitDialog());
-  $$('[data-goal-horizon]').forEach(button => button.addEventListener("click", () => {
-    if (button.dataset.goalHorizon === "long") return openLongTermWorkspace();
-    goalHorizon = "week";
-    applyGoalHorizon();
-  }));
-  $("#addLongTermGoal").addEventListener("click", () => openLongTermGoalDialog());
-  $("#longTermGoalForm").addEventListener("submit", saveLongTermGoal);
-  $("#deleteLongTermGoal").addEventListener("click", deleteLongTermGoal);
-  $$(".close-long-term-dialog").forEach(button => button.addEventListener("click", closeLongTermGoalDialog));
-  $("#longTermGoalDialog").addEventListener("cancel", event => { event.preventDefault(); closeLongTermGoalDialog(); });
+  // "Longer term" opens the long-range page; "This week" is the pane already shown.
+  $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
   $$('[data-backup-tab]').forEach(button => button.addEventListener("click", () => setBackupTab(button.dataset.backupTab)));
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
   $$(".close-cloudbase-auth").forEach(button => button.addEventListener("click", () => $("#cloudbaseAuthDialog").close()));

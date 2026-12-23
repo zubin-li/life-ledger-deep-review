@@ -7,7 +7,7 @@ const SHELL_JS = readFileSync(new URL("../../desktop/mac/shell.js", import.meta.
 const SHELL_CSS = readFileSync(new URL("../../desktop/mac/shell.css", import.meta.url), "utf8");
 const VIEWS = ["today", "week", "timeline", "review", "ledger", "habits", "longrange"];
 const SHELLS = { web: { width: 1440, height: 900 }, mac: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
-const DIALOGS = ["settingsDialog", "habitDialog", "dayPlanDialog", "focusDialog", "longTermGoalDialog", "profileDialog", "exportDialog", "moodReasonDialog"];
+const DIALOGS = ["settingsDialog", "habitDialog", "dayPlanDialog", "focusDialog", "profileDialog", "exportDialog", "moodReasonDialog"];
 
 async function open(browser, { shell, scheme, view }) {
   const phone = shell === "phone";

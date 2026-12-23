@@ -1,9 +1,10 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { T, L } from "../kit/T.jsx";
 export function WeekView() {
   return (
     <section className="view week-board" id="weekView" data-module-board="week">
-      <h2 className="sr-only" id="weeklyWorkspaceTitle">{"Week"}</h2>
+      <h2 className="sr-only" id="weeklyWorkspaceTitle"><T k="week.title">{"Week"}</T></h2>
       <header className="week-page-header">
         <div>
           <span className="kicker" id="weekPageKicker">{"A WEEK AT A TIME"}</span>
@@ -22,7 +23,7 @@ export function WeekView() {
       <article className="module-card" data-module="review">
         <header className="module-header">
           <div>
-            <span className="kicker" id="weekReviewKicker">{"DEEP REVIEW"}</span>
+            <span className="kicker" id="weekReviewKicker"><L zh="深度复盘" en="DEEP REVIEW" de="TIEFER RÜCKBLICK">{"DEEP REVIEW"}</L></span>
             {" "}
             <h3 className="module-title" id="inspectorWeekHeading">{"Weekly Review"}</h3>
           </div>
@@ -42,7 +43,7 @@ export function WeekView() {
               <textarea id="weeklyOutputText" placeholder="这一周，我输出了什么？" />
               {" "}
               <div className="week-review-footer">
-                <span className="inspector-week-autosave" id="inspectorWeekAutosave">{"Autosaved"}</span>
+                <span className="inspector-week-autosave" id="inspectorWeekAutosave"><T k="review.autosaved">{"Autosaved"}</T></span>
                 {" "}
                 <button type="button" className="text-button" id="weekArchiveLink">{"View in timeline →"}</button>
                 {" "}
@@ -61,7 +62,7 @@ export function WeekView() {
       <article className="module-card" data-module="goals">
         <header className="module-header">
           <div>
-            <span className="kicker" id="weekGoalsKicker">{"FOCUS & TARGETS"}</span>
+            <span className="kicker" id="weekGoalsKicker"><L zh="目标与焦点" en="FOCUS & TARGETS" de="FOKUS & ZIELE">{"FOCUS & TARGETS"}</L></span>
             {" "}
             <h3 className="module-title" id="weeklyGoalsTitle">{"Weekly goals · 0 of 0"}</h3>
           </div>
@@ -84,38 +85,17 @@ export function WeekView() {
               <input id="weeklyGoalInput" maxLength="100" placeholder="添加本周必须完成的事情…" aria-label="Add weekly goal" />
             </form>
           </div>
-          <div id="longTermGoalsPane" hidden>
-            <header className="long-term-header">
-              <h3 id="longTermTitle">{"Long-term goals"}</h3>
-              {" "}
-              <span id="longTermGoalCount">{"0 active"}</span>
-            </header>
-            <p className="long-term-description" id="longTermDescription">{"Keep the direction visible without forcing it into this week."}</p>
-            <div className="long-term-goal-list" id="longTermGoalList"></div>
-            {" "}
-            <button className="long-term-add-button" id="addLongTermGoal" type="button">
-              <span>
-                <svg className="ui-icon" viewBox="0 0 24 24">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </span>
-              <b>{"Add a long-term goal"}</b>
-            </button>
-          </div>
-          {" "}
           <span id="currentWeekNumber" hidden></span>
           {" "}
           <span id="basketYear" hidden></span>
           {" "}
           <span id="weeklyGoalProgress" hidden></span>
-          {" "}
-          <span id="longTermKicker" hidden></span>
         </div>
       </article>
       <article className="module-card" data-module="completed">
         <header className="module-header">
           <div>
-            <span className="kicker" id="weekCompletedKicker">{"THIS WEEK"}</span>
+            <span className="kicker" id="weekCompletedKicker"><L zh="本周进展" en="THIS WEEK" de="DIESE WOCHE">{"THIS WEEK"}</L></span>
             {" "}
             <h3 className="module-title" id="weekCompletedTitle">{"Completed Days"}</h3>
           </div>
@@ -144,9 +124,9 @@ export function WeekView() {
       <article className="module-card" data-module="insights">
         <header className="module-header">
           <div>
-            <span className="kicker" id="weekInsightsKicker">{"PROGRESS"}</span>
+            <span className="kicker" id="weekInsightsKicker"><L zh="数据洞察" en="PROGRESS" de="FORTSCHRITT">{"PROGRESS"}</L></span>
             {" "}
-            <h3 className="module-title" id="weekInsightsTitle">{"Weekly Insights"}</h3>
+            <h3 className="module-title" id="weekInsightsTitle"><T k="modules.insights">{"Weekly Insights"}</T></h3>
           </div>
           {" "}
           <button className="module-collapse-toggle icon-button" type="button" aria-expanded="true" aria-controls="module-body-insights" aria-label="Collapse weekly insights module">
@@ -160,14 +140,14 @@ export function WeekView() {
           <ol className="week-top-insights" id="weekTopInsights" hidden></ol>
           <div className="week-insights-grid" id="weekInsightsGrid">
             <div className="week-insight-card">
-              <span className="week-insight-label" id="weekRateLabel">{"Completion Rate"}</span>
+              <span className="week-insight-label" id="weekRateLabel"><T k="week.completionRate">{"Completion Rate"}</T></span>
               {" "}
               <strong className="week-insight-value" id="weekCompletionRate">{"0%"}</strong>
               {" "}
               <small className="week-insight-hint" id="weekCompletionHint" hidden></small>
             </div>
             <div className="week-insight-card">
-              <span className="week-insight-label" id="weekBestDayLabel">{"Best Day"}</span>
+              <span className="week-insight-label" id="weekBestDayLabel"><T k="week.bestDay">{"Best Day"}</T></span>
               {" "}
               <strong className="week-insight-value" id="weekBestDay">{"—"}</strong>
             </div>
@@ -177,7 +157,7 @@ export function WeekView() {
               <strong className="week-insight-value" id="weekStreak">{"0 days"}</strong>
             </div>
             <div className="week-insight-card">
-              <span className="week-insight-label" id="weekFocusMinutesLabel">{"Focus Time"}</span>
+              <span className="week-insight-label" id="weekFocusMinutesLabel"><T k="week.focusTime">{"Focus Time"}</T></span>
               {" "}
               <strong className="week-insight-value" id="weekFocusMinutes">{"0 min"}</strong>
               {" "}
@@ -185,7 +165,7 @@ export function WeekView() {
             </div>
             {" "}
             <button type="button" className="week-insight-card week-insight-card--ledger" id="weekSpendingCard" aria-label="">
-              <span className="week-insight-label" id="weekSpendingLabel">{"Week spending"}</span>
+              <span className="week-insight-label" id="weekSpendingLabel"><T k="week.spending">{"Week spending"}</T></span>
               {" "}
               <strong className="week-insight-value" id="weekSpendingValue">{"—"}</strong>
               {" "}

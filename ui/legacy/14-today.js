@@ -483,13 +483,8 @@ function renderMoodReasonSummary(selector, log) {
 
 function applyMoodReasonLanguage() {
   const mood = pendingMood || "平静";
-  setText("#moodReasonKicker", tr("moodReason.kicker"));
   setText("#moodReasonTitle", tr("moodReason.title", { mood: moodLabel(mood) }));
-  setText("#moodReasonHelp", tr("moodReason.help"));
-  setText("#moodReasonLabel", tr("moodReason.label"));
   setPlaceholder("#moodReasonText", tr("moodReason.placeholder"));
-  setText("#skipMoodReason", tr("moodReason.skip"));
-  setText("#saveMoodReason", tr("moodReason.save"));
   setAria(".close-mood-reason", tr("moodReason.close"));
 }
 

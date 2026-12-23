@@ -1,135 +1,21 @@
 
+// The habit library itself is ui/views/HabitLibrary.jsx; this keeps the inspector form beside it in step.
 function renderHabitSettings() {
   $('#habitInspectorForm').hidden = !state.habits.length;
   $("#habitsView")?.classList.toggle("habits-view--empty", !state.habits.length);
   if (!state.habits.some(h=>h.id===selectedHabitSettingsId)) selectedHabitSettingsId=null;
-  const activeCount = state.habits.filter(habit => habit.active).length;
-  $("#habitSummary").textContent = tr("habits.summary", { count: state.habits.length, active: activeCount });
-  $('#habitLibraryKicker').textContent=languageText('把好习惯，养成自己的节奏','MAKE GOOD HABITS YOUR OWN','GUTE GEWOHNHEITEN, DEIN RHYTHMUS');
-  $('#habitLibraryTitle').textContent=languageText('一点一点，变成日常。','Small things, part of your day.','Kleine Dinge werden Alltag.');
-  const daily=state.habits.filter(h=>h.active && versionFor(h,isoDate(new Date()))?.frequency==='daily').length;
-  const periodic=state.habits.filter(h=>h.active && ['weekly','monthly'].includes(versionFor(h,isoDate(new Date()))?.frequency)).length;
-  $('#habitLibraryOverview').innerHTML=[
-    [languageText('启用中','Active','Aktiv'),activeCount,languageText('按自己的节奏','At your own pace','Im eigenen Tempo')],
-    [languageText('每天的习惯','Daily habits','Tägliche Gewohnheiten'),daily,languageText('让小事稳定发生','Make small things steady','Kleines beständig tun')],
-    [languageText('周期习惯','Periodic habits','Periodische Gewohnheiten'),periodic,languageText('按周或按月安排','Weekly or monthly','Wöchentlich oder monatlich')],
-  ].map(([label,value,note])=>`<article><span>${escapeHtml(label)}</span><strong class="habit-overview-stat">${value}</strong><small>${escapeHtml(note)}</small></article>`).join('');
-  rollHabitLibraryOverview();
-  const labels={all:languageText('全部','All','Alle'),active:languageText('启用中','Active','Aktiv'),paused:languageText('已暂停','Paused','Pausiert')};
-  $$('#habitLibraryFilters button').forEach(b=>{b.textContent=labels[b.dataset.habitFilter];b.classList.toggle('active',b.dataset.habitFilter===habitLibraryFilter);b.setAttribute('aria-pressed',String(b.dataset.habitFilter===habitLibraryFilter));});
-  $('#habitLibraryFilters').setAttribute('aria-label',languageText('筛选习惯','Filter habits','Gewohnheiten filtern'));
-  $('#habitLibrarySearchLabel').textContent=languageText('寻找一个习惯','Find a habit','Gewohnheit suchen');
-  $('#habitLibrarySearch').placeholder=languageText('搜索习惯','Search habits','Gewohnheiten suchen');
   $('#habitEditorKicker').textContent=languageText('习惯设置','HABIT SETTINGS','GEWOHNHEIT EINSTELLEN');
   $('#habitEditorHelp').textContent=languageText('频率、目标与备注按生效日期保存；名称、图标和启用状态全局更新。','Frequency, targets and notes use the effective date. Name, icon and enabled state change globally.','Häufigkeit, Ziele und Notizen gelten ab dem gewählten Datum. Name, Symbol und Aktivierung ändern sich global.');
   const fields={habitInspectorBasicsLegend:languageText('基础','Basics','Grundlagen'),habitInspectorTrackingLegend:languageText('记录方式','Tracking','Erfassung'),habitInspectorScheduleLegend:languageText('安排','Schedule','Zeitplan'),habitInspectorNameLabel:tr('dialog.name'),habitInspectorNoteLabel:tr('dialog.note'),habitInspectorIconLabel:tr('dialog.icon'),habitInspectorColorLabel:tr('dialog.color'),habitInspectorTrackingModeLabel:tr('dialog.trackingMode'),habitInspectorTrackingCheckLabel:tr('dialog.trackingCheck'),habitInspectorTrackingMeasuredLabel:tr('dialog.trackingMeasured'),habitInspectorTargetLabel:tr('dialog.target'),habitInspectorUnitLabel:tr('dialog.unit'),habitInspectorFrequencyLabel:tr('dialog.frequency'),habitInspectorScheduleLabel:tr('dialog.schedule'),habitInspectorPeriodTargetLabel:tr('dialog.periodTarget'),habitInspectorEffectiveDateLabel:tr('dialog.effectiveDate'),habitInspectorCountsLabel:tr('dialog.dailyScore'),habitInspectorActiveLabel:tr('habits.active'),inspectorDeleteHabitButton:tr('dialog.delete'),inspectorSaveHabitButton:tr('dialog.save')};
   Object.entries(fields).forEach(([id,label])=>setText('#'+id,label));
   $('#habitInspectorForm [name="frequency"]').querySelectorAll('option').forEach(option=>{option.textContent=option.value==='daily'?tr('habits.daily'):option.value==='weekly'?languageText('每周','Weekly','Wöchentlich'):languageText('每月','Monthly','Monatlich');});
-  if (!state.habits.length) {
-    const emptyCta = languageText("添加第一个习惯", "Add your first habit", "Erste Gewohnheit anlegen");
-    $("#habitSettingsList").innerHTML = `<div class="habit-library-empty ll-polished">${hairlineEmptyMarkup("./assets/hairline/empty-habits.svg", tr("habits.emptyTitle"), tr("habits.emptyHelp"))}<button type="button" class="primary-button" id="habitEmptyAddFirst">${escapeHtml(emptyCta)}</button></div>`;
-    hydrateHairlineMounts($("#habitsView"));
-    $("#habitSettingsList").querySelector(".hairline-empty")?.classList.add("ll-empty", "ll-empty-enter");
-    $("#habitEmptyAddFirst")?.addEventListener("click", () => openHabitDialog());
-    return;
-  }
-  const visible=state.habits.filter(h=>(habitLibraryFilter==='all'||(habitLibraryFilter==='active'?h.active:!h.active)) && displayHabitName(h).toLocaleLowerCase().includes(habitLibrarySearch.toLocaleLowerCase()));
-  $("#habitSettingsList").innerHTML = visible.map(h => {
-    const v = versionFor(h, isoDate(new Date())) || h.versions[h.versions.length - 1];
-    const selected = h.id === selectedHabitSettingsId;
-    const target = trackingModeFor(v) === "measured" ? `${v.target}${displayUnit(v.unit) ? ` ${displayUnit(v.unit)}` : ""}` : habitMetaLabel(v);
-    return `<article class="setting-row habit-settings-row ${h.active ? "" : "disabled"} ${selected ? "selected" : ""}" data-id="${h.id}" style="${habitStyle(h)}">
-      <button class="habit-drag-handle" type="button" data-id="${h.id}" aria-label="${tr("habits.reorder", { habit: displayHabitName(h) })}"><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
-      <span class="habit-icon habit-list-icon">${renderIcon(iconKey(h))}</span>
-      <button class="setting-main habit-settings-main" type="button" data-id="${h.id}">
-        <strong>${escapeHtml(displayHabitName(h))}</strong>
-        <span>${escapeHtml([frequencyLabel(v), scheduleLabel(v)].filter(Boolean).join(" · "))}</span>
-      </button>
-      <span class="habit-settings-target">${escapeHtml(trackingModeFor(v) === "measured" ? target : "")}</span>
-      <label class="habit-enabled-switch"><input class="desktop-switch habit-enabled-toggle" type="checkbox" role="switch" data-id="${h.id}" ${h.active ? "checked" : ""} aria-label="${escapeHtml(displayHabitName(h))}" /><span class="sr-only">${escapeHtml(h.active ? tr("habits.active") : tr("habits.inactive"))}</span></label>
-    </article>`;
-  }).join("") || (() => {
-    const title = languageText("没有匹配的习惯", "No matching habits", "Keine passende Gewohnheit");
-    const help = languageText("试试其他筛选或清空搜索。", "Try another filter or clear search.", "Anderen Filter wählen oder Suche leeren.");
-    return `<div class="habit-filter-quiet ll-polished" role="status">${hairlineEmptyMarkup("./assets/hairline/search-empty.svg", title, help)}</div>`;
-  })();
-  hydrateHairlineMounts($("#habitsView"));
-  $("#habitSettingsList .habit-filter-quiet .hairline-empty")?.classList.add("ll-empty", "ll-empty-enter");
-  $$(".habit-settings-main").forEach(button => button.addEventListener("click", () => {
-    selectedHabitSettingsId = button.dataset.id;
-    populateHabitInspectorForm(selectedHabitSettingsId);
-    renderHabitSettings();
-    if (matchMedia('(max-width:1100px)').matches) $('#habitInspectorForm').scrollIntoView({block:'start'});
-  }));
-  $$(".habit-settings-row").forEach(row => {
-    row.addEventListener("contextmenu", event => openHabitContextMenu(event, row.dataset.id, selectedPlanningDate));
-  });
-  $$(".habit-enabled-toggle").forEach(input => input.addEventListener("change", () => {
-    const habit = state.habits.find(item => item.id === input.dataset.id);
-    if (!habit) return;
-    habit.active = input.checked;
-    saveState();
-    showToast(tr(habit.active ? "habits.resumed" : "habits.paused", { habit: displayHabitName(habit) }));
-    renderHabitSettings();
-    if (habitLibraryFilter!=='all') $('#habitLibraryFilters .active')?.focus({preventScroll:true});
-  }));
-  $$(".habit-drag-handle").forEach(bindHabitDragHandle);
   if (!selectedHabitSettingsId && state.habits[0]) {
     selectedHabitSettingsId = state.habits[0].id;
     populateHabitInspectorForm(selectedHabitSettingsId);
   }
   const selected=state.habits.find(h=>h.id===selectedHabitSettingsId);
   $('#habitEditorTitle').textContent=selected?displayHabitName(selected):languageText('选择一个习惯','Choose a habit','Gewohnheit wählen');
-}
-
-function bindHabitDragHandle(handle) {
-  handle.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || habitDrag) return;
-    const row = handle.closest(".setting-row");
-    const container = row?.parentElement;
-    if (!row || !container) return;
-    event.preventDefault();
-    habitDrag = { pointerId: event.pointerId, handle, row, container, moved: false };
-    handle.setPointerCapture?.(event.pointerId);
-    row.classList.add("habit-dragging");
-    document.body.classList.add("habit-is-dragging");
-  });
-  handle.addEventListener("keydown", event => {
-    const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-    if (!direction) return;
-    event.preventDefault();
-    moveHabit(handle.dataset.id, direction);
-  });
-}
-
-function moveHabitDrag(event) {
-  if (!habitDrag || event.pointerId !== habitDrag.pointerId) return;
-  event.preventDefault();
-  const { row, container } = habitDrag;
-  if (event.clientY < 76) window.scrollBy(0, -14);
-  else if (event.clientY > window.innerHeight - 76) window.scrollBy(0, 14);
-  row.style.pointerEvents = "none";
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".setting-row");
-  row.style.pointerEvents = "";
-  if (!target || target === row || target.parentElement !== container) return;
-  const after = event.clientY > target.getBoundingClientRect().top + target.offsetHeight / 2;
-  container.insertBefore(row, after ? target.nextSibling : target);
-  habitDrag.moved = true;
-}
-
-function finishHabitSettingsDrag(event) {
-  if (!habitDrag || event.pointerId !== habitDrag.pointerId) return;
-  const { handle, row, container, moved } = habitDrag;
-  row.classList.remove("habit-dragging");
-  document.body.classList.remove("habit-is-dragging");
-  try { handle.releasePointerCapture?.(event.pointerId); } catch { /* pointer capture already released */ }
-  habitDrag = null;
-  if (!moved) return;
-  const byId = new Map(state.habits.map(habit => [habit.id, habit]));
-  state.habits = $$(".setting-row", container).map(item => byId.get(item.querySelector(".habit-drag-handle")?.dataset.id)).filter(Boolean);
-  saveState();
-  renderAll();
-  showToast(tr("habits.moved"));
+  window.LifeLedgerViews?.notify();
 }
 
 function moveHabit(id, direction) {

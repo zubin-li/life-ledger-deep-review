@@ -49,7 +49,7 @@ for (const view of [null, "week", "timeline", "review", "ledger", "habits", "lon
   for (let i = 0; i < Math.max(la.length, lb.length) && diffs < 6; i++) {
     if (la[i] !== lb[i]) { diffs++; console.log(`  [${view || "today"}] line ${i}\n    old: ${la[i]?.slice(0, 220)}\n    new: ${lb[i]?.slice(0, 220)}`); }
   }
-  const boxDiffs = Object.keys(a.boxes).filter(id => a.boxes[id] !== b.boxes[id]);
+  const boxDiffs = Object.keys(a.boxes).filter(id => a.boxes[id] !== b.boxes[id] && !(a.boxes[id] === "0,0,0,0" && b.boxes[id] === undefined));
   console.log(`${view || "today"}: dom lines ${la.length}/${lb.length}, differing lines ${la.filter((l, i) => l !== lb[i]).length}, box diffs ${boxDiffs.length} ${boxDiffs.slice(0, 8).map(id => `${id}:${a.boxes[id]}→${b.boxes[id]}`).join(" ")}`);
   if (a.errors.length || b.errors.length) console.log("  errors old:", a.errors.slice(0, 3), "new:", b.errors.slice(0, 5));
 }

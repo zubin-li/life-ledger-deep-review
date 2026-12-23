@@ -61,13 +61,11 @@ function cardMarkup() {
   return html.match(/<article class="daily-goals-card" data-plan="selected-day">([\s\S]*?)<\/article>/)?.[1] || "";
 }
 
-test("weekly goals and long-term goals use progressive disclosure in one card", () => {
+test("weekly goals card switches to the long-range page for longer-term goals", () => {
   assert.match(html, /id="goalHorizonSwitch"/);
   assert.match(html, /id="weeklyGoalsPane"/);
-  assert.match(html, /id="longTermGoalsPane" hidden/);
   assert.match(app, /longTermGoals:\s*\[\]/);
-  assert.match(app, /function applyGoalHorizon\(\)/);
-  assert.match(app, /function saveLongTermGoal\(event\)/);
+  assert.match(app, /\$\('\[data-goal-horizon="long"\]'\)\.addEventListener\("click", openLongTermWorkspace\)/);
 });
 
 test("mobile Day Plan keeps one responsive schedule without horizontal scrolling", () => {

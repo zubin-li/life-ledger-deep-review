@@ -5,18 +5,9 @@ function applyCalendarLanguage() {
     $("span", button).textContent = googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
     button.setAttribute("aria-label", googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger"));
   }
-  setText("#calendarSettingsKicker", tr("calendarSync.kicker"));
-  setText("#calendarSettingsTitle", tr("calendarSync.title"));
-  setText("#calendarSettingsIntro", tr("calendarSync.intro"));
-  setText("#calendarConnectTitle", tr("calendarSync.connectTitle"));
-  setText("#calendarConnectHelp", tr("calendarSync.connectHelp"));
   setText("#calendarConnectButton", tr("calendarSync.connect"));
   setText("#calendarRefreshButton", tr("calendarSync.refresh"));
-  setText("#calendarPickerLegend", tr("calendarSync.choose"));
   setText("#calendarAddAccountButton", tr("calendarSync.addAccount"));
-  setText("#calendarHideRecurringLabel", tr("calendarSync.hideRecurring"));
-  setText("#calendarHideRecurringHelp", tr("calendarSync.hideRecurringHelp"));
-  setText("#calendarSettingsCancel", tr("calendarSync.close"));
   setText("#calendarPreferencesSave", tr("calendarSync.save"));
   setAria(".close-calendar-settings", tr("calendarSync.close"));
   renderCalendarConnection();

@@ -12,8 +12,6 @@ let focusReviewScope = "week";
 let selectedFocusReviewMonth = monthKey(new Date());
 let selectedWorkspaceWeek = isoWeekKey(new Date());
 let weekNavPulse = false;
-let goalHorizon = "week";
-let editingLongTermGoalId = null;
 let dayPlanRoutinesExpanded = false;
 let selectedAnalyticsHabitIds = [];
 let analyticsChartType = "line";
@@ -76,7 +74,6 @@ let persistenceRequested = false;
 let demoLanguageSynced = null; // reconcile once on boot too (a stale stored tag stranded old-language text)
 let dailyToolPage = "journal";
 let dailyToolScrollFrame = 0;
-let habitDrag = null;
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
 const $ = (selector, root = document) => root.querySelector(selector);

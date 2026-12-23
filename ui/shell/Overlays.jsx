@@ -1,5 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { T, L } from "../kit/T.jsx";
 function DrawerBackdrop() {
   return (
     <div className="drawer-backdrop" id="drawerBackdrop"></div>
@@ -28,7 +29,7 @@ function DayDrawer() {
         </section>
         <section className="drawer-schedule-section">
           <div className="drawer-section-title">
-            <h3 id="drawerScheduleTitle">{"日程安排"}</h3>
+            <h3 id="drawerScheduleTitle"><T k="dayPlan.schedule">{"日程安排"}</T></h3>
             <span id="drawerScheduleCount">{"0 项"}</span>
           </div>
           <div className="drawer-schedule-list" id="drawerScheduleList"></div>
@@ -88,7 +89,7 @@ function DayPlanDialog() {
       <div className="day-plan-dialog-shell">
         <header>
           <div>
-            <span className="kicker" id="dayPlanDialogKicker">{"DAY PLAN"}</span>
+            <span className="kicker" id="dayPlanDialogKicker"><T k="todayGoals.kicker">{"DAY PLAN"}</T></span>
             <h2 id="dayPlanDialogDate">{"August 25 · Tuesday"}</h2>
           </div>
           {" "}
@@ -98,7 +99,7 @@ function DayPlanDialog() {
           <section>
             <div className="day-plan-dialog-section">
               <span></span>
-              <h3 id="dayPlanDialogScheduleTitle">{"Schedule"}</h3>
+              <h3 id="dayPlanDialogScheduleTitle"><T k="dayPlan.schedule">{"Schedule"}</T></h3>
             </div>
             <div className="day-plan-timeline" id="dayPlanTimeline"></div>
           </section>
@@ -114,14 +115,14 @@ function CalendarSettingsDialog() {
       <div className="calendar-settings-shell">
         <header>
           <div>
-            <span className="kicker" id="calendarSettingsKicker">{"CALENDAR CONNECTION"}</span>
-            <h2 id="calendarSettingsTitle">{"Google Calendar"}</h2>
+            <span className="kicker" id="calendarSettingsKicker"><T k="calendarSync.kicker">{"CALENDAR CONNECTION"}</T></span>
+            <h2 id="calendarSettingsTitle"><T k="calendarSync.title">{"Google Calendar"}</T></h2>
           </div>
           {" "}
           <button className="icon-button close-calendar-settings" type="button" aria-label="Close calendar settings">{"×"}</button>
         </header>
         <div className="calendar-settings-body">
-          <p className="calendar-privacy-note" id="calendarSettingsIntro">{"Read-only access. Life Ledger only keeps the title and time needed for your review."}</p>
+          <p className="calendar-privacy-note" id="calendarSettingsIntro"><T k="calendarSync.intro">{"Read-only access. Life Ledger only keeps the title and time needed for your review."}</T></p>
           <section className="calendar-disconnected-state" id="calendarDisconnectedState">
             <div className="calendar-connection-illustration" aria-hidden="true">
               <svg viewBox="0 0 48 48">
@@ -130,8 +131,8 @@ function CalendarSettingsDialog() {
                 <path d="m18 30 4 4 9-10" />
               </svg>
             </div>
-            <h3 id="calendarConnectTitle">{"Bring your real schedule into each day."}</h3>
-            <p id="calendarConnectHelp">{"Choose the calendars you want to read. Life Ledger never edits or deletes Google Calendar events."}</p>
+            <h3 id="calendarConnectTitle"><T k="calendarSync.connectTitle">{"Bring your real schedule into each day."}</T></h3>
+            <p id="calendarConnectHelp"><T k="calendarSync.connectHelp">{"Choose the calendars you want to read. Life Ledger never edits or deletes Google Calendar events."}</T></p>
             {" "}
             <button className="primary-button" id="calendarConnectButton" type="button">{"Connect Google Calendar"}</button>
           </section>
@@ -147,7 +148,7 @@ function CalendarSettingsDialog() {
               <button className="secondary-button" id="calendarRefreshButton" type="button">{"Refresh"}</button>
             </div>
             <div className="calendar-picker-fieldset">
-              <p className="calendar-picker-legend" id="calendarPickerLegend">{"Calendars to include"}</p>
+              <p className="calendar-picker-legend" id="calendarPickerLegend"><T k="calendarSync.choose">{"Calendars to include"}</T></p>
               <div className="calendar-accounts-list" id="calendarAccountsList"></div>
             </div>
             {" "}
@@ -157,8 +158,8 @@ function CalendarSettingsDialog() {
               <input id="calendarHideRecurring" type="checkbox" defaultChecked />
               {" "}
               <span>
-                <strong id="calendarHideRecurringLabel">{"Collapse recurring routines"}</strong>
-                <small id="calendarHideRecurringHelp">{"Keep routine events available without letting them dominate the day."}</small>
+                <strong id="calendarHideRecurringLabel"><T k="calendarSync.hideRecurring">{"Collapse recurring routines"}</T></strong>
+                <small id="calendarHideRecurringHelp"><T k="calendarSync.hideRecurringHelp">{"Keep routine events available without letting them dominate the day."}</T></small>
               </span>
             </label>
             {" "}
@@ -168,60 +169,11 @@ function CalendarSettingsDialog() {
         <footer>
           <span className="dialog-footer-spacer"></span>
           {" "}
-          <button className="secondary-button close-calendar-settings" id="calendarSettingsCancel" type="button">{"Close"}</button>
+          <button className="secondary-button close-calendar-settings" id="calendarSettingsCancel" type="button"><T k="calendarSync.close">{"Close"}</T></button>
           {" "}
           <button className="primary-button" id="calendarPreferencesSave" type="button" hidden>{"Save selection"}</button>
         </footer>
       </div>
-    </dialog>
-  );
-}
-
-function LongTermGoalDialog() {
-  return (
-    <dialog className="long-term-dialog" id="longTermGoalDialog">
-      <form method="dialog" id="longTermGoalForm">
-        <header>
-          <div>
-            <span className="kicker" id="longTermDialogKicker">{"LONG-TERM GOAL"}</span>
-            <h2 id="longTermDialogTitle">{"Add direction"}</h2>
-          </div>
-          <button className="icon-button close-long-term-dialog" type="button" aria-label="Close">{"×"}</button>
-        </header>
-        <div className="long-term-dialog-body">
-          <label>
-            <span id="longTermNameLabel">{"Goal"}</span>
-            <input name="name" maxLength="120" required />
-          </label>
-          {" "}
-          <label>
-            <span id="longTermNextLabel">{"Next step"}</span>
-            <input name="nextAction" maxLength="160" />
-          </label>
-          {" "}
-          <div className="long-term-dialog-row">
-            <label>
-              <span id="longTermReviewLabel">{"Review date"}</span>
-              <input name="reviewDate" type="date" />
-            </label>
-            {" "}
-            <label>
-              <span id="longTermStatusLabel">{"Status"}</span>
-              <select name="status">
-                <option value="active">{"Active"}</option>
-                <option value="paused">{"Paused"}</option>
-                <option value="completed">{"Completed"}</option>
-              </select>
-            </label>
-          </div>
-        </div>
-        <footer>
-          <button className="danger-button" id="deleteLongTermGoal" type="button" hidden>{"Delete"}</button>
-          <span className="dialog-footer-spacer"></span>
-          <button className="secondary-button close-long-term-dialog" type="button">{"Cancel"}</button>
-          <button className="primary-button" id="saveLongTermGoal" type="submit">{"Save"}</button>
-        </footer>
-      </form>
     </dialog>
   );
 }
@@ -239,17 +191,17 @@ function HabitDialog() {
         </header>
         <div className="form-grid">
           <label className="full">
-            <span id="habitNameLabel">{"习惯名称"}</span>
+            <span id="habitNameLabel"><T k="dialog.name">{"习惯名称"}</T></span>
             <input name="name" required placeholder="例如：阅读" />
           </label>
           {" "}
           <label className="full">
-            <span id="habitNoteLabel">{"备注（可选）"}</span>
+            <span id="habitNoteLabel"><T k="dialog.note">{"备注（可选）"}</T></span>
             <textarea name="note" maxLength="500" rows="3" placeholder="这项习惯具体意味着什么？" />
           </label>
           {" "}
           <div role="group" aria-labelledby="habitIconLabel" className="icon-picker-field">
-            <span id="habitIconLabel">{"图标"}</span>
+            <span id="habitIconLabel"><T k="dialog.icon">{"图标"}</T></span>
             <input name="icon" type="hidden" required defaultValue="target" />
             <button className="icon-picker-trigger" id="iconPickerTrigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="iconPickerPopover">
               <span id="iconPickerPreview"></span>
@@ -259,7 +211,7 @@ function HabitDialog() {
             <div className="icon-picker-popover" id="iconPickerPopover" role="dialog" aria-label="选择图标" hidden></div>
           </div>
           <div role="group" aria-labelledby="habitColorLabel" className="color-picker-field">
-            <span id="habitColorLabel">{"强调色"}</span>
+            <span id="habitColorLabel"><T k="dialog.color">{"强调色"}</T></span>
             <input name="color" type="hidden" defaultValue="sage" />
             <button className="color-picker-trigger" id="colorPickerTrigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="colorPickerPopover">
               <i id="colorPickerPreview" aria-hidden="true"></i>
@@ -269,37 +221,37 @@ function HabitDialog() {
             <div className="color-picker-popover" id="colorPickerPopover" role="dialog" aria-label="选择强调色" hidden></div>
           </div>
           <fieldset className="full tracking-mode-choice">
-            <legend id="habitTrackingModeLabel">{"打卡方式"}</legend>
+            <legend id="habitTrackingModeLabel"><T k="dialog.trackingMode">{"打卡方式"}</T></legend>
             {" "}
             <label>
               <input name="trackingMode" type="radio" defaultValue="check" defaultChecked />
               <span>
-                <strong id="habitTrackingCheckLabel">{"简单打卡"}</strong>
-                <small id="habitTrackingCheckHelp">{"完成或未完成，不需要数值。"}</small>
+                <strong id="habitTrackingCheckLabel"><T k="dialog.trackingCheck">{"简单打卡"}</T></strong>
+                <small id="habitTrackingCheckHelp"><T k="dialog.trackingCheckHelp">{"完成或未完成，不需要数值。"}</T></small>
               </span>
             </label>
             {" "}
             <label>
               <input name="trackingMode" type="radio" defaultValue="measured" />
               <span>
-                <strong id="habitTrackingMeasuredLabel">{"带目标值"}</strong>
-                <small id="habitTrackingMeasuredHelp">{"显示目标数值与单位。"}</small>
+                <strong id="habitTrackingMeasuredLabel"><T k="dialog.trackingMeasured">{"带目标值"}</T></strong>
+                <small id="habitTrackingMeasuredHelp"><T k="dialog.trackingMeasuredHelp">{"显示目标数值与单位。"}</T></small>
               </span>
             </label>
           </fieldset>
           {" "}
           <label id="habitTargetField">
-            <span id="habitTargetLabel">{"目标值"}</span>
+            <span id="habitTargetLabel"><T k="dialog.target">{"目标值"}</T></span>
             <input name="target" type="number" min="1" defaultValue="30" />
           </label>
           {" "}
           <label id="habitUnitField">
-            <span id="habitUnitLabel">{"单位"}</span>
+            <span id="habitUnitLabel"><T k="dialog.unit">{"单位"}</T></span>
             <input name="unit" defaultValue="分钟" />
           </label>
           {" "}
           <label>
-            <span id="habitFrequencyLabel">{"统计周期"}</span>
+            <span id="habitFrequencyLabel"><T k="dialog.frequency">{"统计周期"}</T></span>
             <select name="frequency">
               <option value="daily">{"每日"}</option>
               <option value="weekly">{"每周"}</option>
@@ -308,12 +260,12 @@ function HabitDialog() {
           </label>
           {" "}
           <label id="habitScheduleField">
-            <span id="habitScheduleLabel">{"具体时间（可选）"}</span>
+            <span id="habitScheduleLabel"><T k="dialog.schedule">{"具体时间（可选）"}</T></span>
             <input name="scheduleTime" type="time" />
           </label>
           {" "}
           <label id="periodTargetField">
-            <span id="habitPeriodTargetLabel">{"周期内目标次数"}</span>
+            <span id="habitPeriodTargetLabel"><T k="dialog.periodTarget">{"周期内目标次数"}</T></span>
             <input name="periodTarget" type="number" min="1" max="31" defaultValue="3" />
           </label>
           {" "}
@@ -330,7 +282,7 @@ function HabitDialog() {
             <span className="habit-icon" id="habitPreviewIcon"></span>
             {" "}
             <div>
-              <small id="habitPreviewKicker">{"即时预览"}</small>
+              <small id="habitPreviewKicker"><T k="dialog.preview">{"即时预览"}</T></small>
               <strong id="habitPreviewName">{"新习惯"}</strong>
               <span id="habitPreviewMeta">{"每日"}</span>
               <p id="habitPreviewNote" hidden></p>
@@ -340,7 +292,7 @@ function HabitDialog() {
           </div>
           {" "}
           <label className="full">
-            <span id="habitEffectiveDateLabel">{"生效日期"}</span>
+            <span id="habitEffectiveDateLabel"><T k="dialog.effectiveDate">{"生效日期"}</T></span>
             <input name="effectiveDate" required type="date" />
           </label>
         </div>
@@ -352,7 +304,7 @@ function HabitDialog() {
           {" "}
           <button className="secondary-button close-habit-dialog" type="button">{"取消"}</button>
           {" "}
-          <button className="primary-button" type="submit" id="saveHabit">{"保存版本"}</button>
+          <button className="primary-button" type="submit" id="saveHabit"><T k="dialog.save">{"保存版本"}</T></button>
         </footer>
       </form>
     </dialog>
@@ -365,7 +317,7 @@ function MoodReasonDialog() {
       <form method="dialog" id="moodReasonForm">
         <header>
           <div>
-            <span className="kicker" id="moodReasonKicker">{"MOOD NOTE"}</span>
+            <span className="kicker" id="moodReasonKicker"><T k="moodReason.kicker">{"MOOD NOTE"}</T></span>
             <h2 id="moodReasonTitle">{"为什么今天感觉很好？"}</h2>
           </div>
           <button className="icon-button close-mood-reason" type="button" aria-label="关闭">{"×"}</button>
@@ -378,10 +330,10 @@ function MoodReasonDialog() {
               <small id="moodReasonDate"></small>
             </div>
           </div>
-          <p id="moodReasonHelp">{"这完全是可选的。留下一句话，未来回看时会更容易理解这一天。"}</p>
+          <p id="moodReasonHelp"><T k="moodReason.help">{"这完全是可选的。留下一句话，未来回看时会更容易理解这一天。"}</T></p>
           {" "}
           <label htmlFor="moodReasonText">
-            <span id="moodReasonLabel">{"今天为什么会有这样的感受？"}</span>
+            <span id="moodReasonLabel"><T k="moodReason.label">{"今天为什么会有这样的感受？"}</T></span>
             <textarea id="moodReasonText" maxLength="800" placeholder="例如：完成了一件拖了很久的事情……" />
           </label>
           {" "}
@@ -410,8 +362,8 @@ function MoodReasonDialog() {
           </section>
         </div>
         <footer>
-          <button className="secondary-button close-mood-reason" id="skipMoodReason" type="button">{"暂不记录"}</button>
-          <button className="primary-button" id="saveMoodReason" type="submit">{"保存原因"}</button>
+          <button className="secondary-button close-mood-reason" id="skipMoodReason" type="button"><T k="moodReason.skip">{"暂不记录"}</T></button>
+          <button className="primary-button" id="saveMoodReason" type="submit"><T k="moodReason.save">{"保存原因"}</T></button>
         </footer>
       </form>
     </dialog>
@@ -492,8 +444,8 @@ function FocusDialog() {
       <div className="focus-dialog-content">
         <header>
           <div>
-            <span className="kicker" id="focusDialogKicker">{"FOCUS TIMER"}</span>
-            <h2 id="focusDialogTitle">{"Make this time count."}</h2>
+            <span className="kicker" id="focusDialogKicker"><T k="focus.dialogKicker">{"FOCUS TIMER"}</T></span>
+            <h2 id="focusDialogTitle"><T k="focus.dialogTitle">{"Make this time count."}</T></h2>
           </div>
           {" "}
           <button className="icon-button close-focus-dialog" type="button" aria-label="Close focus timer">{"×"}</button>
@@ -512,7 +464,7 @@ function FocusDialog() {
           </div>
           <section className="focus-setup" id="focusSetup">
             <label>
-              <span id="focusCustomLabelText">{"Focus topic"}</span>
+              <span id="focusCustomLabelText"><T k="focus.customLabel">{"Focus topic"}</T></span>
               <input id="focusCustomLabel" list="focusTopicSuggestions" maxLength="100" placeholder="What deserves your attention?" />
               <datalist id="focusTopicSuggestions"></datalist>
             </label>
@@ -530,34 +482,34 @@ function FocusDialog() {
               {" "}
               <button type="button" data-focus-preset="custom">
                 <strong>{"•••"}</strong>
-                <small id="focusCustomPresetLabel">{"Custom"}</small>
+                <small id="focusCustomPresetLabel"><T k="focus.custom">{"Custom"}</T></small>
               </button>
             </div>
             <div className="focus-custom-fields" id="focusCustomFields" hidden>
               <label>
-                <span id="focusMinutesLabel">{"Focus minutes"}</span>
+                <span id="focusMinutesLabel"><T k="focus.focusMinutes">{"Focus minutes"}</T></span>
                 <input id="focusMinutes" type="number" min="1" max="180" defaultValue="25" />
               </label>
               {" "}
               <label>
-                <span id="focusBreakMinutesLabel">{"Break minutes"}</span>
+                <span id="focusBreakMinutesLabel"><T k="focus.breakMinutes">{"Break minutes"}</T></span>
                 <input id="focusBreakMinutes" type="number" min="1" max="60" defaultValue="5" />
               </label>
             </div>
             <div className="focus-options">
               <label>
                 <input id="focusSound" type="checkbox" defaultChecked />
-                <span id="focusSoundLabel">{"Sound"}</span>
+                <span id="focusSoundLabel"><T k="focus.sound">{"Sound"}</T></span>
               </label>
               {" "}
               <label>
                 <input id="focusNotify" type="checkbox" defaultChecked />
-                <span id="focusNotifyLabel">{"Notification"}</span>
+                <span id="focusNotifyLabel"><T k="focus.notify">{"Notification"}</T></span>
               </label>
               {" "}
               <label>
                 <input id="focusWakeLock" type="checkbox" defaultChecked />
-                <span id="focusWakeLockLabel">{"Keep screen awake"}</span>
+                <span id="focusWakeLockLabel"><T k="focus.wakeLock">{"Keep screen awake"}</T></span>
               </label>
             </div>
           </section>
@@ -570,7 +522,7 @@ function FocusDialog() {
             {" "}
             <button className="text-button" id="focusSkipBreak" type="button" hidden>{"Skip break"}</button>
           </div>
-          <p className="focus-caveat" id="focusCaveat">{"The timer stays accurate when this tab is in the background. Completed sessions become part of your review."}</p>
+          <p className="focus-caveat" id="focusCaveat"><T k="focus.caveat">{"The timer stays accurate when this tab is in the background. Completed sessions become part of your review."}</T></p>
         </div>
       </div>
     </dialog>
@@ -588,7 +540,7 @@ function ModeDialog() {
         <p className="mode-intro" id="modeIntro"></p>
         {" "}
         <label className="profile-name-field" id="modeUrlField">
-          <span id="modeUrlLabel">{"你的云端地址"}</span>
+          <span id="modeUrlLabel"><L zh="你的云端地址" en="Your cloud address" de="Deine Cloud-Adresse">{"你的云端地址"}</L></span>
           <input id="modeUrl" type="url" inputMode="url" autoComplete="url" spellCheck="false" placeholder="https://your-life-ledger.pages.dev" />
         </label>
         {" "}
@@ -609,7 +561,7 @@ function ProfileDialog() {
     <dialog id="profileDialog" className="settings-dialog profile-dialog" aria-labelledby="profileDialogTitle">
       <form method="dialog" className="settings-form">
         <header>
-          <h2 id="profileDialogTitle">{"你的空间"}</h2>
+          <h2 id="profileDialogTitle"><L zh="你的空间" en="Your space" de="Dein Bereich">{"你的空间"}</L></h2>
           <button className="icon-button close-settings" type="submit" aria-label="关闭">{"×"}</button>
         </header>
         <div className="profile-editor-row">
@@ -625,12 +577,12 @@ function ProfileDialog() {
         <input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
         {" "}
         <label className="profile-zoom-field" hidden>
-          <span id="profileZoomLabel">{"缩放"}</span>
+          <span id="profileZoomLabel"><L zh="缩放" en="Zoom" de="Zoom">{"缩放"}</L></span>
           <input id="profilePhotoZoom" type="range" min="1" max="3" step="0.01" defaultValue="1" />
         </label>
         {" "}
         <label className="profile-name-field">
-          <span id="profileNameLabel">{"显示名称"}</span>
+          <span id="profileNameLabel"><L zh="显示名称" en="Display name" de="Anzeigename">{"显示名称"}</L></span>
           <input id="profileDisplayName" type="text" maxLength="60" autoComplete="nickname" />
         </label>
         {" "}
@@ -647,8 +599,8 @@ function JournalPopout() {
       <form method="dialog" className="journal-popout-shell">
         <header>
           <div>
-            <span className="kicker" id="journalPopoutKicker">{"JOURNAL"}</span>
-            <h2 id="journalPopoutTitle">{"每日复盘"}</h2>
+            <span className="kicker" id="journalPopoutKicker"><L zh="每日复盘" en="JOURNAL" de="TAGEBUCH">{"JOURNAL"}</L></span>
+            <h2 id="journalPopoutTitle"><T k="journal.title">{"每日复盘"}</T></h2>
             <small id="journalPopoutDate"></small>
           </div>
           <div className="journal-popout-actions">
@@ -659,7 +611,7 @@ function JournalPopout() {
               </svg>
             </button>
             {" "}
-            <button className="primary-button" id="journalPopoutDone" type="submit">{"完成"}</button>
+            <button className="primary-button" id="journalPopoutDone" type="submit"><L zh="完成" en="Done" de="Fertig">{"完成"}</L></button>
           </div>
         </header>
         {" "}
@@ -674,13 +626,13 @@ function SettingsDialog() {
     <dialog id="settingsDialog" className="settings-dialog" aria-labelledby="settingsTitle">
       <form method="dialog" className="settings-form">
         <header>
-          <h2 id="settingsTitle">{"设置"}</h2>
+          <h2 id="settingsTitle"><L zh="设置" en="Settings" de="Einstellungen">{"设置"}</L></h2>
           <button className="icon-button close-settings" type="submit" aria-label="关闭">{"×"}</button>
         </header>
         <section className="settings-group">
-          <h3 id="settingsAppearanceTitle">{"外观"}</h3>
+          <h3 id="settingsAppearanceTitle"><L zh="外观" en="Appearance" de="Darstellung">{"外观"}</L></h3>
           <div className="settings-row">
-            <span id="settingsThemeLabel">{"颜色模式"}</span>
+            <span id="settingsThemeLabel"><L zh="颜色模式" en="Colour mode" de="Farbmodus">{"颜色模式"}</L></span>
             {" "}
             <label className="settings-select" id="themeControl" htmlFor="themeSelect">
               <span className="theme-current-icon" id="themeCurrentIcon" hidden aria-hidden="true">{"◐"}</span>
@@ -693,7 +645,7 @@ function SettingsDialog() {
             </label>
           </div>
           <div className="settings-row">
-            <span id="settingsFontLabel">{"字体"}</span>
+            <span id="settingsFontLabel"><L zh="字体" en="Font" de="Schrift">{"字体"}</L></span>
             {" "}
             <label className="settings-select" id="fontControl" htmlFor="fontSelect">
               <select id="fontSelect" aria-label="字体">
@@ -703,12 +655,12 @@ function SettingsDialog() {
               </select>
             </label>
           </div>
-          <p className="settings-font-preview" id="settingsFontPreview">{"不积跬步，无以至千里。 Aa 123"}</p>
+          <p className="settings-font-preview" id="settingsFontPreview"><L zh="不积跬步，无以至千里。 Aa 123" en="Small steady steps. Aa 123" de="Kleine, stetige Schritte. Aa 123">{"不积跬步，无以至千里。 Aa 123"}</L></p>
         </section>
         <section className="settings-group">
-          <h3 id="settingsQuotesTitle">{"名言"}</h3>
+          <h3 id="settingsQuotesTitle"><L zh="名言" en="Quotes" de="Zitate">{"名言"}</L></h3>
           <div className="settings-row">
-            <span id="settingsQuoteModeLabel">{"名言来源"}</span>
+            <span id="settingsQuoteModeLabel"><L zh="名言来源" en="Quote source" de="Zitatquelle">{"名言来源"}</L></span>
             {" "}
             <label className="settings-select" htmlFor="quoteModeSelect">
               <select id="quoteModeSelect">
@@ -720,24 +672,24 @@ function SettingsDialog() {
           <div className="settings-quotes" id="settingsQuotes" hidden>
             <textarea id="customQuotesText" rows="4" placeholder={"每行一条。出处写在 —— 后面，例如：\n慎终如始，则无败事。——《道德经》"} />
             {" "}
-            <small id="customQuotesHelp">{"写一条就一直显示它；写几条就每天轮换。"}</small>
+            <small id="customQuotesHelp"><L zh="写一条就一直显示它；写几条就每天轮换。" en="One quote stays put; several rotate day by day." de="Ein Zitat bleibt stehen; mehrere wechseln täglich.">{"写一条就一直显示它；写几条就每天轮换。"}</L></small>
           </div>
         </section>
         <section className="settings-group">
-          <h3 id="settingsNavTitle">{"页面顺序"}</h3>
+          <h3 id="settingsNavTitle"><L zh="页面顺序" en="Page order" de="Seitenreihenfolge">{"页面顺序"}</L></h3>
           <ol className="settings-nav-order" id="navOrderList"></ol>
         </section>
         <section className="settings-group">
-          <h3 id="settingsDataTitle">{"数据"}</h3>
+          <h3 id="settingsDataTitle"><L zh="数据" en="Data" de="Daten">{"数据"}</L></h3>
           {" "}
           <button type="button" className="settings-action" id="settingsBackup">
-            <span id="settingsBackupLabel">{"导入与导出"}</span>
-            <small id="settingsBackupHelp">{"备份到文件，或从备份恢复"}</small>
+            <span id="settingsBackupLabel"><L zh="导入与导出" en="Import & export" de="Import & Export">{"导入与导出"}</L></span>
+            <small id="settingsBackupHelp"><L zh="备份到文件，或从备份恢复" en="Back up to a file or restore one" de="In Datei sichern oder wiederherstellen">{"备份到文件，或从备份恢复"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsHealthImport">
-            <span id="settingsHealthLabel">{"导入 Apple 健康睡眠"}</span>
-            <small id="settingsHealthHelp">{"选 iPhone“健康”导出的 export.zip，只读取睡眠"}</small>
+            <span id="settingsHealthLabel"><L zh="导入 Apple 健康睡眠" en="Import Apple Health sleep" de="Apple-Health-Schlaf importieren">{"导入 Apple 健康睡眠"}</L></span>
+            <small id="settingsHealthHelp"><L zh="选 iPhone“健康”导出的 export.zip，只读取睡眠" en="Pick the export.zip from iPhone Health; only sleep is read" de="export.zip aus iPhone Health wählen; nur Schlaf wird gelesen">{"选 iPhone“健康”导出的 export.zip，只读取睡眠"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsSwitchMode">
@@ -746,23 +698,23 @@ function SettingsDialog() {
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsInstallApp" data-install-app="">
-            <span id="settingsInstallLabel">{"安装为应用"}</span>
-            <small id="settingsInstallHelp">{"放到桌面或主屏幕，像应用一样打开"}</small>
+            <span id="settingsInstallLabel"><T k="pwa.install">{"安装为应用"}</T></span>
+            <small id="settingsInstallHelp"><L zh="放到桌面或主屏幕，像应用一样打开" en="Add it to your desktop or home screen and open it like an app" de="Auf Desktop oder Home-Bildschirm legen und wie eine App öffnen">{"放到桌面或主屏幕，像应用一样打开"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsLoadDemo" hidden>
-            <span id="settingsLoadDemoLabel">{"载入示例数据"}</span>
-            <small id="settingsLoadDemoHelp">{"看看用了三个月后的样子"}</small>
+            <span id="settingsLoadDemoLabel"><L zh="载入示例数据" en="Load sample data" de="Beispieldaten laden">{"载入示例数据"}</L></span>
+            <small id="settingsLoadDemoHelp"><L zh="看看用了三个月之后的样子" en="See what three months of use look like" de="So sieht es nach drei Monaten aus">{"看看用了三个月后的样子"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsRestoreLocal" hidden>
-            <span id="settingsRestoreLabel">{"恢复之前的本机记录"}</span>
-            <small id="settingsRestoreHelp">{"换回示例数据出现之前你在这台设备上的记录"}</small>
+            <span id="settingsRestoreLabel"><L zh="恢复之前的本机记录" en="Restore earlier records" de="Frühere Einträge wiederherstellen">{"恢复之前的本机记录"}</L></span>
+            <small id="settingsRestoreHelp"><L zh="换回示例数据出现之前你在这台设备上的记录" en="Bring back what you recorded on this device before the sample" de="Holt zurück, was du vor den Beispieldaten auf diesem Gerät erfasst hast">{"换回示例数据出现之前你在这台设备上的记录"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action danger" id="settingsClearLocal">
-            <span id="settingsClearLabel">{"清除本机数据，从空白开始"}</span>
-            <small id="settingsClearHelp">{"删除这台设备上的所有记录、照片和示例数据"}</small>
+            <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
+            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、照片和示例数据；外观设置保留" en="Removes records, photos and sample data on this device; appearance stays" de="Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt">{"删除这台设备上的所有记录、照片和示例数据"}</L></small>
           </button>
         </section>
         <p className="settings-version" id="settingsVersion"></p>
@@ -780,8 +732,8 @@ function ExportDialog() {
       <form method="dialog" id="exportForm">
         <header>
           <div>
-            <span className="kicker" id="backupKicker">{"YOUR DATA"}</span>
-            <h2 id="exportDialogTitle">{"导入与导出"}</h2>
+            <span className="kicker" id="backupKicker"><T k="backup.kicker">{"YOUR DATA"}</T></span>
+            <h2 id="exportDialogTitle"><T k="export.title">{"导入与导出"}</T></h2>
           </div>
           <button className="icon-button close-export-dialog" type="button" aria-label="关闭">{"×"}</button>
         </header>
@@ -789,53 +741,53 @@ function ExportDialog() {
           <span className="backup-intro-icon" aria-hidden="true">{"✓"}</span>
           {" "}
           <div>
-            <strong id="backupIntroTitle">{"记录保存在这台设备"}</strong>
-            <small id="backupIntroHelp">{"定期导出完整备份，即可在换设备或换浏览器后恢复。"}</small>
+            <strong id="backupIntroTitle"><T k="backup.introTitle">{"记录保存在这台设备"}</T></strong>
+            <small id="backupIntroHelp"><T k="backup.introHelp">{"定期导出完整备份，即可在换设备或换浏览器后恢复。"}</T></small>
           </div>
         </div>
         <div className="backup-tabs" role="tablist" aria-label="选择数据操作">
-          <button id="backupExportTab" className="active" type="button" role="tab" aria-selected="true" aria-controls="backupExportPanel" data-backup-tab="export">{"导出"}</button>
+          <button id="backupExportTab" className="active" type="button" role="tab" aria-selected="true" aria-controls="backupExportPanel" data-backup-tab="export"><T k="backup.tabExport">{"导出"}</T></button>
           {" "}
-          <button id="backupImportTab" type="button" role="tab" aria-selected="false" aria-controls="backupImportPanel" data-backup-tab="import">{"导入"}</button>
+          <button id="backupImportTab" type="button" role="tab" aria-selected="false" aria-controls="backupImportPanel" data-backup-tab="import"><T k="backup.tabImport">{"导入"}</T></button>
         </div>
         <section className="backup-section" id="backupExportPanel" role="tabpanel" aria-labelledby="backupExportTab" data-backup-panel="export">
           <div className="backup-section-heading">
             <div>
               <span className="kicker">{"EXPORT"}</span>
-              <h3 id="exportSectionTitle">{"导出备份"}</h3>
+              <h3 id="exportSectionTitle"><T k="backup.exportTitle">{"导出备份"}</T></h3>
             </div>
-            <small id="exportSectionHelp">{"JSON 文件只在你选择的位置保存。"}</small>
+            <small id="exportSectionHelp"><T k="backup.exportHelp">{"JSON 文件只在你选择的位置保存。"}</T></small>
           </div>
           <div className="export-options">
             <label>
               <input type="radio" name="exportScope" defaultValue="all" defaultChecked />
               <span>
-                <strong id="exportAllTitle">{"全部历史"}</strong>
-                <small id="exportAllHelp">{"所有习惯、心情、记录、目标和复盘"}</small>
+                <strong id="exportAllTitle"><T k="export.all">{"全部历史"}</T></strong>
+                <small id="exportAllHelp"><T k="export.allHelp">{"所有习惯、心情、记录、目标和复盘"}</T></small>
               </span>
             </label>
             {" "}
             <label>
               <input type="radio" name="exportScope" defaultValue="month" />
               <span>
-                <strong id="exportMonthTitle">{"指定月份"}</strong>
-                <small id="exportMonthHelp">{"选择一个月份"}</small>
+                <strong id="exportMonthTitle"><T k="export.month">{"指定月份"}</T></strong>
+                <small id="exportMonthHelp"><T k="export.monthHelp">{"选择一个月份"}</T></small>
               </span>
             </label>
             {" "}
             <label>
               <input type="radio" name="exportScope" defaultValue="week" />
               <span>
-                <strong id="exportWeekTitle">{"指定一周"}</strong>
-                <small id="exportWeekHelp">{"输入该周中的任意日期"}</small>
+                <strong id="exportWeekTitle"><T k="export.week">{"指定一周"}</T></strong>
+                <small id="exportWeekHelp"><T k="export.weekHelp">{"输入该周中的任意日期"}</T></small>
               </span>
             </label>
             {" "}
             <label>
               <input type="radio" name="exportScope" defaultValue="day" />
               <span>
-                <strong id="exportDayTitle">{"指定一天"}</strong>
-                <small id="exportDayHelp">{"仅导出当天内容"}</small>
+                <strong id="exportDayTitle"><T k="export.day">{"指定一天"}</T></strong>
+                <small id="exportDayHelp"><T k="export.dayHelp">{"仅导出当天内容"}</T></small>
               </span>
             </label>
             {" "}
@@ -848,8 +800,8 @@ function ExportDialog() {
           <label className="media-backup-option" id="mediaBackupOption" hidden>
             <input id="includePhotos" type="checkbox" />
             <span>
-              <strong id="mediaBackupTitle">{"包含照片"}</strong>
-              <small id="mediaBackupHelp">{"照片备份按月份生成独立的便携文件。"}</small>
+              <strong id="mediaBackupTitle"><T k="backup.mediaTitle">{"包含照片"}</T></strong>
+              <small id="mediaBackupHelp"><T k="backup.mediaHelp">{"照片备份按月份生成独立的便携文件。"}</T></small>
             </span>
           </label>
         </section>
@@ -857,15 +809,15 @@ function ExportDialog() {
           <div className="backup-section-heading">
             <div>
               <span className="kicker">{"RESTORE"}</span>
-              <h3 id="restoreSectionTitle">{"从备份恢复"}</h3>
+              <h3 id="restoreSectionTitle"><T k="backup.restoreTitle">{"从备份恢复"}</T></h3>
             </div>
-            <small id="restoreSectionHelp">{"支持新版备份和早期导出的 JSON。"}</small>
+            <small id="restoreSectionHelp"><T k="backup.restoreHelp">{"支持新版备份和早期导出的 JSON。"}</T></small>
           </div>
           <div className="conflict-recovery-card" id="conflictRecoveryRow" hidden>
             <div className="conflict-recovery-copy">
-              <strong id="conflictRecoveryTitle">{"同步冲突后已保留本机副本"}</strong>
+              <strong id="conflictRecoveryTitle"><T k="backup.conflictTitle">{"同步冲突后已保留本机副本"}</T></strong>
               {" "}
-              <small id="conflictRecoveryHelp">{"同步冲突后保留了这台设备的副本；决定是否恢复前请先下载。"}</small>
+              <small id="conflictRecoveryHelp"><T k="backup.conflictHelp">{"同步冲突后保留了这台设备的副本；决定是否恢复前请先下载。"}</T></small>
               {" "}
               <div className="conflict-ledger-preview" id="conflictLedgerPreview" hidden></div>
             </div>
@@ -882,8 +834,8 @@ function ExportDialog() {
             <span className="restore-file-icon" aria-hidden="true">{"＋"}</span>
             {" "}
             <span>
-              <strong id="chooseImportTitle">{"选择备份文件"}</strong>
-              <small id="chooseImportHelp">{"文件会先在本机检查，不会上传。"}</small>
+              <strong id="chooseImportTitle"><T k="backup.chooseTitle">{"选择备份文件"}</T></strong>
+              <small id="chooseImportHelp"><T k="backup.chooseHelp">{"文件会先在本机检查，不会上传。"}</T></small>
             </span>
           </button>
           {" "}
@@ -901,13 +853,13 @@ function ExportDialog() {
               {" "}
               <button className="primary-button" id="restoreImport" type="button">{"恢复此备份"}</button>
             </div>
-            <p id="importSafetyNote">{"恢复前会在本机保留一份安全副本。完整备份将替换当前记录，部分备份将合并到现有记录。"}</p>
+            <p id="importSafetyNote"><T k="backup.safety">{"恢复前会在本机保留一份安全副本。完整备份将替换当前记录，部分备份将合并到现有记录。"}</T></p>
           </div>
           {" "}
           <button className="text-button undo-restore-button" id="undoRestore" type="button" hidden>{"撤销上一次恢复"}</button>
         </section>
         <footer>
-          <button className="secondary-button close-export-dialog" type="button" id="exportCancel">{"完成"}</button>
+          <button className="secondary-button close-export-dialog" type="button" id="exportCancel"><T k="export.cancel">{"完成"}</T></button>
           <button className="primary-button" type="submit" id="exportConfirm">{"导出备份"}</button>
         </footer>
       </form>
@@ -921,8 +873,8 @@ function ReminderDialog() {
       <div className="reminder-dialog-content">
         <header>
           <div>
-            <span className="kicker" id="reminderKicker">{"DAILY RHYTHM"}</span>
-            <h2 id="reminderDialogTitle">{"Daily review reminder"}</h2>
+            <span className="kicker" id="reminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></span>
+            <h2 id="reminderDialogTitle"><T k="reminder.title">{"Daily review reminder"}</T></h2>
           </div>
           <button className="icon-button close-reminder-dialog" type="button" aria-label="Close">{"×"}</button>
         </header>
@@ -930,13 +882,13 @@ function ReminderDialog() {
           <label className="reminder-toggle">
             <input id="reminderEnabled" type="checkbox" />
             <span>
-              <strong id="reminderEnableTitle">{"Remind me every day"}</strong>
-              <small id="reminderEnableHelp">{"A quiet prompt to close the day with intention."}</small>
+              <strong id="reminderEnableTitle"><T k="reminder.enable">{"Remind me every day"}</T></strong>
+              <small id="reminderEnableHelp"><T k="reminder.enableHelp">{"A quiet prompt to close the day with intention."}</T></small>
             </span>
           </label>
           {" "}
           <label className="reminder-time">
-            <span id="reminderTimeLabel">{"Reminder time"}</span>
+            <span id="reminderTimeLabel"><T k="reminder.time">{"Reminder time"}</T></span>
             <input id="reminderTime" type="time" defaultValue="21:00" />
           </label>
           {" "}
@@ -947,12 +899,12 @@ function ReminderDialog() {
               <small id="reminderStatusHelp">{"Permission will only be requested after you save."}</small>
             </div>
           </div>
-          <p className="reminder-caveat" id="reminderCaveat">{"Local preview can remind you while the app is open. Reliable background reminders require the installed PWA and cloud push service."}</p>
+          <p className="reminder-caveat" id="reminderCaveat"><T k="reminder.caveat">{"Local preview can remind you while the app is open. Reliable background reminders require the installed PWA and cloud push service."}</T></p>
         </div>
         <footer>
           <button className="secondary-button" id="testReminderButton" type="button">{"Send test"}</button>
           <span className="dialog-footer-spacer"></span>
-          <button className="secondary-button close-reminder-dialog" type="button" id="reminderCancel">{"Cancel"}</button>
+          <button className="secondary-button close-reminder-dialog" type="button" id="reminderCancel"><T k="reminder.cancel">{"Cancel"}</T></button>
           <button className="primary-button" id="saveReminderButton" type="button">{"Save reminder"}</button>
         </footer>
       </div>
@@ -966,36 +918,36 @@ function CloudbaseAuthDialog() {
       <form method="dialog" id="cloudbaseAuthForm">
         <header>
           <div>
-            <span className="kicker" id="cloudbaseAuthKicker">{"PRIVATE SYNC"}</span>
-            <h2 id="cloudbaseAuthTitle">{"连接腾讯云同步"}</h2>
+            <span className="kicker" id="cloudbaseAuthKicker"><T k="cloudbase.kicker">{"PRIVATE SYNC"}</T></span>
+            <h2 id="cloudbaseAuthTitle"><T k="cloudbase.title">{"连接腾讯云同步"}</T></h2>
           </div>
           <button className="icon-button close-cloudbase-auth" type="button" aria-label="关闭">{"×"}</button>
         </header>
         <div className="cloudbase-auth-body">
-          <p id="cloudbaseAuthIntro">{"使用邮箱验证码登录。会话有效期间无需重复验证，数据只写入你自己的 CloudBase 环境。"}</p>
+          <p id="cloudbaseAuthIntro"><T k="cloudbase.intro">{"使用邮箱验证码登录。会话有效期间无需重复验证，数据只写入你自己的 CloudBase 环境。"}</T></p>
           {" "}
           <label>
-            <span id="cloudbaseEmailLabel">{"邮箱"}</span>
+            <span id="cloudbaseEmailLabel"><T k="cloudbase.email">{"邮箱"}</T></span>
             <input id="cloudbaseEmail" type="email" autoComplete="email" required placeholder="you@example.com" />
           </label>
           {" "}
           <div className="cloudbase-code-row">
             <label>
-              <span id="cloudbaseCodeLabel">{"验证码"}</span>
+              <span id="cloudbaseCodeLabel"><T k="cloudbase.code">{"验证码"}</T></span>
               <input id="cloudbaseCode" inputMode="numeric" autoComplete="one-time-code" pattern={"[0-9]{6}"} maxLength="6" required placeholder="6位验证码" />
             </label>
             {" "}
             <button className="secondary-button" id="cloudbaseSendCode" type="button">{"发送验证码"}</button>
           </div>
           <p className="cloudbase-auth-status" id="cloudbaseAuthStatus" role="status"></p>
-          <p className="cloudbase-auth-note" id="cloudbaseAuthNote">{"首次部署者需要在 CloudBase 控制台开启“邮箱验证码 → 邮件代发”。这是一次性免费设置。"}</p>
+          <p className="cloudbase-auth-note" id="cloudbaseAuthNote"><T k="cloudbase.note">{"首次部署者需要在 CloudBase 控制台开启“邮箱验证码 → 邮件代发”。这是一次性免费设置。"}</T></p>
         </div>
         <footer>
           <button className="secondary-button" id="cloudbaseSignOut" type="button" hidden>{"退出登录"}</button>
           {" "}
           <span className="dialog-footer-spacer"></span>
           {" "}
-          <button className="secondary-button close-cloudbase-auth" id="cloudbaseAuthCancel" type="button">{"稍后"}</button>
+          <button className="secondary-button close-cloudbase-auth" id="cloudbaseAuthCancel" type="button"><T k="cloudbase.later">{"稍后"}</T></button>
           {" "}
           <button className="primary-button" id="cloudbaseAuthConfirm" type="submit">{"登录并同步"}</button>
         </footer>
@@ -1008,7 +960,7 @@ function Celebration() {
   return (
     <div className="celebration" id="celebration" aria-hidden="true">
       <div className="celebration-ring">{"✓"}</div>
-      <p id="celebrationText">{"今天计入完成度的目标全部完成了。"}</p>
+      <p id="celebrationText"><T k="celebration">{"今天计入完成度的目标全部完成了。"}</T></p>
     </div>
   );
 }
@@ -1032,7 +984,7 @@ function HabitContextMenu() {
       {" "}
       <button type="button" role="menuitem" data-habit-context="disable" id="habitContextDisable">{"Disable"}</button>
       {" "}
-      <button type="button" role="menuitem" data-habit-context="delete" id="habitContextDelete">{"Delete"}</button>
+      <button type="button" role="menuitem" data-habit-context="delete" id="habitContextDelete"><T k="dialog.delete">{"Delete"}</T></button>
     </div>
   );
 }
@@ -1050,7 +1002,6 @@ export function Overlays() {
       <DayDrawer />
       <DayPlanDialog />
       <CalendarSettingsDialog />
-      <LongTermGoalDialog />
       <HabitDialog />
       <MoodReasonDialog />
       <VoiceReflectionDialog />

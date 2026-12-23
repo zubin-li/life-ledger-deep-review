@@ -1,23 +1,24 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { T, L } from "../kit/T.jsx";
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">
       <header className="view-scroll-header">
-        <h2 className="view-large-title" id="journalScrollTitle">{"Timeline"}</h2>
+        <h2 className="view-large-title" id="journalScrollTitle"><T k="viewTitles.timeline">{"Timeline"}</T></h2>
         {" "}
         <span className="view-scroll-sentinel" data-scroll-title-sentinel="" aria-hidden="true"></span>
       </header>
       <div className="journal-mode-switch" id="journalModeSwitch" data-segment="" role="tablist" aria-label="Journal mode">
-        <button type="button" className="active" role="tab" data-journal-mode="timeline" aria-selected="true" id="journalModeTimeline">{"Daily"}</button>
+        <button type="button" className="active" role="tab" data-journal-mode="timeline" aria-selected="true" id="journalModeTimeline"><L zh="日度" en="Daily" de="Täglich">{"Daily"}</L></button>
         {" "}
-        <button type="button" role="tab" data-journal-mode="weeks" aria-selected="false" id="journalModeWeeks">{"Weekly"}</button>
+        <button type="button" role="tab" data-journal-mode="weeks" aria-selected="false" id="journalModeWeeks"><L zh="周度" en="Weekly" de="Wöchentlich">{"Weekly"}</L></button>
         {" "}
-        <button type="button" role="tab" data-journal-mode="months" aria-selected="false" id="journalModeMonths">{"Monthly"}</button>
+        <button type="button" role="tab" data-journal-mode="months" aria-selected="false" id="journalModeMonths"><L zh="月度" en="Monthly" de="Monatlich">{"Monthly"}</L></button>
         {" "}
-        <button type="button" role="tab" data-journal-mode="photos" aria-selected="false" id="journalModePhotos">{"Photos"}</button>
+        <button type="button" role="tab" data-journal-mode="photos" aria-selected="false" id="journalModePhotos"><L zh="照片" en="Photos" de="Fotos">{"Photos"}</L></button>
         {" "}
-        <button type="button" role="tab" data-journal-mode="calendar" aria-selected="false" id="journalModeCalendar">{"Calendar"}</button>
+        <button type="button" role="tab" data-journal-mode="calendar" aria-selected="false" id="journalModeCalendar"><L zh="日历" en="Calendar" de="Kalender">{"Calendar"}</L></button>
       </div>
       <section id="journalFeedPane" aria-label="Timeline">
         <header className="journal-feed-heading">
