@@ -8,7 +8,11 @@ if (!dir) throw new Error("usage: updater-feed.mjs <bundle/macos dir>");
 const archive = readdirSync(dir).find(name => name.endsWith(".app.tar.gz"));
 if (!archive) throw new Error("no .app.tar.gz updater archive found");
 const conf = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
-const notes = readFileSync(new URL("../.github/releases/mac-update-notes.md", import.meta.url), "utf8").trim();
+// The in-app "what's new" text is the release notes of this exact version (minus the title line), so
+// the feed can never show an older release's notes.
+const { APP_VERSION } = await import("../src/release-metadata.js");
+const notes = readFileSync(new URL(`../.github/releases/v${APP_VERSION}.md`, import.meta.url), "utf8")
+  .replace(/^# .*\n+/, "").trim();
 const asset = encodeURIComponent(archive).replace(/%20/g, ".");
 const feed = {
   version: conf.version,
