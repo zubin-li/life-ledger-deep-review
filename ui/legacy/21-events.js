@@ -197,26 +197,7 @@ function bindEvents() {
     releaseFocusWakeLock();
     $("#focusDialog").close();
   });
-  $$("#quickMood button").forEach(b => b.addEventListener("click", () => setMood(selectedPlanningDate, b.dataset.mood, true, b)));
-  $("#moodCardHit")?.addEventListener("click", () => {
-    if ($("#todayView")?.classList.contains("tc-editing")) return;
-    openDrawer(selectedPlanningDate);
-  });
-  $("#quickMood")?.addEventListener("click", event => {
-    if (event.target.closest("button")) return;
-    if ($("#todayView")?.classList.contains("tc-editing")) return;
-    $("#moodCardHit")?.click();
-  });
-  $("#foundationsCardHit")?.addEventListener("click", () => {
-    if ($("#todayView")?.classList.contains("tc-editing")) return;
-    switchToView("habits");
-  });
   $$("#drawerMood button").forEach(b => b.addEventListener("click", () => setMood(selectedDate, b.dataset.mood, true, b)));
-  $("#quickMoodReason").addEventListener("click", () => {
-    const date = selectedPlanningDate;
-    const log = getLog(date);
-    if (log.mood) openMoodReasonDialog(date, log.mood);
-  });
   $("#drawerMoodReason").addEventListener("click", () => {
     const log = getLog(selectedDate);
     if (log.mood) openMoodReasonDialog(selectedDate, log.mood);
@@ -231,13 +212,6 @@ function bindEvents() {
     event.preventDefault();
     closeMoodReasonDialog();
   });
-  $("#previousPlanDay").addEventListener("click", () => shiftPlanningDay(-1));
-  $("#nextPlanDay").addEventListener("click", () => shiftPlanningDay(1));
-  $("#toggleRoutineEvents").addEventListener("click", () => {
-    dayPlanRoutinesExpanded = !dayPlanRoutinesExpanded;
-    renderDaySchedule();
-  });
-  $("#openDayPlan").addEventListener("click", openDayPlanDialog);
   $$(".close-day-plan").forEach(button => button.addEventListener("click", () => $("#dayPlanDialog").close()));
   $("#dayPlanDialog").addEventListener("cancel", event => { event.preventDefault(); $("#dayPlanDialog").close(); });
   $("#calendarConnectionButton").addEventListener("click", openGoogleCalendarSettings);

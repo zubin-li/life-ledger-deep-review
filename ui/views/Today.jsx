@@ -1,85 +1,15 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
+import { TodayHero, MoodCard, FoundationsHeading, DayPlanCard } from "./TodayTop.jsx";
 export function TodayView() {
   return (
     <section className="view active" id="todayView">
       <div className="hero-grid">
-        <article className="hero-card">
-          <div className="hero-copy">
-            <span className="date-chip" id="todayDateChip"></span>
-            {" "}
-            <h2>
-              {"不积小流，"}
-              <br />
-              {"无以成江海。"}
-            </h2>
-            {" "}
-            <span className="quote-source">{"《荀子·劝学》"}</span>
-            {" "}
-            <p id="heroProgressText">{"0 / 4 项完成"}</p>
-          </div>
-          <div className="progress-orbit" id="progressOrbit" style={{ "--progress": "0" }}>
-            <span className="progress-orbit-ring" aria-hidden="true"></span>
-            {" "}
-            <div>
-              <strong id="progressNumber">
-                <b>{"0"}</b>
-                <small>{"/ 3"}</small>
-              </strong>
-              <span className="progress-orbit-label">{"今日完成"}</span>
-            </div>
-          </div>
-        </article>
-        <article className="mood-card">
-          <button type="button" className="tc-card-hit" id="moodCardHit" aria-label="今天整体感觉如何？, —, 今日心情"></button>
-          {" "}
-          <div className="section-heading">
-            <div>
-              <span className="kicker">{"MOOD"}</span>
-              <h3>{"今天整体感觉如何？"}</h3>
-            </div>
-            {" "}
-            <span className="tc-card-chevron" aria-hidden="true">{"›"}</span>
-          </div>
-          <div className="mood-options" id="quickMood">
-            <button data-mood="很好">
-              <span>{"☀"}</span>
-              {"很好"}
-            </button>
-            {" "}
-            <button data-mood="平静">
-              <span className="mood-option-icon mood-calm">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 4C10.4 4.5 4.3 9.8 4 19c7.1.8 14.7-3.1 16-15Z" />
-                  <path d="M4 21c3.4-7.5 8-11.8 14.4-16" />
-                </svg>
-              </span>
-              {"平静"}
-            </button>
-            {" "}
-            <button data-mood="低落">
-              <span>{"☂"}</span>
-              {"低落"}
-            </button>
-          </div>
-          {" "}
-          <button className="mood-reason-summary" id="quickMoodReason" type="button" hidden></button>
-        </article>
+        <TodayHero />
+        <MoodCard />
       </div>
-      <div className="section-heading habits-heading">
-        <button type="button" className="tc-card-hit" id="foundationsCardHit" aria-label="今日基础目标, 0/0, 调整目标"></button>
-        {" "}
-        <div>
-          <span className="kicker">{"FOUNDATIONS"}</span>
-          <h2>{"今日基础目标"}</h2>
-        </div>
-        {" "}
-        <span className="tc-core-wrap">
-          <b className="tc-core" id="foundationsCount">{"0/0"}</b>
-          <span className="tc-card-chevron" aria-hidden="true">{"›"}</span>
-        </span>
-      </div>
+      <FoundationsHeading />
       <section className="habit-carousel" id="todayHabitCarousel" aria-label="今日习惯">
         <div className="habit-carousel-viewport" id="todayHabitViewport" tabIndex="0">
           <div className="habit-carousel-track" id="todayHabits"></div>
@@ -95,53 +25,7 @@ export function TodayView() {
         </nav>
       </section>
       <section className="daily-planning-grid" aria-label="Daily calendar and reflection">
-        <article className="daily-goals-card" data-plan="selected-day">
-          <div className="daily-goals-heading">
-            <div>
-              <span className="kicker">{"CALENDAR"}</span>
-              <h3>{"Daily Calendar"}</h3>
-              <p>{"Calendar events for the selected day."}</p>
-              <small id="todayPlanDate"></small>
-            </div>
-            <div className="day-plan-heading-actions">
-              <button className="calendar-sync-trigger" id="calendarConnectionButton" type="button" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="16" rx="3" />
-                  <path d="M8 3v4M16 3v4M3 10h18" />
-                  <circle cx="17" cy="16" r="2.5" />
-                </svg>
-                {" "}
-                <span>{"Connect Google Calendar"}</span>
-              </button>
-              {" "}
-              <button className="day-plan-expand" id="openDayPlan" type="button">
-                <span>{"Open day"}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div className="day-roll-control">
-            <button className="day-roll-arrow" id="previousPlanDay" type="button" aria-label="Previous day">{"←"}</button>
-            {" "}
-            <div className="day-roll" id="dayRoll"></div>
-            {" "}
-            <button className="day-roll-arrow" id="nextPlanDay" type="button" aria-label="Next day">{"→"}</button>
-          </div>
-          <div className="day-plan-columns">
-            <section className="day-schedule-column" id="daySchedulePanel">
-              <div className="day-schedule-list" id="dayScheduleList"></div>
-              {" "}
-              <button className="routine-disclosure" id="toggleRoutineEvents" type="button" aria-expanded="false" hidden>
-                <span></span>
-                <b>{"⌄"}</b>
-              </button>
-              {" "}
-              <div className="routine-event-list" id="routineEventList" hidden></div>
-            </section>
-          </div>
-        </article>
+        <DayPlanCard />
         <article className="daily-goals-card daily-tool-card">
           <header className="daily-tool-header">
             <div className="daily-tool-tabs" id="dailyToolTabs" role="tablist" aria-label="Reflection and focus">

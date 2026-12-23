@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,17 +21,17 @@ test("Day Plan keeps the schedule and removes daily flexible goals", () => {
   assert.doesNotMatch(card[1], /id="dailyGoalForm"/);
   assert.doesNotMatch(html, /id="dayPlanDialogGoals"/);
   assert.doesNotMatch(html, /id="focusGoalSelect"/);
-  assert.match(app, /calendarEventsForDate\(selectedPlanningDate\)/);
-  assert.match(app, /event\.routine/);
+  assert.match(uiSource(), /calendarEventsForDate\(day\.date\)/);
+  assert.match(uiSource(), /event\.routine/);
   assert.doesNotMatch(app, /function setDayPlanPane\(pane\)/);
   assert.doesNotMatch(app, /const dailyGoals = dates\.flatMap/);
 });
 
 test("the selected Day Plan date drives the complete Today workspace", () => {
-  assert.match(app, /function renderToday\(\)\s*\{\s*const date = selectedPlanningDate;/);
+  assert.match(uiSource(), /function useDay\(channel\) \{[\s\S]*?const date = selectedPlanningDate;/);
   assert.match(app, /date, locked: isFutureDate\(date\), completed: \[\.\.\.getLog\(date\)\.completed\]/);
-  assert.match(app, /setMood\(selectedPlanningDate, b\.dataset\.mood, true, b\)/);
-  assert.match(app, /const date = selectedPlanningDate;\s*const log = getLog\(date\);/);
+  assert.match(uiSource(), /setMood\(selectedPlanningDate, mood, true, event\.currentTarget\)/);
+  assert.match(uiSource(), /const date = selectedPlanningDate;\s*const log = getLog\(date\);/);
   assert.match(app, /selectedPlanningDate = isoDate\(cursor\);/);
   assert.match(app, /cursor = new Date\(selected\);\s*setDailyToolPage\("journal"/);
   assert.match(css, /\.habit-card\.future-locked\s*\{/);

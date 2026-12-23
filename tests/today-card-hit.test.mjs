@@ -1,11 +1,10 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const index = renderedIndex();
 const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-const app = appSource();
 
 const today = index.slice(index.indexOf('id="todayView"'), index.indexOf('id="weekView"'));
 
@@ -78,8 +77,8 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
   assert.equal(callOf("photos").includes(", true"), false);
   assert.equal(callOf("freq").includes(", true"), false);
 
-  assert.match(app, /\$\("#moodCardHit"\)\?\.addEventListener\("click"/);
-  assert.match(app, /\$\("#foundationsCardHit"\)\?\.addEventListener\("click"/);
+  assert.match(uiSource(), /id="moodCardHit" onClick=\{openDay\}/);
+  assert.match(uiSource(), /id="foundationsCardHit"[^>]*\n\s*onClick=\{\(\) => \{ if \(!editing\(\)\) switchToView\("habits"\)/);
   assert.match(widgets, /wireHit\(cards\.focus,/);
   assert.match(widgets, /setDailyToolPage\("focus"\)/);
   assert.doesNotMatch(widgets, /wireHit\(cards\.focus[\s\S]{0,180}handleFocusQuickPrimary/);

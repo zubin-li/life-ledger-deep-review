@@ -228,9 +228,7 @@ function renderDrawer() {
     </details>`;
   }).join("");
   $$(".drawer-habit-toggle").forEach(button => button.addEventListener("click", () => toggleHabit(selectedDate, button.closest(".drawer-habit").dataset.id)));
-  const schedule = calendarEventsForDate(selectedDate);
-  $("#drawerScheduleCount").textContent = tr("dayPlan.events", { count: schedule.length });
-  $("#drawerScheduleList").innerHTML = schedule.map(event => scheduleEventMarkup(event)).join("");
+  window.LifeLedgerViews.render("drawerSchedule");
   $$("#drawerMood button").forEach(button => {
     button.classList.toggle("selected", button.dataset.mood === log.mood);
     button.disabled = future;

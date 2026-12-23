@@ -73,15 +73,9 @@ function applyLanguage() {
   });
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
-  const heroQuote = quoteFor(0);
-  setText(".hero-copy h2", heroQuote.text);
-  setText(".quote-source", heroQuote.source);
-  setText(".progress-orbit-label", tr("hero.progress"));
-  setText(".mood-card .kicker", tr("mood.kicker"));
-  setText(".mood-card h3", tr("mood.title"));
   applyMoodReasonLanguage();
   photoMemories?.setLanguage(currentLang);
-  $$("#quickMood button, #drawerMood button").forEach(button => {
+  $$("#drawerMood button").forEach(button => {
     button.innerHTML = `<span class="mood-option-icon mood-${button.dataset.mood === "低落" ? "low" : button.dataset.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(button.dataset.mood)}</span>${moodLabel(button.dataset.mood)}`;
   });
   setText("#timelineKicker", tr("timeline.kicker"));
@@ -89,21 +83,12 @@ function applyLanguage() {
   setText("#timelineDescription", tr("timeline.description"));
   setAria("#timelinePreviousMonth", tr("timeline.previous"));
   setAria("#timelineNextMonth", tr("timeline.next"));
-  setText(".habits-heading .kicker", tr("foundations.kicker"));
-  setText(".habits-heading h2", tr("foundations.title"));
   setAria("#todayHabitCarousel", tr("foundations.carousel"));
   setAria("#todayHabitViewport", tr("foundations.carousel"));
   setAria("#habitCarouselNav", tr("foundations.carousel"));
   setAria("#previousHabitPage", tr("foundations.previousPage"));
   setAria("#nextHabitPage", tr("foundations.nextPage"));
   applyFocusLanguage();
-  setText('[data-plan="selected-day"] .kicker', tr("todayGoals.kicker"));
-  setText('[data-plan="selected-day"] .daily-goals-heading h3', tr("todayGoals.title"));
-  setText('[data-plan="selected-day"] .daily-goals-heading p', tr("todayGoals.desc"));
-  setAria("#previousPlanDay", tr("todayGoals.previous"));
-  setAria("#nextPlanDay", tr("todayGoals.next"));
-  setText("#openDayPlan span", tr("dayPlan.open"));
-  setAria("#openDayPlan", tr("dayPlan.open"));
   setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
   setText(".daily-journal-card .kicker", tr("journal.kicker"));

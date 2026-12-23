@@ -1,6 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
+import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
   return (
     <div className="drawer-backdrop" id="drawerBackdrop"></div>
@@ -30,9 +31,9 @@ function DayDrawer() {
         <section className="drawer-schedule-section">
           <div className="drawer-section-title">
             <h3 id="drawerScheduleTitle"><T k="dayPlan.schedule">{"日程安排"}</T></h3>
-            <span id="drawerScheduleCount">{"0 项"}</span>
+            <DrawerScheduleCount />
           </div>
-          <div className="drawer-schedule-list" id="drawerScheduleList"></div>
+          <DrawerScheduleList />
         </section>
         <section>
           <div className="drawer-section-title">
@@ -90,7 +91,7 @@ function DayPlanDialog() {
         <header>
           <div>
             <span className="kicker" id="dayPlanDialogKicker"><T k="todayGoals.kicker">{"DAY PLAN"}</T></span>
-            <h2 id="dayPlanDialogDate">{"August 25 · Tuesday"}</h2>
+            <DayPlanDialogDate />
           </div>
           {" "}
           <button className="icon-button close-day-plan" type="button" aria-label="Close day plan">{"×"}</button>
@@ -101,7 +102,7 @@ function DayPlanDialog() {
               <span></span>
               <h3 id="dayPlanDialogScheduleTitle"><T k="dayPlan.schedule">{"Schedule"}</T></h3>
             </div>
-            <div className="day-plan-timeline" id="dayPlanTimeline"></div>
+            <DayPlanTimeline />
           </section>
         </div>
       </div>

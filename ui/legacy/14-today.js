@@ -1,79 +1,13 @@
 
 function renderToday() {
-  const date = selectedPlanningDate;
-  const selected = parseDate(date);
-  const viewingToday = date === isoDate(new Date());
-  const future = isFutureDate(date);
-  const log = getLog(date);
-  const scoredHabits = dailyHabits(date);
-  const complete = log.completed.filter(id => scoredHabits.some(h => h.id === id)).length;
-  const progress = scoredHabits.length ? Math.round(complete / scoredHabits.length * 100) : 0;
-  const heroCard = $(".hero-card");
-  if (heroCard) {
-    heroCard.dataset.viewingToday = viewingToday ? "true" : "false";
-    if (viewingToday) {
-      const hour = new Date().getHours();
-      const daypart = hour >= 5 && hour < 12 ? "morning"
-        : hour >= 12 && hour < 18 ? "afternoon"
-          : hour >= 18 && hour < 23 ? "evening"
-            : "night";
-      heroCard.dataset.daypart = daypart;
-    } else {
-      delete heroCard.dataset.daypart;
-    }
-  }
-  $("#todayDateChip").textContent = formatDateChip(selected);
-  const heroCardEl = $(".hero-card");
-  if (heroCardEl && heroCardEl.dataset.planDate && heroCardEl.dataset.planDate !== date) {
-    window.LifeLedgerInteraction.restartClass(heroCardEl, "is-day-retarget", 480);
-  }
-  if (heroCardEl) heroCardEl.dataset.planDate = date;
-  // Future day (user 10/22: "什么都点不了"): say why, and point to what can be done — goals and schedule.
-  $("#heroProgressText").textContent = future
-    ? languageText("这一天还没到 · 可以先安排目标和日程", "This day hasn't come yet · plan goals and schedule now", "Dieser Tag kommt noch · Ziele und Termine jetzt planen")
-    : tr("hero.progressText", { done: complete, total: scoredHabits.length });
-  $(".mood-card")?.classList.toggle("is-future", future);
-  $(".mood-card")?.setAttribute("data-future-hint", future ? languageText("当天再记录心情", "Mood opens on the day", "Stimmung am Tag selbst") : "");
-  setText(".progress-orbit-label", tr(viewingToday ? "hero.progress" : "hero.selectedProgress"));
-  setText(".mood-card h3", tr(viewingToday ? "mood.title" : "mood.selectedTitle"));
-  const moodHit = $("#moodCardHit");
-  if (moodHit) moodHit.setAttribute("aria-label", `${tr(viewingToday ? "mood.title" : "mood.selectedTitle")}, ${log.mood ? moodLabel(log.mood) : "—"}, ${tr("drawer.moodTitle")}`);
-  setText(".habits-heading h2", tr(viewingToday ? "foundations.title" : "foundations.selectedTitle"));
-  const foundationsCount = `${complete}/${scoredHabits.length}`;
-  const foundationsCountEl = $("#foundationsCount");
-  if (foundationsCountEl) foundationsCountEl.textContent = foundationsCount;
-  const foundationsHit = $("#foundationsCardHit");
-  if (foundationsHit) foundationsHit.setAttribute("aria-label", `${tr(viewingToday ? "foundations.title" : "foundations.selectedTitle")}, ${foundationsCount}, ${tr("foundations.adjust")}`);
-  const progressNumber = $("#progressNumber");
-  const progressCount = `${complete} / ${scoredHabits.length}`;
-  if (progressNumber && progressNumber.dataset.value !== progressCount) {
-    progressNumber.dataset.value = progressCount;
-    const prevComplete = progressNumber.dataset.complete || "";
-    const nextComplete = String(complete);
-    progressNumber.innerHTML = `<b>${complete}</b><small>/ ${scoredHabits.length}</small>`;
-    const completeEl = progressNumber.querySelector("b");
-    if (completeEl && prevComplete && prevComplete !== nextComplete) {
-      LifeLedgerInteraction?.rollText(completeEl, nextComplete, prevComplete);
-    }
-    progressNumber.dataset.complete = nextComplete;
-    window.LifeLedgerInteraction.restartClass(progressNumber, "number-pop");
-  }
-  $("#progressOrbit").style.setProperty("--progress", progress);
+  window.LifeLedgerViews.render("today");
   globalThis.LifeLedgerUI?.notify();
-  $$("#quickMood button").forEach(button => {
-    button.classList.toggle("selected", button.dataset.mood === log.mood);
-    button.disabled = future;
-  });
-  renderMoodReasonSummary("#quickMoodReason", log);
   renderDailyGoals();
 }
 
 function renderDailyGoals() {
-  renderDayRoll();
-  renderDaySchedule();
-  const selected = parseDate(selectedPlanningDate);
-  $("#todayPlanDate").textContent = formatDateChip(selected);
-  $("#journalPlanDate").textContent = formatDateChip(selected);
+  window.LifeLedgerViews.render("dayPlan");
+  $("#journalPlanDate").textContent = formatDateChip(parseDate(selectedPlanningDate));
   renderHomeJournal();
 }
 
@@ -102,75 +36,17 @@ function calendarPreviewEvents(date) {
   return [...(oneOffByOffset[offset] || []), ...routines].map(event => ({ ...event, date }));
 }
 
-function eventDuration(event) {
-  if (event.allDay || !event.start || !event.end) return "";
-  const [startHour, startMinute] = event.start.split(":").map(Number);
-  const [endHour, endMinute] = event.end.split(":").map(Number);
-  const minutes = Math.max(0, (endHour * 60 + endMinute) - (startHour * 60 + startMinute));
-  if (!minutes) return "";
-  if (currentLang === "zh") return minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60} 小时` : `${minutes} 分钟`;
-  if (currentLang === "de") return minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60} Std.` : `${minutes} Min.`;
-  return minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60} hr` : `${minutes} min`;
-}
-
-function scheduleEventMarkup(event, compact = false) {
-  const time = event.allDay ? tr("dayPlan.allDay") : event.start;
-  const duration = eventDuration(event);
-  const details = [...new Set([duration, event.calendarName, event.accountLabel].filter(Boolean))];
-  return `<article class="day-schedule-event ${event.routine ? "routine" : ""} ${event.allDay ? "all-day" : ""}" style="--event-color:${escapeHtml(event.calendarColor || "#6f95c8")}">
-    <time>${escapeHtml(time)}</time>
-    <div><strong>${escapeHtml(event.title)}</strong>${details.length ? `<small>${details.map(escapeHtml).join(" · ")}</small>` : ""}</div>
-    ${event.routine && !compact ? `<span class="routine-label">${escapeHtml(tr("dayPlan.routine"))}</span>` : ""}
-  </article>`;
-}
-
 function renderDaySchedule() {
-  const events = calendarEventsForDate(selectedPlanningDate);
-  const important = events.filter(event => !event.routine);
-  const routines = events.filter(event => event.routine);
-  $("#dayScheduleList").innerHTML = important.length
-    ? important.slice(0, 3).map(event => scheduleEventMarkup(event, true)).join("")
-    : `<p class="day-schedule-empty">${tr("dayPlan.noEvents")}</p>`;
-  const toggle = $("#toggleRoutineEvents");
-  toggle.hidden = !routines.length;
-  toggle.setAttribute("aria-expanded", String(dayPlanRoutinesExpanded));
-  $("span", toggle).textContent = dayPlanRoutinesExpanded ? tr("dayPlan.routinesShown") : tr("dayPlan.routinesHidden", { count: routines.length });
-  $("b", toggle).textContent = dayPlanRoutinesExpanded ? "⌃" : "⌄";
-  $("#routineEventList").hidden = !dayPlanRoutinesExpanded;
-  $("#routineEventList").innerHTML = routines.map(event => scheduleEventMarkup(event)).join("");
-}
-
-function formatDayPlanDialogDate(date) {
-  const value = parseDate(date);
-  if (currentLang === "zh") return `${value.getMonth() + 1}月${value.getDate()}日 · ${weekdayName(value.getDay())}`;
-  const locale = currentLang === "de" ? "de-DE" : "en-GB";
-  return `${new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(value)} · ${weekdayName(value.getDay())}`;
+  window.LifeLedgerViews.render("dayPlan");
 }
 
 function renderDayPlanDialog() {
-  const events = calendarEventsForDate(selectedPlanningDate);
-  const ordered = [...events].sort((a, b) => Number(Boolean(b.allDay)) - Number(Boolean(a.allDay)) || String(a.start || "").localeCompare(String(b.start || "")));
-  $("#dayPlanDialogDate").textContent = formatDayPlanDialogDate(selectedPlanningDate);
-  $("#dayPlanTimeline").innerHTML = ordered.map(event => scheduleEventMarkup(event)).join("");
+  window.LifeLedgerViews.render("dayPlanDialog");
 }
 
 function openDayPlanDialog() {
   renderDayPlanDialog();
   $("#dayPlanDialog").showModal();
-}
-
-function renderDayRoll() {
-  const selected = parseDate(selectedPlanningDate);
-  const today = isoDate(new Date());
-  $("#dayRoll").innerHTML = Array.from({ length: 5 }, (_, index) => {
-    const date = new Date(selected);
-    date.setDate(selected.getDate() + index - 2);
-    const key = isoDate(date);
-    return `<button type="button" class="day-roll-item ${key === selectedPlanningDate ? "active" : ""} ${key === today ? "today" : ""}" data-date="${key}">
-      <span>${weekdayShortName(date.getDay())}</span><strong>${date.getDate()}</strong>
-    </button>`;
-  }).join("");
-  $$("#dayRoll .day-roll-item").forEach(button => button.addEventListener("click", () => selectPlanningDate(button.dataset.date)));
 }
 
 function selectPlanningDate(date, options = {}) {
