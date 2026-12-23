@@ -12,11 +12,31 @@ const VIEWS = ["week", "review", "ledger", "timeline", "today"];
 const BISECT = { review: "#reviewView", timeline: "#timelineView", today: "#todayView" };
 const ROUNDS = 3;
 // Motion variants (current build only): which kind of motion makes the frames long.
+const NO_ANIM = "*, *::before, *::after { animation: none !important; }";
 const VARIANTS = {
-  no_motion: "*, *::before, *::after { animation: none !important; transition: none !important; }",
-  no_transitions: "*, *::before, *::after { transition: none !important; }",
-  no_animations: "*, *::before, *::after { animation: none !important; }",
+  no_animations: { css: NO_ANIM },
+  // Candidate fix shape: one entrance animation on the page itself instead of one per card/bar/row.
+  page_anim_only: { css: ".view.active * { animation: none !important; } .view.active { animation: pageCardIn .32s cubic-bezier(.2,.8,.2,1) both; }" },
+  // Is it :has() selector invalidation? Remove every rule that uses it.
+  no_has: { js: "strip-has" },
+  no_anim_no_has: { css: NO_ANIM, js: "strip-has" },
+  // Is it rebuilding the page on every visit? Keep the review/timeline DOM after the first render.
+  no_rerender: { js: "no-rerender" },
+  no_anim_no_rerender: { css: NO_ANIM, js: "no-rerender" },
+  // Inactive pages keep their layout (content-visibility: hidden) instead of display: none.
+  keep_rendered: { css: ".view:not(.active) { display: block !important; content-visibility: hidden !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; pointer-events: none !important; }" },
 };
+async function applyVariant(page, { css, js }) {
+  if (css) await page.addStyleTag({ content: css });
+  if (js === "strip-has") await page.evaluate(() => {
+    const strip = list => { for (let i = list.cssRules.length - 1; i >= 0; i--) { const rule = list.cssRules[i]; if (rule.cssRules) strip(rule); else if ((rule.selectorText || "").includes(":has(")) list.deleteRule(i); } };
+    for (const sheet of document.styleSheets) { try { strip(sheet); } catch {} }
+  });
+  if (js === "no-rerender") await page.evaluate(async () => {
+    for (const view of ["review", "timeline"]) { document.querySelector(`.nav-item[data-view="${view}"]`).click(); await new Promise(r => setTimeout(r, 800)); }
+    for (const name of ["renderReview", "renderTimeline", "renderJournal", "renderJournalFeed"]) if (typeof window[name] === "function") window[name] = () => {};
+  });
+}
 
 async function serve(dir, port) {
   const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" });
@@ -85,6 +105,7 @@ async function measure(page, view) {
       jankMs: Math.round(gaps.filter(gap => gap > 25).reduce((sum, gap) => sum + gap - 16.7, 0)),
       top,
       running: anims.length,
+      elements: document.querySelector(".view.active")?.getElementsByTagName("*").length,
       animations,
     };
   }, view);
@@ -118,7 +139,7 @@ for (const arg of process.argv.slice(2)) {
     if (label !== "new") continue;
     for (const [variant, css] of Object.entries(VARIANTS)) {
       page = await open(browser, port);
-      await page.addStyleTag({ content: css });
+      await applyVariant(page, css);
       for (let round = 0; round <= 2; round++) {
         for (const view of VIEWS) {
           const result = await measure(page, view);
