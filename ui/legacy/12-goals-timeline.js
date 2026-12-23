@@ -68,7 +68,6 @@ async function renderTimeline() {
   renderJournalPhotoLibrary(photos);
   renderJournalComposer();
   void renderTimelineDetail();
-  $$(".calendar-day").forEach(day => day.classList.toggle("selected", day.dataset.date === selectedTimelineDate));
   const calendarEmptyArt = $("#journalCalendarEmptyArt");
   if (calendarEmptyArt) {
     const isCalendarMode = journalMode === "calendar";

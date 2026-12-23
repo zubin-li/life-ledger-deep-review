@@ -271,16 +271,6 @@ function applyLanguage() {
   setAria('[data-daily-tool-page="journal"]', tr("journal.showReflection"));
   setAria('[data-daily-tool-page="focus"]', tr("journal.showFocus"));
   setAria(".daily-tool-pagination", tr("journal.switchAria"));
-  setText(".calendar-toolbar .kicker", tr("calendar.kicker"));
-  setText(".calendar-toolbar p", tr("calendar.desc"));
-  setAria("#prevMonth", tr("calendar.prev"));
-  setAria("#nextMonth", tr("calendar.next"));
-  setAria("#calendarViewSwitch", tr("calendar.viewMode"));
-  setText('[data-calendar-view="mood"] span', tr("calendar.viewMood"));
-  setText('[data-calendar-view="heatmap"] span', tr("calendar.viewHeatmap"));
-  const weekdayRow = $(".weekdays");
-  if (weekdayRow) weekdayRow.innerHTML = i18n[currentLang].calendar.weekdays.map(day => `<span>${day}</span>`).join("");
-  renderCalendarLegend();
   setAria("#previousWorkspaceWeek", tr("week.previous"));
   setAria("#nextWorkspaceWeek", tr("week.next"));
   setText(".weekly-card-heading .kicker", tr("week.checklist"));
@@ -371,11 +361,7 @@ function applyStaticLanguage() {
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
-  setAria("#journalCalendarViewSwitch", tr("calendar.viewMode"));
-  each('#journalCalendarViewSwitch [data-calendar-view="mood"] span', n => { n.textContent = tr("calendar.viewMood"); });
-  each('#journalCalendarViewSwitch [data-calendar-view="heatmap"] span', n => { n.textContent = tr("calendar.viewHeatmap"); });
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
-  each(".weekdays", row => [...row.children].forEach((n, i) => { n.textContent = i18n[currentLang].calendar.weekdays[i]; }));
   // settings dialog
   setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
   // dictation buttons + week module collapse
@@ -1460,7 +1446,6 @@ async function renderTimeline() {
   renderJournalPhotoLibrary(photos);
   renderJournalComposer();
   void renderTimelineDetail();
-  $$(".calendar-day").forEach(day => day.classList.toggle("selected", day.dataset.date === selectedTimelineDate));
   const calendarEmptyArt = $("#journalCalendarEmptyArt");
   if (calendarEmptyArt) {
     const isCalendarMode = journalMode === "calendar";
@@ -2026,70 +2011,17 @@ function calendarHeatLevel(progress) {
   return 4;
 }
 
-function renderCalendarLegend() {
-  const legend = $(".calendar-legend");
-  if (!legend) return;
-  legend.dataset.mode = calendarViewMode;
-  legend.innerHTML = calendarViewMode === "mood"
-    ? `<span><i class="legend-mood mood-good">${moodCalendarIcon("很好")}</i>${tr("calendar.moodGood")}</span><span><i class="legend-mood mood-calm">${moodCalendarIcon("平静")}</i>${tr("calendar.moodCalm")}</span><span><i class="legend-mood mood-low">${moodCalendarIcon("低落")}</i>${tr("calendar.moodLow")}</span>`
-    : `<span><i class="legend-heat heat-0"></i>${tr("calendar.heatNone")}</span><span><i class="legend-heat heat-1"></i>${tr("calendar.heatLow")}</span><span><i class="legend-heat heat-2"></i>${tr("calendar.heatMedium")}</span><span><i class="legend-heat heat-4"></i>${tr("calendar.heatHigh")}</span>`;
-}
-
 function setCalendarViewMode(mode) {
   calendarViewMode = mode === "heatmap" ? "heatmap" : "mood";
   localStorage.setItem(CALENDAR_VIEW_KEY, calendarViewMode);
   notePrefChange();
   renderCalendar();
+  if ($("#timelineView")?.classList.contains("active")) window.LifeLedgerViews.render("journalCalendar");
 }
 
 function renderCalendar() {
-  const year = cursor.getFullYear(), month = cursor.getMonth();
-  $("#calendarTitle").textContent = tr("calendar.title", { year, month: month + 1, monthName: monthName(month) });
   syncDemoCalendarPhotos(cursor);
-  const first = new Date(year, month, 1, 12);
-  const offset = (first.getDay() + 6) % 7;
-  const start = new Date(year, month, 1 - offset, 12);
-  const today = isoDate(new Date());
-  const cells = [];
-  const currentWeek = isoWeekKey(new Date());
-  let monthProgressTotal = 0;
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i);
-    const key = isoDate(d), log = getLog(key), scoredHabits = dailyHabits(key);
-    const completed = scoredHabits.filter(h => log.completed.includes(h.id)).length;
-    const progress = scoredHabits.length ? Math.round(completed / scoredHabits.length * 100) : 0;
-    if (d.getMonth() === month) monthProgressTotal += progress;
-    const schedule = calendarEventsForDate(key);
-    const dayPhotos = calendarPhotosByDate.get(key) || [];
-    const reason = String(log.moodReason || "").trim();
-    const moodClass = calendarViewMode === "mood" ? moodCalendarClass(log.mood) : "";
-    const heatClass = calendarViewMode === "heatmap" ? `heat-${calendarHeatLevel(progress)}` : "";
-    const moodText = log.mood ? moodLabel(log.mood) : tr("calendar.empty");
-    const memoryStatus = [reason ? tr("moodReason.summary", { reason }) : "", dayPhotos.length ? tr("drawer.photoCount", { count: dayPhotos.length }) : ""].filter(Boolean).join(" · ");
-    const accessibleStatus = [calendarViewMode === "mood" ? moodText : `${progress}%`, memoryStatus].filter(Boolean).join(" · ");
-    cells.push(`<button class="calendar-day ${moodClass} ${heatClass} ${d.getMonth() !== month ? "outside" : ""} ${key === today ? "today" : ""} ${key > today ? "future" : ""} ${isoWeekKey(d) === currentWeek ? "current-week" : ""}" data-date="${key}" aria-label="${escapeHtml(formatDateChip(d))} · ${escapeHtml(accessibleStatus)}">
-      <span class="day-number">${d.getDate()}</span>${calendarViewMode === "mood" && log.mood ? `<span class="day-mood mood-${log.mood === "低落" ? "low" : log.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(log.mood)}</span>` : ""}
-      ${reason || dayPhotos.length ? `<span class="day-memory-status">${dayPhotos.length ? `<i class="day-photo-marker" title="${escapeHtml(tr("drawer.photoCount", { count: dayPhotos.length }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="m5 18 5-4 3 2 3-3 3 5"/></svg><b>${dayPhotos.length}</b></i>` : ""}${reason ? `<i class="day-reason-marker" title="${escapeHtml(reason)}">“</i>` : ""}</span>` : ""}
-      ${schedule.length ? `<span class="day-calendar-status" title="${escapeHtml(tr("calendarSync.calendarEvents"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg><b>${schedule.length}</b></span>` : ""}
-      ${calendarViewMode === "heatmap" ? `<span class="day-percent">${progress}%</span>` : ""}
-    </button>`);
-  }
-  $("#calendarMonthMark").textContent = String(month + 1).padStart(2, "0");
-  $("#monthCompletion").textContent = `${Math.round(monthProgressTotal / new Date(year, month + 1, 0).getDate())}%`;
-  $("#monthCompletion").parentElement.lastChild.textContent = ` ${tr("calendar.monthCompletion")}`;
-  $("#calendarGrid").dataset.mode = calendarViewMode;
-  $("#calendarGrid").innerHTML = cells.join("");
-  $$('[data-calendar-view]').forEach(button => {
-    const active = button.dataset.calendarView === calendarViewMode;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  renderCalendarLegend();
-  void loadCalendarPhotoMonth(cursor);
-  $$(".calendar-day").forEach(day => day.addEventListener("click", () => {
-    if (isFutureDate(day.dataset.date)) selectPlanningDate(day.dataset.date, { scroll: true });
-    else openDrawer(day.dataset.date);
-  }));
+  window.LifeLedgerViews.render("calendar");
 }
 
 function renderReviewHealth() {
@@ -3738,9 +3670,6 @@ function bindEvents() {
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
-  $("#prevMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth() - 1); renderAll(); void loadGoogleCalendarMonth(cursor); });
-  $("#nextMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth() + 1); renderAll(); void loadGoogleCalendarMonth(cursor); });
-  $$('[data-calendar-view]').forEach(button => button.addEventListener("click", () => setCalendarViewMode(button.dataset.calendarView)));
   $$('[data-daily-tool]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyTool)));
   $$('[data-daily-tool-page]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyToolPage)));
   $("#focusMiniStatus").addEventListener("click", () => setDailyToolPage("focus"));
@@ -5268,74 +5197,7 @@ function closeHabitContextMenu() {
 }
 
 function renderJournalCalendar() {
-  const grid = $("#journalCalendarGrid");
-  if (!grid) return;
-  const onTimeline = true;
-  const viewDate = onTimeline ? timelineCursor : cursor;
-  const year = viewDate.getFullYear(), month = viewDate.getMonth();
-  $("#journalCalendarTitle").textContent = tr("calendar.title", { year, month: month + 1, monthName: monthName(month) });
-  const first = new Date(year, month, 1, 12);
-  const offset = (first.getDay() + 6) % 7;
-  const start = new Date(year, month, 1 - offset, 12);
-  const today = isoDate(new Date());
-  const cells = [];
-  const currentWeek = isoWeekKey(new Date());
-  let monthProgressTotal = 0;
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(start); d.setDate(start.getDate() + i);
-    const key = isoDate(d), log = getLog(key), scoredHabits = dailyHabits(key);
-    const completed = scoredHabits.filter(h => log.completed.includes(h.id)).length;
-    const progress = scoredHabits.length ? Math.round(completed / scoredHabits.length * 100) : 0;
-    if (d.getMonth() === month) monthProgressTotal += progress;
-    const schedule = calendarEventsForDate(key);
-    const dayPhotos = calendarPhotosByDate.get(key) || [];
-    const reason = String(log.moodReason || "").trim();
-    const moodClass = calendarViewMode === "mood" ? moodCalendarClass(log.mood) : "";
-    const heatClass = calendarViewMode === "heatmap" ? `heat-${calendarHeatLevel(progress)}` : "";
-    const moodText = log.mood ? moodLabel(log.mood) : tr("calendar.empty");
-    const memoryStatus = [reason ? tr("moodReason.summary", { reason }) : "", dayPhotos.length ? tr("drawer.photoCount", { count: dayPhotos.length }) : ""].filter(Boolean).join(" · ");
-    const accessibleStatus = [calendarViewMode === "mood" ? moodText : `${progress}%`, memoryStatus].filter(Boolean).join(" · ");
-    cells.push(`<button class="calendar-day ${moodClass} ${heatClass} ${d.getMonth() !== month ? "outside" : ""} ${key === today ? "today" : ""} ${key > today ? "future" : ""} ${isoWeekKey(d) === currentWeek ? "current-week" : ""} ${onTimeline && key === selectedTimelineDate ? "selected" : ""}" data-date="${key}" aria-label="${escapeHtml(formatDateChip(d))} · ${escapeHtml(accessibleStatus)}">
-      <span class="day-number">${d.getDate()}</span>${calendarViewMode === "mood" && log.mood ? `<span class="day-mood mood-${log.mood === "低落" ? "low" : log.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(log.mood)}</span>` : ""}
-      ${reason || dayPhotos.length ? `<span class="day-memory-status">${dayPhotos.length ? `<i class="day-photo-marker" title="${escapeHtml(tr("drawer.photoCount", { count: dayPhotos.length }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="m5 18 5-4 3 2 3-3 3 5"/></svg><b>${dayPhotos.length}</b></i>` : ""}${reason ? `<i class="day-reason-marker" title="${escapeHtml(reason)}">“</i>` : ""}</span>` : ""}
-      ${schedule.length ? `<span class="day-calendar-status" title="${escapeHtml(tr("calendarSync.calendarEvents"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg><b>${schedule.length}</b></span>` : ""}
-      ${calendarViewMode === "heatmap" ? `<span class="day-percent">${progress}%</span>` : ""}
-    </button>`);
-  }
-  const monthMark = $("#journalCalendarMonthMark");
-  if (monthMark) monthMark.textContent = String(month + 1).padStart(2, "0");
-  const journalMonthCompletion = $("#journalMonthCompletion");
-  if (journalMonthCompletion) journalMonthCompletion.textContent = `${Math.round(monthProgressTotal / new Date(year, month + 1, 0).getDate())}%`;
-  grid.dataset.mode = calendarViewMode;
-  grid.innerHTML = cells.join("");
-  $$('#timelineView [data-calendar-view]').forEach(button => {
-    const active = button.dataset.calendarView === calendarViewMode;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  renderJournalCalendarLegend();
-  void loadCalendarPhotoMonth(viewDate);
-  $$("#timelineView .calendar-day").forEach(day => day.addEventListener("click", () => {
-    if (onTimeline) {
-      selectedTimelineDate = day.dataset.date;
-      void renderTimeline().then(() => {
-        // phones: the detail sits under the calendar — bring it into view so the tap visibly does something
-        if (!document.documentElement.hasAttribute("data-workspace")) $("#timelineDetail")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      });
-      return;
-    }
-    if (isFutureDate(day.dataset.date)) selectPlanningDate(day.dataset.date, { scroll: true });
-    else openDrawer(day.dataset.date);
-  }));
-}
-
-function renderJournalCalendarLegend() {
-  const legend = $("#timelineView .calendar-legend");
-  if (!legend) return;
-  legend.dataset.mode = calendarViewMode;
-  legend.innerHTML = calendarViewMode === "mood"
-    ? `<span><i class="legend-mood mood-good">${moodCalendarIcon("很好")}</i>${tr("calendar.moodGood")}</span><span><i class="legend-mood mood-calm">${moodCalendarIcon("平静")}</i>${tr("calendar.moodCalm")}</span><span><i class="legend-mood mood-low">${moodCalendarIcon("低落")}</i>${tr("calendar.moodLow")}</span>`
-    : `<span><i class="legend-heat heat-0"></i>${tr("calendar.heatNone")}</span><span><i class="legend-heat heat-1"></i>${tr("calendar.heatLow")}</span><span><i class="legend-heat heat-2"></i>${tr("calendar.heatMedium")}</span><span><i class="legend-heat heat-4"></i>${tr("calendar.heatHigh")}</span>`;
+  window.LifeLedgerViews.render("journalCalendar");
 }
 
 var lastShownView = "";

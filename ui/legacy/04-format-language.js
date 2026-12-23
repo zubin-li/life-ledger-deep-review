@@ -104,16 +104,6 @@ function applyLanguage() {
   setAria('[data-daily-tool-page="journal"]', tr("journal.showReflection"));
   setAria('[data-daily-tool-page="focus"]', tr("journal.showFocus"));
   setAria(".daily-tool-pagination", tr("journal.switchAria"));
-  setText(".calendar-toolbar .kicker", tr("calendar.kicker"));
-  setText(".calendar-toolbar p", tr("calendar.desc"));
-  setAria("#prevMonth", tr("calendar.prev"));
-  setAria("#nextMonth", tr("calendar.next"));
-  setAria("#calendarViewSwitch", tr("calendar.viewMode"));
-  setText('[data-calendar-view="mood"] span', tr("calendar.viewMood"));
-  setText('[data-calendar-view="heatmap"] span', tr("calendar.viewHeatmap"));
-  const weekdayRow = $(".weekdays");
-  if (weekdayRow) weekdayRow.innerHTML = i18n[currentLang].calendar.weekdays.map(day => `<span>${day}</span>`).join("");
-  renderCalendarLegend();
   setAria("#previousWorkspaceWeek", tr("week.previous"));
   setAria("#nextWorkspaceWeek", tr("week.next"));
   setText(".weekly-card-heading .kicker", tr("week.checklist"));
@@ -204,11 +194,7 @@ function applyStaticLanguage() {
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
-  setAria("#journalCalendarViewSwitch", tr("calendar.viewMode"));
-  each('#journalCalendarViewSwitch [data-calendar-view="mood"] span', n => { n.textContent = tr("calendar.viewMood"); });
-  each('#journalCalendarViewSwitch [data-calendar-view="heatmap"] span', n => { n.textContent = tr("calendar.viewHeatmap"); });
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
-  each(".weekdays", row => [...row.children].forEach((n, i) => { n.textContent = i18n[currentLang].calendar.weekdays[i]; }));
   // settings dialog
   setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
   // dictation buttons + week module collapse

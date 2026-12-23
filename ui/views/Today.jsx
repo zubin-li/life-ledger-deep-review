@@ -2,6 +2,7 @@
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
 import { TodayHero, MoodCard, FoundationsHeading, DayPlanCard } from "./TodayTop.jsx";
+import { TodayCalendarToolbarText, TodayCalendarCard, ViewSwitch, Legend, MonthButton } from "./MonthCalendar.jsx";
 export function TodayView() {
   return (
     <section className="view active" id="todayView">
@@ -162,81 +163,18 @@ export function TodayView() {
       </section>
       <section className="calendar-embedded" aria-labelledby="calendarTitle">
         <div className="calendar-toolbar">
-          <div>
-            <span className="kicker">{"MONTH IN VIEW"}</span>
-            {" "}
-            <h2 id="calendarTitle">{"2026年 6月"}</h2>
-            <p>{"点开任意一天，完成打卡或补上一段记录。"}</p>
-          </div>
+          <TodayCalendarToolbarText />
           <div className="calendar-controls">
-            <div className="calendar-view-switch" id="calendarViewSwitch" role="group" aria-label="日历显示方式">
-              <button className="active" type="button" data-calendar-view="mood">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3.5" />
-                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
-                </svg>
-                <span>{"心情"}</span>
-              </button>
-              {" "}
-              <button type="button" data-calendar-view="heatmap">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="3" width="7" height="7" rx="2" />
-                  <rect x="14" y="3" width="7" height="7" rx="2" />
-                  <rect x="3" y="14" width="7" height="7" rx="2" />
-                  <rect x="14" y="14" width="7" height="7" rx="2" />
-                </svg>
-                <span>{"热力图"}</span>
-              </button>
-            </div>
+            <ViewSwitch id="calendarViewSwitch" channel="calendar" />
             <div className="calendar-month-nav">
-              <button className="icon-button" id="prevMonth" aria-label="上个月">{"←"}</button>
+              <MonthButton id="prevMonth" step={-1} />
               {" "}
-              <button className="icon-button" id="nextMonth" aria-label="下个月">{"→"}</button>
+              <MonthButton id="nextMonth" step={1} />
             </div>
           </div>
         </div>
-        <div className="calendar-card">
-          <div className="calendar-atmosphere">
-            <span id="calendarMonthMark">{"06"}</span>
-            {" "}
-            <p>
-              <strong id="monthCompletion">{"0%"}</strong>
-              {" 本月完成度"}
-            </p>
-            <div className="month-orbit" aria-hidden="true"></div>
-          </div>
-          <div className="weekdays">
-            <span>{"一"}</span>
-            <span>{"二"}</span>
-            <span>{"三"}</span>
-            <span>{"四"}</span>
-            <span>{"五"}</span>
-            <span>{"六"}</span>
-            <span>{"日"}</span>
-          </div>
-          <div className="calendar-grid" id="calendarGrid"></div>
-        </div>
-        <div className="calendar-legend">
-          <span>
-            <i className="legend-mood mood-good">{"☀"}</i>
-            {"很好"}
-          </span>
-          {" "}
-          <span>
-            <i className="legend-mood mood-calm">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 4C10.4 4.5 4.3 9.8 4 19c7.1.8 14.7-3.1 16-15Z" />
-                <path d="M4 21c3.4-7.5 8-11.8 14.4-16" />
-              </svg>
-            </i>
-            {"平静"}
-          </span>
-          {" "}
-          <span>
-            <i className="legend-mood mood-low">{"☂"}</i>
-            {"低落"}
-          </span>
-        </div>
+        <TodayCalendarCard />
+        <Legend className="calendar-legend" channel="calendar" placeholder />
       </section>
     </section>
   );

@@ -1,6 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
+import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 export function TimelineView() {
   return (
@@ -43,27 +44,9 @@ export function TimelineView() {
         <aside className="timeline-sidebar">
           <section className="calendar-embedded timeline-calendar-column" aria-labelledby="journalCalendarTitle">
             <div className="calendar-toolbar">
-              <h2 className="calendar-month-title" id="journalCalendarTitle">{"October 2026"}</h2>
+              <JournalCalendarTitle />
               <div className="calendar-controls">
-                <div className="calendar-view-switch" id="journalCalendarViewSwitch" role="group" aria-label="日历显示方式">
-                  <button className="active" type="button" data-calendar-view="mood">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="12" r="3.5" />
-                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
-                    </svg>
-                    <span>{"心情"}</span>
-                  </button>
-                  {" "}
-                  <button type="button" data-calendar-view="heatmap">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="3" y="3" width="7" height="7" rx="2" />
-                      <rect x="14" y="3" width="7" height="7" rx="2" />
-                      <rect x="3" y="14" width="7" height="7" rx="2" />
-                      <rect x="14" y="14" width="7" height="7" rx="2" />
-                    </svg>
-                    <span>{"热力图"}</span>
-                  </button>
-                </div>
+                <ViewSwitch id="journalCalendarViewSwitch" channel="journalCalendar" />
                 <div className="calendar-month-nav">
                   <button className="icon-button" id="journalPrevMonth" aria-label="上个月">
                     <svg className="ui-icon" viewBox="0 0 24 24">
@@ -81,16 +64,8 @@ export function TimelineView() {
             </div>
             <div className="calendar-card timeline-calendar-card ll-paint-host ll-paint-host--ready">
               <div className="ll-skeleton ll-skeleton--calendar" aria-hidden="true"></div>
-              <div className="weekdays">
-                <span>{"一"}</span>
-                <span>{"二"}</span>
-                <span>{"三"}</span>
-                <span>{"四"}</span>
-                <span>{"五"}</span>
-                <span>{"六"}</span>
-                <span>{"日"}</span>
-              </div>
-              <div className="calendar-grid" id="journalCalendarGrid"></div>
+              <Weekdays />
+              <JournalCalendarGrid />
             </div>
             <form className="journal-composer" id="journalComposer">
               <label className="sr-only" htmlFor="journalQuickNote" id="journalComposerLabel">{"Note"}</label>
@@ -111,11 +86,9 @@ export function TimelineView() {
               <button type="button" data-timeline-filter="notes">{"Notes"}</button>
             </div>
             <div className="timeline-entry-list" id="timelineEntryList" role="list" aria-label="Timeline entries"></div>
-            <div className="calendar-legend timeline-calendar-legend"></div>
+            <Legend className="calendar-legend timeline-calendar-legend" channel="journalCalendar" />
             {" "}
-            <span id="journalCalendarMonthMark" hidden></span>
-            {" "}
-            <span id="journalMonthCompletion" hidden></span>
+            <JournalCalendarMarks />
           </section>
         </aside>
         <article className="timeline-detail" id="timelineDetail" aria-live="polite" aria-label="Entry detail"></article>

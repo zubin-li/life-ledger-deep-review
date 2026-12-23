@@ -45,7 +45,7 @@ test("Google Calendar stays read-only and progressively disclosed inside Day Pla
   assert.match(app, /calendarApi\(`events\?\$\{query\}`\)/);
   assert.match(app, /method: "DELETE"/);
   assert.doesNotMatch(app, /calendarApi\("event"/);
-  assert.match(app, /day-calendar-status/);
+  assert.match(uiSource(), /day-calendar-status/);
 });
 
 test("calendar settings connect two accounts without adding another page", () => {
