@@ -19,7 +19,7 @@ function renderAll() {
   if (document.body.dataset.activeView === "ledger") renderLedger();
   if ($("#timelineView")?.classList.contains("active")) void renderTimeline();
   decorateMotionSurfaces();
-  globalThis.LifeLedgerUI?.notify();
+  globalThis.LifeLedgerUI?.notify({ changed: true });
   window.dispatchEvent(new Event("life-ledger-rendered"));
 }
 

@@ -19,7 +19,7 @@ const CEILING = {
   "12-goals-timeline.js": 185, "13-foundation-bridge.js": 105, "14-today.js": 557, "15-calendar-review.js": 386,
   "16-week-dates.js": 71, "17-habit-settings.js": 435, "18-backup.js": 942, "19-reminders.js": 102,
   "20-focus-timer.js": 285, "21-events.js": 556, "22-week-journal.js": 928, "23-review-insights.js": 1457,
-  "24-inspector-journal.js": 467, "25-navigation-boot.js": 208, "26-profile-settings.js": 520,
+  "24-inspector-journal.js": 467, "25-navigation-boot.js": 205, "26-profile-settings.js": 520,
 };
 const DATA_FILES = new Set(["05-data-load-demo.js", "06-data-sync-merge.js", "07-data-save-cloud.js"]);
 
@@ -63,6 +63,6 @@ test("React islands write through the data API, not the state object", () => {
   assert.ok(components.length > 0);
   for (const name of components) {
     const text = readFileSync(new URL(`../ui/${name}`, import.meta.url), "utf8");
-    assert.doesNotMatch(text, /\bstate\.|saveState\(|localStorage\.setItem/, `${name} must go through its bridge / LifeLedgerData`);
+    assert.doesNotMatch(text, /\bstate\.|saveState\(|localStorage\.setItem(?!\("life-ledger-perf-)/, `${name} must go through its bridge / LifeLedgerData`);
   }
 });

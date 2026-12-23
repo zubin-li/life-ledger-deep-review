@@ -147,8 +147,11 @@ for (const arg of process.argv.slice(2)) {
         await page.waitForTimeout(300);
       }
     }
+    // The app's own switch log (ui/page-switch.js): did revisits take the unchanged path?
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem("life-ledger-perf-switch-v1") || "[]"));
+    if (log.length) console.log(JSON.stringify({ label, variant: "app_log", unchanged: log.filter(e => e.unchanged).length, of: log.length }));
     await page.close();
-    if (label !== "new") continue;
+    if (label !== "new" || process.env.PROBE_VARIANTS !== "1") continue;
     for (const [variant, css] of Object.entries(VARIANTS)) {
       page = await open(browser, port);
       await applyVariant(page, css);

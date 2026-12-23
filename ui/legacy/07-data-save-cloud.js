@@ -14,7 +14,7 @@ function saveState(options = {}) {
   catch (error) { reportLocalSaveFailure(error); }
   requestPersistentStorage();
   cloudSyncRuntime.afterLocalSave(options);
-  globalThis.LifeLedgerUI?.notify();
+  globalThis.LifeLedgerUI?.notify({ changed: true });
 }
 // The data API for new code (React islands, new features): read the current state, or change it inside
 // update(); the change is then saved, queued for sync and every mounted view is notified. One write path.
