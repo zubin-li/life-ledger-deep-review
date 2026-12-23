@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -34,11 +34,11 @@ test("pickTopHabitScores returns top rates capped at limit", () => {
 });
 
 test("app wires review detailed summary preview", () => {
-  const app = appSource();
-  assert.match(app, /function updateReviewDetailedMetricsSummary\(/);
-  assert.match(app, /updateReviewDetailedMetricsSummary\(avgRate, focusMinutes, habitChips\)/);
-  assert.match(app, /reviewDetailedHabitChipsMarkup/);
-  assert.match(app, /REVIEW_METRICS_OPENED_KEY/);
+  const ui = uiSource();
+  assert.match(ui, /function Summary\(\{ model \}\)/);
+  assert.match(ui, /formatPreview\(\{ avgRate: preview\.averageRate\(rates\), focusMinutes, lang: currentLang \}\)/);
+  assert.match(ui, /className="review-detailed-summary-chips"/);
+  assert.match(ui, /const OPENED_KEY = "life-ledger-review-metrics-opened"/);
 });
 
 test("v210 round 5 styles review summary and week modules", () => {

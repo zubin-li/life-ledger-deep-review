@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -37,10 +37,10 @@ test("review uses focused-time analytics instead of duplicating weekly notes", (
   assert.match(index, /class="panel focus-review-panel"/);
   assert.match(index, /id="focusReviewBars"/);
   assert.doesNotMatch(index, /class="panel weekly-output-archive"/);
-  assert.match(app, /function renderFocusReview\(/);
+  assert.match(uiSource(), /function FocusReview\(/);
   assert.match(index, /id="focusReviewBreakdown"/);
   assert.match(index, /data-focus-review-scope="month"/);
   assert.match(index, /id="focusReviewMonthSelect"/);
-  assert.match(app, /focus-heatmap-day/);
+  assert.match(uiSource(), /focus-heatmap-day/);
   assert.ok(index.indexOf('class="panel focus-review-panel"') < index.indexOf('class="review-grid"'));
 });

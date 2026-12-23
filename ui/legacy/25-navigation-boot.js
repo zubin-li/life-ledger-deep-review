@@ -54,8 +54,6 @@ setAria("#nextWorkspaceWeek", tr("week.next"));
 setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Zielhorizont"));
 setText("#inspectorWeekHeading", languageText("周复盘", "Weekly reflection", "Wochenreflexion"));
 setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
-setText("#addPeriodTarget", tr("review.addMetric"));
-setAria("#analyticsChartMode", tr("review.chartType"));
 
 setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));

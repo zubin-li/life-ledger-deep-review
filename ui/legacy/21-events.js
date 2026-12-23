@@ -80,17 +80,6 @@ function bindEvents() {
   });
 
   // Week module collapse (from 858ede8 modules.js): body hides, chevron turns, choice is remembered.
-  const reviewMetricsDetails = $("#reviewDetailedMetrics");
-  if (reviewMetricsDetails && !reviewMetricsDetails.dataset.metricsBound) {
-    reviewMetricsDetails.dataset.metricsBound = "1";
-    reviewMetricsDetails.addEventListener("toggle", () => {
-      if (reviewMetricsDetails.open) {
-        localStorage.setItem(REVIEW_METRICS_OPENED_KEY, "1");
-        renderReview();
-      }
-      syncReviewDetailedMetricsHint();
-    });
-  }
   const weekCollapseKey = "life-ledger-week-collapsed";
   const applyWeekCollapse = (card, collapsed) => {
     card.classList.toggle("is-collapsed", collapsed);
@@ -296,26 +285,6 @@ function bindEvents() {
     toggleHabitPicker("color");
   });
   $("#habitForm").addEventListener("submit", saveHabitFromForm);
-  $$("[data-analytics-chart]").forEach(button => button.addEventListener("click", () => {
-    analyticsChartType = button.dataset.analyticsChart;
-    $$("[data-analytics-chart]").forEach(item => item.classList.toggle("active", item === button));
-    renderReview();
-  }));
-  $("#focusReviewWeekSelect").addEventListener("change", event => {
-    selectedReviewWeek = event.target.value;
-    focusReviewScope = "week";
-    renderReview();
-  });
-  $("#focusReviewMonthSelect").addEventListener("change", event => {
-    selectedFocusReviewMonth = event.target.value;
-    focusReviewScope = "month";
-    renderReview();
-  });
-  $$('[data-focus-review-scope]').forEach(button => button.addEventListener("click", () => {
-    focusReviewScope = button.dataset.focusReviewScope === "month" ? "month" : "week";
-    renderReview();
-  }));
-  $("#addPeriodTarget").addEventListener("click", () => openHabitDialog());
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
   $$('[data-backup-tab]').forEach(button => button.addEventListener("click", () => setBackupTab(button.dataset.backupTab)));

@@ -37,7 +37,7 @@ test("Batch 5 round 7 review metric motion and Today edit saved feedback", () =>
   assert.match(css, /#weeklyResistance \.analytics-chart\.is-retargeting/);
   assert.match(css, /\.tc-bar\.is-saved/);
   assert.match(app, /pulseReviewInsightMotion/);
-  assert.match(app, /pulsePeriodicAnalyticsChart/);
+  assert.match(uiSource(), /querySelector\("\.analytics-chart"\)/);
   assert.match(cards, /pulseEditSaved/);
   assert.match(cards, /tc-drop-success/);
 });

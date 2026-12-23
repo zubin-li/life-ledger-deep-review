@@ -2,6 +2,7 @@
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
 import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
+import { ReviewDetails } from "./ReviewDetails.jsx";
 import { T, L } from "../kit/T.jsx";
 export function ReviewView() {
   return (
@@ -48,85 +49,7 @@ export function ReviewView() {
         {" "}
         <textarea id="reviewText" placeholder="What changed this month? What deserves to continue, and what should change next month?" />
       </section>
-      <details className="review-detailed-metrics" id="reviewDetailedMetrics">
-        <summary id="reviewDetailedSummary">{"Detailed metrics"}</summary>
-        <article className="panel focus-review-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="kicker" id="focusReviewKicker"><T k="focus.reviewKicker">{"FOCUS REVIEW"}</T></span>
-              <h3 id="focusReviewTitle"><T k="focus.reviewTitle">{"Focused time"}</T></h3>
-            </div>
-            <div className="focus-review-controls">
-              <div className="focus-review-scope" id="focusReviewScope" role="group" aria-label="Focus review period">
-                <button className="active" type="button" data-focus-review-scope="week">{"Week"}</button>
-                <button type="button" data-focus-review-scope="month">{"Month"}</button>
-              </div>
-              {" "}
-              <label className="review-week-select" id="focusReviewWeekField">
-                <span id="focusReviewWeekLabel"><T k="focus.reviewWeek">{"Week"}</T></span>
-                <select id="focusReviewWeekSelect"></select>
-              </label>
-              {" "}
-              <label className="review-week-select" id="focusReviewMonthField" hidden>
-                <span id="focusReviewMonthLabel"><T k="focus.reviewMonth">{"Month"}</T></span>
-                <select id="focusReviewMonthSelect"></select>
-              </label>
-            </div>
-          </div>
-          <div className="focus-review-content">
-            <div className="focus-review-summary">
-              <span id="focusReviewRange">{"10 Aug — 16 Aug"}</span>
-              {" "}
-              <strong>
-                <b id="focusReviewTotal">{"0"}</b>
-                <small id="focusReviewUnit"><T k="focus.reviewUnit">{"min"}</T></small>
-              </strong>
-              {" "}
-              <p id="focusReviewComparison">{"No focus time recorded this week."}</p>
-              <div className="focus-review-breakdown" id="focusReviewBreakdown" hidden></div>
-            </div>
-            <div className="focus-review-chart" id="focusReviewBars" aria-label="Focused minutes by day"></div>
-          </div>
-          <footer className="focus-review-footer">
-            <span id="focusReviewMonthTotal">{"August · 0 min total"}</span>
-          </footer>
-        </article>
-        <div className="score-grid" id="scoreGrid"></div>
-        <div className="review-grid">
-          <article className="panel chart-panel">
-            <div className="panel-heading">
-              <div>
-                <span className="kicker">{"RHYTHM"}</span>
-                <h3>{"每日完成节奏"}</h3>
-              </div>
-              <span className="panel-meta">{"按日期"}</span>
-            </div>
-            <div className="bar-chart" id="barChart"></div>
-          </article>
-          <article className="panel resistance-panel">
-            <div className="panel-heading analytics-dashboard-heading">
-              <div>
-                <span className="kicker">{"METRIC TRENDS"}</span>
-                <h3>{"Habit comparison"}</h3>
-              </div>
-              {" "}
-              <button className="period-add-button" id="addPeriodTarget" type="button">{"＋ Add metric"}</button>
-            </div>
-            <div className="analytics-dashboard-controls">
-              <div>
-                <span className="analytics-control-label" id="analyticsMetricLabel"><T k="review.selectMetrics">{"Choose up to 2"}</T></span>
-                <div className="analytics-metric-picker" id="analyticsMetricPicker"></div>
-              </div>
-              <div className="chart-mode-switch" id="analyticsChartMode" role="group" aria-label="Chart type">
-                <button className="active" type="button" data-analytics-chart="line">{"Line"}</button>
-                {" "}
-                <button type="button" data-analytics-chart="bar">{"Bars"}</button>
-              </div>
-            </div>
-            <div className="comparison-dashboard" id="weeklyResistance"></div>
-          </article>
-        </div>
-      </details>
+      <ReviewDetails />
     </section>
   );
 }

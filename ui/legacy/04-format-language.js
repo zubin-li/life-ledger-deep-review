@@ -142,15 +142,6 @@ function applyLanguage() {
   setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
   const weeklyFooter = $(".weekly-writing-panel footer span:last-child");
   if (weeklyFooter) weeklyFooter.textContent = tr("week.savedToWeek");
-  setText(".chart-panel .kicker", languageText("节奏", "RHYTHM", "RHYTHMUS"));
-  setText(".chart-panel h3", tr("review.rhythm"));
-  setText(".chart-panel .panel-meta", tr("review.byDate"));
-  setText(".resistance-panel .kicker", tr("review.analyticsKicker"));
-  setText(".resistance-panel h3", tr("review.analyticsTitle"));
-  setText("#addPeriodTarget", tr("review.addMetric"));
-  setText('[data-analytics-chart="line"]', tr("review.lineView"));
-  setText('[data-analytics-chart="bar"]', tr("review.barView"));
-  setAria("#analyticsChartMode", tr("review.chartType"));
   setText(".monthly-reflection-panel .kicker", languageText("月度感想", "MONTHLY REFLECTION", "MONATSREFLEXION"));
   setText(".monthly-reflection-panel h3", tr("review.reflection"));
   setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
@@ -251,9 +242,6 @@ function applyFocusLanguage() {
   setText("#focusInterrupt", tr("focus.interrupt"));
   setText("#focusSkipBreak", tr("focus.skipBreak"));
   setAria(".close-focus-dialog", tr("focus.close"));
-  setAria("#focusReviewScope", tr("focus.reviewScope"));
-  $$('[data-focus-review-scope]').forEach(button => { button.textContent = tr(`focus.${button.dataset.focusReviewScope === "week" ? "scopeWeek" : "scopeMonth"}`); });
-  setAria("#focusReviewBars", tr("focus.reviewChart"));
   renderFocusOverview();
   renderFocusTimer(focusTimer?.snapshot() || null);
 }

@@ -189,14 +189,6 @@ function wirePolishedEmptyCtas() {
       $("#weeklyOutputText")?.focus({ preventScroll: true });
     });
   });
-  bind("#reviewScoreEmptyAddHabit", () => {
-    switchToView("habits");
-    requestAnimationFrame(() => openHabitDialog());
-  });
-  bind("#reviewMetricEmptyAddHabit", () => {
-    switchToView("habits");
-    requestAnimationFrame(() => openHabitDialog());
-  });
   bind("#reviewInspectorEmptyToday", () => switchToView("today"));
 }
 

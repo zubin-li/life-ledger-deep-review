@@ -53,67 +53,6 @@ function rollHabitLibraryOverview() {
   });
 }
 
-const REVIEW_METRICS_OPENED_KEY = "life-ledger-review-metrics-opened";
-
-function reviewDetailedHabitChipsMarkup(chips) {
-  if (!chips?.length) return "";
-  const inner = chips.map(chip => {
-    const rate = Math.round(Number(chip.rate));
-    return `<span class="review-detailed-habit-chip" style="--chip-color:${escapeHtml(chip.color || "")}"><span class="review-detailed-habit-chip-rate">${escapeHtml(String(rate))}%</span><span class="review-detailed-habit-chip-name">${escapeHtml(chip.label || "")}</span></span>`;
-  }).join("");
-  return `<span class="review-detailed-summary-chips" aria-hidden="true">${inner}</span>`;
-}
-
-function updateReviewDetailedMetricsSummary(avgRate, focusMinutes, habitChips = []) {
-  const details = $("#reviewDetailedMetrics");
-  const summary = $("#reviewDetailedSummary");
-  if (!details || !summary) return;
-  const previewApi = window.LifeLedgerReviewMetricsPreview;
-  const preview = previewApi?.formatPreview({ avgRate, focusMinutes, lang: currentLang }) || "";
-  summary.innerHTML = `<span class="review-detailed-summary-title">${escapeHtml(tr("review.detailedSummary"))}</span><span class="review-detailed-summary-preview">${escapeHtml(preview)}</span>${reviewDetailedHabitChipsMarkup(habitChips)}`;
-  const opened = localStorage.getItem(REVIEW_METRICS_OPENED_KEY) === "1";
-  details.classList.toggle("is-metrics-hint", !opened && !details.open);
-}
-
-function syncReviewDetailedMetricsHint() {
-  const details = $("#reviewDetailedMetrics");
-  if (!details) return;
-  const opened = localStorage.getItem(REVIEW_METRICS_OPENED_KEY) === "1";
-  details.classList.toggle("is-metrics-hint", !opened && !details.open);
-}
-
-function rollScoreGridValues(grid) {
-  const roll = globalThis.LifeLedgerInteraction?.rollText;
-  if (!roll || !grid) return;
-  grid.querySelectorAll(".score-card[data-habit-id]").forEach(card => {
-    const rateEl = card.querySelector(".score-rate");
-    const countEl = card.querySelector(".score-count");
-    if (rateEl) {
-      const next = rateEl.textContent.trim();
-      const prev = card.dataset.prevRate || "";
-      if (prev && prev !== next) roll(rateEl, next, prev);
-      card.dataset.prevRate = next;
-    }
-    if (countEl) {
-      const next = countEl.textContent.trim();
-      const prev = card.dataset.prevCount || "";
-      if (prev && prev !== next) roll(countEl, next, prev);
-      card.dataset.prevCount = next;
-    }
-  });
-}
-
-function pulseReviewRhythmBars() {
-  const bars = window.LifeLedgerReviewBars;
-  const retarget = window.LifeLedgerInteraction?.retarget;
-  const roll = window.LifeLedgerInteraction?.rollText;
-  const barHost = $("#barChart");
-  if (barHost) {
-    barHost.querySelectorAll(".bar").forEach((el, index) => el.style.setProperty("--bar-i", String(index)));
-    retarget?.(barHost);
-  }
-}
-
 function pulseReviewHabitCompareMotion() {
   const bars = window.LifeLedgerReviewBars;
   const retarget = window.LifeLedgerInteraction?.retarget;
@@ -140,16 +79,6 @@ function pulseReviewInsightMotion() {
     retarget?.(title);
   }
   requestAnimationFrame(() => pulseReviewHabitCompareMotion());
-}
-
-function pulsePeriodicAnalyticsChart() {
-  const host = $("#weeklyResistance");
-  const chart = host?.querySelector(".analytics-chart");
-  if (!chart) return;
-  chart.querySelectorAll(".analytics-bar").forEach((node, index) => node.style.setProperty("--bar-i", String(index)));
-  chart.querySelectorAll(".analytics-line").forEach((node, index) => node.style.setProperty("--series-i", String(index)));
-  chart.querySelectorAll(".analytics-point").forEach((node, index) => node.style.setProperty("--dot-i", String(index)));
-  window.LifeLedgerInteraction?.retarget(chart);
 }
 
 function disconnectReviewScatterJumpSpy(host) {

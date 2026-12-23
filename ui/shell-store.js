@@ -43,4 +43,10 @@ export const shellActions = {
   t(key, vars) { return core()?.i18n.translate(shell.getSnapshot().lang, key, vars) ?? key; },
 };
 
+// Device-local "already seen" UI flags (hints that stop showing once used).
+export const uiFlags = {
+  get(key) { try { return storage()?.getItem(key) === "1"; } catch { return false; } },
+  set(key) { try { storage().setItem(key, "1"); } catch {} },
+};
+
 globalThis.LifeLedgerShell = { notify: shell.notify, get: shell.getSnapshot, ...shellActions };
