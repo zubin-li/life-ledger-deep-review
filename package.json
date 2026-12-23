@@ -1,6 +1,6 @@
 {
   "name": "life-ledger-deep-review",
-  "version": "2.1.12",
+  "version": "2.2.0",
   "description": "Understand your past. Shape your future. Days, money and saved ideas in one private, local-first record, organized with your own AI into weekly and monthly Deep Reviews.",
   "private": true,
   "type": "module",
@@ -15,6 +15,7 @@
   "scripts": {
     "predev": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev",
+    "build:ui": "node scripts/build-ui.mjs",
     "build:cloudbase-sdk": "node scripts/build-cloudbase-sdk.mjs",
     "build:heic-vendor": "node scripts/build-heic-vendor.mjs",
     "build:cloudbase": "npm run build:cloudbase-sdk && node scripts/build-cloudbase.mjs",
@@ -35,7 +36,8 @@
     "desktop:icons": "node scripts/desktop-icons.mjs",
     "desktop:dev": "npm run desktop:prepare && tauri dev",
     "desktop:check": "node --test tests/desktop-*.test.mjs",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "test:visual": "playwright test -c tests/visual"
   },
   "cloudflare": {
     "bindings": {
@@ -50,10 +52,14 @@
   "dependencies": {
     "@cloudbase/js-sdk": "^3.8.0",
     "heic2any": "0.0.4",
-    "jose": "^6.1.0"
+    "jose": "^6.1.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.5",
+    "echarts": "5.6.0",
     "esbuild": "^0.25.9",
     "playwright": "^1.65.1",
     "wrangler": "^4.122.0"

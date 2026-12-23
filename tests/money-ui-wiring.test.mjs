@@ -4,15 +4,16 @@ import fs from "node:fs";
 
 const read = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
 
-test("money page assets are loaded by index.html and precached by the service worker", () => {
-  const html = read("index.html");
-  const sw = read("sw.js");
-  assert.ok(html.indexOf("./brand-logos.js") < html.indexOf("./money-ui.js"));
-  for (const asset of ["vendor/echarts.min.js", "brand-logos.js", "money-ui.js", "money.css"]) {
-    assert.ok(html.includes(`./${asset}`), `index.html loads ${asset}`);
+test("money page assets are loaded on demand and precached by the service worker", () => {
+  const html = read("index.html"), loader = read("state-store.js"), sw = read("sw.js");
+  for (const asset of ["vendor/echarts.lite.js", "brand-logos.js", "bank-import.js"]) {
+    assert.ok(!html.includes(`./${asset}`), `${asset} is not eager`);
+    assert.ok(loader.includes(`./${asset}`), `loader owns ${asset}`);
     assert.ok(sw.includes(`./${asset}`), `sw.js precaches ${asset}`);
     assert.ok(fs.existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} exists`);
   }
+  for (const asset of ["money-ui.js", "money.css"]) assert.ok(html.includes(`./${asset}`));
+  assert.match(read("ledger-ui.js"), /LifeLedgerLoadMoney/);
 });
 
 test("ledger-ui hands the page host to the Money UI when present", () => {

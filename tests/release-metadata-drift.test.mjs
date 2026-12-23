@@ -35,6 +35,15 @@ test("public cache bust markers match APP_VERSION", () => {
   assert.match(index, new RegExp(`\\?v=${APP_VERSION.replace(/\./g, "\\.")}`));
   assert.match(sw, new RegExp(`life-ledger-pwa-${APP_VERSION.replace(/\./g, "\\.")}`));
   assert.match(app, new RegExp(`^const BACKUP_SCHEMA_VERSION = ${BACKUP_SCHEMA_VERSION};`, "m"));
+  // Every versioned URL must carry the current version, and the lazy Money scripts must be precached
+  // under the exact same URL (offline fallback matches exactly).
+  for (const name of ["public/index.html", "public/sw.js", "public/state-store.js"]) {
+    for (const [url, v] of read(name).matchAll(/[\w.-]+\?v=([\d.]+)/g)) {
+      if (/^(demo-|heic2any)/.test(url)) continue; // carry their own content versions
+      assert.equal(v, APP_VERSION, `${name}: ${url}`);
+    }
+  }
+  for (const [url] of read("public/state-store.js").matchAll(/\.\/[\w./-]+\.js\?v=[\d.]+/g)) assert.ok(sw.includes(`"${url}"`), `sw.js precache misses ${url}`);
 });
 
 test("sync protocol constant documents CAS revision protocol", () => {

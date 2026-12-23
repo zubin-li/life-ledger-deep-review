@@ -307,7 +307,15 @@
     }
   }
 
-  function setEditing(on, { focus = true, saved = false } = {}) {
+  let editRequest = 0;
+  async function setEditing(on, { focus = true, saved = false } = {}) {
+    const request = ++editRequest;
+    if (on && !window.Sortable) {
+      // Without the drag library (offline miss) editing still works through the card buttons.
+      try { await window.LifeLedgerLoadScript("./vendor/sortable.min.js"); }
+      catch (error) { console.warn(error); }
+      if (request !== editRequest || !view.classList.contains("active")) return;
+    }
     if (editing === on) return;
     const wasEditing = editing;
     if (!on && wasEditing && saved) pulseEditSaved();
@@ -348,34 +356,27 @@
   }
   // Leaving Today ends editing, so the toolbar never floats over another view.
   new MutationObserver(() => {
-    if (editing && !view.classList.contains("active")) setEditing(false, { focus: false });
+    if (!view.classList.contains("active")) {
+      ++editRequest;
+      if (editing) setEditing(false, { focus: false });
+    }
     syncOnboard();
   }).observe(view, { attributes: true, attributeFilter: ["class"] });
   const drawer = document.getElementById("dayDrawer");
   if (drawer) new MutationObserver(syncOnboard).observe(drawer, { attributes: true, attributeFilter: ["class"] });
 
-  const flash = el => { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.remove("tc-new"); void el.offsetWidth; el.classList.add("tc-new"); setTimeout(() => el.classList.remove("tc-new"), 1600); };
+  const flash = el => { el.scrollIntoView({ behavior: "smooth", block: "center" }); window.LifeLedgerInteraction.restartClass(el, "tc-new", 1600); };
 
   const pulseEditSaved = () => {
-    bar.classList.remove("is-saved");
-    toggle.classList.remove("tc-edit-saved-flash");
-    void bar.offsetWidth;
-    bar.classList.add("is-saved");
-    bar.querySelector(".tc-done")?.classList.add("tc-done--pulse");
-    toggle.classList.add("tc-edit-saved-flash");
-    setTimeout(() => {
-      bar.classList.remove("is-saved");
-      bar.querySelector(".tc-done")?.classList.remove("tc-done--pulse");
-      toggle.classList.remove("tc-edit-saved-flash");
-    }, 720);
+    window.LifeLedgerInteraction.restartClass(bar, "is-saved", 720);
+    window.LifeLedgerInteraction.restartClass(toggle, "tc-edit-saved-flash", 720);
+    const done = bar.querySelector(".tc-done");
+    if (done) window.LifeLedgerInteraction.restartClass(done, "tc-done--pulse", 720);
   };
 
   const pulseCardReorder = card => {
     if (!card) return;
-    card.classList.remove("tc-drop-success");
-    void card.offsetWidth;
-    card.classList.add("tc-drop-success");
-    setTimeout(() => card.classList.remove("tc-drop-success"), 560);
+    window.LifeLedgerInteraction.restartClass(card, "tc-drop-success", 560);
   };
 
   view.addEventListener("click", e => {

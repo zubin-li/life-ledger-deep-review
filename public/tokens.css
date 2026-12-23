@@ -1,0 +1,341 @@
+@layer legacy, tokens, base, components, views, shell, utilities;
+
+@layer tokens {
+/* Frozen foundation values. Prefix isolates them from the legacy cascade.
+   No space-7 is defined: the existing scale deliberately skips it. */
+
+/* Values and scopes from public/styles.css; existing rules do not consume these tokens. */
+:root {
+  --token-ink: #1d1d1f;
+  --token-muted: #636366;
+  --token-paper: #f5f5f7;
+  --token-paper-deep: #e8e8ed;
+  --token-card: rgba(255, 255, 255, 0.76);
+  --token-line: rgba(29, 29, 31, 0.09);
+  --token-sage: #68725c;
+  --token-sage-light: #e8eee4;
+  --token-amber: #b86b3d;
+  --token-coral: #b86b3d;
+  --token-blue: #6e8c98;
+  --token-warm: #e9eef8;
+  --token-accent: #0071e3;
+  --token-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Source Sans 3", "Noto Sans SC", sans-serif;
+  --token-font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Source Sans 3", "Noto Sans SC", sans-serif;
+  --token-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --token-ease-move: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+html[data-theme="dark"] {
+  --token-ink: #f5f5f7;
+  --token-muted: #b7b9c1;
+  --token-paper: #17191d;
+  --token-paper-deep: #292c32;
+  --token-card: #22252a;
+  --token-line: rgba(255,255,255,.14);
+  --token-sage: #9bc2ab;
+  --token-sage-light: #30443a;
+  --token-amber: #f0b96e;
+  --token-coral: #ff9b87;
+  --token-blue: #96c2d2;
+  --token-warm: #2a3548;
+  --token-accent: #7db7ff;
+}
+
+html[data-font="rounded"] {
+  --token-font-body: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  --token-font-display: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+html[data-font="serif"] {
+  --token-font-body: ui-serif, "New York", "Songti SC", "Noto Serif SC", Georgia, serif;
+  --token-font-display: ui-serif, "New York", "Songti SC", "Noto Serif SC", Georgia, serif;
+}
+
+/* Values and scopes from public/pages-858.css; existing rules do not consume these tokens. */
+:root {
+  --token-sage-dark: #4d5543;
+  --token-space-1: 4px;
+  --token-space-2: 8px;
+  --token-space-3: 12px;
+  --token-space-4: 16px;
+  --token-space-5: 20px;
+  --token-space-6: 24px;
+  --token-space-8: 32px;
+  --token-radius-sm: 6px;
+  --token-radius-md: 8px;
+  --token-radius-lg: 10px;
+  --token-radius-xl: 12px;
+  --token-radius-2xl: 14px;
+  --token-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+:root {
+  --token-ease-spring: linear(0, 0.186 9.5%, 0.655 32.2%, 0.895 52.5%, 0.984 70.8%, 1 100%);
+}
+}
+
+html[data-theme="dark"] {
+  --token-sage-dark: #7eaa94;
+}
+
+html[data-workspace] {
+  --token-space-1: 4px;
+  --token-space-2: 8px;
+  --token-space-3: 12px;
+  --token-space-4: 16px;
+  --token-space-5: 24px;
+  --token-space-6: 32px;
+}
+
+html[data-theme="dark"][data-workspace] {
+  --token-sage-dark: #7eaa94;
+}
+
+body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) {
+  --token-desk-accent: #1170bf;
+  --token-desk-teal: #147563;
+  --token-desk-violet: #8062c8;
+  --token-desk-canvas: #f1f5f9;
+  --token-desk-card: #ffffffeb;
+  --token-desk-text: #213348;
+  --token-desk-muted: #617084;
+  --token-desk-border: #cbd6e780;
+  --token-desk-shadow: 0 10px 30px #314d7010, 0 2px 5px #34527505, inset 0 1px 0 #fff;
+}
+
+html[data-theme="dark"] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) {
+  --token-desk-accent: #7cc8ff;
+  --token-desk-teal: #74d5bc;
+  --token-desk-violet: #b3a1ec;
+  --token-desk-canvas: #10151e;
+  --token-desk-card: #1a222ef2;
+  --token-desk-text: #edf3fc;
+  --token-desk-muted: #a2b2c8;
+  --token-desk-border: #829cba30;
+  --token-desk-shadow: 0 12px 32px #0003, inset 0 1px 0 #ffffff0b;
+}
+
+body[data-active-view="today"] {
+  --token-desk-canvas: #f5f5f7;
+  --token-desk-text: #1d1d1f;
+  --token-desk-muted: #6e6e73;
+  --token-desk-card: #ffffffd9;
+  --token-desk-border: #1d1d1f14;
+  --token-desk-shadow: 0 18px 55px #1d1d1f0d,inset 0 1px 0 #ffffffe0;
+}
+
+html[data-theme="dark"] body[data-active-view="today"] {
+  --token-desk-canvas: #15191e;
+  --token-desk-card: #20272ee8;
+  --token-desk-text: #edf2f3;
+  --token-desk-muted: #a5b0b6;
+  --token-desk-border: #c4d4de24;
+  --token-desk-shadow: 0 16px 36px #00000024,inset 0 1px 0 #ffffff0b;
+}
+
+@media (max-width: 650px) {
+#weekView {
+  --token-desk-card: var(--token-card);
+  --token-desk-text: var(--token-ink);
+  --token-desk-muted: var(--token-muted);
+  --token-desk-border: var(--token-line);
+}
+}
+
+@media (prefers-contrast: more) {
+#weekView {
+  --token-desk-border: currentColor;
+}
+}
+
+body[data-active-view="timeline"] {
+  --token-desk-canvas: #f1f5f9;
+  --token-desk-card: #ffffffed;
+  --token-desk-text: #213348;
+  --token-desk-muted: #617084;
+  --token-desk-border: #cbd6e780;
+  --token-desk-accent: #1170bf;
+}
+
+html[data-theme="dark"] body[data-active-view="timeline"] {
+  --token-desk-canvas: #10151e;
+  --token-desk-card: #1a222e;
+  --token-desk-text: #edf3fc;
+  --token-desk-muted: #a2b2c8;
+  --token-desk-border: #829cba30;
+  --token-desk-accent: #7cc8ff;
+}
+
+body:is([data-active-view="longrange"], [data-active-view="habits"]) {
+  --token-desk-accent: #1170bf;
+  --token-desk-teal: #147563;
+  --token-desk-violet: #8062c8;
+  --token-desk-canvas: #f1f5f9;
+  --token-desk-card: #ffffffeb;
+  --token-desk-text: #213348;
+  --token-desk-muted: #617084;
+  --token-desk-border: #cbd6e780;
+}
+
+html[data-theme="dark"] body:is([data-active-view="longrange"], [data-active-view="habits"]) {
+  --token-desk-accent: #7cc8ff;
+  --token-desk-teal: #74d5bc;
+  --token-desk-violet: #b3a1ec;
+  --token-desk-canvas: #10151e;
+  --token-desk-card: #1a222ef2;
+  --token-desk-text: #edf3fc;
+  --token-desk-muted: #a2b2c8;
+  --token-desk-border: #829cba30;
+}
+
+body[data-active-view="review"] {
+  --token-desk-accent: #1170bf;
+  --token-desk-teal: #147563;
+  --token-desk-violet: #8062c8;
+  --token-desk-canvas: #f1f5f9;
+  --token-desk-card: #ffffffeb;
+  --token-desk-text: #213348;
+  --token-desk-muted: #617084;
+  --token-desk-border: #cbd6e780;
+}
+
+html[data-theme="dark"] body[data-active-view="review"] {
+  --token-desk-accent: #7cc8ff;
+  --token-desk-teal: #74d5bc;
+  --token-desk-violet: #b3a1ec;
+  --token-desk-canvas: #10151e;
+  --token-desk-card: #1a222ef2;
+  --token-desk-text: #edf3fc;
+  --token-desk-muted: #a2b2c8;
+  --token-desk-border: #829cba30;
+}
+
+/* Values and scopes from public/today-cards.css; existing rules do not consume these tokens. */
+:root {
+  --token-tw-surface: #fff;
+  --token-tw-heat-empty: rgba(16, 35, 29, .06);
+}
+
+html[data-theme="dark"] {
+  --token-tw-surface: #17211d;
+  --token-tw-heat-empty: rgba(255, 255, 255, .13);
+}
+
+.tw-art {
+  --token-accent: var(--w-solid, var(--token-sage));
+}
+
+/* Values and scopes from public/pages-polish.css; existing rules do not consume these tokens. */
+html:not([data-desktop]) #weekView,
+html:not([data-desktop]) #timelineView,
+html:not([data-desktop]) #reviewView,
+html:not([data-desktop]) #habitsView {
+  --token-ll-shadow: 0 12px 38px rgba(29, 29, 31, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --token-ll-radius: 24px;
+}
+
+html:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView) .ll-art {
+  --token-accent: var(--w-solid, var(--token-sage));
+}
+
+/* Values and scopes from public/money.css; existing rules do not consume these tokens. */
+#ledgerView .money-page {
+  --token-cat-1: #167dce;
+  --token-cat-2: #198c78;
+  --token-cat-3: #8062c8;
+  --token-cat-4: #c98a1b;
+  --token-cat-5: #d0654b;
+  --token-cat-6: #c24f84;
+  --token-cat-7: #4f9fa8;
+  --token-cat-8: #6f7f95;
+  --token-money-in: #198c78;
+  --token-money-out: #c2543c;
+  --token-desk-accent: #1170bf;
+  --token-desk-teal: #147563;
+  --token-desk-card: var(--token-card, #ffffffeb);
+  --token-desk-text: var(--token-ink, #213348);
+  --token-desk-muted: var(--token-muted, #617084);
+  --token-desk-border: var(--token-line, #cbd6e780);
+  --token-desk-shadow: 0 10px 30px #314d7010, 0 2px 5px #34527505, inset 0 1px 0 #fff;
+}
+
+html[data-theme="dark"] #ledgerView .money-page,
+html[data-theme="dark"] #moneySheetRoot,
+html[data-theme="dark"] #moneyImportSheetRoot {
+  --token-cat-1: #7cc8ff;
+  --token-cat-2: #74d5bc;
+  --token-cat-3: #b3a1ec;
+  --token-cat-4: #e9b85a;
+  --token-cat-5: #f0937a;
+  --token-cat-6: #ec8fb8;
+  --token-cat-7: #86cdd4;
+  --token-cat-8: #a7b4c6;
+  --token-money-in: #74d5bc;
+  --token-money-out: #f0937a;
+  --token-desk-accent: #7cc8ff;
+  --token-desk-teal: #74d5bc;
+  --token-desk-shadow: 0 12px 32px #0003, inset 0 1px 0 #ffffff0b;
+}
+
+#moneySheetRoot,
+#moneyImportSheetRoot {
+  --token-desk-teal: #147563;
+  --token-desk-card: var(--token-ll-surface-float, #fff);
+  --token-desk-text: var(--token-ink, #213348);
+  --token-desk-muted: var(--token-muted, #617084);
+  --token-desk-border: var(--token-line, #cbd6e780);
+}
+
+#moneyPickerPanel {
+  --token-cat-1: #167dce;
+  --token-cat-2: #198c78;
+  --token-cat-3: #8062c8;
+  --token-cat-4: #c98a1b;
+  --token-cat-5: #d0654b;
+  --token-cat-6: #c24f84;
+  --token-cat-7: #4f9fa8;
+  --token-cat-8: #6f7f95;
+  --token-desk-text: var(--token-ink, #213348);
+  --token-desk-muted: var(--token-muted, #617084);
+  --token-desk-border: var(--token-line, #cbd6e780);
+  --token-desk-card: var(--token-ll-surface-float, #fff);
+}
+
+html[data-theme="dark"] #moneyPickerPanel {
+  --token-cat-1: #7cc8ff;
+  --token-cat-2: #74d5bc;
+  --token-cat-3: #b3a1ec;
+  --token-cat-4: #e9b85a;
+  --token-cat-5: #f0937a;
+  --token-cat-6: #ec8fb8;
+  --token-cat-7: #86cdd4;
+  --token-cat-8: #a7b4c6;
+}
+
+[data-review-money-analysis] {
+  --token-cat-1: #167dce;
+  --token-cat-4: #c98a1b;
+  --token-cat-5: #d0654b;
+  --token-desk-accent: var(--token-accent, #1170bf);
+  --token-desk-card: var(--token-card, #fff);
+  --token-desk-text: var(--token-ink, #213348);
+  --token-desk-muted: var(--token-muted, #617084);
+  --token-desk-border: var(--token-line, #cbd6e780);
+}
+
+html[data-theme="dark"] [data-review-money-analysis] {
+  --token-cat-1: #7cc8ff;
+  --token-cat-4: #e9b85a;
+  --token-cat-5: #f0937a;
+}
+
+/* Values and scopes from public/v210.css; existing rules do not consume these tokens. */
+:root {
+  --token-ll-surface-float: #ffffff;
+}
+
+html[data-theme="dark"] {
+  --token-ll-surface-float: #1e2630;
+}
+}

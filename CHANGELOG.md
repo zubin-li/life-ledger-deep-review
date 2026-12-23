@@ -4,6 +4,24 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+Mac 3.2.0. Same look, new foundation: the app is smoother, and future features have a defined place instead of being added to one huge script.
+
+- Foundation: the 12,000-line app script is now 26 feature modules (`ui/legacy`) assembled at build time; data loading, sync merge and saving have one owner, and new code changes data only through `LifeLedgerData.update`. New screens are React components (`ui/`); automatic checks keep the old code from growing, keep direct state writes and storage/cloud access from spreading, and fail the build when the assembled script drifts.
+- Speed (real 12-11 data, CPU slowed 4x): tapping a mood 200 → 80 ms; first switch to Review 230 → 115 ms; Money ~150–200 → ~140 ms, with its charts drawn right after the page appears; Week and Today stay under 60 ms on first open. Only the visible page re-renders after a change.
+- Keep weekly reflection drafts and focus intact during sync, clearing and IME input; grow hidden-page text on entry and make animation restarts and deferred layout work reliable across frames.
+
+- Batch animation restarts and post-render geometry reads to reduce forced layouts when switching Review and Money; keep existing styling and storage.
+
+- Week goals, reflection and navigation now use the existing React foundation without changing storage or styling. Habit pagination realigns after resizing or returning to Today, and React owns its motion decorations.
+
+- Freeze the existing stylesheet cascade in one legacy layer, add isolated foundation tokens for future page migrations, and remove verified unused selectors. CSS layer and important-count guards prevent new override sheets.
+
+- Review and Money reuse read-only ledger calculations during each render and bucket daily spending once; hidden Review details wait until opened. Money chart, logo and import scripts and Today editing drag support load on demand, while remaining in the offline cache.
+
+- Daily Foundations now uses a React island over the existing state and CSS. Habit reordering uses clipped Motion layout animations instead of page-level View Transition snapshots; data and sync formats are unchanged. The checked-in UI bundle has a deterministic rebuild guard.
+
 ## [2.1.12] - 2026-12-17
 
 - Health cards now open a data-gated Health Review with 7/30/90-day comparisons, sleep timing, vital trends, monthly steps and an exact daily table. Today shows seven daily step values, a prior-30-day baseline, partial-day imports and bedtime/wake consistency. Health cards use the full-detail L size; existing order and visibility are preserved.

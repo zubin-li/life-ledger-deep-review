@@ -15,7 +15,7 @@
       if (host.dataset.art !== name || !/^<svg[\s>]/.test(svg.trim()) || /<script/i.test(svg)) return;
       host.innerHTML = svg;
       host.querySelector("svg")?.setAttribute("aria-hidden", "true");
-      host.classList.remove("is-drawn"); void host.offsetWidth; host.classList.add("is-drawn");
+      root.LifeLedgerInteraction.restartClass(host, "is-drawn");
     });
   }
   // Empty-state block: art + one serif line + one muted line.

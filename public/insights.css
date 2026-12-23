@@ -1,3 +1,4 @@
+@layer legacy {
 /* Insights page and week top-3. Same motion vocabulary as the other pages (pageCardIn, spring ease,
    lift on hover, press on click), tone colours from the Week page palette. */
 #insightsView { --ins-blue: #6e8c98; --ins-sage: #6f8f7d; --ins-violet: #8b79c6; --ins-amber: #c9953a; --ins-coral: #d97861; --ins-ease: var(--ease-spring, cubic-bezier(.22,1,.36,1)); }
@@ -14,9 +15,14 @@ html[data-theme="dark"] #insightsView, :root.dark #insightsView { --ins-blue: #8
 .ins-hero-art { color: var(--muted); }
 #insightsView .ins-hero-art .ll-art { width: 100%; max-height: 120px; }
 #insightsView .insights-empty .ll-art { width: 96px; max-height: 72px; }
-.ins-hairline { display: block; width: 100%; height: auto; }
-.ins-hairline :is(path, rect) { stroke-dasharray: 300; stroke-dashoffset: 300; animation: insDraw 1.1s var(--ins-ease) .1s forwards; }
-.ins-hairline g:nth-child(2) :is(path, rect) { animation-delay: .45s; } .ins-hairline g:nth-child(3) path { animation-delay: .8s; }
+
+
+
+
+
+
+
+
 @keyframes insDraw { to { stroke-dashoffset: 0; } }
 .ins-kicker { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--accent); }
 .ins-hero h2 { margin: 2px 0 10px; font: 700 28px/1.15 var(--font-display); color: var(--ink); }
@@ -204,8 +210,9 @@ html[data-theme="dark"] #insightsView, :root.dark #insightsView { --ins-blue: #8
   .ins-week-head { flex-wrap: wrap; } .ins-week-head .ins-week-count { margin-left: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #insightsView *, #insightsView *::before, #insightsView *::after, .insight-lightbox * { animation: none !important; transition: none !important; }
-    .ins-hairline :is(path, rect), .ins-art :is(path, rect, circle) { stroke-dashoffset: 0; } .insight-shot img { opacity: 1; transform: none; }
+  #insightsView *, #insightsView *::before, #insightsView *::after, .insight-lightbox * { animation: none !important; transition: none !important; } .ins-art :is(path, rect, circle) { stroke-dashoffset: 0; } .insight-shot img { opacity: 1; transform: none; }
 }
 html.motion-reduced #insightsView *, html.motion-reduced #insightsView *::before { animation: none !important; }
 html.motion-reduced :is(.ins-hairline, .ins-art) :is(path, rect, circle) { stroke-dashoffset: 0; }
+
+}

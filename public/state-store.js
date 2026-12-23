@@ -5,6 +5,33 @@
 // Writes update memory at once and reach IndexedDB in the background (latest value per key wins).
 (function (root) {
   "use strict";
+  const scriptLoads = new Map();
+  root.LifeLedgerLoadScript = function loadScript(src) {
+    if (!scriptLoads.has(src)) {
+      const promise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.onload = () => resolve();
+        script.onerror = () => { script.remove(); reject(new Error(`Unable to load ${src}`)); };
+        document.head.appendChild(script);
+      });
+      scriptLoads.set(src, promise);
+      // A failed offline/cache read may be retried on the next explicit use.
+      void promise.catch(() => scriptLoads.delete(src));
+    }
+    return scriptLoads.get(src);
+  };
+  root.LifeLedgerLoadMoney = () => Promise.all([
+    "./vendor/echarts.lite.js?v=2.2.0", "./brand-logos.js?v=2.2.0", "./bank-import.js?v=2.2.0",
+  ].map(root.LifeLedgerLoadScript));
+  // Startup stays light; Money's scripts are parsed once the app is idle, so the first visit is not slow either.
+  if (typeof root.addEventListener === "function") {
+    root.addEventListener("load", () => {
+      const idle = root.requestIdleCallback || (fn => setTimeout(fn, 1500)); // WKWebView has no requestIdleCallback
+      idle(() => root.LifeLedgerLoadMoney().catch(() => {}), { timeout: 4000 });
+    }, { once: true });
+  }
+
   const DB_NAME = "life-ledger-store";
   const STORE = "kv";
   const MOVED_KEY = "life-ledger-store-v1"; // set once the big keys live in IndexedDB

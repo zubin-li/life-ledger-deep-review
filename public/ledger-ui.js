@@ -1536,6 +1536,8 @@
   }
 
   function focusQuickEntry() {
+    // Money scripts still loading (first seconds after start): open the sheet once the page exists.
+    if (moneyLoading) { moneyLoading.then(focusQuickEntry); return; }
     if (root.LifeLedgerMoneyUI?.openSheet && $("#ledgerView .money-page")) {
       root.LifeLedgerMoneyUI.openSheet();
       return;
@@ -1566,10 +1568,7 @@
     const heading = host.querySelector(".ledger-header h2");
     root.LifeLedgerInteraction?.retarget?.(summary);
     if (heading) {
-      heading.classList.remove("is-retargeting");
-      void heading.offsetWidth;
-      heading.classList.add("is-retargeting");
-      root.setTimeout?.(() => heading.classList.remove("is-retargeting"), 520);
+      root.LifeLedgerInteraction.restartClass(heading, "is-retargeting", 520);
     }
   }
 
@@ -1662,7 +1661,17 @@
     });
   }
 
+  let moneyLoading = null;
   function render() {
+    if (root.LifeLedgerLoadMoney && (!root.echarts || !root.BRAND_LOGOS || !root.LifeLedgerBankImport)) {
+      if (!moneyLoading) {
+        moneyLoading = root.LifeLedgerLoadMoney().then(() => {
+          moneyLoading = null;
+          if (document.querySelector("#ledgerView.active")) render();
+        }).catch(error => { moneyLoading = null; ctx?.toast?.(error.message); });
+      }
+      return;
+    }
     const host = $("#ledgerView .ledger-page");
     if (!host || !ctx) return;
     let ledger = ledgerState();
@@ -1834,6 +1843,7 @@
     openToDay,
     openToMonth,
     focusQuickEntry,
+    ready: () => moneyLoading || Promise.resolve(),
     quickAdd(text, anchorDay, options) {
       // Today's quick sheet can be used before the ledger page was ever rendered; ctx is set by render().
       if (!ctx) root.renderLedger?.();

@@ -1,3 +1,4 @@
+@layer legacy {
 /* Life Ledger for Mac — the web desktop design, as a Mac window.
    Injected by the app (Tauri) into its own window only; the web page never loads this file.
    Rule: the 2.0 desktop design stays exactly as it is. This file only removes browser/phone tells and makes
@@ -39,10 +40,12 @@ html.ll-mac .ll-drag { position: fixed; z-index: 2147483000; inset: 0 0 auto 0; 
 html.ll-mac.ll-fullscreen .ll-drag { display: none; }
 
 /* No phone/PWA furniture in an installed app. */
-html.ll-mac :is(.pwa-install-button, .mobile-install-button) { display: none !important; }
+
 
 /* Mac conventions: chrome text (sidebar, toolbar, buttons, tabs) is not selectable — written notes still are;
    controls use the arrow cursor; images do not drag out of the window. */
 html.ll-mac :is(.sidebar, .topbar, button, [role="button"], [role="tab"], .nav-item, label, summary) { -webkit-user-select: none; user-select: none; }
 html.ll-mac :is(button, [role="button"], select, summary, label, .nav-item, a) { cursor: default; }
 html.ll-mac img { -webkit-user-drag: none; }
+
+}

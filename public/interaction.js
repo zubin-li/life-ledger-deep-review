@@ -3,6 +3,64 @@
   /** Sidebar order including long-range + ledger (owner nav spec A6). */
   const NAV_VIEW_ORDER = ["today", "week", "longrange", "timeline", "ledger", "review", "habits"];
 
+  // One frame for all post-render measurements, then all mutations.
+  const layoutReads = new Map();
+  let layoutFrame = 0;
+  function afterRender(read, key = Symbol()) {
+    layoutReads.set(key, read);
+    if (layoutFrame) return;
+    layoutFrame = root.requestAnimationFrame(() => {
+      layoutFrame = 0;
+      const reads = [...layoutReads.values()];
+      layoutReads.clear();
+      const writes = [];
+      for (const measure of reads) {
+        try { writes.push(measure()); } catch (error) { root.console?.error(error); }
+      }
+      for (const write of writes) {
+        try { if (typeof write === "function") write(); } catch (error) { root.console?.error(error); }
+      }
+    });
+  }
+
+  const restartQueue = new Map(), restartReady = new Map(), restartTimers = new WeakMap();
+  let restartFrame = 0;
+  function addRestartClass(node, name, duration) {
+    if (node.isConnected === false) return;
+    node.classList.add(name);
+    if (duration != null) {
+      let timers = restartTimers.get(node);
+      if (!timers) restartTimers.set(node, timers = new Map());
+      timers.set(name, root.setTimeout(() => {
+        node.classList.remove(name); timers.delete(name);
+      }, duration));
+    }
+  }
+  function flushRestarts() {
+    restartFrame = 0;
+    restartReady.forEach((classes, node) => classes.forEach((duration, name) => addRestartClass(node, name, duration)));
+    restartReady.clear();
+    restartQueue.forEach((classes, node) => restartReady.set(node, classes));
+    restartQueue.clear();
+    if (restartReady.size) restartFrame = root.requestAnimationFrame(flushRestarts);
+  }
+  function restartClass(element, className, duration) {
+    if (!element || element.isConnected === false) return;
+    const timers = restartTimers.get(element);
+    if (timers?.has(className)) { root.clearTimeout(timers.get(className)); timers.delete(className); }
+    // Hidden tab: frames are paused and nobody sees the motion; do not queue (or later replay) it.
+    if (root.document?.hidden && duration) { element.classList.remove(className); restartQueue.get(element)?.delete(className); return; }
+    if (!element.classList.contains(className) && !restartQueue.get(element)?.has(className) && !restartReady.get(element)?.has(className)) {
+      addRestartClass(element, className, duration);
+      return;
+    }
+    element.classList.remove(className);
+    restartReady.get(element)?.delete(className);
+    if (!restartQueue.has(element)) restartQueue.set(element, new Map());
+    restartQueue.get(element).set(className, duration);
+    if (!restartFrame) restartFrame = root.requestAnimationFrame(flushRestarts);
+  }
+
   function navViewDirection(from, to) {
     const start = NAV_VIEW_ORDER.indexOf(from);
     const end = NAV_VIEW_ORDER.indexOf(to);
@@ -247,14 +305,17 @@
     return nextContainer => {
       const host = nextContainer || container;
       if (!host?.querySelectorAll || reduced || !before.size) return;
-      requestAnimationFrame(() => {
-        host.querySelectorAll(itemSelector).forEach(node => {
+      afterRender(() => {
+        const moves = [...host.querySelectorAll(itemSelector)].map(node => {
           const key = keyFromNode ? keyFromNode(node) : node;
           const prev = before.get(String(key));
           if (!prev) return;
           const next = node.getBoundingClientRect();
           const invert = flipDelta(prev, next);
           if (!invert.x && !invert.y) return;
+          return { node, invert };
+        }).filter(Boolean);
+        return () => moves.forEach(({ node, invert }) => {
           node.classList.add("ll-flip-play");
           node.style.transform = `translate(${invert.x}px, ${invert.y}px)`;
           node.style.transition = "transform 0s";
@@ -429,11 +490,7 @@
     button.dataset.iconState = next;
     button.classList.toggle("icon-morph-on", next === options.onState);
     if (reduced) return;
-    button.classList.remove("icon-morphing");
-    button.offsetWidth;
-    button.classList.add("icon-morphing");
-    root.clearTimeout?.(button._morphTimer);
-    button._morphTimer = root.setTimeout?.(() => button.classList.remove("icon-morphing"), options.duration || 160);
+    restartClass(button, "icon-morphing", options.duration || 160);
   }
 
   let slideIndicatorRaf = 0;
@@ -471,18 +528,14 @@
     const transform = `translate3d(${frame.x}px, ${frame.y}px, 0)`;
     indicator.style.width = `${frame.width}px`;
     indicator.style.height = `${frame.height}px`;
-    if (!animate || !invert) {
-      indicator.style.transition = "none";
-      indicator.style.transform = transform;
-      indicator.offsetWidth;
-      indicator.style.transition = "";
-      return;
-    }
     indicator.style.transition = "none";
-    indicator.style.transform = `translate3d(${frame.x + invert.x}px, ${frame.y + invert.y}px, 0) scale(${invert.scaleX}, ${invert.scaleY})`;
-    indicator.offsetWidth;
-    indicator.style.transition = "";
-    indicator.style.transform = transform;
+    indicator.style.transform = !animate || !invert ? transform
+      : `translate3d(${frame.x + invert.x}px, ${frame.y + invert.y}px, 0) scale(${invert.scaleX}, ${invert.scaleY})`;
+    root.cancelAnimationFrame?.(indicator._frameRaf);
+    indicator._frameRaf = root.requestAnimationFrame(() => {
+      indicator.style.transition = "";
+      indicator.style.transform = transform;
+    });
   }
 
   function navTargetBox(nav, button) {
@@ -506,13 +559,18 @@
     const indicator = nav?.querySelector(":scope > .nav-indicator");
     const button = nav?.querySelector(".nav-item.active");
     if (!nav || !indicator || !button) return null;
-    const next = navTargetBox(nav, button);
-    const previous = indicator.dataset.frame ? JSON.parse(indicator.dataset.frame) : null;
-    const plan = motionPlan(previous, next, { reduced: options.animate === false || motionReduced() });
-    applyFrame(indicator, plan.frame, plan);
-    indicator.dataset.frame = JSON.stringify(plan.frame);
-    indicator.hidden = false;
-    return plan;
+    afterRender(() => {
+      if (!nav.isConnected || !button.isConnected || !indicator.isConnected) return;
+      const next = navTargetBox(nav, button);
+      const previous = indicator.dataset.frame ? JSON.parse(indicator.dataset.frame) : null;
+      const plan = motionPlan(previous, next, { reduced: options.animate === false || motionReduced() });
+      return () => {
+        if (!nav.isConnected || !button.isConnected || !indicator.isConnected) return;
+        applyFrame(indicator, plan.frame, plan);
+        indicator.dataset.frame = JSON.stringify(plan.frame);
+        indicator.hidden = false;
+      };
+    }, nav);
   }
 
   function mountNavIndicator(nav = root.document?.querySelector(".main-nav")) {
@@ -531,34 +589,41 @@
 
   function glideTo(container, target, options = {}) {
     if (!container || !target) return null;
-    let indicator = container.querySelector(":scope > .selection-glide");
+    let indicator = container.querySelector(":scope > .selection-glide") || container._selectionGlide;
     if (!indicator) {
       indicator = root.document.createElement("span");
       indicator.className = "selection-glide";
       indicator.setAttribute("aria-hidden", "true");
-      container.append(indicator);
+      container._selectionGlide = indicator;
     }
-    const containerRect = container.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const next = indicatorGeometry(containerRect, {
-      left: targetRect.left,
-      top: targetRect.top,
-      width: targetRect.width,
-      height: targetRect.height,
-    });
-    next.y += container.scrollTop;
-    next.x += container.scrollLeft;
-    const previous = container.dataset.glideFrame ? JSON.parse(container.dataset.glideFrame) : null;
-    const reduced = options.animate === false || motionTravelDisabled();
-    if (options.elastic !== false && !reduced) {
-      slideIndicator(indicator, next, { reduced, duration: options.duration ?? 240 });
-      container.dataset.glideFrame = JSON.stringify(next);
-      return { animate: true, frame: next };
-    }
-    const plan = motionPlan(previous, next, { reduced });
-    applyFrame(indicator, plan.frame, plan);
-    container.dataset.glideFrame = JSON.stringify(plan.frame);
-    return plan;
+    afterRender(() => {
+      if (!container.isConnected || !target.isConnected) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const next = indicatorGeometry(containerRect, {
+        left: targetRect.left,
+        top: targetRect.top,
+        width: targetRect.width,
+        height: targetRect.height,
+      });
+      next.y += container.scrollTop;
+      next.x += container.scrollLeft;
+      const previous = container.dataset.glideFrame ? JSON.parse(container.dataset.glideFrame) : null;
+      const reduced = options.animate === false || motionTravelDisabled();
+      return () => {
+        if (!container.isConnected || !target.isConnected) return;
+        if (!indicator.parentNode) container.append(indicator);
+        if (options.elastic !== false && !reduced) {
+          slideIndicator(indicator, next, { reduced, duration: options.duration ?? 240 });
+          container.dataset.glideFrame = JSON.stringify(next);
+          return { animate: true, frame: next };
+        }
+        const plan = motionPlan(previous, next, { reduced });
+        applyFrame(indicator, plan.frame, plan);
+        container.dataset.glideFrame = JSON.stringify(plan.frame);
+        return plan;
+      };
+    }, container);
   }
 
   function syncSegments(rootNode = root.document) {
@@ -571,9 +636,7 @@
 
   function retarget(element) {
     if (!element || motionReduced()) return;
-    element.classList.remove("is-retargeting");
-    element.offsetWidth;
-    element.classList.add("is-retargeting");
+    restartClass(element, "is-retargeting");
   }
 
   function rollText(element, nextText, previousText) {
@@ -736,24 +799,10 @@
     return `<div class="${className}" aria-hidden="true"></div>`;
   }
 
-  const pressBumpTimers = new WeakMap();
-
-  /** Brief scale/opacity press — pass legacy class e.g. is-nav-press for existing CSS hooks. */
+  /** Brief scale/opacity press — pass legacy class for existing CSS hooks. */
   function pressBump(node, className = "ll-press-bump") {
     if (!node || motionTravelDisabled()) return;
-    const token = String(className || "ll-press-bump");
-    node.classList.remove(token);
-    void node.offsetWidth;
-    node.classList.add(token);
-    const prev = pressBumpTimers.get(node);
-    if (prev) clearTimeout(prev);
-    pressBumpTimers.set(
-      node,
-      setTimeout(() => {
-        node.classList.remove(token);
-        pressBumpTimers.delete(node);
-      }, 420),
-    );
+    restartClass(node, String(className || "ll-press-bump"), 420);
   }
 
   function paintWithSkeleton(host, paint, options = {}) {
@@ -778,6 +827,8 @@
   }
 
   const exported = {
+    afterRender,
+    restartClass,
     VIEW_ORDER,
     NAV_VIEW_ORDER,
     navViewDirection,

@@ -2,6 +2,12 @@
 
 - Web, macOS and Android share one `main` and one data core; read `PLATFORMS.md` before cross-platform or platform-specific design work.
 
+# Front-end architecture (since 3.2)
+
+- `public/app.js` is generated: edit `ui/legacy/NN-*.js` (feature files, concatenated in order by `npm run build:ui`), never `public/app.js` itself.
+- Data has one owner: `ui/legacy/05`–`07` (load, sync merge, save/cloud). Everything else changes data through `LifeLedgerData.update(data => …)`, which saves, queues sync and refreshes mounted views.
+- New features and any legacy view you substantially rework are built as React components in `ui/` (see `ui/store.js`, `ui/week.jsx`); legacy code may only shrink. `tests/legacy-boundaries.test.mjs` ratchets this (counts may only go down; lower a budget when you clean code up); packaging scripts refuse a stale `public/app.js`.
+
 # Repository release discipline
 
 - Keep each commit focused on one logical change. Do not create extra commits only to make the history look busier.

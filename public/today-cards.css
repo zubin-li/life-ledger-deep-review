@@ -1,3 +1,4 @@
+@layer legacy {
 /* Web Today cards: a widget grid (user 10/21). Fixed row height, four columns on wide canvases and two
    below 860px (set by today-cards.js as --tc-cols / --tc-row / --tc-gap). Sizes: S 1×1, M 2×1, L 2×2,
    W 4×1, X 4×2. Cards never grow with their content; long lists scroll inside the card. */
@@ -906,3 +907,5 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital-list { gap: 4px; margin: 0; }
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital { grid-template-columns: 5.5em minmax(30px, 1fr) auto; }
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital dd span { display: inline; margin-inline-start: 6px; }
+
+}

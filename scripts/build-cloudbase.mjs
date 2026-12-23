@@ -1,6 +1,7 @@
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertLegacyAppBuilt } from "./build-ui.mjs";
 
 const projectRoot = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const outputDir = resolve(projectRoot, "dist/cloudbase");
@@ -22,6 +23,7 @@ function readConfig() {
 
 export async function buildCloudBase() {
   const config = readConfig();
+  await assertLegacyAppBuilt();
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
   await cp(resolve(projectRoot, "public"), outputDir, { recursive: true });

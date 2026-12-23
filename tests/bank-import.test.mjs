@@ -360,7 +360,9 @@ test("10k synthetic rows plan+commit under 2s", () => {
   });
   const ms = performance.now() - t0;
   assert.equal(next.transactions.length, 10000);
-  assert.ok(ms < 2000, `plan+commit took ${ms.toFixed(0)}ms`);
+  // ~340 ms locally (main and branch alike, 2026-12-22); shared CI runners measured 2,088 ms once, so CI gets headroom.
+  const budget = process.env.CI ? 5000 : 2000;
+  assert.ok(ms < budget, `plan+commit took ${ms.toFixed(0)}ms (budget ${budget})`);
 });
 
 test("kreditkarte CSV is not mis-detected as DKB (High #1)", () => {
@@ -839,10 +841,12 @@ test("n26 keeps the older Date/Payee header and maps Partner Iban", () => {
   assert.equal(B.isRepaymentTransferRow(viaIban[0], ledger), false);
 });
 
-test("bank-import assets wired in index.html and sw.js", () => {
+test("bank-import assets wired in lazy loader and sw.js", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.ok(html.includes("./bank-import.js"));
+  assert.ok(!html.includes("./bank-import.js"));
+  const loader = fs.readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8");
+  assert.ok(loader.includes("./bank-import.js"));
   assert.ok(sw.includes("./bank-import.js"));
   assert.ok(sw.includes("/bank-import.js"));
 });

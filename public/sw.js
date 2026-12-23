@@ -1,4 +1,4 @@
-const CACHE_NAME = "life-ledger-pwa-2.1.12";
+const CACHE_NAME = "life-ledger-pwa-2.2.0";
 
 const HAIRLINE_ASSETS = [
   "./assets/hairline/backup-restore.svg",
@@ -74,51 +74,53 @@ const DEMO_MEMORY_ASSETS = [
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=2.1.12",
-  "./app.js?v=2.1.12",
+  "./tokens.css?v=2.2.0",
+  "./styles.css?v=2.2.0",
+  "./app.js?v=2.2.0",
+  "./ui/index.js?v=2.2.0",
   "./demo-workspace.js?v=demo10",
   "./demo-persona.js?v=10",
   "./demo-life.js?v=10",
-  "./today-cards.js?v=2.1.12",
-  "./health-import.js?v=2.1.12",
-  "./health-stats.js?v=2.1.12",
-  "./health-review.js?v=2.1.12",
-  "./today-widgets.js?v=2.1.12",
-  "./weather-widget.js?v=2.1.12",
-  "./vendor/widget-ui.js?v=2.1.12",
-  "./vendor/widget-ui.css?v=2.1.12",
-  "./today-cards.css?v=2.1.12",
-  "./v202.css?v=2.1.12",
-  "./pages-polish.css?v=2.1.12",
-  "./v210.css?v=2.1.12",
-  "./hairline.js?v=2.1.12",
-  "./pages-art.js?v=2.1.12",
-  "./view-headers-art.js?v=2.1.12",
-  "./pages-858.css?v=2.1.12",
-  "./long-range.js?v=2.1.12",
-  "./insights.js?v=2.1.12",
-  "./insights.css?v=2.1.12",
-  "./ledger-core.js?v=2.1.12",
-  "./bank-import.js?v=2.1.12",
-  "./review-metrics-preview.js?v=2.1.12",
-  "./review-bars.js?v=2.1.12",
-  "./ledger-ui.js?v=2.1.12",
-  "./brand-logos.js?v=2.1.12",
-  "./money-ui.js?v=2.1.12",
-  "./money.css?v=2.1.12",
-  "./vendor/echarts.min.js?v=5",
-  "./habit-analytics.js?v=2.1.12",
-  "./interaction.js?v=2.1.12",
+  "./today-cards.js?v=2.2.0",
+  "./health-import.js?v=2.2.0",
+  "./health-stats.js?v=2.2.0",
+  "./health-review.js?v=2.2.0",
+  "./today-widgets.js?v=2.2.0",
+  "./weather-widget.js?v=2.2.0",
+  "./vendor/widget-ui.js?v=2.2.0",
+  "./vendor/widget-ui.css?v=2.2.0",
+  "./today-cards.css?v=2.2.0",
+  "./v202.css?v=2.2.0",
+  "./pages-polish.css?v=2.2.0",
+  "./v210.css?v=2.2.0",
+  "./hairline.js?v=2.2.0",
+  "./pages-art.js?v=2.2.0",
+  "./view-headers-art.js?v=2.2.0",
+  "./pages-858.css?v=2.2.0",
+  "./long-range.js?v=2.2.0",
+  "./insights.js?v=2.2.0",
+  "./insights.css?v=2.2.0",
+  "./ledger-core.js?v=2.2.0",
+  "./bank-import.js?v=2.2.0",
+  "./review-metrics-preview.js?v=2.2.0",
+  "./review-bars.js?v=2.2.0",
+  "./ledger-ui.js?v=2.2.0",
+  "./brand-logos.js?v=2.2.0",
+  "./money-ui.js?v=2.2.0",
+  "./money.css?v=2.2.0",
+  "./vendor/echarts.lite.js?v=2.2.0",
+  "./habit-analytics.js?v=2.2.0",
+  "./interaction.js?v=2.2.0",
   "./vendor/sortable.min.js",
-  "./focus-timer.js?v=2.1.12",
-  "./voice-checkin.js?v=2.1.12",
-  "./photo-memories.js?v=2.1.12",
-  "./media-backup.js?v=2.1.12",
-  "./state-store.js?v=2.1.12",
-  "./deployment-mode.js?v=2.1.12",
-  "./cloudbase-sync.js?v=2.1.12",
+  "./focus-timer.js?v=2.2.0",
+  "./voice-checkin.js?v=2.2.0",
+  "./photo-memories.js?v=2.2.0",
+  "./media-backup.js?v=2.2.0",
+  "./state-store.js?v=2.2.0",
+  "./deployment-mode.js?v=2.2.0",
+  "./cloudbase-sync.js?v=2.2.0",
   "./vendor/cloudbase-sdk.js",
-  "./_init_tcb-env.js?v=2.1.12",
+  "./_init_tcb-env.js?v=2.2.0",
   "./vendor/heic2any.min.js?v=0.0.4",
   "./manifest.webmanifest",
   "./assets/weekly-minimal-still-life-v2.jpg",
@@ -132,6 +134,7 @@ const APP_SHELL = [
 
 const NETWORK_FIRST_SUFFIXES = [
   "/app.js",
+  "/ui/index.js",
   "/state-store.js",
   "/demo-workspace.js",
   "/demo-persona.js",
@@ -180,7 +183,13 @@ function shouldBypassFetch(url, request) {
   return false;
 }
 
+// Everything precached is managed, so a file added to APP_SHELL can never be missed offline.
+// Pages stay on the navigation path above (never stale-while-revalidate).
+const PRECACHED_PATHS = new Set([...HAIRLINE_ASSETS, ...DEMO_MEMORY_ASSETS, ...APP_SHELL]
+  .map(entry => entry.replace(/^\./, "").split("?")[0]).filter(path => path !== "/" && !path.endsWith(".html")));
+
 function isManagedStaticAsset(pathname) {
+  if ([...PRECACHED_PATHS].some(path => pathname.endsWith(path))) return true;
   if (NETWORK_FIRST_SUFFIXES.some(suffix => pathname.endsWith(suffix))) return true;
   if (pathname.includes("/vendor/")) return true;
   if (pathname.includes("/assets/hairline/")) return true;
