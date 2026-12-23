@@ -57,7 +57,7 @@ test("real legacy toggle publishes completion order, undo, inactive IDs and futu
 });
 
 // Budget = React 19 DOM (~65 KB gz) + Motion layout (~45 KB gz) + our code; raise only with a measured reason.
-test("checked-in UI bundle is byte-identical to rebuild and within 130 KiB gzip", async () => {
+test("checked-in UI bundle is byte-identical to rebuild and within 160 KiB gzip (it now carries the page markup that left index.html)", async () => {
   const files = (await buildUI()).outputFiles;
   assert.deepEqual((await readdir(new URL("../public/ui/", import.meta.url))).sort(), files.map(f => basename(f.path)).sort());
   let gzipBytes = 0;
@@ -65,7 +65,7 @@ test("checked-in UI bundle is byte-identical to rebuild and within 130 KiB gzip"
     assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), `${basename(file.path)} is stale; run npm run build:ui`);
     gzipBytes += gzipSync(file.contents).length;
   }
-  assert.ok(gzipBytes <= 130 * 1024, `UI bundle gzip ${gzipBytes} exceeds 130 KiB`);
+  assert.ok(gzipBytes <= 160 * 1024, `UI bundle gzip ${gzipBytes} exceeds 160 KiB`);
 });
 
 // Money donuts only: pie + tooltip + graphic + canvas. Full ECharts was 336 KB gz; measured 157 KB gz 2026-12-22.

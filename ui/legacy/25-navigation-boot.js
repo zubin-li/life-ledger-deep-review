@@ -3,21 +3,13 @@ var lastShownView = "";
 var pendingReviewScatterFocus = "";
 function switchToView(view) {
   if (view === "insights" && !hostedCloudMode) return Promise.resolve();
-  const button = $(`.nav-item[data-view="${view}"]`);
-  pulseNavItemPress(button);
-  pulseShellNav(view);
-  if (!button) return Promise.resolve();
+  if (!NAV_PAGES.includes(view) && view !== "habits") return Promise.resolve();
   const previous = lastShownView || document.body.dataset.activeView || "";
   const apply = () => {
     // Scroll while the old page is still laid out: after the class toggles below, reading
     // scrollY / scrolling would force a full style+layout pass in the middle of the switch.
     if (view !== previous && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
-    $$(".nav-item").forEach(item => {
-      const active = item.dataset.view ? item.dataset.view === view : !!$(`.nav-item[data-view="${view}"][data-nav-more]`);
-      item.classList.toggle("active", active);
-      if (active) item.setAttribute("aria-current", "page");
-      else item.removeAttribute("aria-current");
-    });
+    window.LifeLedgerShell.setView(view);
     $$(".view").forEach(section => section.classList.toggle("active", section.id === view + "View"));
     // entrance stagger only right after switching (re-renders inside a page must not replay it)
     const entering = $(`#${view}View`);
@@ -27,7 +19,6 @@ function switchToView(view) {
     }
     document.body.dataset.activeView = view;
     lastShownView = view;
-    $("#viewTitle").textContent = tr(`viewTitles.${view}`);
     if (view === "week") renderWeeklyWorkspace();
     if (view === "longrange") renderLongRange();
     if (view === "insights") renderInsights();
@@ -117,9 +108,6 @@ function bootApplication() {
   maybeApplyDemoWorkspace();
   maybeRealignDemoInsights();
   maybeClipDemoLedgerFuture();
-  syncExportButtonPlacement();
-  syncMobileToolbar();
-  initSelects();
   initFocusTimer();
   bindEvents();
   initVoiceReflection();

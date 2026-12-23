@@ -1,4 +1,6 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { navOrder } from "../core/navigation.js";
+import { NAV_PAGES } from "../core/config.js";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -49,7 +51,8 @@ test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight",
   assert.match(css, /#weekView\.view\.is-entering \.module-card/);
   assert.match(css, /#ledgerView \.ledger-summary\.is-retargeting/);
   assert.match(css, /\.is-scatter-spotlight/);
-  assert.match(app, /pulseShellNav/);
+  const topbar = fs.readFileSync(new URL("../ui/shell/Topbar.jsx", import.meta.url), "utf8");
+  assert.match(topbar, /restartClass\?\.\(title\.current, "is-view-switch", 520\)/);
   assert.match(app, /pulseWeekWorkspaceMotion/);
   assert.match(app, /spotlightReviewScatterSection/);
   assert.match(ledgerUi, /pulseLedgerMonthMotion/);
@@ -201,7 +204,7 @@ test("Batch 13 r3 — CSV import preview, drag-drop, import pulse", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
-  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = renderedIndex();
   assert.match(css, /Batch 13 r3 — CSV import preview/);
   assert.match(ledgerUi, /function renderCsvImportPreview\(/);
   assert.match(ledgerUi, /function bindLedgerCsvDrop\(/);
@@ -262,7 +265,7 @@ test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const interaction = fs.readFileSync(new URL("../public/interaction.js", import.meta.url), "utf8");
   assert.match(interaction, /function pressBump\(/);
-  assert.match(app, /LifeLedgerInteraction\?\.pressBump\?\.\(button, "is-nav-press"\)/);
+  assert.match(fs.readFileSync(new URL("../ui/shell/Sidebar.jsx", import.meta.url), "utf8"), /LifeLedgerInteraction\?\.pressBump\?\.\(node, "is-nav-press"\)/);
   assert.match(ledgerUi, /pressBump\?\.\(chip, "is-chip-press"\)/);
   assert.match(css, /is-nav-press/);
   assert.match(css, /is-chip-press/);
@@ -280,13 +283,14 @@ test("Batch 13 r9 — Today spending open + ledger heat press", () => {
 });
 
 test("Owner feedback r1 — daily ledger shell + nav order", () => {
-  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = renderedIndex();
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
-  const navBlock = html.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)[0];
-  assert.ok(navBlock.indexOf('data-view="timeline"') < navBlock.indexOf('data-view="insights"'));
-  assert.ok(navBlock.indexOf('data-view="insights"') < navBlock.indexOf('data-view="ledger"'));
-  assert.ok(navBlock.indexOf('data-view="ledger"') < navBlock.indexOf('data-view="review"'));
+  const order = navOrder([], NAV_PAGES, true);
+  assert.ok(order.indexOf("timeline") < order.indexOf("insights"));
+  assert.ok(order.indexOf("insights") < order.indexOf("ledger"));
+  assert.ok(order.indexOf("ledger") < order.indexOf("review"));
+  assert.deepEqual(navOrder(["today", "timeline", "review"], NAV_PAGES, true).slice(0, 5), ["today", "timeline", "insights", "ledger", "review"]);
   assert.match(ledgerUi, /renderStatsPanel/);
   assert.match(ledgerUi, /data-ledger-day-prev/);
   assert.match(ledgerUi, /renderSubscriptionList/);

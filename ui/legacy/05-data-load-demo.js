@@ -139,28 +139,7 @@ function maybeClipDemoLedgerFuture() {
   saveState();
 }
 
-function renderDemoNotice() {
-  const notice = $("#demoWorkspaceNotice");
-  if (!notice) return;
-  const api = demoWorkspaceApi();
-  const active = Boolean(api?.isDemoActive(state));
-  notice.hidden = !active;
-  if (!active) return;
-  const copy = api.demoNoticeCopy(currentLang);
-  setText("#demoWorkspaceNoticeText", copy.message);
-  const clearButton = $("#clearDemoWorkspace");
-  if (clearButton) {
-    clearButton.textContent = copy.clear;
-    clearButton.setAttribute("aria-label", copy.clear);
-  }
-  const resetButton = $("#demoPreviewReset");
-  if (resetButton) {
-    const showPreviewReset = previewName === api.DEMO_PREVIEW_ID;
-    resetButton.hidden = !showPreviewReset;
-    resetButton.textContent = copy.previewReset;
-    resetButton.setAttribute("aria-label", copy.previewReset);
-  }
-}
+function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
 
 // Replaces the sample with a blank workspace: records, plans, money, focus and the sample photos on the walls.
 function dropSampleWorkspace(api) {

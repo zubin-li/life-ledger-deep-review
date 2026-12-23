@@ -1,8 +1,9 @@
+import { renderedIndex } from "./helpers/app-source.mjs";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const index = renderedIndex();
 const v210Links = [...index.matchAll(/href="\.\/v210\.css/g)];
 const splitV21Links = [...index.matchAll(/href="\.\/v21[1-9][^"]*\.css/g)];
 

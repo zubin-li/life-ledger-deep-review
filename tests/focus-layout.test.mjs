@@ -1,9 +1,9 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const index = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const index = renderedIndex();
 const app = appSource();
 
 test("today keeps focus controls inline and reports minutes rather than sessions", () => {

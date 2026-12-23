@@ -59,66 +59,22 @@ function applyFont() {
   }
   if ($("#fontSelect")) $("#fontSelect").value = font;
 }
-function applySidebarState() {
-  document.body.classList.toggle("sidebar-collapsed", sidebarCollapsed);
-  const button = $("#sidebarToggle");
-  if (!button) return;
-  const label = sidebarCollapsed
-    ? languageText("展开侧边栏", "Expand sidebar", "Seitenleiste öffnen")
-    : languageText("收起侧边栏", "Collapse sidebar", "Seitenleiste schließen");
-  button.setAttribute("aria-label", label);
-  button.setAttribute("title", label);
-  button.setAttribute("aria-expanded", String(!sidebarCollapsed));
-}
 function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
   if (document.documentElement.lang !== i18n[currentLang].locale) document.documentElement.lang = i18n[currentLang].locale;
   document.body.dataset.language = currentLang;
   document.title = tr("title");
   document.querySelector('meta[name="description"]')?.setAttribute("content", tr("metaDescription"));
-  setText(".brand strong", tr("brand"));
-  setText(".brand small", tr("brandSmall"));
-  $(".brand")?.setAttribute("aria-label", tr("brand"));
-  setText(".nav-more .nav-label", languageText("更多", "More", "Mehr"));
-  $$(".nav-item[data-view]").forEach(button => {
-    const icon = $(".nav-icon", button)?.textContent || "";
-    const full = tr(`nav.${button.dataset.view}`), short = currentLang === "de" && button.dataset.view === "habits" ? "Gewohnh." : currentLang === "de" && button.dataset.view === "insights" ? "Einbl." : "";
-    button.innerHTML = `<span class="nav-icon">${icon}</span><span class="nav-label">${short ? `<span class="nav-label-full">${full}</span><span class="nav-label-short" aria-hidden="true">${short}</span>` : full}</span>`;
-    button.setAttribute("title", tr(`nav.${button.dataset.view}`));
-    if (button.dataset.view === "insights") button.hidden = !hostedCloudMode;
-  });
-  setAria(".main-nav", languageText("主导航", "Main navigation", "Hauptnavigation"));
-  setText(".sidebar-note p", "");
-  const note = $(".sidebar-note p");
-  const sidebarQuote = quoteFor(1);
-  if (note) note.innerHTML = `${escapeHtml(sidebarQuote.text)}${sidebarQuote.source ? `<small>${escapeHtml(sidebarQuote.source)}</small>` : ""}`;
-  setText(".profile strong", getDeviceProfile().name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")));
+  window.LifeLedgerShell?.notify();
   renderDeviceProfile();
-  $("#exportButton")?.setAttribute("title", tr("exportTitle"));
-  $("#exportButton")?.setAttribute("aria-label", tr("exportTitle"));
-  setAria("#cloudAccountButton", tr("cloudbase.account"));
-  $("#cloudAccountButton")?.setAttribute("title", tr("cloudbase.account"));
   $$('[data-install-app]').forEach(button => {
     button.setAttribute("title", deferredInstallPrompt ? tr("pwa.ready") : tr("pwa.install"));
     button.setAttribute("aria-label", tr("pwa.install"));
   });
   setText("#settingsInstallLabel", tr("pwa.install"));
   setText("#settingsInstallHelp", languageText("放到桌面或主屏幕，像应用一样打开", "Add it to your desktop or home screen and open it like an app", "Auf Desktop oder Home-Bildschirm legen und wie eine App öffnen"));
-  const languageSelect = $("#languageSelect");
-  const languageFlag = $("#languageFlag");
-  if (languageSelect) languageSelect.value = currentLang;
-  if (languageFlag) languageFlag.textContent = currentLang === "zh" ? "🇨🇳" : currentLang === "de" ? "🇩🇪" : "🇬🇧";
-  setAria("#languageSelect", currentLang === "zh" ? "选择界面语言" : currentLang === "de" ? "Sprache der Oberfläche wählen" : "Select interface language");
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
-  setText("#viewTitle", tr(`viewTitles.${activeView}`));
-  setText(".date-jump span:first-of-type", tr("yearSuffix"));
-  setText(".date-jump span:last-of-type", tr("monthSuffix"));
-  setAria("#yearSelect", languageText("选择年份", "Select year", "Jahr wählen"));
-  setAria("#monthSelect", languageText("选择月份", "Select month", "Monat wählen"));
-  setText("#todayButton", tr("todayButton"));
-  setText("#mobileToolbarLabel", tr("toolbar.short"));
-  setAria("#mobileToolbarToggle", mobileToolbarOpen ? tr("toolbar.close") : tr("toolbar.open"));
   const heroQuote = quoteFor(0);
   setText(".hero-copy h2", heroQuote.text);
   setText(".quote-source", heroQuote.source);
@@ -289,7 +245,6 @@ function applyLanguage() {
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
-  applySidebarState();
   renderIconPicker();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {
@@ -330,8 +285,6 @@ function applyStaticLanguage() {
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
   each(".weekdays", row => [...row.children].forEach((n, i) => { n.textContent = i18n[currentLang].calendar.weekdays[i]; }));
   // settings dialog
-  const settingsLabel = L("设置", "Settings", "Einstellungen");
-  setAria("#settingsButton", settingsLabel); $("#settingsButton")?.setAttribute("title", settingsLabel);
   setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
   setText("#settingsFontPreview", L("不积跬步，无以至千里。 Aa 123", "Small steady steps. Aa 123", "Kleine, stetige Schritte. Aa 123"));
   // dictation buttons + week module collapse

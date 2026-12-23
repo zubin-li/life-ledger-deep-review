@@ -8,7 +8,7 @@ export async function buildUI() {
   // One shared file preserves the existing service-worker precache contract.
   return build({
     absWorkingDir: root, entryPoints: { index: "ui/bootstrap.jsx" }, outdir: "public/ui",
-    bundle: true, splitting: false, format: "esm", minify: true, target: "es2022",
+    bundle: true, splitting: false, format: "esm", minify: true, target: "es2022", jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' }, legalComments: "linked", write: false,
   });
 }

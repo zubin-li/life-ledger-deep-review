@@ -46,10 +46,8 @@ function renderDeviceProfile() {
     else if (deviceProfile.name) { node.textContent = Array.from(deviceProfile.name)[0].toLocaleUpperCase(); node.classList.remove("has-photo"); }
     else { node.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2v-13Z"/><path d="M8 4.5v15M11 9h5m-5 4h5"/></svg>'; node.classList.remove("has-photo"); }
   };
-  fill($("#sidebarAvatar")); fill($("#profileDialogAvatar"));
-  const edit = languageText("编辑名称和头像", "Edit name and photo", "Name und Bild bearbeiten");
-  $("#profileEditButton")?.setAttribute("aria-label", `${name} · ${edit}`);
-  $("#profileEditButton")?.setAttribute("title", edit);
+  fill($("#profileDialogAvatar"));
+  window.LifeLedgerShell?.notify();
   setText("#profileDialogTitle", languageText("你的空间", "Your space", "Dein Bereich"));
   setText("#profileChoosePhoto", languageText(deviceProfile.avatar ? "更换头像" : "选择头像", deviceProfile.avatar ? "Change photo" : "Choose photo", deviceProfile.avatar ? "Bild ändern" : "Bild auswählen"));
   setText("#profileRemovePhoto", languageText("移除", "Remove", "Entfernen"));
@@ -69,7 +67,6 @@ function saveDeviceProfile(next) {
   catch { setText("#profileFeedback", languageText("无法保存，请检查设备存储空间。", "Could not save. Check device storage.", "Speichern fehlgeschlagen. Gerätespeicher prüfen.")); return; }
   deviceProfileCache = next;
   if (cloudMode) { state.profile = cloneData(next); saveState(); }
-  setText(".profile strong", next.name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")));
   renderDeviceProfile();
 }
 async function chooseProfilePhoto(file) {
@@ -153,58 +150,27 @@ function initQuoteSettings() {
 }
 
 // Settings → page order: Today, Week, Horizon, Timeline, Insights, Money, Review; Habits stays last.
-const NAV_ORDER_KEY = "life-ledger-nav-order";
-function navOrder() {
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || "[]"); } catch {}
-  const pages = NAV_PAGES;
-  let order = (Array.isArray(saved) ? saved : []).filter(id => pages.includes(id));
-  if (!order.length) order = [...pages];
-  if (!order.includes("ledger")) {
-    const ti = order.indexOf("timeline");
-    order.splice(ti >= 0 ? ti + 1 : order.length, 0, "ledger");
-  }
-  if (!order.includes("insights")) {
-    const ledgerAt = order.indexOf("ledger");
-    const ti = order.indexOf("timeline");
-    const at = ledgerAt >= 0 ? ledgerAt : (ti >= 0 ? ti + 1 : order.length);
-    order.splice(at, 0, "insights");
-  }
-  for (const id of pages) if (!order.includes(id)) order.push(id);
-  return hostedCloudMode ? order : order.filter(id => id !== "insights");
+const coreNavigation = LifeLedgerCore.navigation;
+function navOrder() { return coreNavigation.navOrder(coreNavigation.readSavedOrder(localStorage), NAV_PAGES, hostedCloudMode); }
+function demoNoticeFacts() {
+  const api = demoWorkspaceApi();
+  if (!api?.isDemoActive(state)) return { demo: false, demoPreview: false, demoMessage: "", demoClear: "", demoReset: "" };
+  const copy = api.demoNoticeCopy(currentLang);
+  return { demo: true, demoPreview: previewName === api.DEMO_PREVIEW_ID, demoMessage: copy.message, demoClear: copy.clear, demoReset: copy.previewReset };
 }
-function applyNavOrder() {
-  const nav = $(".main-nav");
-  if (!nav) return;
-  const habits = nav.querySelector('[data-view="habits"]');
-  navOrder().forEach(id => { const item = nav.querySelector(`.nav-item[data-view="${id}"]`); if (item) nav.insertBefore(item, habits); });
-  // Phone tab bar (HIG/Material: at most 5 tabs): first 4 pages of the user's order, the rest behind "More".
-  // Without a saved order the phone keeps the daily pages up front.
-  let saved = []; try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || "[]"); } catch {}
-  const order = navOrder(), primary = (saved.length ? order : ["today", "week", "timeline", "ledger"]).filter(id => order.includes(id)).slice(0, 4);
-  nav.querySelectorAll(".nav-item[data-view]").forEach(item => item.toggleAttribute("data-nav-more", !primary.includes(item.dataset.view)));
-}
-function wireNavMore() {
-  const more = $(".nav-more"), sheet = $(".nav-more-sheet");
-  if (!more || !sheet) return;
-  const close = () => { sheet.hidden = true; more.setAttribute("aria-expanded", "false"); };
-  more.addEventListener("click", event => {
-    event.stopPropagation();
-    if (!sheet.hidden) return close();
-    sheet.innerHTML = $$(".nav-item[data-nav-more]:not([hidden])").map(item =>
-      `<button type="button" role="menuitem" data-go="${item.dataset.view}"${item.classList.contains("active") ? ' class="active" aria-current="page"' : ""}>${item.innerHTML}</button>`).join("");
-    sheet.hidden = false;
-    more.setAttribute("aria-expanded", "true");
-  });
-  sheet.addEventListener("click", event => {
-    const go = event.target.closest("[data-go]")?.dataset.go;
-    if (!go) return;
-    close();
-    switchToView(go);
-  });
-  document.addEventListener("click", event => { if (!sheet.hidden && !event.target.closest(".nav-more-sheet")) close(); });
-  document.addEventListener("keydown", event => { if (event.key === "Escape" && !sheet.hidden) { close(); more.focus(); } });
-}
+// What the React shell (ui/shell) shows from state still owned here.
+window.LifeLedgerShellFacts = () => {
+  const profile = getDeviceProfile(), quote = quoteFor(1), order = navOrder();
+  return {
+    lang: currentLang, hosted: hostedCloudMode, cloudbase: cloudProvider === "cloudbase",
+    name: profile.name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")),
+    hasName: Boolean(profile.name), avatar: profile.avatar, fx: profile.frame.x, fy: profile.frame.y, fz: profile.frame.zoom,
+    quoteText: quote.text, quoteSource: quote.source || "", saveMode: lastSaveMode, saveText: profileSaveModeText(),
+    order: order.join(), tabs: coreNavigation.phoneTabs(coreNavigation.readSavedOrder(localStorage), order).join(),
+    saveBadge: lastSaveText, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
+    ...demoNoticeFacts(),
+  };
+};
 function renderNavOrderSettings() {
   const list = $("#navOrderList");
   if (!list) return;
@@ -214,18 +180,15 @@ function renderNavOrderSettings() {
     <button type="button" class="icon-button" data-move="1" aria-label="${escapeHtml(down)} · ${escapeHtml(tr(`nav.${id}`))}" ${i === order.length - 1 ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></li>`).join("");
 }
 function initNavOrderSettings() {
-  applyNavOrder();
   const list = $("#navOrderList");
   if (!list) return;
   list.addEventListener("click", event => {
     const button = event.target.closest("[data-move]");
     if (!button) return;
-    const order = navOrder(), id = button.closest("li").dataset.id, from = order.indexOf(id), to = from + Number(button.dataset.move);
-    if (to < 0 || to >= order.length) return;
-    order.splice(to, 0, order.splice(from, 1)[0]);
-    try { localStorage.setItem(NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
+    const id = button.closest("li").dataset.id, order = coreNavigation.move(navOrder(), id, Number(button.dataset.move));
+    try { localStorage.setItem(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
     notePrefChange();
-    applyNavOrder();
+    window.LifeLedgerShell.notify();
     renderNavOrderSettings();
     list.querySelector(`li[data-id="${id}"] [data-move="${button.dataset.move}"]:not(:disabled)`)?.focus();
   });
@@ -317,8 +280,6 @@ function initSettingsDialog() {
     setText("#settingsRestoreHelp", languageText("换回示例数据出现之前你在这台设备上的记录", "Bring back what you recorded on this device before the sample", "Holt zurück, was du vor den Beispieldaten auf diesem Gerät erfasst hast"));
     setText("#settingsClearLabel", languageText("清除本机数据，从空白开始", "Clear this device and start fresh", "Gerät leeren und neu beginnen"));
     setText("#settingsClearHelp", languageText("删除这台设备上的记录、照片和示例数据；外观设置保留", "Removes records, photos and sample data on this device; appearance stays", "Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt"));
-    setAria("#settingsButton", languageText("设置", "Settings", "Einstellungen"));
-    $("#settingsButton")?.setAttribute("title", languageText("设置", "Settings", "Einstellungen"));
   };
   $("#settingsButton").addEventListener("click", () => {
     label();
@@ -510,7 +471,7 @@ function applyCloudPrefs(options = {}) {
   }
   if (!changed) return;
   calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
-  applyNavOrder();
+  window.LifeLedgerShell.reload();
   window.LifeLedgerTodayCards?.reload?.();
   window.LifeLedgerTodayWidgets?.reload?.();
   renderAll();

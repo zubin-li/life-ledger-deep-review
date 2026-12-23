@@ -1,7 +1,4 @@
-const tr = (path, vars = {}) => {
-  const value = path.split(".").reduce((node, key) => node?.[key], i18n[currentLang]) ?? path.split(".").reduce((node, key) => node?.[key], i18n.zh) ?? path;
-  return typeof value === "string" ? value.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? "") : value;
-};
+const tr = (path, vars = {}) => LifeLedgerCore.i18n.translate(currentLang, path, vars);
 
 // The state object is owned by the data core; `state` here is a live view of it (assigning replaces it there).
 Object.defineProperty(globalThis, "state", { configurable: true, get: coreStore.getState, set: coreStore.replaceState });
@@ -46,7 +43,6 @@ const androidNativeBackup = Boolean(
 let cloudBaseLoginState = null;
 let deferredInstallPrompt = null;
 let themeChoice = ["system", "light", "dark"].includes(localStorage.getItem(THEME_KEY)) ? localStorage.getItem(THEME_KEY) : "system";
-let sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === "true";
 let reminderSettings = loadReminderSettings();
 let reminderTimer = null;
 let focusTimer = null;
@@ -77,7 +73,6 @@ let pendingMediaImport = null;
 let pendingMoodDate = null;
 let pendingMood = "";
 let persistenceRequested = false;
-let mobileToolbarOpen = false;
 let demoLanguageSynced = null; // reconcile once on boot too (a stale stored tag stranded old-language text)
 let dailyToolPage = "journal";
 let dailyToolScrollFrame = 0;

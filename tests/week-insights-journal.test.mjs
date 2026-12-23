@@ -1,10 +1,10 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = appSource();
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const html = renderedIndex();
 
 test("week insights focus tile shows journal days vs last week", () => {
   assert.match(html, /id="weekJournalHint"/);

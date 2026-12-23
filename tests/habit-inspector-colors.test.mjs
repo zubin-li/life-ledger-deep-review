@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -90,7 +90,7 @@ test("habit inspector swatch click updates hidden input and emits input/change",
 });
 
 test("icon and colour pickers are not wrapped in <label> (a label forwards every click to its first button)", () => {
-  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = renderedIndex();
   const wrapped = [...html.matchAll(/<label\b[^>]*class="[^"]*(?:icon|color)-picker-field/g)];
   assert.equal(wrapped.length, 0, "a picker inside <label> makes WebKit re-click the first swatch/icon after every choice");
   assert.equal([...html.matchAll(/role="group"[^>]*class="[^"]*(?:icon|color)-picker-field/g)].length, 4);

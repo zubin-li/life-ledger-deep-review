@@ -27,18 +27,18 @@ coreCloud.connect({
   },
   conflictChanged: () => refreshConflictRecoveryVisibility(),
 });
+// The top bar badge and the sidebar line show this (ui/shell).
+let lastSaveMode = "", lastSaveText = "";
 function setSaveMode(mode, text) {
-  const badge = $("#saveMode");
-  badge.classList.toggle("cloud", mode === "cloud");
-  badge.classList.toggle("syncing", mode === "syncing");
-  badge.classList.toggle("auth", mode === "auth");
-  badge.title = mode === "auth"
-    ? cloudProvider === "cloudbase" ? tr("cloudbase.title") : tr("save.authTitle")
-    : "";
-  $("span", badge).textContent = text;
-  const profileMode = $("#profileSaveMode");
-  if (profileMode) {
-    profileMode.textContent = mode === "cloud"
+  lastSaveMode = mode;
+  lastSaveText = text;
+  window.LifeLedgerShell?.notify();
+}
+function saveModeTitle(mode = lastSaveMode) {
+  return mode === "auth" ? cloudProvider === "cloudbase" ? tr("cloudbase.title") : tr("save.authTitle") : "";
+}
+function profileSaveModeText(mode = lastSaveMode) {
+  return mode === "cloud"
       ? cloudProvider === "cloudbase" ? tr("save.profileCloudBase") : tr("save.profileCloud")
       : mode === "syncing"
         ? tr("save.profileSyncing")
@@ -47,8 +47,6 @@ function setSaveMode(mode, text) {
         : cloudMode
           ? tr("save.profilePending")
           : tr("save.profileLocal");
-  }
-  $("#cloudAccountButton")?.classList.toggle("connected", cloudProvider === "cloudbase" && mode === "cloud");
 }
 function setCloudBaseAuthStatus(message = "", isError = false) {
   const status = $("#cloudbaseAuthStatus");

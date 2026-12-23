@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import vm from "node:vm";
 const app = appSource();
 const cardsSource = readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
 const widgetsSource = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const indexHtml = renderedIndex();
 const mediaSource = readFileSync(new URL("../public/media-backup.js", import.meta.url), "utf8");
 
 const START = "/* life-ledger-backup-preferences-start */";
@@ -566,7 +566,7 @@ function clearImportSelection() { pendingImport = null; pendingMediaImport = nul
 `;
 function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix = "" } = {}) {
   const storage = makeWritableStorage(stored);
-  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0 };
+  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0 };
   const elements = {
     "#undoRestore": { hidden: true },
     "#restoreImport": { textContent: "Restore", disabled: false },
@@ -576,7 +576,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
   };
   const notification = { permission };
   const context = {
-    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} } },
+    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } } },
     Notification: notification,
     localStorage: storage,
     stateStorage: storage,
@@ -657,7 +657,7 @@ test("restorePendingImport applies state and valid preferences from a full v3 ba
 
   assert.equal(context.currentLang, "de");
   assert.equal(context.themeChoice, "dark");
-  assert.equal(context.sidebarCollapsed, true);
+  assert.ok(calls.shellReloads >= 1, "the React shell re-reads the restored sidebar preference");
   assert.equal(context.calendarViewMode, "heatmap");
   assert.deepEqual(plain(context.reminderSettings), { enabled: true, time: "08:30", lastSent: "" });
   assert.equal(elements["#reminderEnabled"].checked, true);

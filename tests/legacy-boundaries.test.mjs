@@ -13,7 +13,7 @@ const source = name => readFileSync(new URL(name, dir), "utf8");
 
 // Line counts at the split; their sum is the legacy ceiling. Lower a number when a file shrinks; never raise one.
 const CEILING = {
-  "01-config.js": 101, "02-i18n.js": 2095, "03-runtime.js": 140, "04-format-language.js": 430,
+  "01-config.js": 101, "02-i18n.js": 5, "03-runtime.js": 85, "04-format-language.js": 430,
   "05-data-load-demo.js": 262, "06-data-sync-merge.js": 550, "07-data-save-cloud.js": 466,
   "08-google-calendar.js": 298, "09-habit-model.js": 64, "10-toast-undo.js": 197, "11-render-motion.js": 150,
   "12-goals-timeline.js": 185, "13-foundation-bridge.js": 105, "14-today.js": 557, "15-calendar-review.js": 386,

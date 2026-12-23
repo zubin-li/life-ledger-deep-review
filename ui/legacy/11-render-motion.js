@@ -3,8 +3,6 @@ function renderAll() {
   applyLanguage();
   applyPortedPageLanguage();
   renderDemoNotice();
-  $("#yearSelect").value = cursor.getFullYear();
-  $("#monthSelect").value = cursor.getMonth();
   renderToday();
   updateDailyToolControls(dailyToolPage);
   renderFocusOverview();
@@ -126,21 +124,6 @@ function pulseBackupTabSwitch(selected) {
   window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch", 440);
 }
 
-function pulseNavItemPress(button) {
-  LifeLedgerInteraction?.pressBump?.(button, "is-nav-press");
-}
-
-function pulseShellNav(view) {
-  if (!lastShownView || view === lastShownView) return;
-  const title = $("#viewTitle");
-  if (title) {
-    window.LifeLedgerInteraction.restartClass(title, "is-view-switch", 520);
-  }
-  const nav = $(`.nav-item[data-view="${view}"]`);
-  if (nav) {
-    window.LifeLedgerInteraction.restartClass(nav, "is-landing", 480);
-  }
-}
 
 function spotlightReviewScatterSection(section) {
   if (!section) return;

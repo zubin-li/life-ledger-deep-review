@@ -202,11 +202,16 @@
       script.onload = script.onerror = () => resolve();
       document.body.appendChild(script);
     });
-    // Classic scripts run in document order; the module (deferred before) runs after them.
+    // React renders the whole document first (ui/app.jsx), so every page script finds its elements; then
+    // classic scripts run in document order, then modules, then React starts the parts that read data.
     const classic = tags.filter(tag => tag.type !== "module");
     const modules = tags.filter(tag => tag.type === "module");
-    return Promise.all(classic.map(add))
+    let ui = null;
+    return import(new URL(template.dataset.ui, document.baseURI).href)
+      .then(module => { ui = module; ui.mount(); })
+      .then(() => Promise.all(classic.map(add)))
       .then(() => Promise.all(modules.map(add)))
+      .then(() => ui.start())
       .then(() => {
         delete document.readyState;
         document.dispatchEvent(new Event("DOMContentLoaded"));

@@ -188,10 +188,8 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
 }
 /* life-ledger-habit-delete-undo-end */
 
-function initSelects() {
-  const year = $("#yearSelect"), month = $("#monthSelect");
-  for (let y = 2026; y <= 2035; y++) year.add(new Option(y, y));
-  for (let m = 1; m <= 12; m++) month.add(new Option(String(m).padStart(2, "0"), m - 1));
-  year.addEventListener("change", () => { cursor.setFullYear(+year.value); renderAll(); void loadGoogleCalendarMonth(cursor); });
-  month.addEventListener("change", () => { cursor.setMonth(+month.value); renderAll(); void loadGoogleCalendarMonth(cursor); });
+function jumpToMonth(year, month) {
+  cursor.setFullYear(year, month);
+  renderAll();
+  void loadGoogleCalendarMonth(cursor);
 }

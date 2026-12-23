@@ -1,3 +1,4 @@
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
@@ -7,7 +8,7 @@ import { DEMO_MEMORY_ASSETS } from "../public/demo-workspace.js";
 
 const root = new URL("../", import.meta.url);
 const swSource = readFileSync(new URL("public/sw.js", root), "utf8");
-const indexHtml = readFileSync(new URL("public/index.html", root), "utf8");
+const indexHtml = renderedIndex();
 
 function parseStringArray(source, name) {
   const match = source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`));

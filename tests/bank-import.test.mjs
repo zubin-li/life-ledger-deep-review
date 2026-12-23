@@ -1,3 +1,4 @@
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -842,7 +843,7 @@ test("n26 keeps the older Date/Payee header and maps Partner Iban", () => {
 });
 
 test("bank-import assets wired in lazy loader and sw.js", () => {
-  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = renderedIndex();
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.ok(!html.includes("./bank-import.js"));
   const loader = fs.readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8");

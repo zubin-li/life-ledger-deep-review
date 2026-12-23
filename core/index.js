@@ -7,3 +7,5 @@ export * as sync from "./sync.js";
 export * as preferences from "./preferences.js";
 export * as cloud from "./cloud.js";
 export * as parts from "./parts.js";
+export * as i18n from "./i18n.js";
+export * as navigation from "./navigation.js";

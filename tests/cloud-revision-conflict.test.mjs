@@ -1,11 +1,11 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const app = appSource();
-const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const indexHtml = renderedIndex();
 
 function extractBlock(startMarker, endMarker) {
   const start = app.indexOf(startMarker);

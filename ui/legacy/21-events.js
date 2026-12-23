@@ -178,46 +178,13 @@ function bindEvents() {
     localStorage.setItem(THEME_KEY, themeChoice);
     applyTheme();
   });
-  $("#sidebarToggle").addEventListener("click", () => {
-    sidebarCollapsed = !sidebarCollapsed;
-    localStorage.setItem(SIDEBAR_KEY, String(sidebarCollapsed));
-    applySidebarState();
-  });
-  $("#mobileToolbarToggle").addEventListener("click", () => {
-    mobileToolbarOpen = !mobileToolbarOpen;
-    syncMobileToolbar();
-  });
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
-  $("#languageSelect").addEventListener("change", event => {
-    currentLang = event.target.value;
-    localStorage.setItem(LANGUAGE_KEY, currentLang);
-    localStorage.setItem(LANGUAGE_PREFERENCE_KEY, "true");
-    const url = new URL(location.href);
-    url.searchParams.set("lang", currentLang);
-    history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    window.LifeLedgerInteraction.restartClass(document.body, "language-changing", 260);
-    voiceReflection?.setLanguage(currentLang);
-    renderAll();
-    if ($("#dayDrawer").classList.contains("open")) renderDrawer();
-  });
-  $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => switchToView(button.dataset.view)));
-  wireNavMore();
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
   $("#prevMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth() - 1); renderAll(); void loadGoogleCalendarMonth(cursor); });
   $("#nextMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth() + 1); renderAll(); void loadGoogleCalendarMonth(cursor); });
   $$('[data-calendar-view]').forEach(button => button.addEventListener("click", () => setCalendarViewMode(button.dataset.calendarView)));
-  $("#clearDemoWorkspace")?.addEventListener("click", clearDemoWorkspace);
-  $("#demoPreviewReset")?.addEventListener("click", resetPreviewDemoWorkspace);
-  $("#todayButton").addEventListener("click", () => {
-    cursor = new Date();
-    cursor.setHours(12, 0, 0, 0);
-    selectedPlanningDate = isoDate(cursor);
-    setDailyToolPage("journal", { smooth: false });
-    renderAll();
-    void loadGoogleCalendarMonth(cursor);
-  });
   $$('[data-daily-tool]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyTool)));
   $$('[data-daily-tool-page]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyToolPage)));
   $("#focusMiniStatus").addEventListener("click", () => setDailyToolPage("focus"));
@@ -371,9 +338,7 @@ function bindEvents() {
   $("#deleteLongTermGoal").addEventListener("click", deleteLongTermGoal);
   $$(".close-long-term-dialog").forEach(button => button.addEventListener("click", closeLongTermGoalDialog));
   $("#longTermGoalDialog").addEventListener("cancel", event => { event.preventDefault(); closeLongTermGoalDialog(); });
-  $("#exportButton").addEventListener("click", openBackupDialog);
   $$('[data-backup-tab]').forEach(button => button.addEventListener("click", () => setBackupTab(button.dataset.backupTab)));
-  $("#cloudAccountButton").hidden = cloudProvider !== "cloudbase";
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
   $$(".close-cloudbase-auth").forEach(button => button.addEventListener("click", () => $("#cloudbaseAuthDialog").close()));
   $("#cloudbaseSendCode").addEventListener("click", async () => {
@@ -484,11 +449,6 @@ function bindEvents() {
     clearImportSelection();
     $("#exportDialog").close();
   }));
-  $("#saveMode").addEventListener("click", () => {
-    if (!coreCloud.authExpired) return;
-    if (cloudProvider === "cloudbase") openCloudBaseAuth();
-    else reloadAfterSave();
-  });
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
   const syncRecheckAllowed = () => cloudMode && !(coreCloud.authExpired && cloudProvider === "cloudbase");
@@ -526,8 +486,6 @@ function bindEvents() {
     showToast(tr("pwa.installed"));
   });
   window.addEventListener("resize", () => {
-    syncExportButtonPlacement();
-    syncMobileToolbar();
     autoGrowTextarea($("#weeklyOutputText"));
     setDailyToolPage(dailyToolPage, { smooth: false });
     syncReviewScoreDetailsOpen();
@@ -553,4 +511,31 @@ function bindEvents() {
     closeDrawer();
   }, true);
   bindGlobalKeyboardShortcuts();
+}
+
+// Top bar actions (ui/shell/Topbar.jsx calls these by name).
+function changeLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem(LANGUAGE_KEY, currentLang);
+  localStorage.setItem(LANGUAGE_PREFERENCE_KEY, "true");
+  const url = new URL(location.href);
+  url.searchParams.set("lang", currentLang);
+  history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  window.LifeLedgerInteraction.restartClass(document.body, "language-changing", 260);
+  voiceReflection?.setLanguage(currentLang);
+  renderAll();
+  if ($("#dayDrawer").classList.contains("open")) renderDrawer();
+}
+function goToToday() {
+  cursor = new Date();
+  cursor.setHours(12, 0, 0, 0);
+  selectedPlanningDate = isoDate(cursor);
+  setDailyToolPage("journal", { smooth: false });
+  renderAll();
+  void loadGoogleCalendarMonth(cursor);
+}
+function saveModeClicked() {
+  if (!coreCloud.authExpired) return;
+  if (cloudProvider === "cloudbase") openCloudBaseAuth();
+  else reloadAfterSave();
 }

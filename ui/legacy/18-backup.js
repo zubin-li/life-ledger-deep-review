@@ -200,25 +200,6 @@ function openBackupDialog() {
   pulseModalDialog($("#exportDialog"));
   $("#exportDialog").showModal();
 }
-function syncExportButtonPlacement() {
-  const button = $("#exportButton");
-  const anchor = $("#exportButtonAnchor");
-  const topActions = $(".top-actions");
-  if (!button || !anchor || !topActions) return;
-  if (window.matchMedia("(max-width: 760px)").matches) topActions.append(button);
-  else anchor.after(button);
-}
-function syncMobileToolbar() {
-  const mobile = window.matchMedia("(max-width: 760px)").matches;
-  const button = $("#mobileToolbarToggle");
-  const actions = $("#mobileTopActions");
-  if (!button || !actions) return;
-  button.hidden = !mobile;
-  actions.classList.toggle("mobile-collapsed", mobile && !mobileToolbarOpen);
-  actions.classList.toggle("mobile-open", mobile && mobileToolbarOpen);
-  button.setAttribute("aria-expanded", String(mobile && mobileToolbarOpen));
-  button.setAttribute("aria-label", mobileToolbarOpen ? tr("toolbar.close") : tr("toolbar.open"));
-}
 // Settings codec and restore safety snapshot: core/preferences.js.
 const { encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
   applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences;
@@ -613,8 +594,7 @@ function syncBackupPreferencesToRuntime() {
   themeChoice = ["system", "light", "dark"].includes(storedTheme) ? storedTheme : "system";
   applyTheme();
   applyFont();
-  sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === "true";
-  applySidebarState();
+  window.LifeLedgerShell?.reload();
   calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
   reminderSettings = loadReminderSettings();
   if (reminderSettings.enabled && reminderPermission() !== "granted") {
@@ -634,7 +614,6 @@ function syncBackupPreferencesToRuntime() {
     else delete state.profile;
   }
   renderDeviceProfile();
-  applyNavOrder();
   renderNavOrderSettings();
   syncWeekCollapseState();
   window.LifeLedgerTodayCards?.reload?.();

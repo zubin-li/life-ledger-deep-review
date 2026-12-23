@@ -64,7 +64,11 @@ for (const name of ["app-icon-192.png", "app-icon-512.png", "apple-touch-icon.pn
   if (!assetNames.includes(name)) throw new Error(`Missing required asset: ${name}`);
 }
 
-const index = await readFile(new URL("public/index.html", root), "utf8");
+// The page markup is rendered by React from ui/shell and ui/views.
+const markupFiles = ["ui/shell/Sidebar.jsx", "ui/shell/Topbar.jsx", "ui/shell/Overlays.jsx",
+  ...(await readdir(new URL("ui/views/", root))).map(name => `ui/views/${name}`)];
+const index = await readFile(new URL("public/index.html", root), "utf8")
+  + (await Promise.all(markupFiles.map(name => readFile(new URL(name, root), "utf8")))).join("\n");
 const app = await readFile(new URL("public/app.js", root), "utf8") + await readFile(new URL("public/core.js", root), "utf8");
 if (/type=["']module["'][^>]*src=["']\.\/app\.js/.test(index)) {
   throw new Error("Direct-file mode must load app.js as a classic script");

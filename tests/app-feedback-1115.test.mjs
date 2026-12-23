@@ -1,9 +1,10 @@
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(`../public/${path}`, import.meta.url), "utf8");
-const app = read("app.js"), cards = read("today-cards.js"), html = read("index.html"), photos = read("photo-memories.js");
+const app = read("app.js"), cards = read("today-cards.js"), html = renderedIndex(), photos = read("photo-memories.js");
 
 test("monthly review shows only what the user wrote (old machine drafts hidden)", () => {
   const start = app.indexOf("const GENERATED_REVIEW_TAILS");

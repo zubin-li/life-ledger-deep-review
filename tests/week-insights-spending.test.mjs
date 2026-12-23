@@ -1,10 +1,10 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = appSource();
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const html = renderedIndex();
 const ledgerUi = readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
 
 test("week insights grid includes spending tile wired to Money", () => {
