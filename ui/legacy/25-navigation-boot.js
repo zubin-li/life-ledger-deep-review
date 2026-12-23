@@ -19,22 +19,19 @@ function switchToView(view) {
       else item.removeAttribute("aria-current");
     });
     $$(".view").forEach(section => section.classList.toggle("active", section.id === view + "View"));
-    // entrance stagger only right after switching (re-renders inside a page must not replay it)
-    const entering = $(`#${view}View`);
-    if (entering && !entering.classList.contains("is-entering")) {
-      entering.classList.add("is-entering");
-      setTimeout(() => entering.classList.remove("is-entering"), 900);
-    }
+    // Card entrance + skipping redraws/replays of an unchanged page live in ui/page-switch.js.
+    const settle = globalThis.LifeLedgerPageSwitch?.enter($(`#${view}View`), view);
     document.body.dataset.activeView = view;
     lastShownView = view;
     $("#viewTitle").textContent = tr(`viewTitles.${view}`);
     if (view === "week") renderWeeklyWorkspace();
     if (view === "longrange") renderLongRange();
     if (view === "insights") renderInsights();
-    if (view === "timeline") void renderTimeline();
-    if (view === "review") renderReview();
+    if (view === "timeline") void renderTimeline().then(settle);
+    if (view === "review" && !settle) renderReview();
     if (view === "habits") renderHabitSettings();
     if (view === "ledger") renderLedger();
+    settle?.();
   };
   // Instant cut like native Mac sidebar apps: the whole-page view transition snapshotted the
   // outgoing page, costing ~0.9 s leaving Insights on a 5K display (measured in system WKWebView).
