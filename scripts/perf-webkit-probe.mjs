@@ -15,6 +15,10 @@ const ROUNDS = 3;
 const NO_ANIM = "*, *::before, *::after { animation: none !important; }";
 const VARIANTS = {
   no_animations: { css: NO_ANIM },
+  // Candidate fix: keep the page's card entrance (the .view.is-entering rules), drop the per-bar/row/dot ones.
+  cards_only: { css: NO_ANIM, js: "cards-only" },
+  cards_only_no_rerender: { css: NO_ANIM, js: ["cards-only", "no-rerender"] },
+  /* earlier rounds:
   // Candidate fix shape: one entrance animation on the page itself instead of one per card/bar/row.
   page_anim_only: { css: ".view.active * { animation: none !important; } .view.active { animation: pageCardIn .32s cubic-bezier(.2,.8,.2,1) both; }" },
   // Is it :has() selector invalidation? Remove every rule that uses it.
@@ -25,9 +29,17 @@ const VARIANTS = {
   no_anim_no_rerender: { css: NO_ANIM, js: "no-rerender" },
   // Inactive pages keep their layout (content-visibility: hidden) instead of display: none.
   keep_rendered: { css: ".view:not(.active) { display: block !important; content-visibility: hidden !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; pointer-events: none !important; }" },
+  */
+  no_anim_no_rerender: { css: NO_ANIM, js: "no-rerender" },
 };
 async function applyVariant(page, { css, js }) {
   if (css) await page.addStyleTag({ content: css });
+  for (const step of [js].flat().filter(Boolean).slice(1)) await applyVariant(page, { js: step });
+  if (Array.isArray(js)) js = js[0];
+  if (js === "cards-only") await page.evaluate(() => {
+    const lift = list => { for (const rule of list.cssRules) { if (rule.cssRules) lift(rule); else if ((rule.selectorText || "").includes(".view.is-entering")) for (const prop of [...rule.style]) if (prop.startsWith("animation")) rule.style.setProperty(prop, rule.style.getPropertyValue(prop), "important"); } };
+    for (const sheet of document.styleSheets) { try { lift(sheet); } catch {} }
+  });
   if (js === "strip-has") await page.evaluate(() => {
     const strip = list => { for (let i = list.cssRules.length - 1; i >= 0; i--) { const rule = list.cssRules[i]; if (rule.cssRules) strip(rule); else if ((rule.selectorText || "").includes(":has(")) list.deleteRule(i); } };
     for (const sheet of document.styleSheets) { try { strip(sheet); } catch {} }
