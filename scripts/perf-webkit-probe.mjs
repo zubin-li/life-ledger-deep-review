@@ -11,6 +11,12 @@ import { webkit, chromium } from "playwright";
 const VIEWS = ["week", "review", "ledger", "timeline", "today"];
 const BISECT = { review: "#reviewView", timeline: "#timelineView", today: "#todayView" };
 const ROUNDS = 3;
+// Motion variants (current build only): which kind of motion makes the frames long.
+const VARIANTS = {
+  no_motion: "*, *::before, *::after { animation: none !important; transition: none !important; }",
+  no_transitions: "*, *::before, *::after { transition: none !important; }",
+  no_animations: "*, *::before, *::after { animation: none !important; }",
+};
 
 async function serve(dir, port) {
   const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" });
@@ -50,7 +56,17 @@ async function measure(page, view) {
     const click = performance.now();
     if (view) document.querySelector(`.nav-item[data-view="${view}"]`).click();
     const syncMs = performance.now() - click;
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // What the engine animates right after the switch (each running animation can cost a repaint per frame).
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const anims = document.getAnimations().filter(a => a.playState === "running");
+    const census = {};
+    for (const a of anims) {
+      const props = [...new Set((a.effect?.getKeyframes?.() || []).flatMap(k => Object.keys(k).filter(p => !["offset", "easing", "composite", "computedOffset"].includes(p))))].join("+");
+      const key = `${a.constructor.name.replace("CSS", "")}:${a.animationName || a.transitionProperty || ""}:${props}`;
+      census[key] = (census[key] || 0) + 1;
+    }
+    const animations = Object.entries(census).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, n]) => `${n}x ${k}`);
+    await new Promise(resolve => setTimeout(resolve, 880));
     running = false;
     const after = stamps.filter(t => t >= click);
     const gaps = after.slice(1).map((t, i) => t - after[i]);
@@ -68,6 +84,8 @@ async function measure(page, view) {
       worstFrame: Math.round(Math.max(0, ...gaps)),
       jankMs: Math.round(gaps.filter(gap => gap > 25).reduce((sum, gap) => sum + gap - 16.7, 0)),
       top,
+      running: anims.length,
+      animations,
     };
   }, view);
 }
@@ -97,7 +115,20 @@ for (const arg of process.argv.slice(2)) {
       }
     }
     await page.close();
-    if (label !== "new" || process.env.PROBE_BISECT === "0") continue;
+    if (label !== "new") continue;
+    for (const [variant, css] of Object.entries(VARIANTS)) {
+      page = await open(browser, port);
+      await page.addStyleTag({ content: css });
+      for (let round = 0; round <= 2; round++) {
+        for (const view of VIEWS) {
+          const result = await measure(page, view);
+          if (round) console.log(JSON.stringify({ label, variant, round, view, ...result }));
+          await page.waitForTimeout(300);
+        }
+      }
+      await page.close();
+    }
+    if (process.env.PROBE_BISECT !== "1") continue;
     for (const [view, selector] of Object.entries(BISECT)) {
       page = await open(browser, port);
       const children = await page.$$eval(`${selector} > *`, els => els.map((el, i) => `${i}:${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}`));
