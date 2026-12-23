@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-23
+
+Mac 3.2.1. Page switching in WebKit (the Mac app's engine): a page hidden with `display: none` restarted every CSS animation when shown again (Review: 161 bar grows plus dots and rows on every visit) and Review was rebuilt on every visit. A page whose data, day, window width and theme are unchanged since its last visit now keeps its DOM and only the page card entrance plays; per-item entrances still play when the page really redraws. Measured with `scripts/perf-webkit-probe.mjs` in WebKit on a GitHub macOS runner without GPU (frames painted in the first second after the click, 2.2.0 → 2.2.1): Review 7 → 23, Timeline 8 → 20, Today 27 → 33, Week 41 → 45, Money unchanged. Adds a local-only log of the last 60 page switches (frames, longest frame) for verification on a real Mac; it never leaves the device.
+
 ## [2.2.0] - 2026-12-22
 
 Mac 3.2.0. Same look, new foundation: the app is smoother, and future features have a defined place instead of being added to one huge script.
