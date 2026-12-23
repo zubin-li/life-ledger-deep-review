@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install webkit
       - run: git worktree add --detach ../old v2.1.12
-      - run: node scripts/perf-webkit-probe.mjs old=../old/public new=public | tee probe.jsonl
+      - run: node scripts/perf-webkit-probe.mjs new=public old=../old/public | tee probe.jsonl
       - uses: actions/upload-artifact@v4
         with:
           name: webkit-probe

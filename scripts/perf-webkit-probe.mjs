@@ -1,24 +1,42 @@
 // Page-switch smoothness in real WebKit (the Mac app's engine), run only by .github/workflows/perf-webkit.yml.
-// For each app root (old release vs current) and variant, clicks through the sidebar and records every
-// animation frame for 1 s after the click: time to first painted frame and frames longer than 1.5 vsyncs.
-// usage: node scripts/perf-webkit-probe.mjs label=dir [label=dir ...]   (prints one JSON line per run)
+// For each app root and each page, clicks the sidebar and records every animation frame for 1 s:
+// time to the first frame, long frames (> 25 ms) and the worst frame. Two extra diagnostics:
+//  - async JS: every rAF / timer / idle / observer callback is timed, so long frames can be split into
+//    "our script" vs "the engine's style/layout/paint";
+//  - bisect: each direct child section of the slow pages is hidden in turn to find the costly part.
+// usage: node scripts/perf-webkit-probe.mjs label=dir [label=dir ...]   (one JSON line per measurement)
 import { spawn } from "node:child_process";
 import { webkit, chromium } from "playwright";
 
-
 const VIEWS = ["week", "review", "ledger", "timeline", "today"];
-const VARIANTS = {
-  as_is: "",
-  no_entrance: "html .view.is-entering * { animation: none !important; }",
-  no_backdrop: "* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
-  neither: "html .view.is-entering * { animation: none !important; } * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
-};
+const BISECT = { review: "#reviewView", timeline: "#timelineView", today: "#todayView" };
 const ROUNDS = 3;
 
 async function serve(dir, port) {
   const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" });
   await new Promise(resolve => setTimeout(resolve, 600));
   return server;
+}
+
+// Installed before the app's own scripts so every async callback it schedules is timed.
+function instrument() {
+  const log = window.__cb = [];
+  const timed = (kind, fn) => typeof fn !== "function" ? fn : function (...args) {
+    const start = performance.now();
+    try { return fn.apply(this, args); } finally {
+      const ms = performance.now() - start;
+      if (ms > 2) log.push({ kind, name: fn.name || "(anon)", src: String(fn).slice(0, 60), start, ms });
+    }
+  };
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = fn => raf(timed("raf", fn));
+  const st = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ...rest) => st(timed("timeout", fn), ...rest);
+  if (window.requestIdleCallback) { const ric = window.requestIdleCallback.bind(window); window.requestIdleCallback = (fn, o) => ric(timed("idle", fn), o); }
+  for (const name of ["ResizeObserver", "IntersectionObserver", "MutationObserver"]) {
+    const Base = window[name];
+    if (Base) window[name] = class extends Base { constructor(fn, o) { super(timed(name, fn), o); } };
+  }
 }
 
 async function measure(page, view) {
@@ -28,6 +46,7 @@ async function measure(page, view) {
     const tick = t => { stamps.push(t); if (running) requestAnimationFrame(tick); };
     await new Promise(resolve => requestAnimationFrame(t => { stamps.push(t); resolve(); }));
     requestAnimationFrame(tick);
+    window.__cb.length = 0;
     const click = performance.now();
     if (view) document.querySelector(`.nav-item[data-view="${view}"]`).click();
     const syncMs = performance.now() - click;
@@ -35,15 +54,31 @@ async function measure(page, view) {
     running = false;
     const after = stamps.filter(t => t >= click);
     const gaps = after.slice(1).map((t, i) => t - after[i]);
+    const cbs = window.__cb.filter(c => c.start >= click && c.name !== "tick" && c.name !== "resolve");
+    const top = Object.values(cbs.reduce((acc, c) => {
+      const key = `${c.kind}:${c.name}:${c.src}`;
+      (acc[key] ||= { key, n: 0, ms: 0 }).n++; acc[key].ms += c.ms; return acc;
+    }, {})).sort((a, b) => b.ms - a.ms).slice(0, 4).map(c => `${Math.round(c.ms)}ms x${c.n} ${c.key}`);
     return {
       syncMs: Math.round(syncMs),
+      asyncJsMs: Math.round(cbs.reduce((sum, c) => sum + c.ms, 0)),
       firstFrame: Math.round((after[0] ?? click + 1000) - click),
       frames: after.length,
       longFrames: gaps.filter(gap => gap > 25).length,
       worstFrame: Math.round(Math.max(0, ...gaps)),
       jankMs: Math.round(gaps.filter(gap => gap > 25).reduce((sum, gap) => sum + gap - 16.7, 0)),
+      top,
     };
   }, view);
+}
+
+async function open(browser, port) {
+  const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 });
+  await page.addInitScript(() => localStorage.setItem("life-ledger-demo-dismissed-v1", "1"));
+  await page.addInitScript(instrument);
+  await page.goto(`http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(3000);
+  return page;
 }
 
 // PROBE_BROWSER=chromium only for a local dry run; WebKit must not be launched on the owner's Mac.
@@ -53,22 +88,33 @@ for (const arg of process.argv.slice(2)) {
   const [label, dir] = arg.split("=");
   const server = await serve(dir, ++port);
   try {
-    for (const [variant, css] of Object.entries(VARIANTS)) {
-      const page = await browser.newPage({ viewport: { width: 1512, height: 945 }, deviceScaleFactor: 2 });
-      await page.addInitScript(() => localStorage.setItem("life-ledger-demo-dismissed-v1", "1"));
-      await page.goto(`http://127.0.0.1:${port}/index.html?mode=local&local-preview=demo-showcase-v1`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(3000);
-      if (css) await page.addStyleTag({ content: css });
-      // Idle second first: the frame rate this machine reaches with nothing happening.
-      console.log(JSON.stringify({ label, variant, round: 0, view: "idle", ...(await measure(page, null)) }));
-      for (let round = 0; round <= ROUNDS; round++) {
-        for (const view of VIEWS) {
+    let page = await open(browser, port);
+    console.log(JSON.stringify({ label, variant: "as_is", round: 0, view: "idle", ...(await measure(page, null)) }));
+    for (let round = 0; round <= ROUNDS; round++) {
+      for (const view of VIEWS) {
+        console.log(JSON.stringify({ label, variant: "as_is", round, view, ...(await measure(page, view)) }));
+        await page.waitForTimeout(300);
+      }
+    }
+    await page.close();
+    if (label !== "new" || process.env.PROBE_BISECT === "0") continue;
+    for (const [view, selector] of Object.entries(BISECT)) {
+      page = await open(browser, port);
+      const children = await page.$$eval(`${selector} > *`, els => els.map((el, i) => `${i}:${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}`));
+      await page.close();
+      for (const child of children) {
+        const index = Number(child.split(":")[0]);
+        page = await open(browser, port);
+        await page.addStyleTag({ content: `${selector} > :nth-child(${index + 1}) { display: none !important; }` });
+        for (let round = 0; round <= 2; round++) {
+          await measure(page, view === "today" ? "week" : "today");
+          await page.waitForTimeout(300);
           const result = await measure(page, view);
-          console.log(JSON.stringify({ label, variant, round, view, ...result }));
+          if (round) console.log(JSON.stringify({ label, variant: `hide ${child}`, round, view, ...result }));
           await page.waitForTimeout(300);
         }
+        await page.close();
       }
-      await page.close();
     }
   } finally {
     server.kill();
