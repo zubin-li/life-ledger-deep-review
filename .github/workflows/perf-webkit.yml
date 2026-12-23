@@ -1,0 +1,31 @@
+name: WebKit page-switch probe
+
+# Diagnostics only: measures page-switch frames in real WebKit (the Mac app's engine) for the previous
+# release and this commit. Runs on pushes to perf/** branches; never gates anything.
+on:
+  push:
+    branches: ["perf/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - run: git worktree add --detach ../old v2.1.12
+      - run: node scripts/perf-webkit-probe.mjs old=../old/public new=public | tee probe.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webkit-probe
+          path: probe.jsonl
