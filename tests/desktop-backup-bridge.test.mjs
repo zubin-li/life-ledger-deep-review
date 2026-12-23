@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const appJs = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const appJs = appSource();
 const libRs = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 
 test("desktop backup bridge is progressive enhancement", () => {

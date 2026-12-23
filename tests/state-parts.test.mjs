@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
+import { createPartCodec, canonicalJson as clientCanonicalJson } from "../core/parts.js";
 import { canonicalJson, readStateRow, writeStateRow, compareAndSwapState, sha256Hex } from "../src/state-store.js";
 
 // Real SQLite with the real migrations, wrapped in the D1 calls the store uses.
@@ -115,81 +115,67 @@ test("the nightly insights import never loads or rewrites the ledger", async () 
 });
 
 test("the app packs and unpacks parts with the same hash the cloud uses", async () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
-  const context = { CLOUD_API: "./api/state", CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: {}, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder, JSON };
-  vm.createContext(context);
-  vm.runInContext(helpers, context);
+  const codec = createPartCodec();
   const local = state("mac", 7);
-  const texts = context.cloudPartTexts(local);
-  const core = context.cloudCoreText(local, texts);
-  const hashes = await context.cloudPartHashes(texts);
+  const texts = codec.texts(local);
+  const core = codec.core(local, texts);
+  const hashes = await codec.hashes(texts);
   assert.equal(hashes.ledger, await sha256Hex(canonicalJson(ledger)));
   // Unknown to the cloud: everything is sent.
-  assert.deepEqual(JSON.parse(context.packCloudPayload(core, texts, hashes)), local);
+  assert.deepEqual(JSON.parse(codec.pack(core, texts, hashes)), local);
   // Known: only references.
-  context.cloudKnownParts = { ledger: hashes.ledger, insights: hashes.insights };
-  const packed = JSON.parse(context.packCloudPayload(core, texts, hashes));
+  codec.known = { ledger: hashes.ledger, insights: hashes.insights };
+  const packed = JSON.parse(codec.pack(core, texts, hashes));
   assert.deepEqual(packed.ledger, ref(hashes.ledger));
   assert.deepEqual(packed.insights, ref(hashes.insights));
   assert.equal(packed.logs["2026-12-16"].note, "mac");
-  assert.match(context.cloudApiWithParts(hashes), /^\.\/api\/state\?have=ledger:[0-9a-f]{64},insights:[0-9a-f]{64}$/);
+  assert.match(codec.url(hashes), /^\.\/api\/state\?have=ledger:[0-9a-f]{64},insights:[0-9a-f]{64}$/);
   // Round trip through the real store.
   const db = sqliteD1();
   await writeStateRow(db, KEY, { payload: local, baseRevision: 0 });
   const result = await writeStateRow(db, KEY, { payload: packed, baseRevision: 1 }, hashes);
   assert.equal(result.status, 200);
-  const remote = context.unpackCloudBody((await readStateRow(db, KEY, hashes)).body, texts, hashes);
+  const remote = codec.unpack((await readStateRow(db, KEY, hashes)).body, texts, hashes);
   assert.deepEqual(JSON.parse(JSON.stringify(remote.payload)), local);
 });
 
 test("the same ledger with keys in another order has the same hash on both sides", async () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
-  const context = { CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: {}, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder, JSON };
-  vm.createContext(context);
-  vm.runInContext(helpers, context);
+  const codec = createPartCodec();
   const a = { settings: { hideTransfers: true, ownerNames: [], fixedIncomeSources: [] }, transactions: [{ id: "t", note: "x" }] };
   const b = { transactions: [{ note: "x", id: "t" }], settings: { fixedIncomeSources: [], ownerNames: [], hideTransfers: true } };
-  const ha = (await context.cloudPartHashes({ ledger: JSON.stringify(a) })).ledger;
-  const hb = (await context.cloudPartHashes({ ledger: JSON.stringify(b) })).ledger;
+  const ha = (await codec.hashes({ ledger: JSON.stringify(a) })).ledger;
+  const hb = (await codec.hashes({ ledger: JSON.stringify(b) })).ledger;
   assert.equal(ha, hb);
   assert.equal(ha, await sha256Hex(canonicalJson(b)));
-  assert.notEqual(ha, (await context.cloudPartHashes({ ledger: JSON.stringify({ ...a, transactions: [] }) })).ledger);
+  assert.equal(clientCanonicalJson(b), canonicalJson(b));
+  assert.notEqual(ha, (await codec.hashes({ ledger: JSON.stringify({ ...a, transactions: [] }) })).ledger);
 });
 
 test("without WebCrypto the client sends the whole ledger, never an empty reference", async () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
-  const context = { CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: {}, cloudPartHashCache: {}, globalThis: {}, JSON };
-  vm.createContext(context);
-  vm.runInContext(helpers, context);
+  const codec = createPartCodec({ subtle: undefined });
   const source = { habits: [1], ledger: { transactions: [{ id: "t" }] }, insights: { weeks: {} } };
-  const texts = context.cloudPartTexts(source);
-  const hashes = await context.cloudPartHashes(texts);
+  const texts = codec.texts(source);
+  const hashes = await codec.hashes(texts);
   assert.equal(Object.keys(hashes).length, 0);
-  assert.deepEqual(JSON.parse(context.packCloudPayload(context.cloudCoreText(source, texts), texts, hashes)), source);
+  assert.deepEqual(JSON.parse(codec.pack(codec.core(source, texts), texts, hashes)), source);
   // A reply without parts (cloud holds none) forgets hashes remembered from before.
-  vm.runInContext('cloudKnownParts = { ledger: "old" }', context);
-  context.unpackCloudBody({ ok: true, revision: 3, payload: { habits: [] } }, texts, hashes);
-  assert.equal(vm.runInContext("JSON.stringify(cloudKnownParts)", context), "{}");
+  codec.known = { ledger: "old" };
+  codec.unpack({ ok: true, revision: 3, payload: { habits: [] } }, texts, hashes);
+  assert.deepEqual(codec.known, {});
 });
 
 test("a ledger taken from the cloud is sent as a reference until this device edits it", async () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const helpers = app.slice(app.indexOf("function cloudPartTexts("), app.indexOf("function afterCloudPushSuccess("));
-  const context = { CLOUD_PARTS: ["ledger", "insights"], cloudKnownParts: { ledger: "c".repeat(64) }, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder, JSON };
-  vm.createContext(context);
-  vm.runInContext(helpers, context);
+  const codec = createPartCodec();
+  codec.known = { ledger: "c".repeat(64) };
   // Tidied on arrival: the text differs from the cloud's, the content is the cloud's.
   const remoteState = { ledger: { transactions: [{ id: "t", note: "x" }], accounts: [{ id: "a", openingBalanceMinor: 0 }] } };
-  vm.runInContext(`var state = ${JSON.stringify(remoteState)};`, context);
-  context.noteUnchangedCloudParts(remoteState);
-  const send = () => {
-    const texts = context.cloudPartTexts(vm.runInContext("state", context));
-    return context.cloudPartHashes(texts).then(hashes => JSON.parse(context.packCloudPayload("{}", texts, hashes)).ledger);
+  const local = JSON.parse(JSON.stringify(remoteState));
+  codec.noteUnchanged(remoteState, local);
+  const send = async () => {
+    const texts = codec.texts(local);
+    return JSON.parse(codec.pack("{}", texts, await codec.hashes(texts))).ledger;
   };
   assert.deepEqual(await send(), { $part: "c".repeat(64) });
-  vm.runInContext('state.ledger.transactions.push({ id: "u", note: "y" })', context);
+  local.ledger.transactions.push({ id: "u", note: "y" });
   assert.equal((await send()).transactions.length, 2, "an edited ledger is sent in full");
 });

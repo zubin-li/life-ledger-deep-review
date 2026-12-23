@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,7 +34,7 @@ test("pickTopHabitScores returns top rates capped at limit", () => {
 });
 
 test("app wires review detailed summary preview", () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /function updateReviewDetailedMetricsSummary\(/);
   assert.match(app, /updateReviewDetailedMetricsSummary\(avgRate, focusMinutes, habitChips\)/);
   assert.match(app, /reviewDetailedHabitChipsMarkup/);

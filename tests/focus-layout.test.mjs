@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const index = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("today keeps focus controls inline and reports minutes rather than sessions", () => {
   const dailyToolStart = index.indexOf('class="daily-goals-card daily-tool-card"');

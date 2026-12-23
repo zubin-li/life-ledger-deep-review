@@ -1,10 +1,11 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createStore, sameToday } from "../ui/store.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
 function setup() {
   const state = { weeklyGoals: {}, weeklyOutputs: {} };

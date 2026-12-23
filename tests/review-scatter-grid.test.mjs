@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 test("review money panel uses scatter grid and insight stack markup", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /class="review-scatter-grid is-retargeting(?: is-scatter-pending)?"/);
   assert.match(app, /reviewScatterChartBlockJobs/);
   assert.match(app, /insertAdjacentHTML\("beforeend"/);

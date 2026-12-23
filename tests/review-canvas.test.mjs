@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const index = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("no generated review canvas: week and month reflections are only what you write (user 10/27)", () => {
   assert.doesNotMatch(index, /reviewCanvasDialog|openWeeklyReviewCanvas|id="generateReview"/);

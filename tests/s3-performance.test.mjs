@@ -1,10 +1,11 @@
+import { appSource } from './helpers/app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
-const app = read('app.js');
+const app = appSource();
 const fn = name => {
   const start = app.indexOf(`function ${name}(`);
   return app.slice(start, app.indexOf('\n}', start) + 2);
@@ -20,11 +21,13 @@ function fixture() {
   const state = { ledger };
   const context = {
     state, window: root, globalThis: root, currentLang: 'en',
-    cloudSyncRuntime: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
-    stateStorage: { setItem() {} }, requestPersistentStorage() {}, reportLocalSaveFailure(e) { throw e; }, STORAGE_KEY: 'test',
+    syncGate: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
+    writeLocal() {}, requestPersistentStorage() {}, onSaveError(e) { throw e; }, notify() {},
   };
   vm.createContext(context);
-  vm.runInContext(fn('saveState'), context);
+  // The data core's save (core/store.js), run against this fixture's state.
+  vm.runInContext(fn('save'), context);
+  context.saveState = context.save;
   return { L, state, draft, context };
 }
 

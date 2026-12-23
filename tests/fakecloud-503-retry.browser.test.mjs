@@ -77,7 +77,7 @@ test(
         }
         assert.equal(inCloud, true, "edit never reached the cloud");
         assert.equal(failedPuts, 1, methods.join("\n"));
-        const mode = await page.evaluate(() => ({ authExpired, cls: document.querySelector("#saveMode")?.className }));
+        const mode = await page.evaluate(() => ({ authExpired: LifeLedgerCore.cloud.authExpired, cls: document.querySelector("#saveMode")?.className }));
         assert.equal(mode.authExpired, false);
         assert.doesNotMatch(mode.cls, /auth/);
       } finally {
@@ -127,7 +127,7 @@ test(
           saveState();
         });
         await page.waitForTimeout(26_000);
-        const after = await page.evaluate(() => ({ authExpired, delay: cloudRetryDelay, dirty: cloudSyncRuntime.state.dirty }));
+        const after = await page.evaluate(() => ({ authExpired: LifeLedgerCore.cloud.authExpired, delay: LifeLedgerCore.cloud.retryDelayMs(), dirty: LifeLedgerCore.cloud.runtime.state.dirty }));
         // Backoff 4 s, 8 s, 16 s → at most 4 uploads in 26 s (the bug reset to 4 s each time: 6+).
         assert.ok(puts >= 2 && puts <= 4, `PUT count ${puts}`);
         assert.ok(after.delay >= 16_000, `retry delay ${after.delay}`);

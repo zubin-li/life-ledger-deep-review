@@ -1,9 +1,10 @@
-const DEMO_PREVIEW_SLUG = new URLSearchParams(location.search).get("local-preview");
-const STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1"
-  ? "life-ledger-preview-demo-showcase-v1"
-  : "life-ledger-v1";
-// The state and other full-copy keys live in IndexedDB via state-store.js (no ~5 MB cap); small prefs stay in localStorage.
-const stateStorage = window.LifeLedgerStateStore || localStorage;
+// Data, storage keys and cloud sync live in the data core (core/, built to public/core.js).
+const { STORAGE_KEY, LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, THEME_KEY, SIDEBAR_KEY, CALENDAR_VIEW_KEY, REMINDER_KEY,
+  RESTORE_SAFETY_KEY, LOCAL_EDITION_KEY, LOCAL_EDITION, LOCAL_BACKUP_KEY, KEEP_ON_CLEAR, FOCUS_ACTIVE_KEY, BACKUP_FORMAT,
+  BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, NAV_PAGES, DEMO_PREVIEW_SLUG, cloneData, createId, seed,
+  STARTER_PACK_VERSION } = LifeLedgerCore.config;
+const coreStore = LifeLedgerCore.store, coreCloud = LifeLedgerCore.cloud;
+const stateStorage = coreStore.stateStorage;
 // Saves reach IndexedDB in the background; let them land before the page goes away.
 function reloadAfterSave() {
   Promise.resolve(stateStorage.flush?.()).finally(() => location.reload());
@@ -11,16 +12,6 @@ function reloadAfterSave() {
 function lifeLedgerStorageKeys() {
   return [...new Set([...Object.keys(localStorage), ...(stateStorage.keys?.() || [])])];
 }
-const LANGUAGE_KEY = "life-ledger-language";
-const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
-const THEME_KEY = "life-ledger-theme";
-const SIDEBAR_KEY = "life-ledger-sidebar-collapsed";
-const CALENDAR_VIEW_KEY = "life-ledger-calendar-view";
-const REMINDER_KEY = "life-ledger-reminder";
-const RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
-const LOCAL_EDITION_KEY = "life-ledger-local-edition", LOCAL_EDITION = "2026-10-sample-v6";
-const LOCAL_BACKUP_KEY = "life-ledger-earlier-records"; // records found before the sample was shown, restorable in Settings
-const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
 // Removes every local record (logs, goals, photos, widget state, sample flags); keeps appearance + language.
 function wipeLocalRecords() {
   lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
@@ -48,16 +39,6 @@ function removeDemoWallPhotos() {
     };
   })));
 }
-const FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
-const BACKUP_FORMAT = "life-ledger-backup";
-const BACKUP_SCHEMA_VERSION = 4;
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
-const CLOUD_API = "./api/state";
-// Ledger and insights are big and change rarely (monthly import, nightly import). The cloud keeps
-// them by content hash; a device sends or downloads one only when its hash differs (src/state-store.js).
-const CLOUD_PARTS = ["ledger", "insights"];
-let cloudKnownParts = {};
-const cloudPartHashCache = {};
 const colors = {
   sage: { solid: "#6f8f7d", soft: "#dbe6dc" },
   amber: { solid: "#d7a84c", soft: "#f3e5bf" },

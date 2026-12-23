@@ -130,8 +130,10 @@ export async function prepare() {
   );
   await writeFile(resolve(dist, "today-cards.js"), cards);
 
+  // The offline Android build has no cloud: the data core's API address is emptied.
+  const core = await readFile(resolve(dist, "core.js"), "utf8");
+  await writeFile(resolve(dist, "core.js"), replaceExact(core, 'var CLOUD_API = "./api/state";', 'var CLOUD_API = "";', "cloud api"));
   let app = await readFile(resolve(dist, "app.js"), "utf8");
-  app = replaceExact(app, 'const CLOUD_API = "./api/state";', 'const CLOUD_API = "";', "cloud api");
   app = replaceExact(
     app,
     [

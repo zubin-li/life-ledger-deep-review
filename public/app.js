@@ -1,9 +1,10 @@
-const DEMO_PREVIEW_SLUG = new URLSearchParams(location.search).get("local-preview");
-const STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1"
-  ? "life-ledger-preview-demo-showcase-v1"
-  : "life-ledger-v1";
-// The state and other full-copy keys live in IndexedDB via state-store.js (no ~5 MB cap); small prefs stay in localStorage.
-const stateStorage = window.LifeLedgerStateStore || localStorage;
+// Data, storage keys and cloud sync live in the data core (core/, built to public/core.js).
+const { STORAGE_KEY, LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, THEME_KEY, SIDEBAR_KEY, CALENDAR_VIEW_KEY, REMINDER_KEY,
+  RESTORE_SAFETY_KEY, LOCAL_EDITION_KEY, LOCAL_EDITION, LOCAL_BACKUP_KEY, KEEP_ON_CLEAR, FOCUS_ACTIVE_KEY, BACKUP_FORMAT,
+  BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, NAV_PAGES, DEMO_PREVIEW_SLUG, cloneData, createId, seed,
+  STARTER_PACK_VERSION } = LifeLedgerCore.config;
+const coreStore = LifeLedgerCore.store, coreCloud = LifeLedgerCore.cloud;
+const stateStorage = coreStore.stateStorage;
 // Saves reach IndexedDB in the background; let them land before the page goes away.
 function reloadAfterSave() {
   Promise.resolve(stateStorage.flush?.()).finally(() => location.reload());
@@ -11,16 +12,6 @@ function reloadAfterSave() {
 function lifeLedgerStorageKeys() {
   return [...new Set([...Object.keys(localStorage), ...(stateStorage.keys?.() || [])])];
 }
-const LANGUAGE_KEY = "life-ledger-language";
-const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
-const THEME_KEY = "life-ledger-theme";
-const SIDEBAR_KEY = "life-ledger-sidebar-collapsed";
-const CALENDAR_VIEW_KEY = "life-ledger-calendar-view";
-const REMINDER_KEY = "life-ledger-reminder";
-const RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
-const LOCAL_EDITION_KEY = "life-ledger-local-edition", LOCAL_EDITION = "2026-10-sample-v6";
-const LOCAL_BACKUP_KEY = "life-ledger-earlier-records"; // records found before the sample was shown, restorable in Settings
-const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
 // Removes every local record (logs, goals, photos, widget state, sample flags); keeps appearance + language.
 function wipeLocalRecords() {
   lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
@@ -48,16 +39,6 @@ function removeDemoWallPhotos() {
     };
   })));
 }
-const FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
-const BACKUP_FORMAT = "life-ledger-backup";
-const BACKUP_SCHEMA_VERSION = 4;
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
-const CLOUD_API = "./api/state";
-// Ledger and insights are big and change rarely (monthly import, nightly import). The cloud keeps
-// them by content hash; a device sends or downloads one only when its hash differs (src/state-store.js).
-const CLOUD_PARTS = ["ledger", "insights"];
-let cloudKnownParts = {};
-const cloudPartHashCache = {};
 const colors = {
   sage: { solid: "#6f8f7d", soft: "#dbe6dc" },
   amber: { solid: "#d7a84c", soft: "#f3e5bf" },
@@ -2194,51 +2175,13 @@ let currentLang = supportedLanguages.includes(requestedLanguage)
   : explicitLanguagePreference !== "false" && supportedLanguages.includes(storedLanguage)
     ? storedLanguage
     : "en";
-const cloneData = value => typeof structuredClone === "function"
-  ? structuredClone(value)
-  : JSON.parse(JSON.stringify(value));
-const createId = () => globalThis.crypto?.randomUUID?.()
-  || `ledger-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 const tr = (path, vars = {}) => {
   const value = path.split(".").reduce((node, key) => node?.[key], i18n[currentLang]) ?? path.split(".").reduce((node, key) => node?.[key], i18n.zh) ?? path;
   return typeof value === "string" ? value.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? "") : value;
 };
 
-const seedEffectiveDate = (() => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-})();
-
-const seed = {
-  habits: [
-    { id: "exercise", name: "Exercise", icon: "running", color: "coral", active: true, versions: [{ trackingMode: "measured", target: 30, unit: "min", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "reading", name: "Reading", icon: "book", color: "amber", active: true, versions: [{ trackingMode: "measured", target: 20, unit: "min", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "sleep2330", name: "Sleep before 23:30", icon: "bed", color: "blue", active: true, versions: [{ trackingMode: "check", target: 1, unit: "", frequency: "daily", scheduleTime: "23:30", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "hydration", name: "Drink enough water", icon: "droplets", color: "cyan", active: true, versions: [{ trackingMode: "measured", target: 2, unit: "L", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "meditation", name: "Meditation", icon: "brain", color: "violet", active: true, versions: [{ trackingMode: "measured", target: 10, unit: "min", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "deepwork", name: "Deep work", icon: "timer", color: "sage", active: true, versions: [{ trackingMode: "measured", target: 60, unit: "min", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "language", name: "Language learning", icon: "pen", color: "amber", active: true, versions: [{ trackingMode: "measured", target: 20, unit: "min", frequency: "daily", scheduleTime: "", periodTarget: null, countsTowardDaily: true, effectiveDate: seedEffectiveDate }] },
-    { id: "strength", name: "Strength training", icon: "dumbbell", color: "coral", active: true, versions: [{ trackingMode: "measured", target: 30, unit: "min", frequency: "weekly", scheduleTime: "", periodTarget: 3, weeklyTarget: 3, countsTowardDaily: false, effectiveDate: seedEffectiveDate }] },
-  ],
-  logs: {},
-  reviews: {},
-  dailyGoals: {},
-  weeklyGoals: {},
-  longTermGoals: [],
-  weeklyOutputs: {},
-  weeklyReviews: {},
-  focusSessions: [],
-  focusSettings: { preset: "classic", focusMinutes: 25, breakMinutes: 5, defaultTopic: "", sound: true, notify: true, wakeLock: true },
-};
-
-const STARTER_PACK_VERSION = 2;
-const LEGACY_STARTER_HABIT_IDS = new Set(["wake", "move", "protein", "strength"]);
-const CURRENT_STARTER_HABIT_IDS = new Set(seed.habits.map(habit => habit.id));
-
-let state = loadState();
+// The state object is owned by the data core; `state` here is a live view of it (assigning replaces it there).
+Object.defineProperty(globalThis, "state", { configurable: true, get: coreStore.getState, set: coreStore.replaceState });
 let cursor = new Date();
 cursor.setHours(12, 0, 0, 0);
 let selectedDate = isoDate(cursor);
@@ -2255,12 +2198,11 @@ let dayPlanRoutinesExpanded = false;
 let selectedAnalyticsHabitIds = [];
 let analyticsChartType = "line";
 let calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
-const cloudBaseConfigured = Boolean(window.LifeLedgerCloudBase?.deploymentConfig().configured);
 const previewName = DEMO_PREVIEW_SLUG;
 const dayPlanPrototype = previewName === "day-plan-calendar-v1";
 const searchParams = new URLSearchParams(location.search);
-const requestedMode = searchParams.get("mode");
-const desktopMode = searchParams.get("desktop");
+const { requestedMode, desktopMode, cloudBaseConfigured, deploymentMode, hostedCloudMode, cloudProvider, photosEnabled } = LifeLedgerCore.config;
+const { cloudMode, cloudBaseAdapter } = coreCloud;
 const desktopBridge = desktopMode === "tauri-local" ? window.LifeLedgerDesktopBridge : null;
 // Confirmation / notice: the Mac app injects native sheets (window.appConfirm/appAlert) before this script runs;
 // the browser keeps its own dialogs.
@@ -2278,19 +2220,6 @@ const androidNativeBackup = Boolean(
   && window.LifeLedgerAndroidBackup?.pickExport
   && window.__TAURI__?.core?.invoke,
 );
-const deploymentMode = requestedMode === "local" || requestedMode === "cloudflare"
-  ? requestedMode
-  : window.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
-const hostedCloudMode = deploymentMode === "cloudflare";
-const cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
-// Photos: cloud edition → private R2 storage; local web edition + Mac app → this device's IndexedDB (user 10/27).
-const photosEnabled = hostedCloudMode || cloudProvider === "local";
-let cloudMode = cloudProvider !== "local";
-let cloudBaseAdapter = cloudBaseConfigured ? window.LifeLedgerCloudBase.createAdapter() : null;
-let cloudRetryTimer = null;
-let cloudPullPromise = null;
-let cloudReconnectPromise = null;
-let authExpired = false;
 let cloudBaseLoginState = null;
 let deferredInstallPrompt = null;
 let themeChoice = ["system", "light", "dark"].includes(localStorage.getItem(THEME_KEY)) ? localStorage.getItem(THEME_KEY) : "system";
@@ -2765,19 +2694,6 @@ function applyDialogLanguage() {
   updateHabitFormPreview();
 }
 
-function loadState() {
-  try {
-    const stored = JSON.parse(stateStorage.getItem(STORAGE_KEY));
-    if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
-    const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
-    const migrated = migrateLocalStarterPack(hydrated);
-    if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-    return migrated;
-  } catch {
-    return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
-  }
-}
-
 function demoWorkspaceApi() {
   return window.LifeLedgerDemoWorkspace;
 }
@@ -2849,7 +2765,7 @@ function maybeApplyDemoWorkspace() {
     const url = new URL(location.href);
     url.searchParams.delete("demo-reset");
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    state = loadState();
+    state = coreStore.loadState();
   }
   const macLocal = desktopMode === "tauri-local";
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(previewName));
@@ -2858,7 +2774,7 @@ function maybeApplyDemoWorkspace() {
     wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
     localStorage.setItem(demoDismissedStorageKey(), "1"); // the user chose a blank start
     localStorage.setItem(LOCAL_EDITION_KEY, LOCAL_EDITION);
-    state = loadState();
+    state = coreStore.loadState();
   }
   // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
@@ -2971,7 +2887,7 @@ async function resetPreviewDemoWorkspace() {
   if (!(await appConfirm(copy.confirm))) return;
   stateStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(demoDismissedStorageKey());
-  state = loadState();
+  state = coreStore.loadState();
   maybeApplyDemoWorkspace();
   maybeRealignDemoInsights();
   maybeClipDemoLedgerFuture();
@@ -3005,612 +2921,38 @@ function dismissDemoMetadataAfterRestore() {
     demo: { version: api.DEMO_META_VERSION, active: false },
   };
 }
-
-function migrateLocalStarterPack(stored) {
-  const requestedMode = new URLSearchParams(location.search).get("mode");
-  if (requestedMode === "cloudflare" || window.LifeLedgerCloudBase?.deploymentConfig?.().configured) return stored;
-  if ((stored.meta?.starterPackVersion || 0) >= STARTER_PACK_VERSION) return stored;
-
-  const habits = Array.isArray(stored.habits) ? stored.habits : [];
-  const ids = new Set(habits.map(habit => habit.id));
-  const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter(id => ids.has(id)).length;
-  const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some(id => id !== "strength" && ids.has(id));
-  const meta = { ...(stored.meta || {}), starterPackVersion: STARTER_PACK_VERSION };
-
-  if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
-
-  const customHabits = habits.filter(habit => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
-  return {
-    ...stored,
-    habits: [...cloneData(seed.habits), ...customHabits],
-    meta: { ...meta, updatedAt: Date.now() },
-  };
-}
-/* life-ledger-cloud-sync-gate-start */
-function createCloudSyncRuntime(deps) {
-  const state = {
-    syncReady: deps.initialSyncReady ?? false,
-    dirty: false,
-    pullInFlight: 0,
-    hadSuccessfulPull: false,
-  };
-  let pendingPushTimer = null;
-
-  function clearPendingPushTimer() {
-    if (pendingPushTimer != null) {
-      clearTimeout(pendingPushTimer);
-      pendingPushTimer = null;
-    }
-  }
-
-  function beginPull() {
-    clearPendingPushTimer();
-    state.pullInFlight++;
-  }
-
-  function endPull() {
-    state.pullInFlight = Math.max(0, state.pullInFlight - 1);
-  }
-
-  function shouldTouchUpdatedAt(options = {}) {
-    if (options.preserveUpdatedAt) return false;
-    if (options.bumpUpdatedAt) return true;
-    if (!deps.getCloudMode()) return true;
-    if (!state.syncReady) return false;
-    return true;
-  }
-
-  function noteDirtyAfterSave(options = {}) {
-    if (!deps.getCloudMode() || !state.syncReady) return;
-    const touch = shouldTouchUpdatedAt(options);
-    if (touch && (!options.skipCloud || options.bumpUpdatedAt)) state.dirty = true;
-  }
-
-  function scheduleDeferredPush() {
-    if (!deps.getCloudMode() || !state.syncReady || state.pullInFlight > 0 || !state.dirty) return false;
-    if (deps.getAuthExpired()) return false;
-    clearPendingPushTimer();
-    pendingPushTimer = setTimeout(() => {
-      pendingPushTimer = null;
-      deps.onDeferredPush?.();
-    }, deps.pushDelayMs ?? 500);
-    return true;
-  }
-
-  function afterLocalSave(options = {}) {
-    noteDirtyAfterSave(options);
-    if (!options.skipCloud) scheduleDeferredPush();
-  }
-
-  function canPush(options = {}) {
-    if (!deps.getCloudMode() || deps.getAuthExpired()) return false;
-    if (state.pullInFlight > 0 && !options.allowDuringPull) return false;
-    if (options.force && options.allowDuringPull) return true;
-    if (!state.syncReady) return false;
-    if (options.force) return true;
-    return state.dirty;
-  }
-
-  function onAuthFailure() {
-    state.syncReady = false;
-    state.dirty = false;
-    clearPendingPushTimer();
-  }
-
-  function afterPushSuccess() {
-    state.dirty = false;
-  }
-
-  function afterPushFailure() {
-    state.dirty = true;
-    state.syncReady = false;
-    clearPendingPushTimer();
-  }
-
-  function shouldReconnectPush(pullOutcome) {
-    if (pullOutcome === "auth" || pullOutcome === "failure") return false;
-    if (pullOutcome === "missing") return false;
-    return state.dirty;
-  }
-
-  async function pullLifecycle({ performGet, performMissingInit }) {
-    beginPull();
-    try {
-      const outcome = await performGet();
-      if (outcome === "auth") {
-        onAuthFailure();
-        return { outcome: "auth" };
-      }
-      if (outcome === "failure") {
-        state.syncReady = false;
-        return { outcome: "failure" };
-      }
-      if (outcome === "missing") {
-        const initialized = await performMissingInit();
-        if (!initialized) {
-          state.syncReady = false;
-          return { outcome: "failure" };
-        }
-        state.syncReady = true;
-        state.hadSuccessfulPull = true;
-        return { outcome: "missing" };
-      }
-      if (outcome === "loaded") {
-        state.syncReady = true;
-        state.hadSuccessfulPull = true;
-        return { outcome: "loaded" };
-      }
-      state.syncReady = false;
-      return { outcome: "failure" };
-    } finally {
-      endPull();
-    }
-  }
-
-  async function reconnectLifecycle({ performGet, performMissingInit, performPush }) {
-    const result = await pullLifecycle({ performGet, performMissingInit });
-    if (!shouldReconnectPush(result.outcome)) return result;
-    await performPush();
-    return result;
-  }
-
-  return {
-    state,
-    beginPull,
-    endPull,
-    shouldTouchUpdatedAt,
-    afterLocalSave,
-    canPush,
-    onAuthFailure,
-    afterPushSuccess,
-    afterPushFailure,
-    shouldReconnectPush,
-    pullLifecycle,
-    reconnectLifecycle,
-    clearPendingPushTimer,
-    scheduleDeferredPush,
-  };
-}
-/* life-ledger-cloud-sync-gate-end */
-/* life-ledger-cloud-revision-start */
-const SYNC_CONFLICT_STORAGE_KEY = "life-ledger-sync-conflict-v1";
-const SYNC_CONFLICT_RECORD_VERSION = 1;
-function cloudStateRevision(value) {
-  const revision = Number(value);
-  return Number.isSafeInteger(revision) && revision >= 0 ? revision : 0;
-}
-function validCloudApplicationPayload(payload) {
-  return payload
-    && Array.isArray(payload.habits)
-    && payload.logs
-    && typeof payload.logs === "object"
-    && !Array.isArray(payload.logs);
-}
-function createCloudRevisionTracker(initialRevision = 0) {
-  let revision = cloudStateRevision(initialRevision);
-  return {
-    getRevision() { return revision; },
-    reset() { revision = 0; },
-    noteRemoteBody(body) { revision = cloudStateRevision(body?.revision); },
-    notePutSuccess(body) { revision = cloudStateRevision(body?.revision); },
-    baseRevisionForPut() { return revision; },
-  };
-}
-function mergeRemoteCloudPayload(remotePayload, seed, cloneDataFn, localLedger) {
-  if (!validCloudApplicationPayload(remotePayload)) return null;
-  const merged = {
-    ...cloneDataFn(seed),
-    ...remotePayload,
-    dailyGoals: remotePayload.dailyGoals || {},
-    weeklyGoals: remotePayload.weeklyGoals || {},
-    longTermGoals: remotePayload.longTermGoals || [],
-    weeklyOutputs: remotePayload.weeklyOutputs || {},
-    weeklyReviews: remotePayload.weeklyReviews || {},
-  };
-  if (remotePayload.ledger !== undefined) {
-    merged.ledger = cloneDataFn(window.LifeLedgerLedger?.normalize(remotePayload.ledger) || remotePayload.ledger);
-  } else if (localLedger !== undefined) {
-    merged.ledger = cloneDataFn(localLedger);
-  }
-  return merged;
-}
-function shouldBackfillCloudLedger(remotePayload, localState) {
-  if (!validCloudApplicationPayload(remotePayload)) return false;
-  if (remotePayload.ledger !== undefined) return false;
-  return (localState?.ledger?.transactions?.length ?? 0) > 0;
-}
-// Three-way merge of whole states (owner 12/14: desktop check-ins and moods vanished because a newer cloud
-// copy replaced the not-yet-uploaded local one). `base` is the server copy this device last pulled or pushed.
-// A side that left a value as in base takes the other side's change; when both changed it, objects merge per
-// key, lists of {id} per item, lists of plain values as sets, and only a clash on one value goes to the side
-// saved last. Without a base (first sync after this update) the newer whole copy wins, as before.
-function syncSame(a, b) {
-  return a === b || JSON.stringify(a) === JSON.stringify(b);
-}
-function syncIsObject(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-function syncUnique(list, keyOf) {
-  return new Set(list.map(keyOf)).size === list.length;
-}
-function mergeSyncSet(base, local, remote) {
-  const inBase = new Set(base), inLocal = new Set(local), inRemote = new Set(remote);
-  const kept = local.filter(v => !inBase.has(v) || inRemote.has(v));
-  return [...kept, ...remote.filter(v => !inBase.has(v) && !inLocal.has(v))];
-}
-function mergeSyncById(base, local, remote, localNewer) {
-  const id = v => String(v.id);
-  const [b, l, r] = [base, local, remote].map(list => new Map(list.map(v => [id(v), v])));
-  // Follow the order of the side that reordered; items only the other side added go last.
-  const localKeptOrder = syncSame(local.map(id).filter(k => b.has(k)), base.map(id).filter(k => l.has(k)));
-  const seen = new Set();
-  const out = [];
-  for (const item of localKeptOrder ? [...remote, ...local] : [...local, ...remote]) {
-    const key = id(item);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const value = mergeSyncValue(b.get(key), l.get(key), r.get(key), localNewer);
-    if (value !== undefined) out.push(value);
-  }
-  return out;
-}
-function mergeSyncObject(base, local, remote, localNewer) {
-  const b = syncIsObject(base) ? base : {};
-  const out = {};
-  for (const key of new Set([...Object.keys(local), ...Object.keys(remote)])) {
-    const value = mergeSyncValue(b[key], local[key], remote[key], localNewer);
-    if (value !== undefined) out[key] = value;
-  }
-  return out;
-}
-function mergeSyncValue(base, local, remote, localNewer) {
-  const [l, r, b] = [local, remote, base].map(v => (v && typeof v === "object" ? JSON.stringify(v) : v));
-  if (l === r) return local;
-  if (l === b) return remote;
-  if (r === b) return local;
-  // Deleted on one side, changed on the other: keep the changed record.
-  if (local === undefined) return remote;
-  if (remote === undefined) return local;
-  if (syncIsObject(local) && syncIsObject(remote)) return mergeSyncObject(base, local, remote, localNewer);
-  if (Array.isArray(local) && Array.isArray(remote)) {
-    const lists = [Array.isArray(base) ? base : [], local, remote];
-    if (lists.every(list => list.every(v => v === null || typeof v !== "object") && syncUnique(list, v => v))) {
-      return mergeSyncSet(...lists);
-    }
-    if (lists.every(list => list.every(v => syncIsObject(v) && v.id != null && typeof v.id !== "object")
-      && syncUnique(list, v => String(v.id)))) {
-      return mergeSyncById(...lists, localNewer);
-    }
-  }
-  return localNewer ? local : remote;
-}
-function mergeCloudStates(base, local, remote) {
-  if (!syncIsObject(local)) return remote;
-  if (!syncIsObject(remote)) return local;
-  const [l, r] = [JSON.stringify(local), JSON.stringify(remote)];
-  if (l === r) return local;
-  const localAt = Number(local.meta?.updatedAt) || 0;
-  const remoteAt = Number(remote.meta?.updatedAt) || 0;
-  if (!syncIsObject(base)) return remoteAt > localAt ? remote : local;
-  const b = JSON.stringify(base);
-  if (l === b) return remote;
-  if (r === b) return local;
-  const merged = mergeSyncObject(base, local, remote, localAt >= remoteAt);
-  // A client that does not know a whole section yet never deletes it here.
-  for (const key of Object.keys(local)) if (!(key in remote) && !(key in merged)) merged[key] = local[key];
-  merged.meta = { ...(merged.meta || {}), updatedAt: Math.max(localAt, remoteAt) };
-  return merged;
-}
-function createConflictRecoveryPortableBackup(currentState, storage, {
-  backupFormat,
-  backupSchemaVersion,
-  encodePreferences,
-  cloneDataFn,
-  suffix = "",
-} = {}) {
-  const preferences = encodePreferences(storage, { suffix });
-  return {
-    format: backupFormat,
-    schemaVersion: backupSchemaVersion,
-    app: "Life Ledger · Deep Review",
-    exportedAt: new Date().toISOString(),
-    scope: "all",
-    range: { scope: "all", start: "", end: "" },
-    data: cloneDataFn(currentState),
-    ...(preferences ? { preferences } : {}),
-  };
-}
-function encodeSyncConflictRecord({
-  backup,
-  provider,
-  baseRevision,
-  remoteRevision,
-  detectedAt = Date.now(),
-  pendingRemoteResolution = false,
-}) {
-  return {
-    version: SYNC_CONFLICT_RECORD_VERSION,
-    detectedAt,
-    provider,
-    baseRevision: cloudStateRevision(baseRevision),
-    remoteRevision: cloudStateRevision(remoteRevision),
-    backup,
-    ...(pendingRemoteResolution ? { pendingRemoteResolution: true } : {}),
-  };
-}
-function decodeSyncConflictRecord(raw, { backupFormat, backupSchemaVersion } = {}) {
-  if (!backupPrefIsRecord(raw) || raw.version !== SYNC_CONFLICT_RECORD_VERSION) return null;
-  if (raw.pendingRemoteResolution !== undefined && raw.pendingRemoteResolution !== true) return null;
-  const backup = raw.backup;
-  if (!backupPrefIsRecord(backup) || backup.format !== backupFormat || backup.scope !== "all") return null;
-  if (!Number.isFinite(Number(backup.schemaVersion)) || Number(backup.schemaVersion) > backupSchemaVersion) return null;
-  if (!validCloudApplicationPayload(backup.data)) return null;
-  if (decodeBackupPreferences(backup.preferences) === null && backup.preferences != null) return null;
-  const detectedAt = Number(raw.detectedAt);
-  if (!Number.isFinite(detectedAt) || detectedAt <= 0) return null;
-  return {
-    version: SYNC_CONFLICT_RECORD_VERSION,
-    detectedAt,
-    provider: typeof raw.provider === "string" ? raw.provider : "",
-    baseRevision: cloudStateRevision(raw.baseRevision),
-    remoteRevision: cloudStateRevision(raw.remoteRevision),
-    backup,
-    pendingRemoteResolution: raw.pendingRemoteResolution === true,
-  };
-}
-function syncConflictRecordPendingRemote(record) {
-  return record?.pendingRemoteResolution === true;
-}
-function readSyncConflictRecord(storage, options) {
-  if (!storage || typeof storage.getItem !== "function") return null;
-  let rawText = null;
-  try { rawText = storage.getItem(SYNC_CONFLICT_STORAGE_KEY); } catch { return null; }
-  if (!rawText) return null;
-  try {
-    return decodeSyncConflictRecord(JSON.parse(rawText), options);
-  } catch {
-    return null;
-  }
-}
-function writeSyncConflictRecord(storage, record) {
-  if (!storage || typeof storage.setItem !== "function" || !record) return false;
-  try {
-    storage.setItem(SYNC_CONFLICT_STORAGE_KEY, JSON.stringify(record));
-    return true;
-  } catch {
-    return false;
-  }
-}
-function clearSyncConflictRecord(storage) {
-  if (!storage || typeof storage.removeItem !== "function") return false;
-  try {
-    storage.removeItem(SYNC_CONFLICT_STORAGE_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function conflictRecoveryDownloadName(record) {
-  const stamp = new Date(record.detectedAt);
-  const y = stamp.getFullYear();
-  const m = String(stamp.getMonth() + 1).padStart(2, "0");
-  const d = String(stamp.getDate()).padStart(2, "0");
-  return `life-ledger-conflict-backup-${y}-${m}-${d}.json`;
-}
-function planCloudStateConflict({
-  losingState,
-  storage,
-  conflictBody,
-  baseRevision,
-  provider,
-  backupFormat,
-  backupSchemaVersion,
-  encodePreferences,
-  cloneDataFn,
-  seed,
-  base,
-  suffix = "",
-}) {
-  const backup = createConflictRecoveryPortableBackup(losingState, storage, {
-    backupFormat,
-    backupSchemaVersion,
-    encodePreferences,
-    cloneDataFn,
-    suffix,
-  });
-  const record = encodeSyncConflictRecord({
-    backup,
-    provider,
-    baseRevision,
-    remoteRevision: conflictBody?.revision,
-    detectedAt: Date.now(),
-  });
-  const remoteState = mergeRemoteCloudPayload(conflictBody?.payload, seed, cloneDataFn, losingState?.ledger);
-  if (!remoteState) {
-    return {
-      kind: "malformed",
-      record: encodeSyncConflictRecord({
-        backup,
-        provider,
-        baseRevision,
-        remoteRevision: conflictBody?.revision,
-        detectedAt: record.detectedAt,
-        pendingRemoteResolution: true,
-      }),
-    };
-  }
-  return {
-    kind: "adopted",
-    record,
-    adoptedState: mergeCloudStates(base, cloneDataFn(losingState), remoteState),
-    remoteState,
-    remoteRevision: cloudStateRevision(conflictBody.revision),
-  };
-}
-function commitCloudConflictPlan(plan, storage, persist = writeSyncConflictRecord) {
-  if (!persist(storage, plan.record)) return { status: "storage_failed" };
-  if (plan.kind === "adopted") return { status: "adopted", plan };
-  return { status: "pending_remote" };
-}
-function resolvePendingConflictOnRemoteGet(remote, storage, seed, cloneDataFn, codecOptions, persist = writeSyncConflictRecord, { base, localState } = {}) {
-  const pending = readSyncConflictRecord(storage, codecOptions);
-  if (!syncConflictRecordPendingRemote(pending)) return null;
-  const local = localState || pending?.backup?.data;
-  const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneDataFn, local?.ledger);
-  if (!remoteState) return null;
-  const adoptedState = mergeCloudStates(base, cloneDataFn(local), remoteState);
-  const cleared = encodeSyncConflictRecord({
-    backup: pending.backup,
-    provider: pending.provider,
-    baseRevision: pending.baseRevision,
-    remoteRevision: remote?.revision,
-    detectedAt: pending.detectedAt,
-  });
-  if (!persist(storage, cleared)) return null;
-  return {
-    adoptedState,
-    remoteState,
-    remoteRevision: cloudStateRevision(remote?.revision),
-    record: { ...cleared, pendingRemoteResolution: false },
-  };
-}
-const SYNC_CONFLICT_STORAGE_BLOCK_KEY = "life-ledger-sync-conflict-storage-block-v1";
-const SYNC_CONFLICT_STORAGE_BLOCK_VERSION = 1;
-let cloudSyncConflictStorageBlockSession = false;
-function encodeSyncConflictStorageBlockMarker(detectedAt = Date.now()) {
-  return JSON.stringify({ version: SYNC_CONFLICT_STORAGE_BLOCK_VERSION, detectedAt });
-}
-function decodeSyncConflictStorageBlockMarker(raw) {
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed?.version !== SYNC_CONFLICT_STORAGE_BLOCK_VERSION) return false;
-    const detectedAt = Number(parsed.detectedAt);
-    return Number.isFinite(detectedAt) && detectedAt > 0;
-  } catch {
-    return false;
-  }
-}
-function readSyncConflictStorageBlockFromStore(store) {
-  if (!store || typeof store.getItem !== "function") return false;
-  try {
-    const raw = store.getItem(SYNC_CONFLICT_STORAGE_BLOCK_KEY);
-    return raw ? decodeSyncConflictStorageBlockMarker(raw) : false;
-  } catch {
-    return false;
-  }
-}
-function activateSyncConflictStorageBlock(localStorageRef, sessionStorageRef) {
-  cloudSyncConflictStorageBlockSession = true;
-  const marker = encodeSyncConflictStorageBlockMarker();
-  try { localStorageRef?.setItem?.(SYNC_CONFLICT_STORAGE_BLOCK_KEY, marker); } catch { /* storage unavailable */ }
-  try { sessionStorageRef?.setItem?.(SYNC_CONFLICT_STORAGE_BLOCK_KEY, marker); } catch { /* storage unavailable */ }
-}
-function clearSyncConflictStorageBlock(localStorageRef, sessionStorageRef) {
-  cloudSyncConflictStorageBlockSession = false;
-  try { localStorageRef?.removeItem?.(SYNC_CONFLICT_STORAGE_BLOCK_KEY); } catch { /* storage unavailable */ }
-  try { sessionStorageRef?.removeItem?.(SYNC_CONFLICT_STORAGE_BLOCK_KEY); } catch { /* storage unavailable */ }
-}
-function syncConflictStorageBlockActive(localStorageRef, sessionStorageRef) {
-  if (cloudSyncConflictStorageBlockSession) return true;
-  if (readSyncConflictStorageBlockFromStore(localStorageRef)) {
-    cloudSyncConflictStorageBlockSession = true;
-    return true;
-  }
-  if (readSyncConflictStorageBlockFromStore(sessionStorageRef)) {
-    cloudSyncConflictStorageBlockSession = true;
-    return true;
-  }
-  return false;
-}
-function cloudSyncStorageBlockPaused(
-  provider = cloudProvider,
-  localStorageRef = localStorage,
-  sessionStorageRef = sessionStorage,
-) {
-  return provider === "cloudflare" && syncConflictStorageBlockActive(localStorageRef, sessionStorageRef);
-}
-function conflictRecoveryStorageFallbackActive(record, provider, localStorageRef, sessionStorageRef) {
-  return !record && cloudSyncStorageBlockPaused(provider, localStorageRef, sessionStorageRef);
-}
-/* life-ledger-cloud-revision-end */
-const cloudRevisionTracker = createCloudRevisionTracker();
-// The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
-const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
-let cloudSyncBaseText;
-function readCloudSyncBase() {
-  if (cloudSyncBaseText === undefined) {
-    try { cloudSyncBaseText = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || ""; } catch { cloudSyncBaseText = ""; }
-  }
-  try { return cloudSyncBaseText ? JSON.parse(cloudSyncBaseText) : undefined; } catch { return undefined; }
-}
-function writeCloudSyncBase(text) {
-  if (text === cloudSyncBaseText) return;
-  cloudSyncBaseText = text;
-  try { stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text); } catch (error) { console.warn("Sync base was not saved", error); }
-}
-// Takes a cloud copy in without losing this device's edits that are not uploaded yet.
-function mergeRemoteIntoLocal(remoteState) {
-  const merged = mergeCloudStates(readCloudSyncBase(), state, remoteState);
-  const remoteText = JSON.stringify(remoteState);
-  writeCloudSyncBase(remoteText);
-  if (merged !== state) {
-    state = merged;
-    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
-  // Anything only this device has still has to reach the cloud.
-  if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
-  return merged;
-}
-let cloudPendingConflictResolvedOnLastGet = false;
-// A first-device seed (Today prefs, profile) found during a pull; uploaded once the pull has opened the gate.
-let cloudSeedPending = false;
-let cloudLedgerBackfillPending = false;
-let cloudSyncRuntime = null;
-function initCloudSyncRuntime() {
-  cloudSyncRuntime = createCloudSyncRuntime({
-    initialSyncReady: !cloudMode,
-    pushDelayMs: 500,
-    getCloudMode: () => cloudMode,
-    getAuthExpired: () => authExpired,
-    onDeferredPush: () => { void pushCloudState(); },
-  });
-}
-initCloudSyncRuntime();
+// The sync engine lives in core/sync.js; these are the conflict-record helpers the backup dialog uses.
+const { clearSyncConflictRecord, clearSyncConflictStorageBlock, conflictRecoveryDownloadName,
+  conflictRecoveryStorageFallbackActive, readSyncConflictRecord, syncConflictRecordPendingRemote } = LifeLedgerCore.sync;
+// The data core (core/store.js, core/cloud.js) owns the state, saving and cloud sync. This file connects it
+// to the page: the save-status badge, toasts and re-rendering after a cloud copy arrived.
+const { pull: pullCloudState, push: pushCloudState, reconnect: runCloudReconnectSync, markAuthExpired,
+  storageBlockPaused: cloudSyncStorageBlockPaused, conflictBlocksAutoPush: cloudSyncConflictBlocksAutoPush,
+  syncConflictRecordOptions } = coreCloud;
 // A failed save is never silent again (12/2026: a full localStorage made "Import" do nothing).
-function reportLocalSaveFailure(error) {
+coreStore.onLocalSaveError(error => {
   console.error("Life Ledger: saving on this device failed", error);
   setSaveMode("", tr("save.localFailed"));
   showToast(tr("save.localFailed"));
-}
-stateStorage.onError?.(reportLocalSaveFailure);
-function saveState(options = {}) {
-  window.LifeLedgerLedger?.invalidateReadCache();
-  const priorUpdatedAt = state.meta?.updatedAt || 0;
-  const touchUpdatedAt = cloudSyncRuntime.shouldTouchUpdatedAt(options);
-  state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
-  try { stateStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (error) { reportLocalSaveFailure(error); }
-  requestPersistentStorage();
-  cloudSyncRuntime.afterLocalSave(options);
-  globalThis.LifeLedgerUI?.notify();
-}
-// The data API for new code (React islands, new features): read the current state, or change it inside
-// update(); the change is then saved, queued for sync and every mounted view is notified. One write path.
-function updateState(change, options) {
-  const result = change(state);
-  saveState(options);
-  return result;
-}
-globalThis.LifeLedgerData = { read: () => state, update: updateState };
-async function requestPersistentStorage() {
-  if (persistenceRequested || location.protocol === "file:" || !navigator.storage?.persist) return;
-  persistenceRequested = true;
-  try {
-    if (!await navigator.storage.persisted?.()) await navigator.storage.persist();
-  } catch (error) {
-    console.warn("Persistent storage request was not granted", error);
-  }
-}
+});
+const saveState = options => coreStore.save(options);
+// The data API for new code (React views): read the current state, or change it inside update(); the change
+// is then saved, queued for sync and every subscriber is notified. One write path.
+const updateState = (change, options) => coreStore.update(change, options);
+globalThis.LifeLedgerData = { read: coreStore.getState, update: updateState, subscribe: coreStore.subscribe };
+coreStore.subscribe(() => globalThis.LifeLedgerUI?.notify());
+coreCloud.connect({
+  status: (mode, key) => setSaveMode(mode, tr(key)),
+  toast: key => showToast(tr(key)),
+  remoteApplied: () => renderAll(),
+  adoptRemote(payload, { full }) {
+    adoptCloudProfile(payload, { skipCloud: true, preserveUpdatedAt: true });
+    if (!full) return;
+    renderDeviceProfile();
+    applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
+  },
+  conflictChanged: () => refreshConflictRecoveryVisibility(),
+});
 function setSaveMode(mode, text) {
   const badge = $("#saveMode");
   badge.classList.toggle("cloud", mode === "cloud");
@@ -3634,36 +2976,6 @@ function setSaveMode(mode, text) {
   }
   $("#cloudAccountButton")?.classList.toggle("connected", cloudProvider === "cloudbase" && mode === "cloud");
 }
-/* life-ledger-cloud-auth-start */
-// Only a real sign-in problem stops sync: 401/403 from the API, or Cloudflare Access redirecting the
-// request to its login (fetch uses redirect:"manual", so that arrives as an opaque redirect).
-// A 503 or HTML error page is Cloudflare failing for a moment (12/2026: error 1102 "exceeded resource
-// limits" was read as "sign-in needed" and the Mac app stopped syncing for days), so it is retried.
-function isAuthFailure(response) {
-  return response.status === 401
-    || response.status === 403
-    || response.type === "opaqueredirect"
-    || (response.redirected && /cloudflareaccess\.com|\/cdn-cgi\/access\//.test(String(response.url)));
-}
-// Retry waits double after each failure (4 s up to 5 min) and reset after a successful sync.
-const CLOUD_RETRY_MIN_MS = 4000;
-const CLOUD_RETRY_MAX_MS = 5 * 60 * 1000;
-function nextCloudRetryDelay(previous) {
-  return previous ? Math.min(previous * 2, CLOUD_RETRY_MAX_MS) : CLOUD_RETRY_MIN_MS;
-}
-/* life-ledger-cloud-auth-end */
-let cloudRetryDelay = 0;
-function markAuthExpired() {
-  if (!authExpired) showToast(tr("save.authExpired"));
-  authExpired = true;
-  cloudSyncRuntime.onAuthFailure();
-  clearTimeout(cloudRetryTimer);
-  setSaveMode("auth", tr("save.authExpired"));
-}
-function isCloudBaseAuthError(error) {
-  return error?.name === "CloudBaseAuthRequiredError"
-    || /login|sign-in|credential|auth/i.test(String(error?.message || ""));
-}
 function setCloudBaseAuthStatus(message = "", isError = false) {
   const status = $("#cloudbaseAuthStatus");
   if (!status) return;
@@ -3686,361 +2998,6 @@ async function openCloudBaseAuth() {
   setCloudBaseAuthStatus();
   await refreshCloudBaseAccount();
   $("#cloudbaseAuthDialog").showModal();
-}
-function scheduleCloudRetry() {
-  clearTimeout(cloudRetryTimer);
-  cloudRetryDelay = nextCloudRetryDelay(cloudRetryDelay);
-  cloudRetryTimer = setTimeout(() => {
-    if (!authExpired && navigator.onLine) void runCloudReconnectSync();
-  }, cloudRetryDelay);
-}
-async function runCloudReconnectSync() {
-  if (!cloudMode || authExpired || !navigator.onLine) return;
-  if (cloudSyncStorageBlockPaused()) return;
-  if (cloudReconnectPromise) return cloudReconnectPromise;
-  cloudReconnectPromise = (async () => {
-    try {
-      const result = await pullCloudState();
-      if (result.outcome === "auth") markAuthExpired();
-      if (cloudSyncRuntime.shouldReconnectPush(result.outcome) && !cloudSyncConflictBlocksAutoPush()) await pushCloudState();
-    } catch (error) {
-      console.warn("Cloud reconnect sync failed", error);
-    }
-  })().finally(() => {
-    cloudReconnectPromise = null;
-  });
-  return cloudReconnectPromise;
-}
-// The ledger/insights JSON of this moment (taken synchronously, before any await).
-function cloudPartTexts(source) {
-  const texts = {};
-  for (const name of CLOUD_PARTS) if (source[name] !== undefined) texts[name] = JSON.stringify(source[name]);
-  return texts;
-}
-// Same rule as the cloud (src/state-store.js): keys sorted, so a merge that reorders keys is no change.
-const cloudCanonicalJson = value => JSON.stringify(value, (_key, item) => (item && typeof item === "object" && !Array.isArray(item)
-  ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
-  : item));
-async function cloudPartHashes(texts) {
-  const hashes = {};
-  // No WebCrypto (insecure origin): no hashes, so the whole state is sent as before.
-  if (!globalThis.crypto?.subtle) return hashes;
-  for (const [name, text] of Object.entries(texts)) {
-    const cached = cloudPartHashCache[name];
-    if (cached?.text === text) { hashes[name] = cached.hash; continue; }
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cloudCanonicalJson(JSON.parse(text))));
-    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
-    cloudPartHashCache[name] = { text, hash };
-    hashes[name] = hash;
-  }
-  return hashes;
-}
-function cloudApiWithParts(hashes) {
-  const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
-  return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
-}
-// What the cloud holds now; a reply without parts means it holds none, so older hashes are forgotten.
-function rememberCloudParts(body) {
-  if (!body || typeof body !== "object" || !("revision" in body)) return;
-  cloudKnownParts = body.parts && typeof body.parts === "object" ? { ...body.parts } : {};
-}
-// After a pull: a part this device took over from the cloud is the cloud's part, even when tidying it on
-// arrival (ledger normalize fills defaults) changed its text. Until this device edits it, only the reference is sent.
-function noteUnchangedCloudParts(remoteState) {
-  for (const name of CLOUD_PARTS) {
-    const hash = cloudKnownParts[name];
-    if (typeof hash !== "string" || remoteState?.[name] === undefined) continue;
-    const text = JSON.stringify(state[name]);
-    if (text === JSON.stringify(remoteState[name])) cloudPartHashCache[name] = { text, hash };
-  }
-}
-// The cloud left out the parts this device said it has: put this device's copy back.
-function unpackCloudBody(body, texts, hashes) {
-  rememberCloudParts(body);
-  const payload = body?.payload;
-  if (!payload || typeof payload !== "object") return body;
-  for (const name of CLOUD_PARTS) {
-    const ref = payload[name];
-    if (!ref || typeof ref !== "object" || typeof ref.$part !== "string") continue;
-    if (hashes[name] !== ref.$part) throw new Error(`Cloud left out ${name} this device does not have`);
-    payload[name] = JSON.parse(texts[name]);
-  }
-  return body;
-}
-// Everything except ledger/insights, taken in the same instant as the part texts.
-function cloudCoreText(source, texts) {
-  return JSON.stringify(source, function (key, value) {
-    return this === source && key in texts ? undefined : value;
-  });
-}
-// Whole state as JSON, with the parts the cloud already has replaced by their hash.
-function packCloudPayload(coreText, texts, hashes) {
-  let out = coreText.slice(0, -1);
-  for (const [name, text] of Object.entries(texts)) {
-    // Only a real hash the cloud confirmed becomes a reference; anything else sends the full text.
-    const value = typeof hashes[name] === "string" && cloudKnownParts[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text;
-    out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
-  }
-  return `${out}}`;
-}
-// An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
-function afterCloudPushSuccess(sentText) {
-  cloudRetryDelay = 0;
-  clearTimeout(cloudRetryTimer);
-  cloudSyncRuntime.afterPushSuccess();
-  setSaveMode("cloud", tr("save.cloudSaved"));
-  if (JSON.stringify(state) === sentText) return;
-  cloudSyncRuntime.state.dirty = true;
-  cloudSyncRuntime.scheduleDeferredPush();
-}
-async function pushCloudState(options = {}) {
-  if (cloudProvider === "cloudflare" && cloudSyncStorageBlockPaused()) {
-    setSaveMode("", tr("save.conflictStorageFailed"));
-    return false;
-  }
-  if (!cloudSyncRuntime.canPush(options)) return false;
-  cloudSyncRuntime.clearPendingPushTimer();
-  setSaveMode("syncing", tr("save.syncing"));
-  try {
-    if (cloudProvider === "cloudbase") {
-      const sentText = JSON.stringify(state);
-      await cloudBaseAdapter.putState(state);
-      writeCloudSyncBase(sentText);
-      authExpired = false;
-      afterCloudPushSuccess(sentText);
-      return true;
-    }
-    const baseRevision = cloudRevisionTracker.baseRevisionForPut();
-    const sentState = state;
-    const sentText = JSON.stringify(sentState);
-    const partTexts = cloudPartTexts(sentState);
-    const coreText = cloudCoreText(sentState, partTexts);
-    const partHashes = await cloudPartHashes(partTexts);
-    const payloadText = packCloudPayload(coreText, partTexts, partHashes);
-    const response = await fetch(cloudApiWithParts(partHashes), {
-      method: "PUT",
-      redirect: "manual",
-      headers: { "content-type": "application/json" },
-      body: `{"payload":${payloadText},"baseRevision":${baseRevision}}`,
-    });
-    if (isAuthFailure(response)) { markAuthExpired(); return false; }
-    if (response.status === 409) {
-      let conflictBody = null;
-      try { conflictBody = unpackCloudBody(await response.json(), partTexts, partHashes); } catch { conflictBody = null; }
-      const plan = planCloudStateConflict({
-        losingState: state,
-        storage: localStorage,
-        conflictBody,
-        baseRevision,
-        provider: cloudProvider,
-        backupFormat: BACKUP_FORMAT,
-        backupSchemaVersion: BACKUP_SCHEMA_VERSION,
-        encodePreferences: encodeBackupPreferences,
-        cloneDataFn: cloneData,
-        seed,
-        base: readCloudSyncBase(),
-        suffix: window.LifeLedgerStorageSuffix || "",
-      });
-      let commit = commitCloudConflictPlan(plan, stateStorage);
-      // The conflict copy must be on disk before the remote copy replaces this one.
-      if (commit.status !== "storage_failed" && await stateStorage.flush?.()) commit = { status: "storage_failed" };
-      if (commit.status === "storage_failed") {
-        activateSyncConflictStorageBlock(localStorage, sessionStorage);
-        cloudSyncRuntime.afterPushFailure();
-        refreshConflictRecoveryVisibility();
-        setSaveMode("", tr("save.conflictStorageFailed"));
-        return false;
-      }
-      refreshConflictRecoveryVisibility();
-      if (commit.status === "adopted") {
-        // Another device (or the nightly import) saved first: both sides' edits are merged, then uploaded.
-        const adoptedPlan = commit.plan;
-        state = adoptedPlan.adoptedState;
-        stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        writeCloudSyncBase(JSON.stringify(adoptedPlan.remoteState));
-        cloudRevisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
-        adoptCloudProfile(conflictBody?.payload, { skipCloud: true, preserveUpdatedAt: true });
-        renderDeviceProfile();
-        applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
-        renderAll();
-        authExpired = false;
-        cloudSyncRuntime.afterPushSuccess();
-        if (JSON.stringify(state) === JSON.stringify(adoptedPlan.remoteState)) {
-          setSaveMode("cloud", tr("save.cloudSaved"));
-          return true;
-        }
-        cloudSyncRuntime.state.dirty = true;
-        if ((options.mergeAttempt || 0) < 3) return pushCloudState({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
-        // Still racing after three merges: the edits stay queued and are retried with backoff.
-        cloudSyncRuntime.afterPushFailure();
-        setSaveMode("", tr("save.networkRetry"));
-        scheduleCloudRetry();
-        return false;
-      }
-      cloudSyncRuntime.afterPushFailure();
-      setSaveMode("", tr("save.conflictPendingResolution"));
-      return false;
-    }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const body = await response.json();
-    rememberCloudParts(body);
-    cloudRevisionTracker.notePutSuccess(body);
-    writeCloudSyncBase(sentText);
-    authExpired = false;
-    afterCloudPushSuccess(sentText);
-    return true;
-  } catch (error) {
-    if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) {
-      markAuthExpired();
-      return false;
-    }
-    console.warn("Cloud sync failed", error);
-    cloudSyncRuntime.afterPushFailure();
-    // 413: the cloud copy hit its size cap; retrying cannot help, so say so instead of "network" (still
-    // retried slowly in case it was trimmed elsewhere). The hourly health check also alerts on unsent edits.
-    setSaveMode("", tr(String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry"));
-    scheduleCloudRetry();
-    return false;
-  }
-}
-async function pullCloudState() {
-  if (cloudProvider === "cloudflare" && cloudSyncStorageBlockPaused()) {
-    setSaveMode("", tr("save.conflictStorageFailed"));
-    return { outcome: "storage_blocked" };
-  }
-  if (cloudPullPromise) return cloudPullPromise;
-  cloudPullPromise = pullCloudStateOnce().finally(() => { cloudPullPromise = null; });
-  return cloudPullPromise;
-}
-async function fetchCloudRemoteOutcome() {
-  if (cloudProvider === "cloudbase") {
-    const remote = await cloudBaseAdapter.getState();
-    if (!remote) {
-      adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
-      return "missing";
-    }
-    const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
-    if (remoteState) {
-      const before = state;
-      if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
-    }
-    adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
-    renderDeviceProfile();
-    applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
-    authExpired = false;
-    if (shouldBackfillCloudLedger(remote?.payload, state)) cloudLedgerBackfillPending = true;
-    return "loaded";
-  }
-  const partTexts = cloudPartTexts(state);
-  const partHashes = await cloudPartHashes(partTexts);
-  const response = await fetch(cloudApiWithParts(partHashes), { headers: { accept: "application/json" }, redirect: "manual" });
-  if (isAuthFailure(response)) return "auth";
-  if (response.status === 404) {
-    authExpired = false;
-    cloudKnownParts = {};
-    cloudRevisionTracker.reset();
-    adoptCloudProfile(null, { skipCloud: true, preserveUpdatedAt: true });
-    return "missing";
-  }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const remote = unpackCloudBody(await response.json(), partTexts, partHashes);
-  cloudPendingConflictResolvedOnLastGet = false;
-  const pendingResolved = resolvePendingConflictOnRemoteGet(
-    remote,
-    stateStorage,
-    seed,
-    cloneData,
-    syncConflictRecordOptions(),
-    writeSyncConflictRecord,
-    { base: readCloudSyncBase(), localState: state },
-  );
-  if (pendingResolved) {
-    cloudPendingConflictResolvedOnLastGet = true;
-    state = pendingResolved.adoptedState;
-    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    const remoteText = JSON.stringify(pendingResolved.remoteState);
-    writeCloudSyncBase(remoteText);
-    if (JSON.stringify(state) !== remoteText) cloudSyncRuntime.state.dirty = true;
-    cloudRevisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
-    noteUnchangedCloudParts(pendingResolved.remoteState);
-    adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
-    renderDeviceProfile();
-    applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
-    renderAll();
-    refreshConflictRecoveryVisibility();
-    authExpired = false;
-    return "loaded";
-  }
-  cloudRevisionTracker.noteRemoteBody(remote);
-  const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, state.ledger);
-  if (remoteState) {
-    const before = state;
-    if (mergeRemoteIntoLocal(remoteState) !== before) renderAll();
-    noteUnchangedCloudParts(remoteState);
-  }
-  adoptCloudProfile(remote?.payload, { skipCloud: true, preserveUpdatedAt: true });
-  renderDeviceProfile();
-  applyCloudPrefs({ skipCloud: true, preserveUpdatedAt: true });
-  authExpired = false;
-  if (shouldBackfillCloudLedger(remote?.payload, state)) cloudLedgerBackfillPending = true;
-  return "loaded";
-}
-async function pullCloudStateOnce() {
-  setSaveMode("syncing", tr("save.connecting"));
-  try {
-    const result = await cloudSyncRuntime.pullLifecycle({
-      performGet: async () => {
-        try {
-          return await fetchCloudRemoteOutcome();
-        } catch (error) {
-          if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) return "auth";
-          return "failure";
-        }
-      },
-      performMissingInit: () => pushCloudState({ force: true, allowDuringPull: true }),
-    });
-    if (result.outcome === "auth") markAuthExpired();
-    else if (result.outcome === "loaded" && cloudSeedPending && !cloudSyncConflictBlocksAutoPush()) {
-      // The gate is open now: mark the seed as a real local change so it is pushed against the pulled revision.
-      cloudSeedPending = false;
-      setSaveMode("cloud", tr("save.cloudSaved"));
-      saveState({ bumpUpdatedAt: true });
-    }
-    else if (result.outcome === "loaded") {
-      // A good download does not mean the upload works (12/2026: GET ok, PUT 1102): keep backing off while edits wait.
-      if (!cloudSyncRuntime.state.dirty) { cloudRetryDelay = 0; clearTimeout(cloudRetryTimer); }
-      setSaveMode("cloud", tr("save.cloudSaved"));
-      if (cloudLedgerBackfillPending && !cloudSyncConflictBlocksAutoPush()) {
-        cloudLedgerBackfillPending = false;
-        saveState({ bumpUpdatedAt: true });
-      }
-      cloudPendingConflictResolvedOnLastGet = false;
-      if (!cloudSyncConflictBlocksAutoPush()) {
-        cloudSyncRuntime.scheduleDeferredPush();
-      }
-    }
-    else if (result.outcome === "failure") {
-      console.warn("Cloud pull failed");
-      // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
-      if (!authExpired) {
-        setSaveMode("", tr("save.networkRetry"));
-        scheduleCloudRetry();
-      }
-    }
-    return result;
-  } catch (error) {
-    if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) {
-      markAuthExpired();
-      return { outcome: "auth" };
-    }
-    console.warn("Cloud pull failed", error);
-    cloudSyncRuntime.state.syncReady = false;
-    if (!authExpired) {
-      setSaveMode("", tr("save.networkRetry"));
-      scheduleCloudRetry();
-    }
-    return { outcome: "failure" };
-  }
 }
 
 function applyCalendarLanguage() {
@@ -5377,8 +4334,8 @@ async function saveVoiceReflection({ date, text }) {
   if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
   if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
   let pullResult = null;
-  if (cloudMode && !authExpired) pullResult = await pullCloudState();
-  if (cloudMode && (!cloudSyncRuntime.state.syncReady || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
+  if (cloudMode && !coreCloud.authExpired) pullResult = await pullCloudState();
+  if (cloudMode && (!coreCloud.runtime.state.syncReady || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
   const existing = getLog(date).note || "";
   const note = window.LifeLedgerVoiceCheckin.appendReflection(existing, text);
   state.logs[date] = { ...getLog(date), note };
@@ -6594,14 +5551,6 @@ function setBackupTab(tab = "export") {
   $("#exportConfirm").hidden = selected !== "export";
   if (selected === "import") refreshConflictRecoveryVisibility();
 }
-function syncConflictRecordOptions() {
-  return { backupFormat: BACKUP_FORMAT, backupSchemaVersion: BACKUP_SCHEMA_VERSION };
-}
-function cloudSyncConflictBlocksAutoPush() {
-  if (cloudProvider !== "cloudflare") return false;
-  if (cloudSyncStorageBlockPaused()) return true;
-  return syncConflictRecordPendingRemote(readSyncConflictRecord(stateStorage, syncConflictRecordOptions()));
-}
 function renderConflictLedgerPreview() {
   const el = $("#conflictLedgerPreview");
   if (!el) return;
@@ -6719,192 +5668,9 @@ function syncMobileToolbar() {
   button.setAttribute("aria-expanded", String(mobile && mobileToolbarOpen));
   button.setAttribute("aria-label", mobileToolbarOpen ? tr("toolbar.close") : tr("toolbar.open"));
 }
-/* life-ledger-backup-preferences-start */
-// Backup schema v3: a small, explicit codec for user-facing settings. Full backups carry them in a separate
-// `preferences: { version, values }` envelope; partial backups never do. Every field below is parsed from its
-// stored string, validated and normalised; anything invalid is dropped. There is deliberately no way to walk
-// "all life-ledger keys": cloud URL, auth/session, calendar credentials, notification permission, weather cache,
-// the running focus timer, restore safety and demo/migration/earlier-records keys have no entry here.
-const BACKUP_PREFERENCES_VERSION = 1;
-const BACKUP_PREFERENCES_MIN_SCHEMA = 3;
-const BACKUP_PREF_LANGUAGES = Object.freeze(["en", "de", "zh"]);
-const BACKUP_PREF_THEMES = Object.freeze(["system", "light", "dark"]);
-const BACKUP_PREF_FONTS = Object.freeze(["system", "rounded", "serif"]);
-const BACKUP_PREF_CALENDAR_VIEWS = Object.freeze(["mood", "heatmap"]);
-const BACKUP_PREF_PALETTES = Object.freeze(["green", "blue", "spectrum"]);
-const BACKUP_PREF_WEEK_MODULES = Object.freeze(["review", "goals", "completed", "insights"]);
-const BACKUP_PREF_WALL_FITS = Object.freeze(["cover", "contain"]);
-// Same card ids and sizes as today-cards.js / today-widgets.js (a test keeps them in step).
-const BACKUP_PREF_CARD_SIZES = Object.freeze({
-  habits: ["L", "W", "X"], calendar: ["L", "X"], dayplan: ["L"], tools: ["L", "M", "X"],
-  weather: ["L", "M", "S"], freq: ["L", "M"], rhythm: ["M", "S"], heatmap: ["S", "M", "L"],
-  wall: ["L", "S", "M", "X"], wall2: ["L", "S", "M", "X"], wall3: ["L", "S", "M", "X"],
-  photos: ["M", "L"], focus: ["S", "M"], spending: ["S", "M"], sleep: ["M", "S", "L"], steps: ["M", "S", "L"], vitals: ["M", "L"],
-});
-function backupPrefIsRecord(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
-function backupPrefText(value, max) {
-  if (typeof value !== "string") return "";
-  return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
-}
-function backupPrefChoice(choices) { return value => (typeof value === "string" && choices.includes(value) ? value : undefined); }
-function backupPrefBoolean(value) { return typeof value === "boolean" ? value : undefined; }
-function backupPrefList(allowed, { complete = false } = {}) {
-  return value => {
-    if (!Array.isArray(value)) return undefined;
-    const picked = [...new Set(value.filter(item => typeof item === "string" && allowed.includes(item)))];
-    return complete ? [...new Set([...picked, ...allowed])] : picked;
-  };
-}
-function backupPrefRawText(raw) { return raw; }
-function backupPrefRawBoolean(raw) { return raw === "true" ? true : raw === "false" ? false : undefined; }
-function backupPrefRawJson(raw) { try { return JSON.parse(raw); } catch { return undefined; } }
-function backupPrefReminder(value) {
-  if (!backupPrefIsRecord(value) || typeof value.enabled !== "boolean") return undefined;
-  if (typeof value.time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.time)) return undefined;
-  return { enabled: value.enabled, time: value.time };
-}
-function backupPrefProfile(value) {
-  if (!backupPrefIsRecord(value)) return undefined;
-  const name = backupPrefText(value.name, 60);
-  const avatar = validAvatar(value.avatar) ? value.avatar : "";
-  if (!name && !avatar) return undefined;
-  return { name, avatar, frame: profileFrame(value.frame) };
-}
-function backupPrefTodayCards(value) {
-  if (!Array.isArray(value)) return undefined;
-  const seen = new Set();
-  const rows = [];
-  for (const row of value) {
-    if (!backupPrefIsRecord(row) || typeof row.id !== "string" || !Object.hasOwn(BACKUP_PREF_CARD_SIZES, row.id) || seen.has(row.id)) continue;
-    seen.add(row.id);
-    const sizes = BACKUP_PREF_CARD_SIZES[row.id];
-    rows.push({ id: row.id, size: sizes.includes(row.size) ? row.size : sizes[0], hidden: row.hidden === true });
-  }
-  return rows.length ? rows : undefined;
-}
-function backupPrefWeatherCity(value) {
-  if (!backupPrefIsRecord(value)) return undefined;
-  const name = backupPrefText(value.name, 80);
-  const { latitude, longitude } = value;
-  if (!name || typeof latitude !== "number" || typeof longitude !== "number") return undefined;
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined;
-  return { name, latitude, longitude };
-}
-function backupPrefHabitId(value) { return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : undefined; }
-function backupPrefWallPrefs(value) {
-  if (!backupPrefIsRecord(value)) return undefined;
-  const result = {};
-  if (typeof value.auto === "boolean") result.auto = value.auto;
-  if (typeof value.fit === "string" && BACKUP_PREF_WALL_FITS.includes(value.fit)) result.fit = value.fit;
-  return Object.keys(result).length ? result : undefined;
-}
-// name: key inside the envelope · key: localStorage key · suffixed: key carries the preview-workspace suffix ·
-// parse: stored string → candidate · clean: candidate → normalised value or undefined · write: value → stored string
-const backupPrefJson = value => JSON.stringify(value);
-const BACKUP_PREFERENCE_FIELDS = Object.freeze([
-  { name: "language", key: "life-ledger-language", parse: backupPrefRawText, clean: backupPrefChoice(BACKUP_PREF_LANGUAGES), write: String },
-  { name: "languageExplicit", key: "life-ledger-language-preference-set", parse: backupPrefRawBoolean, clean: backupPrefBoolean, write: String },
-  { name: "theme", key: "life-ledger-theme", parse: backupPrefRawText, clean: backupPrefChoice(BACKUP_PREF_THEMES), write: String },
-  { name: "font", key: "life-ledger-font", parse: backupPrefRawText, clean: backupPrefChoice(BACKUP_PREF_FONTS), write: String },
-  { name: "sidebarCollapsed", key: "life-ledger-sidebar-collapsed", parse: backupPrefRawBoolean, clean: backupPrefBoolean, write: String },
-  { name: "calendarView", key: "life-ledger-calendar-view", parse: backupPrefRawText, clean: backupPrefChoice(BACKUP_PREF_CALENDAR_VIEWS), write: String },
-  { name: "reminder", key: "life-ledger-reminder", parse: backupPrefRawJson, clean: backupPrefReminder, write: backupPrefJson },
-  { name: "deviceProfile", key: "life-ledger-device-profile", parse: backupPrefRawJson, clean: backupPrefProfile, write: backupPrefJson },
-  { name: "navOrder", key: "life-ledger-nav-order", parse: backupPrefRawJson, clean: value => backupPrefList(NAV_PAGES, { complete: true })(value), write: backupPrefJson },
-  { name: "todayCards", key: "life-ledger-web-today-cards-v4", suffixed: true, parse: backupPrefRawJson, clean: backupPrefTodayCards, write: backupPrefJson },
-  { name: "weatherCity", key: "life-ledger-weather-city", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWeatherCity, write: backupPrefJson },
-  { name: "heatmapPalette", key: "life-ledger-heatmap-palette", suffixed: true, parse: backupPrefRawJson, clean: backupPrefChoice(BACKUP_PREF_PALETTES), write: backupPrefJson },
-  { name: "frequencyHabit", key: "life-ledger-freq-habit", suffixed: true, parse: backupPrefRawJson, clean: backupPrefHabitId, write: backupPrefJson },
-  { name: "weekCollapsed", key: "life-ledger-week-collapsed", parse: backupPrefRawJson, clean: backupPrefList(BACKUP_PREF_WEEK_MODULES), write: backupPrefJson },
-  { name: "wallPrefs1", key: "life-ledger-wall-prefs", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
-  { name: "wallPrefs2", key: "life-ledger-wall-prefs-2", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
-  { name: "wallPrefs3", key: "life-ledger-wall-prefs-3", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
-]);
-function backupPreferenceStorageKey(field, suffix = "") {
-  return field.key + (field.suffixed ? suffix : "");
-}
-function backupPrefEffectiveReminder(value, permission) {
-  const cleaned = backupPrefReminder(value);
-  if (!cleaned) return undefined;
-  const currentPermission = permission !== undefined
-    ? permission
-    : typeof reminderPermission === "function"
-      ? reminderPermission()
-      : "Notification" in window
-        ? window.Notification?.permission
-        : "unsupported";
-  return { enabled: Boolean(cleaned.enabled && currentPermission === "granted"), time: cleaned.time };
-}
-// Reads only the fields listed above from a storage-like object ({ getItem }) and returns the v1 envelope.
-function encodeBackupPreferences(storage, { suffix = "" } = {}) {
-  const values = {};
-  for (const field of BACKUP_PREFERENCE_FIELDS) {
-    let raw = null;
-    try { raw = storage.getItem(backupPreferenceStorageKey(field, suffix)); } catch { raw = null; }
-    if (typeof raw !== "string") continue;
-    const value = field.clean(field.parse(raw));
-    if (value !== undefined) values[field.name] = value;
-  }
-  return { version: BACKUP_PREFERENCES_VERSION, values };
-}
-// Returns a sanitised `{ version, values }` (including `{ version: 1, values: {} }` for a valid empty envelope)
-// or null when the envelope is absent, malformed, or contains only invalid entries.
-function decodeBackupPreferences(envelope) {
-  if (!backupPrefIsRecord(envelope) || envelope.version !== BACKUP_PREFERENCES_VERSION || !backupPrefIsRecord(envelope.values)) return null;
-  const rawKeys = Object.keys(envelope.values);
-  if (rawKeys.length === 0) return { version: BACKUP_PREFERENCES_VERSION, values: {} };
-  const values = {};
-  for (const field of BACKUP_PREFERENCE_FIELDS) {
-    if (!Object.hasOwn(envelope.values, field.name)) continue;
-    const value = field.clean(envelope.values[field.name]);
-    if (value !== undefined) values[field.name] = value;
-  }
-  return Object.keys(values).length ? { version: BACKUP_PREFERENCES_VERSION, values } : null;
-}
-// Only a full (scope "all") backup carries preferences.
-function backupPreferencesForScope(scope, storage, options) {
-  return scope === "all" ? encodeBackupPreferences(storage, options) : null;
-}
-// Only a full backup with schema 3 or newer yields preferences; v1/v2/legacy and partial backups yield null.
-function importedBackupPreferences(raw) {
-  if (raw?.format !== BACKUP_FORMAT || !(Number(raw.schemaVersion) >= BACKUP_PREFERENCES_MIN_SCHEMA) || raw.scope !== "all") return null;
-  return decodeBackupPreferences(raw.preferences);
-}
-// Replaces the allowlisted preference keys in `storage` with the valid decoded `envelope` values,
-// clearing any allowlisted key omitted from `envelope.values` and clamping reminder.enabled unless permission is granted.
-function applyBackupPreferences(storage, envelope, { suffix = "", permission } = {}) {
-  const decoded = decodeBackupPreferences(envelope);
-  if (!decoded || !storage || typeof storage.setItem !== "function") return false;
-  for (const field of BACKUP_PREFERENCE_FIELDS) {
-    const key = backupPreferenceStorageKey(field, suffix);
-    if (Object.hasOwn(decoded.values, field.name)) {
-      const value = field.name === "reminder"
-        ? backupPrefEffectiveReminder(decoded.values[field.name], permission)
-        : decoded.values[field.name];
-      if (value === undefined) {
-        try { storage.removeItem?.(key); } catch { /* storage unavailable */ }
-        continue;
-      }
-      try { storage.setItem(key, field.write(value)); } catch { /* storage unavailable */ }
-    } else {
-      try { storage.removeItem?.(key); } catch { /* storage unavailable */ }
-    }
-  }
-  return true;
-}
-function restoreBackupPreferences(storage, snapshot, options = {}) {
-  return applyBackupPreferences(storage, snapshot, options);
-}
-const RESTORE_SAFETY_VERSION = 1;
-function createRestoreSafetySnapshot(currentState, storage, { suffix = "" } = {}) {
-  return {
-    version: RESTORE_SAFETY_VERSION,
-    savedAt: Date.now(),
-    state: cloneData(currentState),
-    preferences: encodeBackupPreferences(storage, { suffix }),
-  };
-}
-/* life-ledger-backup-preferences-end */
+// Settings codec and restore safety snapshot: core/preferences.js.
+const { encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
+  applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences;
 function createBackup(scope) {
   const range = exportRange(scope);
   const preferences = backupPreferencesForScope(scope, localStorage, { suffix: window.LifeLedgerStorageSuffix || "" });
@@ -8227,7 +6993,7 @@ function bindEvents() {
     setCloudBaseAuthStatus();
     try {
       await cloudBaseAdapter.signInWithEmailCode($("#cloudbaseEmail").value, $("#cloudbaseCode").value);
-      authExpired = false;
+      coreCloud.setAuthExpired(false);
       await refreshCloudBaseAccount();
       setCloudBaseAuthStatus(tr("cloudbase.connected"));
       const pullResult = await pullCloudState();
@@ -8306,16 +7072,16 @@ function bindEvents() {
     $("#exportDialog").close();
   }));
   $("#saveMode").addEventListener("click", () => {
-    if (!authExpired) return;
+    if (!coreCloud.authExpired) return;
     if (cloudProvider === "cloudbase") openCloudBaseAuth();
     else reloadAfterSave();
   });
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
-  const syncRecheckAllowed = () => cloudMode && !(authExpired && cloudProvider === "cloudbase");
+  const syncRecheckAllowed = () => cloudMode && !(coreCloud.authExpired && cloudProvider === "cloudbase");
   window.addEventListener("online", () => {
     if (!syncRecheckAllowed()) return;
-    if (authExpired) void pullCloudState();
+    if (coreCloud.authExpired) void pullCloudState();
     else void runCloudReconnectSync();
   });
   // Cloud edition: coming back to the window (tab switch or app switch on the Mac) picks up other devices' changes.
@@ -11440,7 +10206,7 @@ function fitReviewText() {
 // Local edition: this device only. Sync edition (10/27): stored in the synced records, the same on every device.
 // (function declarations + var: this block sits below the boot call, and applyLanguage reads the profile at boot)
 var PROFILE_KEY = "life-ledger-device-profile", deviceProfileCache = null, profileUpload = 0;
-function validAvatar(value) { return typeof value === "string" && value.length <= 400000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value); }
+const { validAvatar, profileFrame } = LifeLedgerCore.preferences;
 function profileUpdatedAt(value) {
   const updatedAt = Number(value);
   return Number.isSafeInteger(updatedAt) && updatedAt >= 0 ? updatedAt : 0;
@@ -11452,7 +10218,6 @@ function shouldAdoptCloudProfile(remoteProfile, localProfile) {
   return !localProfile || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === 0 && localUpdatedAt === 0);
 }
 function readDeviceProfile(raw) { try { const p = JSON.parse(raw) || {}; return { name: String(p.name || "").trim().slice(0, 60), avatar: validAvatar(p.avatar) ? p.avatar : "", updatedAt: profileUpdatedAt(p.updatedAt) }; } catch { return { name: "", avatar: "", updatedAt: 0 }; } }
-function profileFrame(f) { const n = (v, lo, hi, d) => Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d; return { x: n(f?.x, 0, 100, 50), y: n(f?.y, 0, 100, 50), zoom: n(f?.zoom, 1, 3, 1) }; }
 // Online edition (user 10/27): name and photo travel with the synced records, so every device shows the same.
 // Local edition: they stay on this device as before.
 function getDeviceProfile() {
@@ -11470,7 +10235,7 @@ function adoptCloudProfile(remote, options = {}) {
     return;
   }
   const local = deviceProfileCache || getDeviceProfile();
-  if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); cloudSeedPending = true; }
+  if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); coreCloud.markSeedPending(); }
 }
 function placeAvatar(img, frame) { const f = profileFrame(frame); img.style.objectPosition = `${f.x}% ${f.y}%`; img.style.transformOrigin = `${f.x}% ${f.y}%`; img.style.transform = f.zoom > 1 ? `scale(${f.zoom})` : ""; }
 function renderDeviceProfile() {
@@ -11592,7 +10357,6 @@ function initQuoteSettings() {
 
 // Settings → page order: Today, Week, Horizon, Timeline, Insights, Money, Review; Habits stays last.
 const NAV_ORDER_KEY = "life-ledger-nav-order";
-const NAV_PAGES = ["today", "week", "longrange", "timeline", "insights", "ledger", "review"];
 function navOrder() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || "[]"); } catch {}
@@ -11938,7 +10702,7 @@ function applyCloudPrefs(options = {}) {
     // (user 10/28), so the Mac app never seeds: it waits for the browser's choices.
     if (window.__TAURI__) return;
     const seed = localPrefs({ seed: true });
-    if (Object.keys(seed).length) { state.prefs = seed; saveState(options); cloudSeedPending = true; }
+    if (Object.keys(seed).length) { state.prefs = seed; saveState(options); coreCloud.markSeedPending(); }
     return;
   }
   let changed = false;

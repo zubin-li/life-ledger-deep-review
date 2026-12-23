@@ -3,7 +3,7 @@
 // Local edition: this device only. Sync edition (10/27): stored in the synced records, the same on every device.
 // (function declarations + var: this block sits below the boot call, and applyLanguage reads the profile at boot)
 var PROFILE_KEY = "life-ledger-device-profile", deviceProfileCache = null, profileUpload = 0;
-function validAvatar(value) { return typeof value === "string" && value.length <= 400000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value); }
+const { validAvatar, profileFrame } = LifeLedgerCore.preferences;
 function profileUpdatedAt(value) {
   const updatedAt = Number(value);
   return Number.isSafeInteger(updatedAt) && updatedAt >= 0 ? updatedAt : 0;
@@ -15,7 +15,6 @@ function shouldAdoptCloudProfile(remoteProfile, localProfile) {
   return !localProfile || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === 0 && localUpdatedAt === 0);
 }
 function readDeviceProfile(raw) { try { const p = JSON.parse(raw) || {}; return { name: String(p.name || "").trim().slice(0, 60), avatar: validAvatar(p.avatar) ? p.avatar : "", updatedAt: profileUpdatedAt(p.updatedAt) }; } catch { return { name: "", avatar: "", updatedAt: 0 }; } }
-function profileFrame(f) { const n = (v, lo, hi, d) => Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d; return { x: n(f?.x, 0, 100, 50), y: n(f?.y, 0, 100, 50), zoom: n(f?.zoom, 1, 3, 1) }; }
 // Online edition (user 10/27): name and photo travel with the synced records, so every device shows the same.
 // Local edition: they stay on this device as before.
 function getDeviceProfile() {
@@ -33,7 +32,7 @@ function adoptCloudProfile(remote, options = {}) {
     return;
   }
   const local = deviceProfileCache || getDeviceProfile();
-  if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); cloudSeedPending = true; }
+  if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); coreCloud.markSeedPending(); }
 }
 function placeAvatar(img, frame) { const f = profileFrame(frame); img.style.objectPosition = `${f.x}% ${f.y}%`; img.style.transformOrigin = `${f.x}% ${f.y}%`; img.style.transform = f.zoom > 1 ? `scale(${f.zoom})` : ""; }
 function renderDeviceProfile() {
@@ -155,7 +154,6 @@ function initQuoteSettings() {
 
 // Settings → page order: Today, Week, Horizon, Timeline, Insights, Money, Review; Habits stays last.
 const NAV_ORDER_KEY = "life-ledger-nav-order";
-const NAV_PAGES = ["today", "week", "longrange", "timeline", "insights", "ledger", "review"];
 function navOrder() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) || "[]"); } catch {}
@@ -501,7 +499,7 @@ function applyCloudPrefs(options = {}) {
     // (user 10/28), so the Mac app never seeds: it waits for the browser's choices.
     if (window.__TAURI__) return;
     const seed = localPrefs({ seed: true });
-    if (Object.keys(seed).length) { state.prefs = seed; saveState(options); cloudSeedPending = true; }
+    if (Object.keys(seed).length) { state.prefs = seed; saveState(options); coreCloud.markSeedPending(); }
     return;
   }
   let changed = false;

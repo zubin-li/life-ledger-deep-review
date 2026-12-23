@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -288,7 +289,7 @@ test('Round 2 Review hides zero-current zero-average categories and uses the cor
   UI.renderReviewAnalysis(host, ledger, '2026-01', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10' });
   assert.doesNotMatch(host.innerHTML, new RegExp(`data-review-category="${id('health')}"`));
   assert.match(host.innerHTML, new RegExp(`data-review-category="${ledger.categories.find(c => c.id === id('groceries')).parentId}"`));
-  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const expression = app.match(/const spendText = ([^;]+);/)[1];
   assert.equal(vm.runInNewContext(expression, { L, summary: L.monthSummary(ledger, '2026-01'), cur: 'EUR', locale: 'en-GB' }), '€845.28');
   const topExpression = app.match(/const topAmt = ([^;]+);/)[1];

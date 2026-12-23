@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -5,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
-const app = fs.readFileSync(join(repo, "public/app.js"), "utf8");
+const app = appSource();
 const css = fs.readFileSync(join(repo, "public/v210.css"), "utf8");
 
 test("review ledger summary uses is-retargeting scopes and retarget hook", () => {

@@ -1,0 +1,91 @@
+// The one owner of the application state. Every view reads it here and changes it through update()/save();
+// a save writes this device's copy, queues the cloud upload (core/cloud.js) and notifies every subscriber.
+import {
+  STORAGE_KEY, STARTER_PACK_VERSION, LEGACY_STARTER_HABIT_IDS, CURRENT_STARTER_HABIT_IDS,
+  cloneData, seed, requestedMode, cloudBaseConfigured,
+} from "./config.js";
+
+// The state and other full-copy keys live in IndexedDB via state-store.js (no ~5 MB cap); small prefs stay in localStorage.
+export const stateStorage = globalThis.LifeLedgerStateStore || globalThis.localStorage;
+
+export function migrateLocalStarterPack(stored) {
+  if (requestedMode === "cloudflare" || cloudBaseConfigured) return stored;
+  if ((stored.meta?.starterPackVersion || 0) >= STARTER_PACK_VERSION) return stored;
+
+  const habits = Array.isArray(stored.habits) ? stored.habits : [];
+  const ids = new Set(habits.map(habit => habit.id));
+  const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter(id => ids.has(id)).length;
+  const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some(id => id !== "strength" && ids.has(id));
+  const meta = { ...(stored.meta || {}), starterPackVersion: STARTER_PACK_VERSION };
+
+  if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+
+  const customHabits = habits.filter(habit => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
+  return {
+    ...stored,
+    habits: [...cloneData(seed.habits), ...customHabits],
+    meta: { ...meta, updatedAt: Date.now() },
+  };
+}
+
+export function loadState() {
+  try {
+    const stored = JSON.parse(stateStorage.getItem(STORAGE_KEY));
+    if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
+    const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
+    const migrated = migrateLocalStarterPack(hydrated);
+    if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    return migrated;
+  } catch {
+    return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
+  }
+}
+
+let state = loadState();
+let revision = 0;
+const listeners = new Set();
+// Set by core/cloud.js: decides whether a save counts as a new edit and queues the upload.
+let syncGate = { shouldTouchUpdatedAt: () => true, afterLocalSave() {} };
+let onSaveError = error => console.error("Life Ledger: saving on this device failed", error);
+
+export function getState() { return state; }
+export function getRevision() { return revision; }
+// Replaces the whole state without saving (loading, merging a cloud copy, restoring a backup).
+export function replaceState(next) { state = next; }
+export function writeLocal() { stateStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+export function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+export function notify() { revision++; listeners.forEach(listener => listener(state)); }
+export function connectSyncGate(gate) { syncGate = gate; }
+export function onLocalSaveError(handler) { onSaveError = handler; }
+stateStorage.onError?.(error => onSaveError(error));
+
+let persistenceRequested = false;
+async function requestPersistentStorage() {
+  if (persistenceRequested || globalThis.location?.protocol === "file:" || !globalThis.navigator?.storage?.persist) return;
+  persistenceRequested = true;
+  try {
+    if (!await navigator.storage.persisted?.()) await navigator.storage.persist();
+  } catch (error) {
+    console.warn("Persistent storage request was not granted", error);
+  }
+}
+
+// options: skipCloud (do not upload), preserveUpdatedAt / bumpUpdatedAt (see createCloudSyncRuntime).
+export function save(options = {}) {
+  globalThis.LifeLedgerLedger?.invalidateReadCache();
+  const priorUpdatedAt = state.meta?.updatedAt || 0;
+  const touchUpdatedAt = syncGate.shouldTouchUpdatedAt(options);
+  state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
+  try { writeLocal(); }
+  catch (error) { onSaveError(error); }
+  requestPersistentStorage();
+  syncGate.afterLocalSave(options);
+  notify();
+}
+
+// The write path for views: change the state inside `change`, then it is saved, synced and broadcast.
+export function update(change, options) {
+  const result = change(state);
+  save(options);
+  return result;
+}

@@ -1,9 +1,11 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { validAvatar, profileFrame } from "../core/preferences.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
   const start = app.indexOf('var PROFILE_KEY = "life-ledger-device-profile"');
@@ -18,6 +20,7 @@ function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
       getItem() { return deviceProfile ? JSON.stringify(deviceProfile) : null; },
     },
     cloneData: structuredClone,
+    LifeLedgerCore: { preferences: { validAvatar, profileFrame } },
     saveState(options) { saved.push(structuredClone(options)); },
   };
   vm.createContext(context);

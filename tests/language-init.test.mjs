@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,12 +6,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 
-const appJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "public", "app.js"), "utf8");
+const appJs = appSource();
 
 const LANG_INIT_SNIPPET = `
 const LANGUAGE_KEY = "life-ledger-language";
 const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
-${appJs.slice(appJs.indexOf("const supportedLanguages"), appJs.indexOf("const cloneData")).replace("let currentLang", "var currentLang")}
+${appJs.slice(appJs.indexOf("const supportedLanguages"), appJs.indexOf(': "en";', appJs.indexOf("let currentLang")) + 7).replace("let currentLang", "var currentLang")}
 `;
 
 function resolveInitialLang(storage, search = "") {

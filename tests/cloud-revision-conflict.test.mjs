@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
 function extractBlock(startMarker, endMarker) {
@@ -222,7 +223,7 @@ test("import panel exposes conflict recovery controls wired in app.js", () => {
   assert.match(app, /refreshConflictRecoveryVisibility\(\)/);
   assert.match(app, /downloadStoredConflictRecovery/);
   assert.match(app, /dismissStoredConflictRecovery/);
-  assert.match(app, /cloudRevisionTracker\.baseRevisionForPut\(\)/);
+  assert.match(app, /revisionTracker\.baseRevisionForPut\(\)/);
   assert.match(app, /response\.status === 409/);
   assert.doesNotMatch(app, /JSON\.stringify\(\{\s*payload:\s*state\s*\}\)/);
 });
@@ -267,13 +268,13 @@ test("malformed 409 handling does not schedule automatic cloud retry", () => {
   const block = app.slice(start, end);
   // Storage failure and "needs resolution" never retry on their own. Only a merge that succeeded but kept
   // racing other saves three times is retried with backoff (12/2026: it used to stop syncing silently).
-  const retries = block.match(/scheduleCloudRetry\(\)/g) || [];
+  const retries = block.match(/scheduleRetry\(\)/g) || [];
   assert.equal(retries.length, 1);
   const racing = block.indexOf("Still racing after three merges");
-  assert.ok(racing > 0 && block.indexOf("scheduleCloudRetry()") > racing);
+  assert.ok(racing > 0 && block.indexOf("scheduleRetry()") > racing);
   const storageFailed = block.slice(block.indexOf('commit.status === "storage_failed"'), block.indexOf('commit.status === "adopted"'));
-  assert.doesNotMatch(storageFailed, /scheduleCloudRetry\(\)/);
-  assert.doesNotMatch(block.slice(block.lastIndexOf("save.conflictPendingResolution")), /scheduleCloudRetry\(\)/);
+  assert.doesNotMatch(storageFailed, /scheduleRetry\(\)/);
+  assert.doesNotMatch(block.slice(block.lastIndexOf("save.conflictPendingResolution")), /scheduleRetry\(\)/);
 });
 
 test("pushCloudState gates adoption on commitCloudConflictPlan storage success", () => {
@@ -283,16 +284,16 @@ test("pushCloudState gates adoption on commitCloudConflictPlan storage success",
   assert.match(app, /activateSyncConflictStorageBlock\(localStorage, sessionStorage\)/);
   assert.match(app, /commit\.status === "adopted"/);
   assert.match(app, /save\.conflictPendingResolution/);
-  assert.match(app, /cloudSyncConflictBlocksAutoPush\(\)/);
+  assert.match(app, /conflictBlocksAutoPush\(\)/);
   assert.match(app, /resolvePendingConflictOnRemoteGet\(/);
 });
 
 test("storage block pauses Cloudflare sync wiring without mutating remote state", () => {
-  assert.match(app, /if \(cloudProvider === "cloudflare" && cloudSyncStorageBlockPaused\(\)\)/);
-  assert.match(app, /async function pullCloudState\(\)/);
+  assert.match(app, /if \(cloudProvider === "cloudflare" && storageBlockPaused\(\)\)/);
+  assert.match(app, /async function pull\(\)/);
   assert.match(app, /outcome: "storage_blocked"/);
-  assert.match(app, /async function runCloudReconnectSync\(\)/);
-  assert.match(app, /if \(cloudSyncStorageBlockPaused\(\)\) return;/);
+  assert.match(app, /async function reconnect\(\)/);
+  assert.match(app, /if \(storageBlockPaused\(\)\) return;/);
   assert.match(app, /conflictRecoveryStorageFallbackActive\(/);
   assert.match(app, /clearSyncConflictStorageBlock\(localStorage, sessionStorage\)/);
   assert.match(app, /dismiss\.hidden = fallback \|\| !record/);
@@ -428,13 +429,13 @@ test("three-way merge: same value edited on both sides goes to the later save; n
 });
 
 test("pull, push and pending resolution all merge through the sync base", () => {
-  const pull = app.slice(app.indexOf("async function fetchCloudRemoteOutcome("), app.indexOf("async function pullCloudStateOnce("));
+  const pull = app.slice(app.indexOf("async function fetchRemoteOutcome("), app.indexOf("async function pullOnce("));
   assert.equal(pull.match(/mergeRemoteIntoLocal\(remoteState\)/g)?.length, 2);
   assert.doesNotMatch(pull, /meta\?\.updatedAt \|\| 0\) > \(state\.meta/);
-  assert.match(pull, /\{ base: readCloudSyncBase\(\), localState: state \}/);
-  const push = app.slice(app.indexOf("async function pushCloudState("), app.indexOf("async function pullCloudState("));
-  assert.match(push, /base: readCloudSyncBase\(\)/);
-  assert.equal(push.match(/writeCloudSyncBase\(sentText\)/g)?.length, 2);
+  assert.match(pull, /\{ base: readSyncBase\(\), localState: getState\(\) \}/);
+  const push = app.slice(app.indexOf("async function push("), app.indexOf("async function pull("));
+  assert.match(push, /base: readSyncBase\(\)/);
+  assert.equal(push.match(/writeSyncBase\(sentText\)/g)?.length, 2);
   assert.match(app, /"life-ledger-sync-base-v1"/);
   assert.match(readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8"), /"life-ledger-sync-base-v1"/);
 });

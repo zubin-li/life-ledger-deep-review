@@ -1,10 +1,11 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 const today = index.slice(index.indexOf('id="todayView"'), index.indexOf('id="weekView"'));
 

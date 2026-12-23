@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
 test("journal feed async repaint clears ready only when not keeping stale feed", () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const block = app.slice(app.indexOf("async function renderJournalFeed"), app.indexOf("function journalTextMarkup"));
   assert.match(block, /keepStaleJournalFeed/);
   assert.match(block, /if \(feedNeedsAsync\)/);
@@ -11,7 +12,7 @@ test("journal feed async repaint clears ready only when not keeping stale feed",
 });
 
 test("setJournalMode marks feed pane when switching weeks, months, or daily feed", () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /const previousMode = journalMode/);
   assert.match(app, /feedPane\.classList\.add\("is-mode-entering"\)/);
   assert.match(app, /journal-library--ready/);

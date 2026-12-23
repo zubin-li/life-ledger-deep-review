@@ -104,7 +104,7 @@ test(
         const dailyPuts = mac.puts.slice(before);
         assert.ok(dailyPuts.length >= 1);
         const sizes = await mac.page.evaluate(() => Object.fromEntries(Object.entries(state).map(([k, v]) => [k, JSON.stringify(v ?? null).length]).filter(([, n]) => n > 2000)));
-        const known = await mac.page.evaluate(() => JSON.stringify(cloudKnownParts));
+        const known = await mac.page.evaluate(() => JSON.stringify(LifeLedgerCore.cloud.parts.known));
         assert.ok(Math.max(...dailyPuts) < 50_000, `daily upload ${Math.max(...dailyPuts)} chars; ${JSON.stringify(sizes)} known ${known}`);
 
         // A second device starts empty and must get everything.

@@ -1,7 +1,9 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createPartCodec } from '../core/parts.js';
 const root = {};
 vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout, URL });
 const L = root.LifeLedgerLedger;
@@ -150,24 +152,23 @@ test('stubbed AI fetch handles errors without mutating ledger or exposing provid
 });
 
 test('device key stays outside actual Cloudflare and CloudBase sync payloads and ledger', async () => {
-  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  const start = app.indexOf('async function pushCloudState('), end = app.indexOf('async function pullCloudState(', start);
+  const app = appSource();
+  const start = app.indexOf('async function push('), end = app.indexOf('async function pull(', start);
   const { ledger } = fixture();
   const state = { habits: [], logs: {}, ledger };
   for (const cloudProvider of ['cloudflare', 'cloudbase']) {
     let payload;
     const context = {
-      state, cloudProvider, authExpired: false, CLOUD_API: '/api/state',
+      getState: () => state, cloudProvider, authExpired: false,
       localStorage: { getItem: () => 'synthetic-device-secret' },
-      cloudSyncStorageBlockPaused: () => false, cloudSyncRuntime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
-      setSaveMode() {}, writeCloudSyncBase() {}, afterCloudPushSuccess() {}, tr: v => v, cloudRevisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
+      storageBlockPaused: () => false, runtime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
+      hooks: { status() {} }, writeSyncBase() {}, afterPushSuccess() {}, revisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
       fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
       cloudBaseAdapter: { putState: async data => { payload = data; } },
-      CLOUD_PARTS: ['ledger', 'insights'], cloudKnownParts: {}, cloudPartHashCache: {}, crypto: globalThis.crypto, TextEncoder,
+      parts: createPartCodec(),
     };
-    const helpers = app.slice(app.indexOf('function cloudPartTexts('), app.indexOf('function afterCloudPushSuccess('));
-    vm.createContext(context); vm.runInContext(helpers + app.slice(start, end), context);
-    assert.equal(await context.pushCloudState(), true);
+    vm.createContext(context); vm.runInContext(app.slice(start, end), context);
+    assert.equal(await context.push(), true);
     assert.deepEqual(plain(payload.ledger), plain(ledger));
     assert.ok(!JSON.stringify(payload).includes('synthetic-device-secret'));
   }

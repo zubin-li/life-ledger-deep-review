@@ -334,8 +334,8 @@ async function saveVoiceReflection({ date, text }) {
   if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
   if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
   let pullResult = null;
-  if (cloudMode && !authExpired) pullResult = await pullCloudState();
-  if (cloudMode && (!cloudSyncRuntime.state.syncReady || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
+  if (cloudMode && !coreCloud.authExpired) pullResult = await pullCloudState();
+  if (cloudMode && (!coreCloud.runtime.state.syncReady || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
   const existing = getLog(date).note || "";
   const note = window.LifeLedgerVoiceCheckin.appendReflection(existing, text);
   state.logs[date] = { ...getLog(date), note };

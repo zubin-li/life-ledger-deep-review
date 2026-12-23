@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 test("habit library overview rolls stats on re-render", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /function rollHabitLibraryOverview\(/);
   assert.match(app, /rollHabitLibraryOverview\(\)/);
   assert.match(app, /habit-overview-stat/);
@@ -24,7 +25,7 @@ test("v210 styles habit library entrance and removes retired filter/spend hints"
 });
 
 test("review habit compare hydrates hairline empty state", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /hydrateHairlineMounts\(\$\("#reviewHabitCompare"\)\)/);
   assert.match(app, /\.insight-habit-panel \.hairline-empty"\)\?\.classList\.add\("ll-empty"\)/);
 });
@@ -36,7 +37,7 @@ test("v210 journal feed empty polish styles", () => {
 });
 
 test("journal feed empty markup wires CTAs", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /function journalFeedEmptyMarkup\(/);
   assert.match(app, /function wireJournalFeedEmptyActions\(/);
   assert.match(app, /function wireJournalFeedSpendInsight\(/);
@@ -47,7 +48,7 @@ test("journal feed empty markup wires CTAs", () => {
 });
 
 test("week and review empty states wire polished CTAs", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /function wirePolishedEmptyCtas\(/);
   const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
   assert.match(week, /id="weekEmptyAddFirstGoal"/);
@@ -71,7 +72,7 @@ test("today cards onboarding and review scatter empty polish", () => {
   assert.match(cards, /data-tc-onboard-library/);
   assert.match(cards, /restartClass\(bar, "is-saved", 720\)/);
   assert.match(cards, /tc-edit-saved-flash/);
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /reviewScatterEmptyHint/);
   assert.match(app, /summary\.expenseMinor < 0/);
   assert.match(app, /#reviewScatterEmptyToday/);
@@ -89,7 +90,7 @@ test("today cards onboarding and review scatter empty polish", () => {
 });
 
 test("journal feed avoids clearing ready on sync re-render", () => {
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const block = app.slice(app.indexOf("async function renderJournalFeed"), app.indexOf("function journalTextMarkup"));
   assert.match(block, /keepStaleJournalFeed/);
   assert.match(block, /ll-paint-host--stale/);

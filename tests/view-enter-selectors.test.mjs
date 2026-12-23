@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -27,7 +28,7 @@ test("v210 view enter stagger targets the active view element (not a phantom anc
 
 test("Batch 5 round 7 review metric motion and Today edit saved feedback", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const cards = fs.readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
   assert.match(css, /Batch 5 round 7 — review month\/metric motion/);
   assert.match(css, /#reviewInsights \.rv-metrics\.is-retargeting/);
@@ -41,7 +42,7 @@ test("Batch 5 round 7 review metric motion and Today edit saved feedback", () =>
 
 test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   assert.match(css, /Batch 5 round 8 — shell nav, week modules, ledger month, scatter spotlight/);
   assert.match(css, /#viewTitle\.is-view-switch/);
@@ -56,7 +57,7 @@ test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight",
 
 test("Batch 5 round 9 settings backup dialog motion and Today hero rhythm", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 5 round 9 — settings \/ backup dialogs, Today rhythm, scatter a11y/);
   assert.match(css, /#todayView\.tc-grid\.active:not\(\.tc-editing\) > \.tc-top/);
   assert.match(css, /\.is-modal-enter/);
@@ -74,14 +75,14 @@ test("ledger page omits touch keypad on mobile (quick entry uses system keyboard
 });
 
 test("focus inline timer exposes running state for CSS micro-interaction", () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(app, /inlineTimer\?\.classList\.toggle\("is-running"/);
   assert.match(app, /inlineTimer\?\.classList\.toggle\("is-break"/);
 });
 
 test("Batch 6 round 9 review scatter keyboard roving focus", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 6 round 8 — review scatter dot readout/);
   assert.match(css, /\.review-scatter-dot-hit:focus-visible \+ circle/);
@@ -92,7 +93,7 @@ test("Batch 6 round 9 review scatter keyboard roving focus", () => {
 
 test("Batch 12 r1 — Money wellness mini scatters + shared daily rows", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 12 r1 — Money page mood\/habit mini scatter correlations/);
   assert.match(css, /#reviewView \.review-scatter-empty/);
   assert.match(app, /function buildLedgerMonthDailyRows/);
@@ -102,7 +103,7 @@ test("Batch 12 r1 — Money wellness mini scatters + shared daily rows", () => {
 
 test("Batch 12 r3 — Money wellness scatter empty checklist", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 12 r3 — Money wellness scatter empty/);
   assert.match(css, /#reviewView \.review-scatter-empty/);
   assert.match(app, /review-scatter-empty-step/);
@@ -167,7 +168,7 @@ test("Batch 12 r8 — Today spending opens Money with day filter", () => {
 test("Batch 12 r9 — Review Money stats open ledger month", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 12 r9 — Review Money stats open ledger month/);
   assert.match(css, /button\.review-ledger-stat-btn/);
   assert.match(ledgerUi, /function openToMonth\(/);
@@ -189,7 +190,7 @@ test("Batch 13 r1 — Money sample entry onboarding", () => {
 
 test("Batch 13 r2 — journal autosave pulse + mood pick polish", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
   assert.match(css, /Batch 13 r2 — journal autosave pulse/);
   assert.match(app, /function pulseHomeJournalSaved\(/);
@@ -211,7 +212,7 @@ test("Batch 13 r3 — CSV import preview, drag-drop, import pulse", () => {
 
 test("Batch 13 r4 — habit check pulse + weekly goal toggle polish", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 13 r4 — habit check pulse/);
   assert.match(app, /function applyHabitCardPulse\(/);
   assert.match(app, /function pulseProgressOrbit\(/);
@@ -221,7 +222,7 @@ test("Batch 13 r4 — habit check pulse + weekly goal toggle polish", () => {
 
 test("Batch 13 r5 — all habits celebration + review stat press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.match(css, /Batch 13 r5 — all habits celebration/);
   assert.match(app, /function pulseAllCompleteOrbit\(/);
   assert.match(app, /function pulseReviewLedgerStatBtn\(/);
@@ -231,7 +232,7 @@ test("Batch 13 r5 — all habits celebration + review stat press", () => {
 
 test("Batch 13 r6 — global M shortcut, kbd hints, long-press edit, review open press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   assert.match(css, /\.ledger-kbd-hints--menu/);
   assert.match(app, /function bindGlobalKeyboardShortcuts\(/);
@@ -245,7 +246,7 @@ test("Batch 13 r6 — global M shortcut, kbd hints, long-press edit, review open
 
 test("Batch 13 r7 — scatter jump chip press + Mac View Money menu", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const libRs = fs.readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   assert.match(css, /review-scatter-jump-chip:is\(\.ll-press-bump, \.is-jump-press\)/);
   assert.match(app, /LifeLedgerInteraction\?\.pressBump\?\.\(btn, "is-jump-press"\)/);
@@ -257,7 +258,7 @@ test("Batch 13 r7 — scatter jump chip press + Mac View Money menu", () => {
 
 test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const interaction = fs.readFileSync(new URL("../public/interaction.js", import.meta.url), "utf8");
   assert.match(interaction, /function pressBump\(/);

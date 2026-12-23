@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -7,7 +8,7 @@ import vm from "node:vm";
 import { createStore, orderedTodayHabits, shallowEqual } from "../ui/store.js";
 import { buildUI, buildCharts } from "../scripts/build-ui.mjs";
 
-const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("external store caches immutable projections, deduplicates save/render and unsubscribes", () => {
   const state = { completed: [] };
@@ -75,7 +76,7 @@ test("checked-in chart bundle is byte-identical to rebuild and within 165 KiB gz
 });
 
 test("habit path keeps legacy ownership notifications and removes snapshot animation", () => {
-  assert.match(app.slice(app.indexOf("function saveState("), app.indexOf("async function requestPersistentStorage")), /LifeLedgerUI\?\.notify/);
+  assert.match(app, /coreStore\.subscribe\(\(\) => globalThis\.LifeLedgerUI\?\.notify\(\)\);/);
   assert.match(app.slice(app.indexOf("function renderAll("), app.indexOf("const motionSurfaceSelector")), /LifeLedgerUI\?\.notify/);
   assert.doesNotMatch(app, /startViewTransition|function habitCard\(|function renderHabitCarousel\(/);
 });

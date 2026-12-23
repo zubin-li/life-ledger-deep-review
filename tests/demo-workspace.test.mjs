@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -27,7 +28,7 @@ import {
 } from "../public/demo-workspace.js";
 import { demoScheduleFor } from "../public/demo-persona.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 const assetRoot = fileURLToPath(new URL("../public/assets/demo-memories/", import.meta.url));

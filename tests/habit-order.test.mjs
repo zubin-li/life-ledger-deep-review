@@ -1,9 +1,10 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const index = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("stable page layout stays fixed while habits expose a dedicated drag handle", () => {
   assert.doesNotMatch(index, /data-layout-container|data-layout-block|layout-drag-handle/);

@@ -12,6 +12,14 @@ export async function buildUI() {
     define: { "process.env.NODE_ENV": '"production"' }, legalComments: "linked", write: false,
   });
 }
+// The data core (core/): one classic script, global LifeLedgerCore, loaded before the old page scripts.
+export function buildCore() {
+  return build({
+    absWorkingDir: root, entryPoints: ["core/index.js"], outfile: "public/core.js",
+    bundle: true, format: "iife", globalName: "LifeLedgerCore", minify: false, target: "es2022",
+    legalComments: "none", write: false,
+  });
+}
 // Money's charts: classic script loaded on demand (window.echarts), only the parts the donuts use.
 export function buildCharts() {
   return build({
@@ -36,6 +44,7 @@ export async function assertLegacyAppBuilt() {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await writeFile(resolve(root, "public/app.js"), await buildLegacyApp());
+  for (const file of (await buildCore()).outputFiles) await writeFile(file.path, file.contents);
   for (const file of (await buildCharts()).outputFiles) {
     await writeFile(file.path, file.contents);
     // ponytail: same bundle under the pre-S7 name for pages opened before the update (they still request it);

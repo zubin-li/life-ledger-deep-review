@@ -1,8 +1,9 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
 
 test("scopedState includes ledger for backup export", () => {

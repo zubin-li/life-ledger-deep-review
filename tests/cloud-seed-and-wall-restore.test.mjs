@@ -1,15 +1,16 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 // Measured regression in PR #13: a browser that already had a custom Today layout/city or a profile never uploaded
 // them, because the seed save ran during the first pull (gate closed) and was not marked dirty.
 test("first-device seeds are uploaded once the first pull has opened the gate", () => {
-  assert.match(app, /state\.prefs = seed; saveState\(options\); cloudSeedPending = true;/);
-  assert.match(app, /state\.profile = cloneData\(local\); saveState\(options\); cloudSeedPending = true;/);
-  assert.match(app, /result\.outcome === "loaded" && cloudSeedPending && !cloudSyncConflictBlocksAutoPush\(\)\) \{[\s\S]{0,260}?saveState\(\{ bumpUpdatedAt: true \}\);/);
+  assert.match(app, /state\.prefs = seed; saveState\(options\); coreCloud\.markSeedPending\(\);/);
+  assert.match(app, /state\.profile = cloneData\(local\); saveState\(options\); coreCloud\.markSeedPending\(\);/);
+  assert.match(app, /result\.outcome === "loaded" && seedPending && !conflictBlocksAutoPush\(\)\) \{[\s\S]{0,260}?save\(\{ bumpUpdatedAt: true \}\);/);
 });
 
 test("a full restore and its Undo keep the cloud photo wall list", () => {

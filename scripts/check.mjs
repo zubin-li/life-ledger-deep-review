@@ -5,6 +5,7 @@ const root = new URL("../", import.meta.url);
 const required = [
   "public/index.html",
   "public/app.js",
+  "public/core.js",
   "public/voice-checkin.js",
   "public/photo-memories.js",
   "public/media-backup.js",
@@ -64,11 +65,11 @@ for (const name of ["app-icon-192.png", "app-icon-512.png", "apple-touch-icon.pn
 }
 
 const index = await readFile(new URL("public/index.html", root), "utf8");
-const app = await readFile(new URL("public/app.js", root), "utf8");
+const app = await readFile(new URL("public/app.js", root), "utf8") + await readFile(new URL("public/core.js", root), "utf8");
 if (/type=["']module["'][^>]*src=["']\.\/app\.js/.test(index)) {
   throw new Error("Direct-file mode must load app.js as a classic script");
 }
-if (!app.includes('window.LIFE_LEDGER_DEPLOYMENT_MODE || "local"')) {
+if (!/(?:window|globalThis)\.LIFE_LEDGER_DEPLOYMENT_MODE \|\| "local"/.test(app)) {
   throw new Error("Static HTTPS hosts must default to explicit local-only mode");
 }
 for (const marker of ["life-ledger-backup", "previewImportFile", "restorePendingImport", "undoLastRestore"]) {

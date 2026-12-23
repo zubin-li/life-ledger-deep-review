@@ -1,17 +1,4 @@
 
-function loadState() {
-  try {
-    const stored = JSON.parse(stateStorage.getItem(STORAGE_KEY));
-    if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
-    const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
-    const migrated = migrateLocalStarterPack(hydrated);
-    if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-    return migrated;
-  } catch {
-    return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
-  }
-}
-
 function demoWorkspaceApi() {
   return window.LifeLedgerDemoWorkspace;
 }
@@ -83,7 +70,7 @@ function maybeApplyDemoWorkspace() {
     const url = new URL(location.href);
     url.searchParams.delete("demo-reset");
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    state = loadState();
+    state = coreStore.loadState();
   }
   const macLocal = desktopMode === "tauri-local";
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(previewName));
@@ -92,7 +79,7 @@ function maybeApplyDemoWorkspace() {
     wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
     localStorage.setItem(demoDismissedStorageKey(), "1"); // the user chose a blank start
     localStorage.setItem(LOCAL_EDITION_KEY, LOCAL_EDITION);
-    state = loadState();
+    state = coreStore.loadState();
   }
   // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
@@ -205,7 +192,7 @@ async function resetPreviewDemoWorkspace() {
   if (!(await appConfirm(copy.confirm))) return;
   stateStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(demoDismissedStorageKey());
-  state = loadState();
+  state = coreStore.loadState();
   maybeApplyDemoWorkspace();
   maybeRealignDemoInsights();
   maybeClipDemoLedgerFuture();
@@ -237,26 +224,5 @@ function dismissDemoMetadataAfterRestore() {
   state.meta = {
     ...(state.meta || {}),
     demo: { version: api.DEMO_META_VERSION, active: false },
-  };
-}
-
-function migrateLocalStarterPack(stored) {
-  const requestedMode = new URLSearchParams(location.search).get("mode");
-  if (requestedMode === "cloudflare" || window.LifeLedgerCloudBase?.deploymentConfig?.().configured) return stored;
-  if ((stored.meta?.starterPackVersion || 0) >= STARTER_PACK_VERSION) return stored;
-
-  const habits = Array.isArray(stored.habits) ? stored.habits : [];
-  const ids = new Set(habits.map(habit => habit.id));
-  const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter(id => ids.has(id)).length;
-  const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some(id => id !== "strength" && ids.has(id));
-  const meta = { ...(stored.meta || {}), starterPackVersion: STARTER_PACK_VERSION };
-
-  if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
-
-  const customHabits = habits.filter(habit => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
-  return {
-    ...stored,
-    habits: [...cloneData(seed.habits), ...customHabits],
-    meta: { ...meta, updatedAt: Date.now() },
   };
 }

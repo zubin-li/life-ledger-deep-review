@@ -406,7 +406,7 @@ function bindEvents() {
     setCloudBaseAuthStatus();
     try {
       await cloudBaseAdapter.signInWithEmailCode($("#cloudbaseEmail").value, $("#cloudbaseCode").value);
-      authExpired = false;
+      coreCloud.setAuthExpired(false);
       await refreshCloudBaseAccount();
       setCloudBaseAuthStatus(tr("cloudbase.connected"));
       const pullResult = await pullCloudState();
@@ -485,16 +485,16 @@ function bindEvents() {
     $("#exportDialog").close();
   }));
   $("#saveMode").addEventListener("click", () => {
-    if (!authExpired) return;
+    if (!coreCloud.authExpired) return;
     if (cloudProvider === "cloudbase") openCloudBaseAuth();
     else reloadAfterSave();
   });
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
-  const syncRecheckAllowed = () => cloudMode && !(authExpired && cloudProvider === "cloudbase");
+  const syncRecheckAllowed = () => cloudMode && !(coreCloud.authExpired && cloudProvider === "cloudbase");
   window.addEventListener("online", () => {
     if (!syncRecheckAllowed()) return;
-    if (authExpired) void pullCloudState();
+    if (coreCloud.authExpired) void pullCloudState();
     else void runCloudReconnectSync();
   });
   // Cloud edition: coming back to the window (tab switch or app switch on the Mac) picks up other devices' changes.

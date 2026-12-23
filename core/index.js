@@ -1,0 +1,9 @@
+// Life Ledger data core: one state owner, its local persistence and cloud sync. Shared by every edition
+// (web, Mac/Tauri, Android). Built to public/core.js (global LifeLedgerCore) while old page scripts still
+// need it; React code imports these modules directly.
+export * as config from "./config.js";
+export * as store from "./store.js";
+export * as sync from "./sync.js";
+export * as preferences from "./preferences.js";
+export * as cloud from "./cloud.js";
+export * as parts from "./parts.js";

@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -50,7 +51,7 @@ test("withViewTransition runs commit when API missing", () => {
 });
 
 test("page switches cut instantly (no whole-page view transition)", () => {
-  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const app = appSource();
   assert.doesNotMatch(app, /LifeLedgerInteraction\?\.withViewTransition/);
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /ll-main-view/);
