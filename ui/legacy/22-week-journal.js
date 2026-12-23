@@ -22,7 +22,6 @@ function finishJournalFeedFilterMotion() {
     journalFeedFilterEntering = false;
   });
 }
-let insightView = "trend";
 let analyticsWindow = 30;
 let selectedHabitSettingsId = "";
 let habitContextMenu = { open: false, habitId: "", anchor: null, date: "" };
@@ -189,7 +188,6 @@ function wirePolishedEmptyCtas() {
       $("#weeklyOutputText")?.focus({ preventScroll: true });
     });
   });
-  bind("#reviewInspectorEmptyToday", () => switchToView("today"));
 }
 
 function syncWeekReviewEmptyHint(output) {

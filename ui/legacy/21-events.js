@@ -27,12 +27,6 @@ function bindEvents() {
     void renderTimeline();
   }));
 
-  $$("#insightViewSwitch [data-insight-view]").forEach(button => button.addEventListener("click", () => setInsightView(button.dataset.insightView)));
-  const reviewScoreDetails = $(".review-score-table");
-  if (reviewScoreDetails && !reviewScoreDetails.dataset.toggleBound) {
-    reviewScoreDetails.dataset.toggleBound = "1";
-    reviewScoreDetails.addEventListener("toggle", () => renderReviewInspectorTable());
-  }
 
   $("#journalComposerSave")?.addEventListener("click", () => {
     const field = $("#journalQuickNote");
@@ -437,8 +431,6 @@ function bindEvents() {
   window.addEventListener("resize", () => {
     autoGrowTextarea($("#weeklyOutputText"));
     setDailyToolPage(dailyToolPage, { smooth: false });
-    syncReviewScoreDetailsOpen();
-    if ($("#reviewView")?.classList.contains("active")) renderReviewInspectorTable();
   }, { passive: true });
   document.addEventListener("pointerdown", event => {
     if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;

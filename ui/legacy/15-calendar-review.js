@@ -110,10 +110,8 @@ function renderReview() {
 }
 
 function renderReviewBody() {
-  setInsightView(insightView);
   window.LifeLedgerViews?.render("reviewLedger");
   renderReviewHealth();
-  renderReviewInspectorTable();
   window.LifeLedgerViews.render("reviewDashboard");
   pulseReviewInsightMotion();
   window.LifeLedgerViews.render("reviewDetails");
@@ -125,13 +123,5 @@ function renderReviewBody() {
     requestAnimationFrame(() => tryFocusPendingReviewScatter());
     requestAnimationFrame(() => requestAnimationFrame(() => tryFocusPendingReviewScatter()));
   }
-}
-
-function focusTopics(sessions) {
-  return [...sessions.reduce((groups, session) => {
-    const label = String(session.label || tr("focus.untitled")).trim() || tr("focus.untitled");
-    groups.set(label, (groups.get(label) || 0) + focusSessionMinutes(session));
-    return groups;
-  }, new Map()).entries()].filter(([, minutes]) => minutes >= .5).sort((a, b) => b[1] - a[1]);
 }
 

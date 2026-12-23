@@ -1,9 +1,26 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import React, { useState } from "react";
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
 import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { ReviewDetails } from "./ReviewDetails.jsx";
 import { T, L } from "../kit/T.jsx";
+// Report view tabs. Only the selection changes: the desk layout always shows the trend report.
+const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
+function InsightViewSwitch() {
+  const [view, setView] = useState("trend");
+  return (
+    <div className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view">
+      {INSIGHT_VIEWS.map(([key, id, label, fallback], i) => (
+        <React.Fragment key={key}>
+          {i > 0 && " "}
+          <button type="button" className={view === key ? "active" : undefined} role="tab" data-insight-view={key} aria-selected={String(view === key)} id={id} onClick={() => setView(key)}><T k={label}>{fallback}</T></button>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 export function ReviewView() {
   return (
     <section className="view review-document review-manuscript" id="reviewView" data-disclosure-group="review" data-insight-view="trend">
@@ -16,13 +33,7 @@ export function ReviewView() {
         <img className="review-page-art" src="./assets/hairline/review-section-quiet.svg" alt="" aria-hidden="true" />
         {" "}
         <ReviewTitle />
-        <div className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view">
-          <button type="button" className="active" role="tab" data-insight-view="trend" aria-selected="true" id="insightViewTrend"><T k="review.viewTrend">{"Trend"}</T></button>
-          {" "}
-          <button type="button" role="tab" data-insight-view="heatmap" aria-selected="false" id="insightViewHeatmap"><T k="review.viewCalendar">{"Calendar"}</T></button>
-          {" "}
-          <button type="button" role="tab" data-insight-view="habits" aria-selected="false" id="insightViewHabits"><T k="review.viewHabits">{"Habits"}</T></button>
-        </div>
+        <InsightViewSwitch />
         <div className="analytics-period" id="analyticsPeriod" data-segment="" role="group" aria-label="Statistics window">
           <button type="button" data-analytics-window="7">{"7 days"}</button>
           {" "}

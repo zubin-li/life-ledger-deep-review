@@ -1,33 +1,4 @@
 
-function syncReviewScoreDetailsOpen() {
-  const table = $(".review-score-table");
-  if (!table) return;
-  if (window.matchMedia("(min-width: 960px)").matches) {
-    table.open = true;
-    return;
-  }
-  if (document.documentElement.hasAttribute("data-workspace") && insightView === "table") {
-    table.open = true;
-    return;
-  }
-  table.open = false;
-}
-
-function setInsightView(view) {
-  if (view) insightView = view;
-  const review = $("#reviewView");
-  const deskUnified = !document.documentElement.dataset.workspace;
-  const layoutView = deskUnified ? "trend" : insightView;
-  if (review) review.dataset.insightView = layoutView;
-  syncReviewScoreDetailsOpen();
-  renderReviewCalendar();
-  $$("#insightViewSwitch [data-insight-view]").forEach(button => {
-    const active = button.dataset.insightView === insightView;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-  });
-}
-
 function rollInsightMetricValues(container, selector, storageKey) {
   const roll = globalThis.LifeLedgerInteraction?.rollText;
   if (!roll || !container) return;
@@ -356,25 +327,10 @@ function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
 
-function analyticsDates() {
-  return reviewMonthDates(cursor);
-}
 // The elapsed days of a calendar month (whole month when it is over, nothing when it has not started).
 function reviewMonthDates(date) {
   const year = date.getFullYear(), month = date.getMonth(), today = effectiveDemoTodayIso();
   return Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => isoDate(new Date(year, month, i + 1, 12))).filter(d => d <= today);
-}
-
-function slotTotals(dates) {
-  let completed = 0;
-  let eligible = 0;
-  dates.forEach(date => {
-    const habits = dailyHabits(date);
-    const done = new Set(getLog(date).completed);
-    eligible += habits.length;
-    completed += habits.filter(habit => done.has(habit.id)).length;
-  });
-  return analyticsApi().rate(completed, eligible);
 }
 
 function reportRangeSentence(dates) {
@@ -385,128 +341,8 @@ function reportRangeSentence(dates) {
   return start === end ? start : `${start} ${tr("review.rangeTo")} ${end}`;
 }
 
-function habitWindowStats(habit, dates) {
-  let completed = 0;
-  const flags = [];
-  dates.forEach(date => {
-    if (!countsTowardDaily(habit, date)) return;
-    const done = getLog(date).completed.includes(habit.id);
-    flags.push(done);
-    if (done) completed += 1;
-  });
-  const rated = analyticsApi().rate(completed, flags.length);
-  const today = isoDate(new Date());
-  const ignoreTrailingMiss = dates[dates.length - 1] === today;
-  return { ...rated, flags, streaks: analyticsApi().streaks(flags, { ignoreTrailingMiss }) };
-}
-
-function formatRate(stats) {
-  if (!stats || stats.percent == null) return "—";
-  return `${stats.percent}%`;
-}
-
-function countLabel(count) {
-  const value = Number(count) || 0;
-  const api = analyticsApi();
-  if (currentLang === "en" && api?.pluralEn) return api.pluralEn(value, tr("review.timeSingular"), tr("review.timePlural"));
-  if (currentLang === "de") return `${value} Mal`;
-  return `${value} 次`;
-}
-
-function renderReviewCalendar() {
-  if ($("#reviewView")?.dataset.insightView !== "heatmap") return;
-  const dates = analyticsDates();
-  const heatmap = $("#reviewHeatmap");
-  if (heatmap) heatmap.innerHTML = slotTotals(dates).eligible ? renderConsistencyHeatmap(dates) : "";
-}
-
-function renderConsistencyHeatmap(dates) {
-  const first = parseDate(dates[0]);
-  const lead = (first.getDay() + 6) % 7;
-  const points = insightDailyModel(dates).points;
-  const cells = [...Array.from({ length: lead }, () => null), ...points.map(p => ({date:p.date,value:p.recorded?p.percent:null}))];
-  const valueLabel = value => value == null ? languageText('未记录或无日常计划','Not recorded or no daily plan','Nicht erfasst oder kein Tagesplan') : `${value}%`;
-  const weeks = [];
-  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
-  const level = value => {
-    if (value == null) return "empty";
-    if (value <= 0) return "0";
-    if (value <= 25) return "1";
-    if (value <= 50) return "2";
-    if (value <= 75) return "3";
-    return "4";
-  };
-  const grid = weeks.map(week => `<div class="analytics-heat-week">${week.map(cell => {
-    if (!cell) return `<span class="analytics-heat-cell is-pad" aria-hidden="true"></span>`;
-    const label = formatLocalizedDate(parseDate(cell.date), { day: "numeric", month: "short" });
-    return `<span class="analytics-heat-cell level-${level(cell.value)}" title="${escapeHtml(`${label}: ${valueLabel(cell.value)}`)}" aria-label="${escapeHtml(`${label}: ${valueLabel(cell.value)}`)}"></span>`;
-  }).join("")}</div>`).join("");
-  const table = points.map(point => {
-    const {date}=point,value=point.recorded?point.percent:null;
-    const label = formatLocalizedDate(parseDate(date), { weekday: "short", day: "numeric", month: "short" });
-    return `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(valueLabel(value))}</td></tr>`;
-  }).join("");
-  return `<section class="analytics-heatmap" aria-label="${escapeHtml(tr("review.heatmapTitle"))}"><h3>${escapeHtml(tr("review.heatmapTitle"))}</h3><div class="analytics-heat-grid">${grid}</div><ul class="analytics-heat-legend"><li><i class="level-0"></i><span>0%</span></li><li><i class="level-2"></i><span>50%</span></li><li><i class="level-4"></i><span>100%</span></li></ul><details class="analytics-heat-fallback"><summary>${escapeHtml(tr("review.valuesSummary"))}</summary><table><tbody>${table}</tbody></table></details></section>`;
-}
-
 function insightDailyModel(dates) {
   return analyticsApi().dailySummary(dates,state.habits,state.logs,(habit,date)=>Boolean(versionFor(habit,date)) && countsTowardDaily(habit,date));
-}
-
-function renderReviewInspectorTable() {
-  const table = $("#inspectorReviewTable");
-  if (!table || !analyticsApi()) return;
-  window.LifeLedgerInteraction.afterRender(() => {
-    const tableVisible = table.offsetParent !== null;
-    const focusVisible = $("#inspectorReviewFocus")?.offsetParent != null;
-    return () => {
-    const dates = analyticsDates();
-    const current = slotTotals(dates);
-    if (!tableVisible) {
-      const focusPanelHidden = $("#inspectorReviewFocus");
-      if (focusPanelHidden && focusVisible) {
-        const sessions = focusSessionsBetween(dates[0], dates[dates.length - 1]);
-        const byTopic = focusTopics(sessions);
-        const rows = byTopic.slice(0, 4).map(([label, minutes]) => `<span>${escapeHtml(label)} · ${Math.round(minutes)} ${escapeHtml(tr("focus.reviewUnit"))}</span>`).join("");
-        focusPanelHidden.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
-      }
-      return;
-    }
-    if (!current.eligible) {
-      const todayCta = languageText("去 Today 打卡", "Check in on Today", "Heute einchecken");
-      table.innerHTML = `<div class="review-inspector-empty ll-polished">${hairlineEmptyMarkup(
-        "./assets/hairline/empty-insights.svg",
-        tr("review.insufficient"),
-        languageText(
-          "这个月还没有足够的打卡或习惯计划。坚持记录几天后再来看明细。",
-          "Not enough check-ins or planned habits this month yet. Keep logging for a few days.",
-          "Noch zu wenig Check-ins oder geplante Gewohnheiten in diesem Monat. Halte ein paar Tage durch.",
-        ),
-      )}<button type="button" class="primary-button" id="reviewInspectorEmptyToday">${escapeHtml(todayCta)}</button></div>`;
-      hydrateHairlineMounts(table);
-      table.querySelector(".hairline-empty")?.classList.add("ll-empty");
-      const focusPanel = $("#inspectorReviewFocus");
-      if (focusPanel) focusPanel.innerHTML = "";
-      return;
-    }
-    const habits = activeHabits(dates[dates.length - 1]);
-    table.innerHTML = `<div class="inspector-stat-list inspector-stat-list--live">${habits.map(habit => {
-      const stats = habitWindowStats(habit, dates);
-      if (!stats.eligible) return "";
-      return `<article><strong>${escapeHtml(displayHabitName(habit))}</strong><span>${stats.completed}/${stats.eligible} · ${formatRate(stats)}</span><span>${escapeHtml(tr("review.streakLabel"))} ${stats.streaks.current} · ${escapeHtml(tr("review.bestStreakLabel"))} ${stats.streaks.best}</span></article>`;
-    }).join("")}</div>`;
-    requestAnimationFrame(() => {
-      table.querySelector(".inspector-stat-list--live")?.classList.add("inspector-stat-list--enter");
-    });
-    const focusPanel = $("#inspectorReviewFocus");
-    if (focusPanel) {
-      const sessions = focusSessionsBetween(dates[0], dates[dates.length - 1]);
-      const byTopic = focusTopics(sessions);
-      const rows = byTopic.slice(0, 4).map(([label, minutes]) => `<span>${escapeHtml(label)} · ${Math.round(minutes)} ${escapeHtml(tr("focus.reviewUnit"))}</span>`).join("");
-      focusPanel.innerHTML = rows ? `<h4 class="inspector-review-focus-title">${escapeHtml(tr("review.focusByTopic"))}</h4>${rows}` : "";
-    }
-    };
-  });
 }
 
 function renderInsights() {

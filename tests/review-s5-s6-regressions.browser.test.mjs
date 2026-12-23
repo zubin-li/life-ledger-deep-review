@@ -85,17 +85,17 @@ test("typing and repeated empty-CTA wiring open one dialog per click", { skip: !
   if (await page.locator("#weekEmptyStartReview").isVisible()) await page.locator("#weekEmptyStartReview").click();
   await page.locator('#weeklyOutputText').fill('Several fictional keystrokes');
   const result = await page.evaluate(() => {
-    const original = switchToView;
+    const original = syncWeekReviewEmptyHint;
     let calls = 0;
-    switchToView = () => { calls++; return Promise.resolve(); };
+    syncWeekReviewEmptyHint = () => { calls++; };
     const button = document.createElement("button");
-    button.id = "reviewInspectorEmptyToday";
+    button.id = "weekEmptyStartReview";
     document.body.prepend(button);
     try {
       wirePolishedEmptyCtas(); wirePolishedEmptyCtas();
       button.click();
       return { found: true, calls };
-    } finally { switchToView = original; button.remove(); }
+    } finally { syncWeekReviewEmptyHint = original; button.remove(); }
   });
   assert.deepEqual(result, { found: true, calls: 1 });
 }));
