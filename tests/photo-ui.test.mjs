@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ test("photo memories live inside the mood note in every edition", () => {
   assert.match(css, /\.mood-photo-list/);
   assert.match(css, /\.memory-entry-photos\[data-count="1"\]/);
   assert.match(css, /\.memory-entry-photo img \{ width: 100%; height: 100%/);
-  assert.match(app, /memory-entry-photos" data-count=/);
+  assert.match(uiSource(), /className="memory-entry-photos" data-count=/);
   assert.match(html, /id="drawerMemoryPhotos"/);
   assert.match(app, /loadCalendarPhotoMonth/);
   assert.match(css, /#moodReasonForm \{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto/);

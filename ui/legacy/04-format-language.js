@@ -188,9 +188,6 @@ function applyStaticLanguage() {
   setAria("#habitLibraryOverview", L("习惯概览", "Habit overview", "Gewohnheiten im Überblick"));
   setAria(".habit-settings-table", L("习惯列表", "Habits", "Gewohnheiten"));
   setAria("#habitStreakCalendar", L("连续记录", "Habit streak", "Serie"));
-  setAria("#timelineFilter", L("时间轴筛选", "Timeline filter", "Zeitleisten-Filter"));
-  setAria("#timelineEntryList", L("时间轴条目", "Timeline entries", "Einträge"));
-  setAria("#timelineDetail", L("条目详情", "Entry detail", "Eintrag"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls

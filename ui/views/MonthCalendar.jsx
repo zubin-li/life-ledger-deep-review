@@ -204,6 +204,7 @@ export function JournalCalendarTitle() {
 
 export function JournalCalendarGrid() {
   const { tick, live } = useCalendar("journalCalendar");
+  useViewTick("timelineSelect"); // entry-list picks move the selection without a full repaint
   const model = live ? monthModel(timelineCursor) : null;
   useEffect(() => { if (live) void loadCalendarPhotoMonth(timelineCursor); });
   return <Grid id="journalCalendarGrid" model={model} tick={tick} selected={live ? selectedTimelineDate : null} onPick={date => {

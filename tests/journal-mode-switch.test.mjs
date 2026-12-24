@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 
 const feedSource = readFileSync(new URL("../ui/views/JournalFeed.jsx", import.meta.url), "utf8");
@@ -17,9 +17,9 @@ test("setJournalMode marks feed pane when switching weeks, months, or daily feed
   const app = appSource();
   assert.match(app, /const previousMode = journalMode/);
   assert.match(app, /feedPane\.classList\.add\("is-mode-entering"\)/);
-  assert.match(app, /journal-library--ready/);
+  assert.match(uiSource(), /journal-library--ready/);
   assert.match(app, /is-calendar-entering/);
   assert.match(app, /journalFeedRevealFrom/);
   assert.match(app, /pulseJournalFeedFilter/);
-  assert.match(app, /timeline-entry-list--entering/);
+  assert.match(uiSource(), /timeline-entry-list--entering/);
 });

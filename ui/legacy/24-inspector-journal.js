@@ -34,14 +34,9 @@ function setJournalMode(mode) {
   const journal = $("#timelineView");
   if (journal) journal.dataset.journalLayout = journalMode;
 
-  $$("[data-journal-mode]").forEach(button => {
-    const active = button.dataset.journalMode === journalMode;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-  });
   if (journalMode === "photos") timelineFilter = "photos";
   else if (timelineFilter === "photos") timelineFilter = "all";
-  $$("[data-timeline-filter]").forEach(button => button.classList.toggle("active", button.dataset.timelineFilter === timelineFilter));
+  window.LifeLedgerViews.render("journalMode");
   const feedModes = ["weeks", "months", "timeline"];
   const feedModeChanged = feedModes.includes(previousMode) && feedModes.includes(journalMode) && previousMode !== journalMode;
   const feedPane = $("#journalFeedPane");

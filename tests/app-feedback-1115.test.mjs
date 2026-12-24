@@ -8,7 +8,7 @@ const app = read("app.js"), cards = read("today-cards.js"), html = renderedIndex
 
 test("monthly review shows only what the user wrote (old machine drafts hidden)", () => {
   const start = app.indexOf("const GENERATED_REVIEW_TAILS");
-  const end = app.indexOf("function photoFrameStyle");
+  const end = app.indexOf("function moodCalendarIcon");
   const writtenReview = new Function(`${app.slice(start, end)}; return writtenReview;`)();
   const old = "# October 2026 · Monthly Review\n\n## Facts\n- Recorded days: 3/27\n\n## Notes from the period\n- week text\n\n## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?\n";
   const oldZh = "# 2026年7月复盘\n\n## 基础目标\n- 早起：完成 2 次，月度覆盖率 6%。\n\n## 我的理解\n这个月哪些做法值得保留？哪些目标需要调整？\n\n## 下个月的一个关键改变\n";

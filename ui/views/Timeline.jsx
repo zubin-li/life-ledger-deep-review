@@ -1,6 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { T, L } from "../kit/T.jsx";
+import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendarEmptyArt, JournalModeTabs, TimelineFilter, JournalComposer } from "./TimelineDay.jsx";
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 export function TimelineView() {
@@ -11,17 +12,7 @@ export function TimelineView() {
         {" "}
         <span className="view-scroll-sentinel" data-scroll-title-sentinel="" aria-hidden="true"></span>
       </header>
-      <div className="journal-mode-switch" id="journalModeSwitch" data-segment="" role="tablist" aria-label="Journal mode">
-        <button type="button" className="active" role="tab" data-journal-mode="timeline" aria-selected="true" id="journalModeTimeline"><L zh="日度" en="Daily" de="Täglich">{"Daily"}</L></button>
-        {" "}
-        <button type="button" role="tab" data-journal-mode="weeks" aria-selected="false" id="journalModeWeeks"><L zh="周度" en="Weekly" de="Wöchentlich">{"Weekly"}</L></button>
-        {" "}
-        <button type="button" role="tab" data-journal-mode="months" aria-selected="false" id="journalModeMonths"><L zh="月度" en="Monthly" de="Monatlich">{"Monthly"}</L></button>
-        {" "}
-        <button type="button" role="tab" data-journal-mode="photos" aria-selected="false" id="journalModePhotos"><L zh="照片" en="Photos" de="Fotos">{"Photos"}</L></button>
-        {" "}
-        <button type="button" role="tab" data-journal-mode="calendar" aria-selected="false" id="journalModeCalendar"><L zh="日历" en="Calendar" de="Kalender">{"Calendar"}</L></button>
-      </div>
+      <JournalModeTabs />
       <section id="journalFeedPane" aria-label="Timeline">
         <header className="journal-feed-heading">
           <div>
@@ -67,34 +58,18 @@ export function TimelineView() {
               <Weekdays />
               <JournalCalendarGrid />
             </div>
-            <form className="journal-composer" id="journalComposer">
-              <label className="sr-only" htmlFor="journalQuickNote" id="journalComposerLabel">{"Note"}</label>
-              {" "}
-              <textarea id="journalQuickNote" rows="2" placeholder="Any thoughts for this day?" />
-              {" "}
-              <div className="journal-composer-actions">
-                <button className="secondary-button submit-state-button" id="journalComposerSave" type="button">{"Save"}</button>
-                {" "}
-                <span className="journal-composer-status" id="journalQuickSave" role="status" aria-live="polite"></span>
-              </div>
-            </form>
-            <div className="timeline-filter" id="timelineFilter" role="group" aria-label="Timeline filter">
-              <button type="button" className="active" data-timeline-filter="all">{"All"}</button>
-              {" "}
-              <button type="button" data-timeline-filter="photos">{"Photos"}</button>
-              {" "}
-              <button type="button" data-timeline-filter="notes">{"Notes"}</button>
-            </div>
-            <div className="timeline-entry-list" id="timelineEntryList" role="list" aria-label="Timeline entries"></div>
+            <JournalComposer />
+            <TimelineFilter />
+            <TimelineEntryList />
             <Legend className="calendar-legend timeline-calendar-legend" channel="journalCalendar" />
             {" "}
             <JournalCalendarMarks />
           </section>
         </aside>
-        <article className="timeline-detail" id="timelineDetail" aria-live="polite" aria-label="Entry detail"></article>
+        <TimelineDetail />
       </div>
-      <div className="journal-photo-library" id="journalPhotoLibrary"></div>
-      <div className="journal-calendar-empty hairline-mount is-empty" id="journalCalendarEmptyArt" hidden aria-hidden="true"></div>
+      <JournalPhotoLibrary />
+      <JournalCalendarEmptyArt />
       {" "}
       <span id="timelineKicker" hidden></span>
       {" "}

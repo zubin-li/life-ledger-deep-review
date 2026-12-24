@@ -1,6 +1,5 @@
 
 function bindEvents() {
-  $$("[data-journal-mode]").forEach(button => button.addEventListener("click", () => setJournalMode(button.dataset.journalMode)));
   $('#journalMonthFilter').addEventListener('change',()=>{journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalAllMonths').addEventListener('click',()=>{$('#journalMonthFilter').value='';journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalLoadMore').addEventListener('click',()=>{journalFeedRevealFrom=journalVisibleCount;journalVisibleCount+=24;void renderTimeline();});
@@ -16,63 +15,6 @@ function bindEvents() {
     });
     renderReview();
   }));
-  $$("[data-timeline-filter]").forEach(button => button.addEventListener("click", () => {
-    timelineFilter = button.dataset.timelineFilter || "all";
-    $$("[data-timeline-filter]").forEach(item => {
-      const active = item === button;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-pressed", String(active));
-    });
-    timelineListEntering = true;
-    void renderTimeline();
-  }));
-
-
-  $("#journalComposerSave")?.addEventListener("click", () => {
-    const field = $("#journalQuickNote");
-    if (!field) return;
-    const date = field.dataset.date || selectedTimelineDate || isoDate(new Date());
-    runSubmitButton($("#journalComposerSave"), () => {
-      state.logs[date] = { ...getLog(date), note: field.value };
-      saveState();
-      const status = $("#journalQuickSave");
-      if (status) {
-        delete status.dataset.pending;
-        status.textContent = languageText("已保存", "Saved", "Gespeichert");
-      }
-      selectedTimelineDate = date;
-      if ($("#timelineView")?.classList.contains("active")) {
-        const monthEntries = timelineEntriesForMonth(timelineCursor);
-        renderTimelineEntryList(applyTimelineFilter(monthEntries), monthEntries);
-        void renderTimelineDetail();
-      }
-    });
-  });
-  $("#journalQuickNote")?.addEventListener("input", event => {
-    const field = event.currentTarget;
-    const date = field.dataset.date || selectedTimelineDate || isoDate(new Date());
-    const status = $("#journalQuickSave");
-    if (status) {
-      status.dataset.pending = "1";
-      status.textContent = languageText("正在保存", "Saving", "Speichert");
-    }
-    window.clearTimeout(journalSaveTimer);
-    journalSaveTimer = window.setTimeout(() => {
-      state.logs[date] = { ...getLog(date), note: field.value };
-      saveState();
-      if (status) {
-        delete status.dataset.pending;
-        status.textContent = languageText("已保存", "Saved", "Gespeichert");
-      }
-      selectedTimelineDate = date;
-      if ($("#timelineView")?.classList.contains("active")) {
-        const monthEntries = timelineEntriesForMonth(timelineCursor);
-        renderTimelineEntryList(applyTimelineFilter(monthEntries), monthEntries);
-        void renderTimelineDetail();
-      }
-    }, 280);
-  });
-
   // Week module collapse (from 858ede8 modules.js): body hides, chevron turns, choice is remembered.
   const weekCollapseKey = "life-ledger-week-collapsed";
   const applyWeekCollapse = (card, collapsed) => {

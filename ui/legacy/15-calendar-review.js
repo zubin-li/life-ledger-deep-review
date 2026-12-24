@@ -13,9 +13,6 @@ function writtenReview(text) {
   return GENERATED_REVIEW_TAILS.some(tail => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
 }
 
-// A day photo's saved framing (focus point + fit, set in the mood panel), as an inline style.
-function photoFrameStyle(photo) { return escapeHtml(window.LifeLedgerPhotoMemories?.frameStyle?.(photo) || ""); }
-
 function moodCalendarIcon(mood) {
   const paths = moodCalendarIcons[mood];
   return paths ? `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>` : "";

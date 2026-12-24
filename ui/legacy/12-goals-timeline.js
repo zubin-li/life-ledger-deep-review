@@ -50,7 +50,6 @@ async function renderTimeline() {
   [...calendarPhotosByDate.keys()].filter(day => day >= from && day <= to).forEach(day => calendarPhotosByDate.delete(day));
   photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
   calendarPhotoLoadedMonths.add(photoMonthKey);
-  const photoDates = new Set(photos.map(photo => photo.date));
   const monthEntryBasis = timelineMonthEntryBasis(timelineCursor, photos);
   const entries = [...monthEntryBasis];
   if (selectedTimelineDate && !entries.some(entry => entry.date === selectedTimelineDate)) {
@@ -62,31 +61,13 @@ async function renderTimeline() {
     const todayKey = isoDate(new Date());
     selectedTimelineDate = visibleEntries[0]?.date || (todayKey >= from && todayKey <= to ? todayKey : to);
   }
+  timelineCalendarEmpty = journalMode === "calendar" && monthEntryBasis.length === 0;
   renderJournalCalendar();
   setJournalCalendarPaintLoading(false);
   renderTimelineEntryList(visibleEntries, monthEntryBasis);
   renderJournalPhotoLibrary(photos);
   renderJournalComposer();
   void renderTimelineDetail();
-  const calendarEmptyArt = $("#journalCalendarEmptyArt");
-  if (calendarEmptyArt) {
-    const isCalendarMode = journalMode === "calendar";
-    const isEmpty = monthEntryBasis.length === 0;
-    const shouldShow = isCalendarMode && isEmpty;
-    calendarEmptyArt.hidden = !shouldShow;
-    calendarEmptyArt.setAttribute("aria-hidden", String(!shouldShow));
-    if (shouldShow) {
-      const cta = languageText("去写今日复盘", "Write today's reflection", "Heutige Reflexion schreiben");
-      calendarEmptyArt.className = "journal-calendar-empty ll-polished";
-      calendarEmptyArt.innerHTML = `${hairlineEmptyMarkup("./assets/hairline/journal-calendar-empty.svg", tr("timeline.emptyTitle"), tr("timeline.emptyHelp"))}<button type="button" class="primary-button" id="timelineCalendarEmptyWriteToday">${escapeHtml(cta)}</button>`;
-      hydrateHairlineMounts(calendarEmptyArt);
-      calendarEmptyArt.querySelector(".hairline-empty")?.classList.add("ll-empty");
-      wireJournalFeedEmptyActions();
-    } else {
-      calendarEmptyArt.className = "journal-calendar-empty hairline-mount is-empty";
-      calendarEmptyArt.innerHTML = "";
-    }
-  }
   timelineRendering = false;
 }
 function escapeHtml(text) {

@@ -36,10 +36,6 @@ function switchToView(view) {
 function applyPortedPageLanguage() {
   $$("[data-analytics-window]").forEach(button => { button.textContent = tr(`review.window${button.dataset.analyticsWindow}`); });
 setAria("#insightViewSwitch", languageText("报表视图", "Report view", "Berichtansicht"));
-setPlaceholder("#journalQuickNote", languageText("这一天想记下什么？", "Any thoughts for this day?", "Was möchtest du zu diesem Tag notieren?"));
-setAria("#journalComposerLabel", languageText("日志", "Note", "Notiz"));
-setText("#journalComposerSave", languageText("保存", "Save", "Speichern"));
-setAria("#journalModeSwitch", languageText("时间轴内容", "Timeline content", "Zeitleisteninhalt"));
 setAria("#analyticsPeriod", tr("review.windowAria"));
 
 

@@ -41,10 +41,9 @@ test("v210 journal feed empty polish styles", () => {
 test("journal feed empty markup wires CTAs", () => {
   const app = appSource();
   assert.match(uiSource(), /function FeedEmpty\(/);
-  assert.match(app, /function wireJournalFeedEmptyActions\(/);
   assert.match(uiSource(), /journal-feed-filter-quiet ll-polished/);
   assert.match(uiSource(), /id="journalEmptyWriteToday" onClick=\{goTodayJournal\}/);
-  assert.match(app, /timelineCalendarEmptyWriteToday/);
+  assert.match(uiSource(), /id="timelineCalendarEmptyWriteToday" onClick=\{goTodayJournal\}/);
   assert.match(uiSource(), /journal-feed-pane--empty/);
 });
 
@@ -77,10 +76,10 @@ test("today cards onboarding and review scatter empty polish", () => {
   assert.match(uiSource(), /reviewScatterEmptyHint/);
   assert.match(uiSource(), /hasSpending: summary\.expenseMinor < 0/);
   assert.match(uiSource(), /id="reviewScatterEmptyToday"/);
-  assert.match(app, /timelineEmptyWriteToday/);
-  assert.match(app, /timelineCalendarEmptyWriteToday/);
-  assert.match(app, /journal-calendar-empty ll-polished/);
-  assert.match(app, /timeline-filter-quiet ll-polished/);
+  assert.match(uiSource(), /timelineEmptyWriteToday/);
+  assert.match(uiSource(), /timelineCalendarEmptyWriteToday/);
+  assert.match(uiSource(), /journal-calendar-empty ll-polished/);
+  assert.match(uiSource(), /timeline-filter-quiet ll-polished/);
   assert.match(app, /function timelineMonthEntryBasis\(/);
   const css = readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   assert.match(css, /Batch 10 r6 — Today widget library onboarding/i);
