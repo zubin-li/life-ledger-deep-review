@@ -12,7 +12,7 @@ test('no standalone offsetWidth animation flushes in first-party animation modul
   for (const file of readdirSync(new URL('../ui/', import.meta.url), { recursive: true }).filter(file => /\.jsx?$/.test(file))) {
     assert.doesNotMatch(readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8'), /(?:void\s+)?[\w.$]+(?:\?\.)?\.?offsetWidth\s*;/, file);
   }
-  assert.doesNotMatch(readFileSync(new URL('../ui/app/render.js', import.meta.url), 'utf8'), /\.getTotalLength\(/);
+  assert.doesNotMatch(readFileSync(new URL('../ui/page-render.js', import.meta.url), 'utf8'), /\.getTotalLength\(/);
   assert.match(readFileSync(new URL('../ui/views/ReviewDashboard.jsx', import.meta.url), 'utf8'), /className="insight-plot-line" pathLength="1"/);
 });
 

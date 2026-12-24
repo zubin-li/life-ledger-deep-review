@@ -1,4 +1,11 @@
-// Moved from ui/legacy/25-navigation-boot.js (the old public/app.js).
+// Page start-up: page switching, the boot sequence, the first cloud pull and the service worker. Registered
+// with the page runtime (ui/app/index.js) so it starts at the same point of the sequence as before.
+/* global $, $$, NAV_PAGES, __LL_OFFLINE__, bindPageEvents, bindPointerMotion, cloudBaseAdapter, cloudMode,
+  cloudProvider, googleCalendar, hostedCloudMode, initDeviceProfile, initFocusTimer, initPhotoMemories,
+  initVoiceReflection, initializeGoogleCalendar, markAuthExpired, maybeApplyDemoWorkspace, maybeClipDemoLedgerFuture,
+  maybeRealignDemoInsights, openGoogleCalendarSettings, pullCloudState, refreshCloudBaseAccount, reloadAfterSave,
+  reloadReminders, renderAll, renderHabitSettings, renderInsights, renderLedger, renderLongRange, renderReview,
+  renderTimeline, renderWeeklyWorkspace, setSaveMode, showToast, tr */
 let isLocalPreview;
 let lastShownView = "";
 
@@ -35,7 +42,6 @@ export function switchToView(view) {
   apply();
   return Promise.resolve();
 }
-
 
 export function bootApplication() {
   // Desktop workspace layout of the approved pages (same breakpoint as 858ede8).
@@ -89,11 +95,6 @@ export async function initializeCloudSync() {
     }
   }
 }
-// Local preview (localhost): no service worker, so every open shows the files on disk.
-// An old worker left from an earlier preview is removed and the page reloads once by itself.
-// Same as Vite/vite-plugin-pwa: the worker only runs on the deployed site.
-
-
 // Monthly reflection grows with its text instead of scrolling inside a small box (user 10/27).
 export function fitReviewText() {
   const field = $("#reviewText");
@@ -115,6 +116,9 @@ export function init() {
   if (location.protocol === "file:") {
     $$('[data-install-app]').forEach(button => { button.hidden = true; });
   }
+  // Local preview (localhost): no service worker, so every open shows the files on disk. An old worker left
+  // from an earlier preview is removed and the page reloads once by itself (as vite-plugin-pwa: the worker only
+  // runs on the deployed site).
   isLocalPreview = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   if ("serviceWorker" in navigator && isLocalPreview) {
     navigator.serviceWorker.getRegistrations().then(async regs => {
@@ -132,7 +136,7 @@ export function init() {
     });
   }
 }
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+// Bare-name access from the page code (see ui/app/index.js).
 export const functions = { switchToView, bootApplication, initializeCloudSync, fitReviewText };
 export const variables = {
   isLocalPreview: [() => isLocalPreview, value => { isLocalPreview = value; }],

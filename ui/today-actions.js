@@ -7,6 +7,7 @@
    displayHabitName, setDailyToolPage, renderAll, renderDrawer, renderDrawerMemory, renderCalendar, renderTimeline,
    renderJournalCalendar, setJournalCalendarPaintLoading, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
    showToast, openMoodReasonDialog, autoGrowTextarea, LifeLedgerInteraction */
+import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -147,6 +148,7 @@ export function attachVoiceInput(field, existingButton) {
   if (!existingButton) button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span></span>';
   const label = () => { button.querySelector("span").textContent = button.classList.contains("is-listening") ? languageText("正在听…点按结束", "Listening… tap to stop", "Hört zu … tippen zum Beenden") : languageText("语音输入", "Dictate", "Diktieren"); button.setAttribute("aria-label", button.querySelector("span").textContent); };
   label();
+  shell.subscribe(label); // language change (the button lives as long as the page)
   let recognition = null;
   button.addEventListener("click", () => {
     if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }

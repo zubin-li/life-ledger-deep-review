@@ -1,4 +1,11 @@
-// Moved from ui/legacy/11-render-motion.js, ui/legacy/12-goals-timeline.js (the old public/app.js).
+// The page render loop (renderAll: the page on screen only), pointer motion on cards, small motion helpers
+// and the Journal calendar render. Registered with the page runtime (ui/app/index.js).
+/* global $, $$, applyLanguage, applyTimelineFilter, calendarPhotoLoadedMonths, calendarPhotosByDate,
+  formatLocalizedDate, getLog, isoDate, journalMode, mergeDemoTimelinePhotos, monthKey, parseDate, photoMemories,
+  photosEnabled, renderCalendar, renderDemoNotice, renderHabitSettings, renderJournalCalendar, renderJournalComposer,
+  renderJournalPhotoLibrary, renderLedger, renderLongRange, renderReview, renderTimelineDetail,
+  renderTimelineEntryList, renderToday, selectedTimelineDate:writable, switchToView, timelineCalendarEmpty:writable,
+  timelineCursor, timelineMonthEntryBasis, timelineRenderVersion:writable */
 export function renderAll() {
   applyLanguage();
   renderDemoNotice();
@@ -203,7 +210,7 @@ export function escapeHtml(text) {
 }
 
 export function init() {}
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+// Bare-name access from the page code (registered by ui/app/index.js).
 export const functions = { renderAll, motionAllowed, decorateMotionSurfaces, bindPointerMotion, autoGrowTextarea, renderWeeklyWorkspace, pulseWeekWorkspaceMotion, pulseModalDialog, pulseBackupTabSwitch, spotlightReviewScatterSection, openLongTermWorkspace, timelineRange, timelineDateLabel, setJournalCalendarPaintLoading, renderTimeline, escapeHtml, motionSurfaceSelector, tiltSurfaceSelector };
 export const variables = {
   motionObserver: [() => motionObserver, value => { motionObserver = value; }],

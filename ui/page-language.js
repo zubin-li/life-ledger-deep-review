@@ -1,4 +1,9 @@
-// Moved from ui/legacy/04-format-language.js (the old public/app.js).
+// Display language: names, units, quotes and icons in the current language, and the page-wide effects of a
+// language, theme or font change. Display helpers are called by bare name from the page code.
+/* global i18n, currentLang, monthNames, tr, iconCatalog, defaultHabitIcons, dailyQuoteLibrary, $, $$, themeChoice,
+   systemTheme, renderDeviceProfile, deferredInstallPrompt, photoMemories, applyCalendarLanguage, setSaveMode, cloudMode,
+   isDemoWorkspaceActive, demoLanguageSynced:writable, demoWorkspaceApi, syncJournalMonthOptions */
+
 export function weekdayName(day) { return i18n[currentLang].weekdayNames[day]; }
 export function weekdayShortName(day) {
   const name = weekdayName(day);
@@ -22,10 +27,11 @@ export function renderIcon(value, className = "") {
   const key = iconCatalog[value] ? value : "target";
   return `<svg class="lucide-icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconCatalog[key]}</svg>`;
 }
+// For the remaining imperative calendar settings code; React-owned nodes are never written.
 export function setText(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.textContent = value; }
-export function setPlaceholder(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.placeholder = value; }
 export function setAria(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.setAttribute("aria-label", value); }
 export function languageText(zh, en, de) { return currentLang === "zh" ? zh : currentLang === "de" ? de : en; }
+
 // "慎终如始，则无败事。——《道德经》" → { text, source }; the source part is optional.
 export function parseCustomQuotes(raw) {
   return String(raw || "").split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 100).map(line => {
@@ -34,7 +40,7 @@ export function parseCustomQuotes(raw) {
   });
 }
 export function customQuotes() {
-  const q = state?.quoteSettings;
+  const q = globalThis.LifeLedgerCore?.store.getState()?.quoteSettings;
   return q?.mode === "custom" && Array.isArray(q.items) ? q.items.filter(item => item && String(item.text || "").trim()) : [];
 }
 export function quoteFor(slot = 0) {
@@ -44,6 +50,7 @@ export function quoteFor(slot = 0) {
   const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   return library[(dayNumber + slot) % library.length];
 }
+
 export function applyTheme() {
   const resolved = themeChoice === "system" ? (systemTheme.matches ? "dark" : "light") : themeChoice;
   document.documentElement.dataset.theme = resolved;
@@ -59,6 +66,20 @@ export function applyFont() {
   }
   window.LifeLedgerShell?.notify();
 }
+
+// The demo workspace is written in the language it was opened in; a language change rewrites its texts once.
+function relocalizeDemo() {
+  if (!isDemoWorkspaceActive() || demoLanguageSynced === currentLang) return;
+  const api = demoWorkspaceApi();
+  if (!api) return;
+  const { store } = globalThis.LifeLedgerCore;
+  let next = api.relocalizeDemoWorkspace(store.getState(), currentLang);
+  if (window.LifeLedgerLedger?.relocalizeDemoLedger) next = { ...next, ledger: window.LifeLedgerLedger.relocalizeDemoLedger(next.ledger, currentLang) };
+  store.replaceState(next);
+  demoLanguageSynced = currentLang;
+  store.save({ skipCloud: true });
+}
+
 export function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
   if (document.documentElement.lang !== i18n[currentLang].locale) document.documentElement.lang = i18n[currentLang].locale;
@@ -66,41 +87,22 @@ export function applyLanguage() {
   document.querySelector('meta[name="description"]')?.setAttribute("content", tr("metaDescription"));
   window.LifeLedgerShell?.notify();
   renderDeviceProfile();
-  $$('[data-install-app]').forEach(button => {
+  $$("[data-install-app]").forEach(button => {
     button.setAttribute("title", deferredInstallPrompt ? tr("pwa.ready") : tr("pwa.install"));
     button.setAttribute("aria-label", tr("pwa.install"));
   });
-  const activeView = $(".nav-item.active")?.dataset.view || "today";
-  document.body.dataset.activeView = activeView;
+  document.body.dataset.activeView = $(".nav-item.active")?.dataset.view || "today";
   photoMemories?.setLanguage(currentLang);
   applyCalendarLanguage();
   applyTheme();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
-  if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {
-    const api = demoWorkspaceApi();
-    if (api) {
-      state = api.relocalizeDemoWorkspace(state, currentLang);
-      if (window.LifeLedgerLedger?.relocalizeDemoLedger) {
-        state.ledger = window.LifeLedgerLedger.relocalizeDemoLedger(state.ledger, currentLang);
-      }
-      demoLanguageSynced = currentLang;
-      saveState({ skipCloud: true });
-    }
-  }
-  applyStaticLanguage();
+  relocalizeDemo();
   syncJournalMonthOptions();
 }
-// Strings that are created once (static HTML, one-off widgets) and so are missed by the page renderers.
-export function applyStaticLanguage() {
-  const L = languageText, each = (sel, fn) => $$(sel).filter(n => !n.closest("[data-react-owned]")).forEach(fn);
-  // dictation buttons + week module collapse
-  each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
-  each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
-}
 
-export function init() {}
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon, setText, setPlaceholder, setAria, languageText, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage, applyStaticLanguage };
-export const variables = {
-  
+// Published when the page runtime starts (ui/app/index.js), not at import: a server render of the views must
+// see these as missing and use its fallback text.
+export const functions = {
+  weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon,
+  setText, setAria, languageText, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage,
 };

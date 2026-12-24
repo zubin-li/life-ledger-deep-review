@@ -4,21 +4,22 @@
 // (state-store.js calls it between core.js and the classic scripts that followed app.js).
 // ponytail: global names are the bridge until each module imports what it uses; the boundaries test ratchets this.
 import * as m0 from "./config.js";
-import * as m1 from "./language.js";
+import { functions as languageFunctions } from "../page-language.js";
 import * as m2 from "./demo.js";
 import { connectData } from "../data-bridge.js";
 import * as m4 from "./google-calendar.js";
 import * as m5 from "./model.js";
-import * as m7 from "./render.js";
+import * as m7 from "../page-render.js";
 import * as m8 from "./foundation-bridge.js";
 import * as m11 from "./backup.js";
 import * as m14 from "./week-journal.js";
 import * as m15 from "./journal.js";
-import * as m16 from "./boot.js";
+import * as m16 from "../boot.js";
 import * as m17 from "./profile-settings.js";
 
 // The data bridge is a ui/ module; it only needs its moment in the start order.
 const m3 = { functions: {}, variables: {}, init: connectData };
+const m1 = { functions: languageFunctions, variables: {}, init() {} };
 const modules = [m0, m1, m2, m3, m4, m5, m7, m8, m11, m14, m15, m16, m17];
 let started = false;
 export function runtime() {
