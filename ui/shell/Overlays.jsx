@@ -3,6 +3,7 @@
 import { BackupDialog } from "./BackupDialog.jsx";
 import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx";
 import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
+import { FocusDialog } from "../views/Focus.jsx";
 import { T, L } from "../kit/T.jsx";
 import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
@@ -378,97 +379,6 @@ function VoiceReflectionDialog() {
             <button className="primary-button" id="voiceSave" type="button">{"Add to today’s reflection"}</button>
           </div>
         </section>
-      </div>
-    </dialog>
-  );
-}
-
-function FocusDialog() {
-  return (
-    <dialog id="focusDialog" className="focus-dialog">
-      <div className="focus-dialog-content">
-        <header>
-          <div>
-            <span className="kicker" id="focusDialogKicker"><T k="focus.dialogKicker">{"FOCUS TIMER"}</T></span>
-            <h2 id="focusDialogTitle"><T k="focus.dialogTitle">{"Make this time count."}</T></h2>
-          </div>
-          {" "}
-          <button className="icon-button close-focus-dialog" type="button" aria-label="Close focus timer">{"×"}</button>
-        </header>
-        <div className="focus-dialog-body">
-          <div className="focus-clock" id="focusClock" style={{ "--focus-progress": "0" }}>
-            <svg viewBox="0 0 260 260" aria-hidden="true">
-              <circle className="focus-clock-track" cx="130" cy="130" r="114" />
-              <circle className="focus-clock-progress" id="focusProgressCircle" cx="130" cy="130" r="114" />
-            </svg>
-            <div className="focus-clock-copy">
-              <span id="focusPhase">{"Focus"}</span>
-              <strong id="focusTime">{"25:00"}</strong>
-              <small id="focusCurrentLabel">{"Ready when you are"}</small>
-            </div>
-          </div>
-          <section className="focus-setup" id="focusSetup">
-            <label>
-              <span id="focusCustomLabelText"><T k="focus.customLabel">{"Focus topic"}</T></span>
-              <input id="focusCustomLabel" list="focusTopicSuggestions" maxLength="100" placeholder="What deserves your attention?" />
-              <datalist id="focusTopicSuggestions"></datalist>
-            </label>
-            {" "}
-            <div className="focus-preset-group" id="focusPresetGroup" role="group" aria-label="Timer length">
-              <button className="active" type="button" data-focus-preset="classic">
-                <strong>{"25"}</strong>
-                <small>{"+ 5"}</small>
-              </button>
-              {" "}
-              <button type="button" data-focus-preset="deep">
-                <strong>{"50"}</strong>
-                <small>{"+ 10"}</small>
-              </button>
-              {" "}
-              <button type="button" data-focus-preset="custom">
-                <strong>{"•••"}</strong>
-                <small id="focusCustomPresetLabel"><T k="focus.custom">{"Custom"}</T></small>
-              </button>
-            </div>
-            <div className="focus-custom-fields" id="focusCustomFields" hidden>
-              <label>
-                <span id="focusMinutesLabel"><T k="focus.focusMinutes">{"Focus minutes"}</T></span>
-                <input id="focusMinutes" type="number" min="1" max="180" defaultValue="25" />
-              </label>
-              {" "}
-              <label>
-                <span id="focusBreakMinutesLabel"><T k="focus.breakMinutes">{"Break minutes"}</T></span>
-                <input id="focusBreakMinutes" type="number" min="1" max="60" defaultValue="5" />
-              </label>
-            </div>
-            <div className="focus-options">
-              <label>
-                <input id="focusSound" type="checkbox" defaultChecked />
-                <span id="focusSoundLabel"><T k="focus.sound">{"Sound"}</T></span>
-              </label>
-              {" "}
-              <label>
-                <input id="focusNotify" type="checkbox" defaultChecked />
-                <span id="focusNotifyLabel"><T k="focus.notify">{"Notification"}</T></span>
-              </label>
-              {" "}
-              <label>
-                <input id="focusWakeLock" type="checkbox" defaultChecked />
-                <span id="focusWakeLockLabel"><T k="focus.wakeLock">{"Keep screen awake"}</T></span>
-              </label>
-            </div>
-          </section>
-          <div className="focus-actions" id="focusActions">
-            <button className="primary-button" id="focusPrimary" type="button">{"Start focus"}</button>
-            {" "}
-            <button className="secondary-button" id="focusFinish" type="button" hidden>{"Finish now"}</button>
-            {" "}
-            <button className="text-button focus-interrupt" id="focusInterrupt" type="button" hidden>{"End session"}</button>
-            {" "}
-            <button className="text-button" id="focusSkipBreak" type="button" hidden>{"Skip break"}</button>
-          </div>
-          <p className="focus-caveat" id="focusCaveat"><T k="focus.caveat">{"The timer stays accurate when this tab is in the background. Completed sessions become part of your review."}</T></p>
-        </div>
       </div>
     </dialog>
   );

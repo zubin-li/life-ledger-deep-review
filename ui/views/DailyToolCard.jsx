@@ -1,13 +1,13 @@
 // Today page, lower right: the Reflection / Focus card (two pages side by side, switched by tabs, dots, arrow
 // keys or a horizontal swipe), the larger writing window for the day note, and the mood-note dialog.
-// The focus page's inner markup is still filled by the focus-timer script (ui/legacy/20-focus-timer.js), so it
-// stays static here. Old code switches pages through setDailyToolPage(page) and opens the mood note through
+// The focus page is ./Focus.jsx. Old code switches pages through setDailyToolPage(page) and opens the mood note through
 // openMoodReasonDialog(date, mood); renderHomeJournal repaints "homeJournal".
 /* global selectedPlanningDate, getLog, isFutureDate, isoDate, parseDate, formatDateChip, tr, languageText,
    moodLabel, moodCalendarIcon, dictateInto, photoMemories, renderAll, renderDrawer, showToast, hostedCloudMode */
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, updateData, useViewTick } from "../data-store.js";
 import { L, T, useLang } from "../kit/T.jsx";
+import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
 
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -158,13 +158,7 @@ export function DailyToolCard() {
           </button>
         </div>
         {" "}
-        <button className="focus-mini-status" id="focusMiniStatus" type="button" hidden onClick={() => setDailyToolPage("focus")}>
-          <span className="focus-mini-pulse" aria-hidden="true"></span>
-          {" "}
-          <strong id="focusMiniTime">{"25:00"}</strong>
-          {" "}
-          <small id="focusMiniLabel">{"Focus"}</small>
-        </button>
+        <FocusMiniStatus />
       </header>
       <div className="daily-tool-viewport" id="dailyToolViewport" tabIndex="0"
         onScroll={event => {
@@ -197,66 +191,12 @@ export function DailyToolCard() {
   );
 }
 
-// Static: ui/legacy/20-focus-timer.js fills it.
 function FocusPage({ page }) {
   return (
     <section className="daily-tool-page daily-focus-page" id="focusToolPanel" role="tabpanel" aria-labelledby="focusToolTab"
       aria-hidden={String(page !== "focus")} inert={page !== "focus"}>
       <FocusOverview />
     </section>
-  );
-}
-function FocusOverview() {
-  return (
-    <div className="focus-overview-card" id="focusOverview" aria-labelledby="focusOverviewTitle">
-      <div className="focus-overview-copy">
-        <span className="kicker" id="focusOverviewKicker"><T k="focus.kicker">{"FOCUS"}</T></span>
-        {" "}
-        <h2 id="focusOverviewTitle"><T k="focus.overviewTitle">{"Focus Time"}</T></h2>
-        <p id="focusOverviewHint"><T k="focus.overviewHint">{"Choose one thing. Give it your full attention."}</T></p>
-        <p className="focus-today-summary" id="focusTodaySummary">{"0 min focused today"}</p>
-        <div className="focus-today-breakdown" id="focusTodayBreakdown" hidden></div>
-        <div className="focus-quick-settings">
-          <div className="focus-quick-presets" id="focusQuickPresets" role="group" aria-label="Quick timer length">
-            <button type="button" data-quick-focus-preset="classic">{"25"}</button>
-            {" "}
-            <button type="button" data-quick-focus-preset="deep">{"50"}</button>
-          </div>
-          {" "}
-          <span id="focusPresetSummary">{"25 min focus · 5 min break"}</span>
-          {" "}
-          <button className="focus-settings-button" id="openFocusTimer" type="button" aria-label="Focus settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-              <circle cx="16" cy="7" r="2" />
-              <circle cx="8" cy="17" r="2" />
-            </svg>
-            {" "}
-            <span id="focusSettingsLabel"><T k="focus.settings">{"Settings"}</T></span>
-          </button>
-        </div>
-      </div>
-      <div className="focus-inline-timer" id="focusInlineTimer" style={{ "--focus-inline-progress": "0" }}>
-        <span className="focus-inline-ring" aria-hidden="true">
-          <i></i>
-        </span>
-        {" "}
-        <div className="focus-inline-copy">
-          <span id="focusInlinePhase">{"Ready"}</span>
-          {" "}
-          <strong id="focusInlineTime">{"25:00"}</strong>
-          {" "}
-          <small id="focusInlineLabel">{"Open focus"}</small>
-        </div>
-        <div className="focus-inline-actions">
-          <button className="primary-button" id="focusQuickPrimary" type="button">{"Start focus"}</button>
-          {" "}
-          <button className="secondary-button" id="focusQuickFinish" type="button" hidden>{"Finish"}</button>
-          {" "}
-          <button className="text-button" id="focusQuickSkip" type="button" hidden>{"Skip break"}</button>
-        </div>
-      </div>
-    </div>
   );
 }
 

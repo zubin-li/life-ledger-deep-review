@@ -85,35 +85,6 @@ function bindEvents() {
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
-  $("#openFocusTimer").addEventListener("click", () => openFocusTimerDialog());
-  $$('[data-quick-focus-preset]').forEach(button => button.addEventListener("click", () => selectQuickFocusPreset(button.dataset.quickFocusPreset)));
-  $("#focusQuickPrimary").addEventListener("click", handleFocusQuickPrimary);
-  $("#focusQuickFinish").addEventListener("click", () => focusTimer?.endFocus("finishedEarly"));
-  $("#focusQuickSkip").addEventListener("click", () => {
-    focusTimer?.skipBreak();
-    releaseFocusWakeLock();
-  });
-  $$(".close-focus-dialog").forEach(button => button.addEventListener("click", () => $("#focusDialog").close()));
-  $("#focusDialog").addEventListener("cancel", event => {
-    event.preventDefault();
-    $("#focusDialog").close();
-  });
-  $$('[data-focus-preset]').forEach(button => button.addEventListener("click", () => selectFocusPreset(button.dataset.focusPreset)));
-  $("#focusPrimary").addEventListener("click", handleFocusPrimary);
-  $("#focusFinish").addEventListener("click", () => {
-    focusTimer?.endFocus("finishedEarly");
-    $("#focusDialog").close();
-  });
-  $("#focusInterrupt").addEventListener("click", async () => {
-    if (!(await appConfirm(tr("focus.confirmEnd")))) return;
-    focusTimer?.endFocus("interrupted");
-    $("#focusDialog").close();
-  });
-  $("#focusSkipBreak").addEventListener("click", () => {
-    focusTimer?.skipBreak();
-    releaseFocusWakeLock();
-    $("#focusDialog").close();
-  });
   $$("#drawerMood button").forEach(b => b.addEventListener("click", () => setMood(selectedDate, b.dataset.mood, true, b)));
   $("#drawerMoodReason").addEventListener("click", () => {
     const log = getLog(selectedDate);
@@ -247,11 +218,9 @@ function bindEvents() {
   };
   window.addEventListener("focus", pullOnReturn);
   document.addEventListener("visibilitychange", () => {
-    focusTimer?.reconcile();
     if (!document.hidden) {
       pullOnReturn();
       maybeSendDailyReminder();
-      if (focusTimer?.snapshot()?.status === "running") acquireFocusWakeLock();
     }
   });
   window.addEventListener("beforeinstallprompt", event => {

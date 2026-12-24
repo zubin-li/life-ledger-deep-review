@@ -15,7 +15,8 @@ function attachCore() {
   globalThis.LifeLedgerCore.store.subscribe(() => notifyData());
 }
 const subscribe = listener => { attachCore(); listeners.add(listener); return () => listeners.delete(listener); };
-const read = () => revision;
+// The core may load after the first render subscribed; reading attaches it then (idempotent).
+const read = () => { attachCore(); return revision; };
 
 export function notifyData() {
   attachCore();

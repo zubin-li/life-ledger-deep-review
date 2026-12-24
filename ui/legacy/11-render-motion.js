@@ -4,7 +4,6 @@ function renderAll() {
   applyPortedPageLanguage();
   renderDemoNotice();
   renderToday();
-  renderFocusOverview();
   renderCalendar();
   // Only the page on screen is redrawn; switchToView() redraws a page when it is opened
   // (a mood click used to rebuild Week + Review too: 62 ms, 340 ms at 4x CPU throttle, 2026-12-22).

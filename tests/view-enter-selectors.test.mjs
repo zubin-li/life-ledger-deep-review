@@ -78,9 +78,8 @@ test("ledger page omits touch keypad on mobile (quick entry uses system keyboard
 });
 
 test("focus inline timer exposes running state for CSS micro-interaction", () => {
-  const app = appSource();
-  assert.match(app, /inlineTimer\?\.classList\.toggle\("is-running"/);
-  assert.match(app, /inlineTimer\?\.classList\.toggle\("is-break"/);
+  const focus = fs.readFileSync(new URL("../ui/views/Focus.jsx", import.meta.url), "utf8");
+  assert.match(focus, /useClasses\(inline, \{[^}]*"is-running": v\?\.running, "is-paused": v\?\.paused, "is-break": v\?\.isBreak/);
 });
 
 test("Batch 6 round 9 review scatter keyboard roving focus", () => {

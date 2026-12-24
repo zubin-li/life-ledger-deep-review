@@ -62,7 +62,6 @@ function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
   if (document.documentElement.lang !== i18n[currentLang].locale) document.documentElement.lang = i18n[currentLang].locale;
   document.body.dataset.language = currentLang;
-  document.title = tr("title");
   document.querySelector('meta[name="description"]')?.setAttribute("content", tr("metaDescription"));
   window.LifeLedgerShell?.notify();
   renderDeviceProfile();
@@ -86,7 +85,6 @@ function applyLanguage() {
   setAria("#habitCarouselNav", tr("foundations.carousel"));
   setAria("#previousHabitPage", tr("foundations.previousPage"));
   setAria("#nextHabitPage", tr("foundations.nextPage"));
-  applyFocusLanguage();
   setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
   setAria("#previousWorkspaceWeek", tr("week.previous"));
@@ -152,27 +150,13 @@ function applyStaticLanguage() {
   setAria(".habit-settings-table", L("习惯列表", "Habits", "Gewohnheiten"));
   setAria("#habitStreakCalendar", L("连续记录", "Habit streak", "Serie"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
-  setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
-  // timeline calendar repeats the Today calendar controls
+    // timeline calendar repeats the Today calendar controls
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
   // habit inspector form: its values were filled once in the old language
   if (selectedHabitSettingsId && $("#habitInspectorForm") && !$("#habitInspectorForm").dataset.dirty) populateHabitInspectorForm(selectedHabitSettingsId);
-  // focus label falls back to the sample's default topic, which is localized with the sample
-  setText("#focusInlineLabel", focusTimer?.snapshot?.()?.label || state.focusSettings?.defaultTopic || tr("focus.untitled"));
-}
-function applyFocusLanguage() {
-  setAria("#openFocusTimer", tr("focus.settings"));
-  setAria("#focusQuickPresets", tr("focus.presetSummary", { focus: 25, break: 5 }));
-  setPlaceholder("#focusCustomLabel", tr("focus.customPlaceholder"));
-  setText("#focusFinish", tr("focus.finish"));
-  setText("#focusInterrupt", tr("focus.interrupt"));
-  setText("#focusSkipBreak", tr("focus.skipBreak"));
-  setAria(".close-focus-dialog", tr("focus.close"));
-  renderFocusOverview();
-  renderFocusTimer(focusTimer?.snapshot() || null);
 }
 function applyCloudBaseLanguage() {
   setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
