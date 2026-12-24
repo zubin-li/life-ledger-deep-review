@@ -3,15 +3,19 @@
 // the weekly / monthly habits. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDashboard")).
 // Each block's content is keyed per render (fresh DOM, as the old innerHTML rebuild gave) inside a stable host
 // that remembers the previous values for the roll animations.
-/* global cursor, currentLang, i18n, tr, languageText, formatLocalizedDate, parseDate, isoDate, monthKey, isoWeekKey,
- weekDatesFromKey, focusSessionsBetween, focusSessionMinutes,
- getLog, activeHabits, versionFor, countsTowardDaily, frequencyLabel, periodTargetFor, habitStyle, renderIcon, iconKey,
- displayHabitName, moodCalendarIcon, moodLabel, renderAll */
+/* global formatLocalizedDate */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { cssVars, dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { useLang } from "../kit/T.jsx";
 import { rollInsightMetricValues, reviewMonthDates, reportRangeSentence, insightDailyModel } from "../review-helpers.js";
+import { periodTargetFor, versionFor, parseDate, isoWeekKey, weekDatesFromKey, isoDate, countsTowardDaily, focusSessionMinutes, monthKey } from "../../core/model.js";
+import { tr, languageText } from "../i18n.js";
+import { frequencyLabel, habitStyle, getLog, activeHabits, focusSessionsBetween } from "../habit-model.js";
+import { displayHabitName, iconKey, renderIcon, moodLabel } from "../page-language.js";
+import { moodCalendarIcon } from "../calendar-review.js";
+import { renderAll } from "../page-render.js";
 
 const t = (...args) => languageText(...args);
 const monthLabel = date => formatLocalizedDate(date, { year: "numeric", month: "long" });
@@ -21,9 +25,9 @@ const MOOD_CLASS = { "很好": "mood-good", "平静": "mood-calm", "低落": "mo
 let cached = { tick: -1, model: null };
 function reportModel(tick) {
   if (cached.tick === tick) return cached.model;
-  const prevMonth = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 15, 12);
-  const dates = reviewMonthDates(cursor);
-  let model = { dates, prevMonth, canGoNext: monthKey(cursor) < monthKey(new Date()) };
+  const prevMonth = new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() - 1, 15, 12);
+  const dates = reviewMonthDates(pageState.cursor);
+  let model = { dates, prevMonth, canGoNext: monthKey(pageState.cursor) < monthKey(new Date()) };
   if (dates.length && globalThis.LifeLedgerAnalytics?.dailySummary) {
     const prevDates = reviewMonthDates(prevMonth);
     const current = insightDailyModel(dates), previous = insightDailyModel(prevDates);
@@ -55,14 +59,14 @@ export function ReviewTitle() {
   if (!m) return <h2 id="reviewTitle">{"June 2026"}</h2>;
   const step = by => {
     document.querySelector("#reviewTitle").dataset.rvMonthPulse = "1";
-    cursor.setDate(15);
-    cursor.setMonth(cursor.getMonth() + by);
+    pageState.cursor.setDate(15);
+    pageState.cursor.setMonth(pageState.cursor.getMonth() + by);
     renderAll();
   };
   return (
     <h2 id="reviewTitle"><React.Fragment key={tick}>
       <button type="button" className="rv-month-step" data-rv-month="-1" aria-label={t("上个月", "Previous month", "Vormonat")} onClick={() => step(-1)}>‹</button>
-      <span>{monthLabel(cursor)} · {t("月度复盘", "Monthly review", "Monatsrückblick")}</span>
+      <span>{monthLabel(pageState.cursor)} · {t("月度复盘", "Monthly review", "Monatsrückblick")}</span>
       <button type="button" className="rv-month-step" data-rv-month="1" aria-label={t("下个月", "Next month", "Nächster Monat")} disabled={!m.canGoNext} onClick={() => step(1)}>›</button>
     </React.Fragment></h2>
   );
@@ -81,7 +85,7 @@ export function ReviewMetrics() {
 
 function Metrics({ m }) {
   const { dates, current, previous } = m;
-  const over = dates.length === new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+  const over = dates.length === new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0).getDate();
   const span = over
     ? t(`整月 ${dates.length} 天`, `whole month, ${dates.length} days`, `ganzer Monat, ${dates.length} Tage`)
     : t(`本月进行中，截至今天 ${dates.length} 天`, `month in progress, ${dates.length} days so far`, `Monat läuft, ${dates.length} Tage bisher`);
@@ -289,7 +293,7 @@ function HabitCompare({ m }) {
         </header>
         <div className="rv-weekdays rv-weekdays--enter">{current.weekdays.map((r, i) => (
           <div className="rv-weekday" key={i}>
-            <span>{i18n[currentLang].calendar.weekdays[i]}</span>
+            <span>{pageState.i18n[pageState.currentLang].calendar.weekdays[i]}</span>
             <div className="insight-weekday-track" aria-hidden="true"><i style={{ height: `${r.percent || 0}%` }}></i></div>
             <strong>{r.eligible ? `${r.percent}%` : "—"}</strong>
           </div>

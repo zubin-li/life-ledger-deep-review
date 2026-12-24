@@ -28,12 +28,12 @@ test("Day Plan keeps the schedule and removes daily flexible goals", () => {
 });
 
 test("the selected Day Plan date drives the complete Today workspace", () => {
-  assert.match(uiSource(), /function useDay\(channel\) \{[\s\S]*?const date = selectedPlanningDate;/);
+  assert.match(uiSource(), /function useDay\(channel\) \{[\s\S]*?const date = (?:pageState\.)?selectedPlanningDate;/);
   assert.match(app, /date, locked: isFutureDate\(date\), completed: \[\.\.\.getLog\(date\)\.completed\]/);
-  assert.match(uiSource(), /setMood\(selectedPlanningDate, mood, true, event\.currentTarget\)/);
-  assert.match(uiSource(), /const date = selectedPlanningDate;\s*const log = getLog\(date\);/);
-  assert.match(app, /selectedPlanningDate = isoDate\(cursor\);/);
-  assert.match(app, /cursor = new Date\(selected\);\s*setDailyToolPage\("journal"/);
+  assert.match(uiSource(), /setMood\((?:pageState\.)?selectedPlanningDate, mood, true, event\.currentTarget\)/);
+  assert.match(uiSource(), /const date = (?:pageState\.)?selectedPlanningDate;\s*const log = getLog\(date\);/);
+  assert.match(app, /(?:pageState\.)?selectedPlanningDate = isoDate\((?:pageState\.)?cursor\);/);
+  assert.match(app, /(?:pageState\.)?cursor = new Date\(selected\);\s*setDailyToolPage\("journal"/);
   assert.match(css, /\.habit-card\.future-locked\s*\{/);
 });
 

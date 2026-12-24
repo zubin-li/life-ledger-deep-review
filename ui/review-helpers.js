@@ -1,10 +1,14 @@
 // Review-page helpers: month dates and daily rows for the wellness charts, the scatter-plot tooltips and
 // keyboard walk, the "jump to chart" chips that follow scrolling, number roll motion, and the review⇄ledger
 // month links. Used by ui/views/Review*.jsx, HabitLibrary.jsx and the ledger page bridge.
-/* global currentLang, cursor:writable, pendingReviewScatterFocus:writable, switchToView, isoDate, parseDate,
-   effectiveDemoTodayIso, focusSessionsBetween, focusSessionMinutes, dailyHabits, getLog, versionFor, countsTowardDaily,
-   formatLocalizedDate, tr, spotlightReviewScatterSection */
+/* global pendingReviewScatterFocus:writable, effectiveDemoTodayIso, formatLocalizedDate */
+import { pageState } from "./page.js";
 import { readData } from "./data-store.js";
+import { countsTowardDaily, versionFor, parseDate, isoDate, focusSessionMinutes } from "../core/model.js";
+import { tr } from "./i18n.js";
+import { spotlightReviewScatterSection } from "./page-render.js";
+import { switchToView } from "./boot.js";
+import { getLog, dailyHabits, focusSessionsBetween } from "./habit-model.js";
 
 export function rollInsightMetricValues(container, selector, storageKey) {
   const roll = globalThis.LifeLedgerInteraction?.rollText;
@@ -269,7 +273,7 @@ export function buildLedgerMonthDailyRows(ym) {
   const L = globalThis.LifeLedgerLedger;
   const data = readData();
   if (!L || !data.ledger?.transactions?.length) return null;
-  const ledger = L.readNormalized(data.ledger, { lang: currentLang });
+  const ledger = L.readNormalized(data.ledger, { lang: pageState.currentLang });
   const dates = ledgerViewMonthDates(ym);
   if (!dates.length) return null;
   const spending = L.dailySpendHeatmap(ledger, ym);
@@ -295,7 +299,7 @@ export function buildLedgerMonthDailyRows(ym) {
 export function openReviewScatterForMonth(ym, scatterId) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || "")) || !scatterId) return;
   const [y, m] = ym.split("-").map(Number);
-  cursor = new Date(y, m - 1, 15, 12);
+  pageState.cursor = new Date(y, m - 1, 15, 12);
   pendingReviewScatterFocus = scatterId;
   void switchToView("review");
 }
@@ -305,7 +309,7 @@ globalThis.addEventListener?.("money-open-analysis", event => {
   const ym = event.detail?.month;
   if (!/^\d{4}-\d{2}$/.test(ym || "")) return;
   const [year, month] = ym.split("-").map(Number);
-  cursor = new Date(year, month - 1, 15, 12);
+  pageState.cursor = new Date(year, month - 1, 15, 12);
   switchToView("review");
 });
 

@@ -1,13 +1,16 @@
 // Week page "Weekly Insights" module: completion rate (vs last week), best day, best habit streak, focus minutes
 // with journal days (vs last week), week spending (vs last week) and the hosted top-insight links. Repaints when
 // the week workspace commits (LifeLedgerViews.render("weekInsights")).
-/* global currentLang, i18n, hostedCloudMode, selectedWorkspaceWeek, tr, languageText, isoDate, parseDate,
-   weekDatesFromKey, formatLocalizedDate, getLog, dailyHabits, activeHabits, habitStreak, temporalSpendCompareHint,
-   switchToView */
+/* global formatLocalizedDate, habitStreak, temporalSpendCompareHint */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { T, L } from "../kit/T.jsx";
 import { Roll } from "../kit/Roll.jsx";
+import { tr, languageText } from "../i18n.js";
+import { weekDatesFromKey, isoDate, parseDate } from "../../core/model.js";
+import { switchToView } from "../boot.js";
+import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
 
 function eachDay(startIso, endIso, fn) {
   const day = parseDate(startIso), end = parseDate(endIso);
@@ -56,7 +59,7 @@ export function alignedWeekCompletionCompare(startDay, rangeEnd) {
 
 function weekModel() {
   const data = readData();
-  const { monday } = weekDatesFromKey(selectedWorkspaceWeek);
+  const { monday } = weekDatesFromKey(pageState.selectedWorkspaceWeek);
   const todayKey = isoDate(new Date());
   const sunday = new Date(monday);
   sunday.setDate(monday.getDate() + 6);
@@ -99,10 +102,10 @@ function weekModel() {
   const Ledger = globalThis.LifeLedgerLedger;
   let spent = 0, spending = "—", spendHint = "";
   if (data.ledger && Ledger && started) {
-    const ledger = Ledger.normalize(data.ledger, { lang: currentLang });
+    const ledger = Ledger.normalize(data.ledger, { lang: pageState.currentLang });
     if (ledger.transactions.length) {
       spent = Math.abs(Ledger.rangeSummary(ledger, startDay, rangeEnd).expenseMinor);
-      spending = Ledger.formatMoney(spent ? -spent : 0, ledger.settings.defaultCurrency, i18n[currentLang]?.locale || "de-DE");
+      spending = Ledger.formatMoney(spent ? -spent : 0, ledger.settings.defaultCurrency, pageState.i18n[pageState.currentLang]?.locale || "de-DE");
       spendHint = temporalSpendCompareHint(Ledger.alignedWeekSpendCompare(ledger, startDay, rangeEnd), {
         same: "week.spendingSamePeriod", less: "week.spendingLessPeriod", more: "week.spendingMorePeriod",
         moreAmount: "week.spendingMorePeriodAmount", new: "week.spendingNewPeriod",
@@ -116,7 +119,7 @@ function weekModel() {
     focus: languageText(`${focus} 分钟`, `${focus} min`, `${focus} Min.`),
     canOpenMoney: Boolean(data.ledger?.transactions?.length),
     hasData: (completion.totalDone ?? 0) > 0 || focus > 0 || spent > 0 || journalDays > 0,
-    top: hostedCloudMode ? (window.LifeLedgerInsights?.top(data, selectedWorkspaceWeek) || []) : [],
+    top: pageState.hostedCloudMode ? (window.LifeLedgerInsights?.top(data, pageState.selectedWorkspaceWeek) || []) : [],
   };
 }
 
@@ -136,7 +139,7 @@ export function WeekInsights({ collapsed = false } = {}) {
   }, [tick]);
   const openMoney = () => {
     if (!readData().ledger?.transactions?.length) return;
-    window.LifeLedgerLedgerUI?.setViewMonth?.(isoDate(weekDatesFromKey(selectedWorkspaceWeek).monday).slice(0, 7));
+    window.LifeLedgerLedgerUI?.setViewMonth?.(isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0, 7));
     switchToView("ledger");
   };
   const hint = (id, text) => <small className="week-insight-hint" id={id} hidden={!text}>{text}</small>;

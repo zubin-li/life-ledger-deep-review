@@ -2,17 +2,22 @@
 // while open, focus review (week / month), habit score cards, the daily rhythm bars and the habit comparison
 // chart. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDetails")); a closed
 // disclosure only refreshes its summary, as before.
-/* global cursor, currentLang, tr, languageText, escapeHtml, isoDate, monthKey, isoWeekKey, parseDate, weekDatesFromKey,
-   shiftWeekKey, monthName, weekdayShortName, formatDateChip, formatWeekRange, formatWeekRangeFull, formatCompactDateSpan,
-   reviewPeriodLabel, focusSessionsBetween, focusSessionMinutes, getLog, activeHabits, versionFor, periodTargetFor,
-   completionFor, renderIcon, iconKey, displayHabitName, colors, renderReview, openHabitDialog, switchToView,
-   selectedReviewWeek:writable, focusReviewScope:writable, selectedFocusReviewMonth:writable,
-   selectedAnalyticsHabitIds:writable, analyticsChartType:writable */
+/* global reviewPeriodLabel */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useReducer, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { T, L, useLang } from "../kit/T.jsx";
 import { uiFlags } from "../shell-store.js";
+import { tr, languageText } from "../i18n.js";
+import { periodTargetFor, versionFor, isoDate, shiftWeekKey, weekDatesFromKey, monthKey, isoWeekKey, focusSessionMinutes, parseDate } from "../../core/model.js";
+import { displayHabitName, renderIcon, iconKey, monthName, weekdayShortName, formatDateChip } from "../page-language.js";
+import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange, focusSessionsBetween } from "../habit-model.js";
+import { escapeHtml } from "../page-render.js";
+import { renderReview } from "../calendar-review.js";
+import { openHabitDialog } from "./HabitEditor.jsx";
+import { switchToView } from "../boot.js";
+import { colors } from "../runtime.js";
 
 const OPENED_KEY = "life-ledger-review-metrics-opened";
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
@@ -21,7 +26,7 @@ const minutesOf = sessions => sessions.reduce((sum, session) => sum + focusSessi
 const addHabit = () => { switchToView("habits"); requestAnimationFrame(() => openHabitDialog()); };
 
 function monthModel() {
-  const year = cursor.getFullYear(), month = cursor.getMonth();
+  const year = pageState.cursor.getFullYear(), month = pageState.cursor.getMonth();
   const dates = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => isoDate(new Date(year, month, i + 1, 12)));
   const today = isoDate(new Date());
   const elapsed = dates.filter(date => date <= today);
@@ -69,7 +74,7 @@ export function ReviewDetails() {
     }
     event.currentTarget.classList.toggle("is-metrics-hint", !uiFlags.get(OPENED_KEY) && !event.currentTarget.open);
   };
-  const chartType = type => { analyticsChartType = type; renderReview(); };
+  const chartType = type => { pageState.analyticsChartType = type; renderReview(); };
 
   return (
     <details className={`review-detailed-metrics${hint ? " is-metrics-hint" : ""}`} id="reviewDetailedMetrics" ref={details} onToggle={onToggle}>
@@ -107,12 +112,12 @@ function Summary({ model }) {
   const preview = globalThis.LifeLedgerReviewMetricsPreview;
   const rates = model.scores.map(score => score.rate);
   const end = isoDate(new Date(model.year, model.month + 1, 0, 12));
-  const focusMinutes = minutesOf(focusSessionsBetween(`${monthKey(cursor)}-01`, end));
+  const focusMinutes = minutesOf(focusSessionsBetween(`${monthKey(pageState.cursor)}-01`, end));
   const chips = preview?.pickTopHabitScores(model.habits.map((h, i) => ({ rate: rates[i], label: displayHabitName(h), color: (colors[h.color] || colors.sage).solid })), 3) || [];
   return (
     <>
       <span className="review-detailed-summary-title">{tr("review.detailedSummary")}</span>
-      <span className="review-detailed-summary-preview">{preview?.formatPreview({ avgRate: preview.averageRate(rates), focusMinutes, lang: currentLang }) || ""}</span>
+      <span className="review-detailed-summary-preview">{preview?.formatPreview({ avgRate: preview.averageRate(rates), focusMinutes, lang: pageState.currentLang }) || ""}</span>
       {chips.length > 0 && (
         <span className="review-detailed-summary-chips" aria-hidden="true">{chips.map((chip, i) => (
           <span className="review-detailed-habit-chip" style={{ "--chip-color": chip.color || "" }} key={i}>
@@ -137,15 +142,15 @@ function focusModel({ year, month }) {
   const weeks = new Set();
   for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day++) weeks.add(isoWeekKey(new Date(year, month, day, 12)));
   const keys = [...weeks];
-  if (!keys.includes(selectedReviewWeek)) selectedReviewWeek = keys.includes(isoWeekKey(new Date())) ? isoWeekKey(new Date()) : keys[0];
+  if (!keys.includes(pageState.selectedReviewWeek)) pageState.selectedReviewWeek = keys.includes(isoWeekKey(new Date())) ? isoWeekKey(new Date()) : keys[0];
   const unit = tr("focus.reviewUnit");
-  if (focusReviewScope === "month") {
-    const [y, m] = selectedFocusReviewMonth.split("-").map(Number);
+  if (pageState.focusReviewScope === "month") {
+    const [y, m] = pageState.selectedFocusReviewMonth.split("-").map(Number);
     const daily = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => {
       const date = new Date(y, m - 1, i + 1, 12);
       return { date, minutes: minutesOf(focusSessionsBetween(isoDate(date), isoDate(date))) };
     });
-    const sessions = focusSessionsBetween(`${selectedFocusReviewMonth}-01`, isoDate(new Date(y, m, 0, 12)));
+    const sessions = focusSessionsBetween(`${pageState.selectedFocusReviewMonth}-01`, isoDate(new Date(y, m, 0, 12)));
     const total = minutesOf(sessions);
     const previous = new Date(y, m - 2, 1, 12), previousKey = monthKey(previous);
     const difference = Math.round(total - minutesOf(focusSessionsBetween(`${previousKey}-01`, isoDate(new Date(previous.getFullYear(), previous.getMonth() + 1, 0, 12)))));
@@ -161,19 +166,19 @@ function focusModel({ year, month }) {
           </span>
         )),
       ],
-      range: reviewPeriodLabel("month", selectedFocusReviewMonth),
+      range: reviewPeriodLabel("month", pageState.selectedFocusReviewMonth),
       comparison: total === 0 ? tr("focus.noFocus") : difference > 0 ? tr("focus.moreThanPreviousMonth", { minutes: difference }) : difference < 0 ? tr("focus.lessThanPreviousMonth", { minutes: Math.abs(difference) }) : tr("focus.sameAsPreviousMonth"),
       footer: tr("focus.monthActivity", { days: activeDays, average: activeDays ? Math.round(total / activeDays) : 0 }),
     };
   }
-  const { monday, sunday } = weekDatesFromKey(selectedReviewWeek);
+  const { monday, sunday } = weekDatesFromKey(pageState.selectedReviewWeek);
   const daily = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(monday);
     date.setDate(monday.getDate() + i);
     return { date, minutes: minutesOf(focusSessionsBetween(isoDate(date), isoDate(date))) };
   });
   const total = daily.reduce((sum, item) => sum + item.minutes, 0);
-  const previous = weekDatesFromKey(shiftWeekKey(selectedReviewWeek, -1));
+  const previous = weekDatesFromKey(shiftWeekKey(pageState.selectedReviewWeek, -1));
   const difference = Math.round(total - minutesOf(focusSessionsBetween(isoDate(previous.monday), isoDate(previous.sunday))));
   const monthTotal = minutesOf(focusSessionsBetween(`${year}-${String(month + 1).padStart(2, "0")}-01`, isoDate(new Date(year, month + 1, 0, 12))));
   const max = Math.max(25, ...daily.map(item => item.minutes));
@@ -184,9 +189,9 @@ function focusModel({ year, month }) {
         <b>{item.minutes ? Math.round(item.minutes) : ""}</b><i style={{ height: `${Math.max(4, item.minutes / max * 100)}%` }}></i><small>{weekdayShortName(item.date.getDay())}</small>
       </span>
     )),
-    range: formatWeekRange(selectedReviewWeek),
+    range: formatWeekRange(pageState.selectedReviewWeek),
     comparison: total === 0 ? tr("focus.noFocus") : difference > 0 ? tr("focus.moreThanPrevious", { minutes: difference }) : difference < 0 ? tr("focus.lessThanPrevious", { minutes: Math.abs(difference) }) : tr("focus.sameAsPrevious"),
-    footer: tr("focus.monthTotal", { month: currentLang === "zh" ? `${month + 1}月` : monthName(month), minutes: Math.round(monthTotal) }),
+    footer: tr("focus.monthTotal", { month: pageState.currentLang === "zh" ? `${month + 1}月` : monthName(month), minutes: Math.round(monthTotal) }),
   };
 }
 
@@ -194,10 +199,10 @@ const MONTH_OPTIONS = Array.from({ length: 120 }, (_, i) => `${2026 + Math.floor
 
 function FocusReview({ model, tick, lang }) {
   const focus = model ? focusModel(model) : null;
-  const scope = focus ? focusReviewScope : "week";
+  const scope = focus ? pageState.focusReviewScope : "week";
   const chart = useRef(null);
   useLayoutEffect(() => { if (focus) retarget(chart.current); }, [tick]);
-  const setScope = value => { focusReviewScope = value; renderReview(); };
+  const setScope = value => { pageState.focusReviewScope = value; renderReview(); };
   return (
     <article className="panel focus-review-panel">
       <div className="panel-heading">
@@ -213,14 +218,14 @@ function FocusReview({ model, tick, lang }) {
           {" "}
           <label className="review-week-select" id="focusReviewWeekField" hidden={scope !== "week"}>
             <span id="focusReviewWeekLabel"><T k="focus.reviewWeek">{"Week"}</T></span>
-            <select id="focusReviewWeekSelect" value={focus ? selectedReviewWeek : ""} onChange={event => { selectedReviewWeek = event.target.value; focusReviewScope = "week"; renderReview(); }}>
+            <select id="focusReviewWeekSelect" value={focus ? pageState.selectedReviewWeek : ""} onChange={event => { pageState.selectedReviewWeek = event.target.value; pageState.focusReviewScope = "week"; renderReview(); }}>
               {focus?.keys.map(key => <option value={key} key={key}>{formatWeekRangeFull(key)}</option>)}
             </select>
           </label>
           {" "}
           <label className="review-week-select" id="focusReviewMonthField" hidden={scope !== "month"}>
             <span id="focusReviewMonthLabel"><T k="focus.reviewMonth">{"Month"}</T></span>
-            <select id="focusReviewMonthSelect" value={focus ? selectedFocusReviewMonth : ""} onChange={event => { selectedFocusReviewMonth = event.target.value; focusReviewScope = "month"; renderReview(); }}>
+            <select id="focusReviewMonthSelect" value={focus ? pageState.selectedFocusReviewMonth : ""} onChange={event => { pageState.selectedFocusReviewMonth = event.target.value; pageState.focusReviewScope = "month"; renderReview(); }}>
               {focus && MONTH_OPTIONS.map(key => <option value={key} key={key}>{reviewPeriodLabel("month", key)}</option>)}
             </select>
           </label>
@@ -304,14 +309,14 @@ function HabitComparison({ model, tick, chartType, lang }) {
   }, [tick, local]);
   const habits = model ? activeHabits(model.dates.at(-1)) : [];
   if (habits.length) {
-    selectedAnalyticsHabitIds = selectedAnalyticsHabitIds.filter(id => habits.some(habit => habit.id === id));
-    if (!selectedAnalyticsHabitIds.length) selectedAnalyticsHabitIds = habits.slice(0, 2).map(habit => habit.id);
+    pageState.selectedAnalyticsHabitIds = pageState.selectedAnalyticsHabitIds.filter(id => habits.some(habit => habit.id === id));
+    if (!pageState.selectedAnalyticsHabitIds.length) pageState.selectedAnalyticsHabitIds = habits.slice(0, 2).map(habit => habit.id);
   }
   const pick = id => {
-    if (selectedAnalyticsHabitIds.includes(id)) {
-      if (selectedAnalyticsHabitIds.length > 1) selectedAnalyticsHabitIds = selectedAnalyticsHabitIds.filter(item => item !== id);
-    } else if (selectedAnalyticsHabitIds.length < 2) selectedAnalyticsHabitIds.push(id);
-    else selectedAnalyticsHabitIds = [selectedAnalyticsHabitIds[1], id];
+    if (pageState.selectedAnalyticsHabitIds.includes(id)) {
+      if (pageState.selectedAnalyticsHabitIds.length > 1) pageState.selectedAnalyticsHabitIds = pageState.selectedAnalyticsHabitIds.filter(item => item !== id);
+    } else if (pageState.selectedAnalyticsHabitIds.length < 2) pageState.selectedAnalyticsHabitIds.push(id);
+    else pageState.selectedAnalyticsHabitIds = [pageState.selectedAnalyticsHabitIds[1], id];
     bump();
   };
   return (
@@ -321,16 +326,16 @@ function HabitComparison({ model, tick, chartType, lang }) {
           <span className="analytics-control-label" id="analyticsMetricLabel"><T k="review.selectMetrics">{"Choose up to 2"}</T></span>
           <div className="analytics-metric-picker" id="analyticsMetricPicker">
             {habits.map(habit => (
-              <button type="button" className={`analytics-metric-chip ${selectedAnalyticsHabitIds.includes(habit.id) ? "active" : ""}`} data-habit={habit.id} style={{ "--metric-color": colors[habit.color]?.solid || colors.sage.solid }} key={habit.id} onClick={() => pick(habit.id)}>
+              <button type="button" className={`analytics-metric-chip ${pageState.selectedAnalyticsHabitIds.includes(habit.id) ? "active" : ""}`} data-habit={habit.id} style={{ "--metric-color": colors[habit.color]?.solid || colors.sage.solid }} key={habit.id} onClick={() => pick(habit.id)}>
                 <i></i>{displayHabitName(habit)}
               </button>
             ))}
           </div>
         </div>
         <div className="chart-mode-switch" id="analyticsChartMode" role="group" aria-label={translated(lang, "review.chartType", "Chart type")}>
-          <button className={model ? (analyticsChartType === "line" ? "active" : "") : "active"} type="button" data-analytics-chart="line" onClick={() => chartType("line")}><T k="review.lineView">{"Line"}</T></button>
+          <button className={model ? (pageState.analyticsChartType === "line" ? "active" : "") : "active"} type="button" data-analytics-chart="line" onClick={() => chartType("line")}><T k="review.lineView">{"Line"}</T></button>
           {" "}
-          <button className={model && analyticsChartType === "bar" ? "active" : ""} type="button" data-analytics-chart="bar" onClick={() => chartType("bar")}><T k="review.barView">{"Bars"}</T></button>
+          <button className={model && pageState.analyticsChartType === "bar" ? "active" : ""} type="button" data-analytics-chart="bar" onClick={() => chartType("bar")}><T k="review.barView">{"Bars"}</T></button>
         </div>
       </div>
       <div className="comparison-dashboard" id="weeklyResistance" ref={host}>
@@ -365,7 +370,7 @@ function ComparisonChart({ model, habits }) {
     return <div className="period-dashboard-empty ll-empty ll-empty-enter"><span dangerouslySetInnerHTML={{ __html: renderIcon("chart") }}></span><strong>{tr("review.noDataYet")}</strong></div>;
   }
   const periods = periodDateGroups(elapsed, "weekly").map(dates => ({ label: formatCompactDateSpan(dates[0], dates.at(-1)), dates }));
-  const series = selectedAnalyticsHabitIds.map(id => habits.find(habit => habit.id === id)).filter(Boolean).map(habit => {
+  const series = pageState.selectedAnalyticsHabitIds.map(id => habits.find(habit => habit.id === id)).filter(Boolean).map(habit => {
     const version = versionFor(habit, finalDate);
     const target = periodTargetFor(version);
     let cumulative = 0;
@@ -387,7 +392,7 @@ function ComparisonChart({ model, habits }) {
   const yFor = rate => bottom - Math.min(100, rate) / 100 * (bottom - top);
   const tip = (item, i, rate) => <title>{`${displayHabitName(item.habit)} · ${periods[i].label}: ${rate}%`}</title>;
   let mark = 0;
-  const marks = analyticsChartType === "bar"
+  const marks = pageState.analyticsChartType === "bar"
     ? series.flatMap((item, s) => item.values.map((rate, i) => {
         const groupWidth = Math.min(34, (right - left) / Math.max(1, periods.length) * .62);
         const barWidth = groupWidth / Math.max(1, series.length) - 2;

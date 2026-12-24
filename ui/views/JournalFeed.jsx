@@ -2,15 +2,21 @@
 // of written entries with their photos, the month filter's "All months" button and "Read further back".
 // The old timeline renderer calls LifeLedgerViews.journalFeed(version) where it used to build the feed HTML;
 // loadJournalFeed gathers the entries (the daily feed waits for the month's photos) and publishes them here.
-/* global cursor:writable, currentLang, journalMode, journalVisibleCount, journalFeedRevealFrom:writable, journalFeedFilterEntering,
-   timelineRenderVersion, photoMemories, languageText, isoDate, parseDate, weekDatesFromKey, formatWeekRange,
-   writtenReview, formatLocalizedDate, mergeDemoTimelinePhotos, syncJournalMonthOptions, finishJournalFeedFilterMotion,
-   moodCalendarClass, moodCalendarIcon, moodLabel, feedMoodClass, dominantMoodBetween, openDrawer, openWeekFromTimeline,
-   renderAll, switchToView, goTodayJournal */
+/* global writtenReview, formatLocalizedDate, mergeDemoTimelinePhotos, syncJournalMonthOptions,
+   finishJournalFeedFilterMotion, feedMoodClass, dominantMoodBetween, openWeekFromTimeline, goTodayJournal */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { cssVars, readData } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
+import { parseDate, isoDate, weekDatesFromKey } from "../../core/model.js";
+import { languageText } from "../i18n.js";
+import { switchToView } from "../boot.js";
+import { openDrawer } from "./DayDrawer.jsx";
+import { moodCalendarIcon, moodCalendarClass } from "../calendar-review.js";
+import { moodLabel } from "../page-language.js";
+import { renderAll, renderTimeline } from "../page-render.js";
+import { formatWeekRange } from "../habit-model.js";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).
@@ -54,31 +60,31 @@ function collectEntries(mode, month) {
 
 export async function loadJournalFeed(version) {
   syncJournalMonthOptions();
-  const mode = journalMode, month = document.querySelector("#journalMonthFilter").value;
+  const mode = pageState.journalMode, month = document.querySelector("#journalMonthFilter").value;
   const daily = mode === "timeline";
   const streak = daily ? (window.LifeLedgerAnalytics?.reflectionStreak?.(readData().logs, isoDate(new Date())) || 0) : 0;
-  const header = { mode, month, streak, lang: currentLang };
+  const header = { mode, month, streak, lang: pageState.currentLang };
   let entries = collectEntries(mode, month);
   let photos = [], photoError = false;
   // Only the daily feed fetches the month's photos up front. Weekly photos load on request; monthly reviews
   // never repeat daily media.
   if (daily) {
-    const keep = feed.painted && feed.list && journalFeedFilterEntering;
+    const keep = feed.painted && feed.list && pageState.journalFeedFilterEntering;
     publish({ header, pending: keep ? "stale" : "skeleton" });
     const from = month ? `${month}-01` : "1970-01-01";
     const to = month ? isoDate(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0, 12)) : [isoDate(new Date()), entries[0]?.to || ""].sort().at(-1);
-    try { photos = await photoMemories?.listRange(from, to) || []; } catch { photoError = true; }
+    try { photos = await pageState.photoMemories?.listRange(from, to) || []; } catch { photoError = true; }
     photos = mergeDemoTimelinePhotos(photos, from, to);
-    if (version !== timelineRenderVersion) return;
+    if (version !== pageState.timelineRenderVersion) return;
     photos.forEach(photo => {
       if (!entries.some(e => e.key === photo.date)) entries.push({ key: photo.date, from: photo.date, to: photo.date, text: "", label: dayLabel(photo.date) });
     });
     entries.sort((a, b) => b.from.localeCompare(a.from));
   }
-  const visible = entries.slice(0, journalVisibleCount);
+  const visible = entries.slice(0, pageState.journalVisibleCount);
   publish({
     header, pending: null, painted: true,
-    list: { version, mode, month, visible, photos, photoError, appendFrom: journalFeedRevealFrom, hasMore: entries.length > visible.length },
+    list: { version, mode, month, visible, photos, photoError, appendFrom: pageState.journalFeedRevealFrom, hasMore: entries.length > visible.length },
   });
 }
 
@@ -109,13 +115,13 @@ export function JournalMonthFilterLabel() {
 
 function showAllMonths() {
   document.querySelector("#journalMonthFilter").value = "";
-  journalVisibleCount = 24;
+  pageState.journalVisibleCount = 24;
   pulseJournalFeedFilter();
   void renderTimeline();
 }
 function loadMore() {
-  journalFeedRevealFrom = journalVisibleCount;
-  journalVisibleCount += 24;
+  pageState.journalFeedRevealFrom = pageState.journalVisibleCount;
+  pageState.journalVisibleCount += 24;
   void renderTimeline();
 }
 
@@ -136,7 +142,7 @@ export function JournalFeed() {
     if (!list || pending) return;
     document.querySelector("#journalFeedPane")?.classList.toggle("journal-feed-pane--empty", !list.visible.length);
     finishJournalFeedFilterMotion();
-    journalFeedRevealFrom = 0;
+    pageState.journalFeedRevealFrom = 0;
     window.LifeLedgerViewHeaders?.observeScrollReveal?.(host.current);
   }, [list, pending]);
   const ready = painted && pending !== "skeleton";
@@ -174,7 +180,7 @@ function openEntry(mode, key) {
   if (mode === "weeks") return openWeekFromTimeline(key);
   if (mode !== "months") return openDrawer(key);
   const [year, month] = key.split("-").map(Number);
-  cursor = new Date(year, month - 1, 15, 12);
+  pageState.cursor = new Date(year, month - 1, 15, 12);
   renderAll();
   switchToView("review");
   requestAnimationFrame(() => document.querySelector("#reviewText")?.scrollIntoView({ block: "center" }));
@@ -239,7 +245,7 @@ function WeekPhotos({ from, to }) {
     if (!event.currentTarget.open || (photos && photos !== "error")) return;
     setPhotos("loading");
     try {
-      setPhotos(mergeDemoTimelinePhotos(await photoMemories?.listRange(from, to) || [], from, to));
+      setPhotos(mergeDemoTimelinePhotos(await pageState.photoMemories?.listRange(from, to) || [], from, to));
     } catch {
       setPhotos("error");
     }

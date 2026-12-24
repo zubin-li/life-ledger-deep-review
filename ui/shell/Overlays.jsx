@@ -12,6 +12,7 @@ import { toast, runToastAction, dismissToast } from "../toast-store.js";
 import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
 import { CloudbaseAuthDialog } from "./CloudbaseAuth.jsx";
+import { i18nReady, tr } from "../i18n.js";
 
 // Escape and the × buttons close the dialog (preventDefault keeps a cancelled close from firing twice).
 function closeDialog(event) {
@@ -198,7 +199,7 @@ function ReminderDialog() {
             <span className="kicker" id="reminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></span>
             <h2 id="reminderDialogTitle"><T k="reminder.title">{"Daily review reminder"}</T></h2>
           </div>
-          <button className="icon-button close-reminder-dialog" type="button" aria-label={globalThis.tr ? tr("reminder.close") : "Close"} onClick={close}>{"×"}</button>
+          <button className="icon-button close-reminder-dialog" type="button" aria-label={i18nReady() ? tr("reminder.close") : "Close"} onClick={close}>{"×"}</button>
         </header>
         <div className="reminder-body">
           <label className="reminder-toggle">

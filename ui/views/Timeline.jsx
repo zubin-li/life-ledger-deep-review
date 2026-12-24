@@ -1,9 +1,11 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { pageState } from "../page.js";
 import { T, L, Tx } from "../kit/T.jsx";
 import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendarEmptyArt, JournalModeTabs, TimelineFilter, JournalComposer } from "./TimelineDay.jsx";
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
+import { renderTimeline } from "../page-render.js";
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">
@@ -21,7 +23,7 @@ export function TimelineView() {
           <img className="journal-page-art" src="./assets/hairline/journal-section-quiet.svg" alt="" aria-hidden="true" />
           <div className="journal-feed-filter">
             <JournalMonthFilterLabel />
-            <select id="journalMonthFilter" onChange={() => { journalVisibleCount = 24; pulseJournalFeedFilter(); void renderTimeline(); }}>
+            <select id="journalMonthFilter" onChange={() => { pageState.journalVisibleCount = 24; pulseJournalFeedFilter(); void renderTimeline(); }}>
               <option value="">{"All months"}</option>
             </select>
             <JournalAllMonths />

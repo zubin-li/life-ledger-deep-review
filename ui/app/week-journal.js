@@ -1,24 +1,14 @@
 import { readData } from "../data-store.js";
-let selectedTimelineDate;
-let weekCalendarReadError = false;
 
-let timelineFilter = "all";
 
-let journalMode = "timeline";
 
-let journalVisibleCount = 24;
 
-let journalFeedRevealFrom = 0;
 
-let journalFeedFilterEntering = false;
 
-let timelineListEntering = false;
 
-let timelineListModel = { visible: [], month: [] };
 
 let journalLibraryPhotos = null;
 
-let timelineCalendarEmpty = false;
 
 
 export function pulseJournalFeedFilter() {
@@ -35,13 +25,10 @@ export function finishJournalFeedFilterMotion() {
     journalFeedFilterEntering = false;
   });
 }
-let analyticsWindow = 30;
 
-let selectedHabitSettingsId = "";
 
 let journalSaveTimer = 0;
 
-let selectedArchiveWeek = '';
 
 
 export function renderWeekCalendar() {
@@ -287,19 +274,6 @@ export function init() {
 // Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
 export const functions = { pulseJournalFeedFilter, finishJournalFeedFilterMotion, renderWeekCalendar, formatLocalizedDate, dateLocale, temporalSpendCompareHint, habitStreak, renderWeekPromotedReview, hairlineEmptyMarkup, hydrateHairlineMounts, weekDaysWithCompletion, syncJournalMonthOptions, dominantMoodBetween, feedMoodClass, goTodayJournal, wirePolishedEmptyCtas, syncWeekReviewEmptyHint, openWeekFromTimeline, timelineEntriesForMonth, timelineMonthEntryBasis, applyTimelineFilter, renderTimelineEntryList, renderTimelineDetail, renderJournalPhotoLibrary, renderJournalComposer };
 export const variables = {
-  selectedTimelineDate: [() => selectedTimelineDate, value => { selectedTimelineDate = value; }],
-  weekCalendarReadError: [() => weekCalendarReadError, value => { weekCalendarReadError = value; }],
-  timelineFilter: [() => timelineFilter, value => { timelineFilter = value; }],
-  journalMode: [() => journalMode, value => { journalMode = value; }],
-  journalVisibleCount: [() => journalVisibleCount, value => { journalVisibleCount = value; }],
-  journalFeedRevealFrom: [() => journalFeedRevealFrom, value => { journalFeedRevealFrom = value; }],
-  journalFeedFilterEntering: [() => journalFeedFilterEntering, value => { journalFeedFilterEntering = value; }],
-  timelineListEntering: [() => timelineListEntering, value => { timelineListEntering = value; }],
-  timelineListModel: [() => timelineListModel, value => { timelineListModel = value; }],
   journalLibraryPhotos: [() => journalLibraryPhotos, value => { journalLibraryPhotos = value; }],
-  timelineCalendarEmpty: [() => timelineCalendarEmpty, value => { timelineCalendarEmpty = value; }],
-  analyticsWindow: [() => analyticsWindow, value => { analyticsWindow = value; }],
-  selectedHabitSettingsId: [() => selectedHabitSettingsId, value => { selectedHabitSettingsId = value; }],
   journalSaveTimer: [() => journalSaveTimer, value => { journalSaveTimer = value; }],
-  selectedArchiveWeek: [() => selectedArchiveWeek, value => { selectedArchiveWeek = value; }]
 };

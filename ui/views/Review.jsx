@@ -1,16 +1,18 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { pageState } from "../page.js";
 import React, { useState } from "react";
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
 import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { ReviewDetails } from "./ReviewDetails.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
+import { renderReview } from "../calendar-review.js";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
 const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
 function pickAnalyticsWindow(event) {
   const button = event.currentTarget, next = Number(button.dataset.analyticsWindow);
-  if (![7, 30, 90].includes(next) || next === analyticsWindow) return;
-  analyticsWindow = next;
+  if (![7, 30, 90].includes(next) || next === pageState.analyticsWindow) return;
+  pageState.analyticsWindow = next;
   document.querySelectorAll("[data-analytics-window]").forEach(item => {
     const active = item === button;
     item.classList.toggle("active", active);

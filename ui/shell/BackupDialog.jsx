@@ -2,22 +2,24 @@
 // restore / undo, conflict copy); they keep the picked file in pendingImport and its preview in backupImportView
 // and ask for a repaint with LifeLedgerViews.render("backupDialog"). openBackupDialog() repaints "backupOpen"
 // to reset the form. Everything shown here is derived on each paint.
-/* global tr, photosEnabled, stateStorage, localStorage, sessionStorage, RESTORE_SAFETY_KEY, cloudProvider,
-   readSyncConflictRecord, syncConflictRecordOptions, conflictRecoveryStorageFallbackActive, currentLang,
-   languageText, backupImportView, backupRestoring, exportBackup, chooseBackupFile, previewImportFile,
+/* global localStorage, sessionStorage, syncConflictRecordOptions, exportBackup, chooseBackupFile, previewImportFile,
    clearImportSelection, restorePendingImport, undoLastRestore, downloadStoredConflictRecovery,
-   dismissStoredConflictRecovery, pulseBackupTabSwitch, desktopNativeBackup, androidNativeBackup, isoDate */
+   dismissStoredConflictRecovery */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { T, useLang } from "../kit/T.jsx";
+import { tr, languageText } from "../i18n.js";
+import { isoDate } from "../../core/model.js";
+import { pulseBackupTabSwitch } from "../page-render.js";
 
 const pad = n => String(n).padStart(2, "0");
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 
 function ConflictPreview() {
   const ledger = globalThis.LifeLedgerLedger;
-  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
-  const cmp = record && ledger ? ledger.ledgerConflictCompare(record.backup?.data?.ledger, readData().ledger, { lang: currentLang }) : null;
+  const record = pageState.readSyncConflictRecord(pageState.stateStorage, syncConflictRecordOptions());
+  const cmp = record && ledger ? ledger.ledgerConflictCompare(record.backup?.data?.ledger, readData().ledger, { lang: pageState.currentLang }) : null;
   if (!cmp) return <div className="conflict-ledger-preview" id="conflictLedgerPreview" hidden></div>;
   const { preserved, current } = cmp;
   const tx = languageText("笔交易", "transactions", "Buchungen");
@@ -72,10 +74,10 @@ export function BackupDialog() {
     clearImportSelection();
     document.querySelector("#exportDialog").close();
   };
-  const record = live ? readSyncConflictRecord(stateStorage, syncConflictRecordOptions()) : null;
-  const fallback = live && conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
-  const undo = live && Boolean(stateStorage.getItem(RESTORE_SAFETY_KEY));
-  const view = live ? backupImportView : null;
+  const record = live ? pageState.readSyncConflictRecord(pageState.stateStorage, syncConflictRecordOptions()) : null;
+  const fallback = live && pageState.conflictRecoveryStorageFallbackActive(record, pageState.cloudProvider, localStorage, sessionStorage);
+  const undo = live && Boolean(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
+  const view = live ? pageState.backupImportView : null;
   const preview = view && !view.error ? view : null;
   const tabButton = (value, key, fallbackText) => (
     <button id={value === "export" ? "backupExportTab" : "backupImportTab"} className={tab === value ? "active" : undefined} type="button" role="tab" aria-selected={String(tab === value)}
@@ -88,7 +90,7 @@ export function BackupDialog() {
       <form method="dialog" id="exportForm" onSubmit={async event => {
         event.preventDefault();
         setExporting(photos ? "media" : "plain");
-        try { await exportBackup({ scope, month, date, includePhotos: photosEnabled && photos }); } finally { setExporting(""); }
+        try { await exportBackup({ scope, month, date, includePhotos: pageState.photosEnabled && photos }); } finally { setExporting(""); }
       }}>
         <header>
           <div>
@@ -138,7 +140,7 @@ export function BackupDialog() {
             </div>
           </div>
           {" "}
-          <label className="media-backup-option" id="mediaBackupOption" hidden={!live || !photosEnabled}>
+          <label className="media-backup-option" id="mediaBackupOption" hidden={!live || !pageState.photosEnabled}>
             <input id="includePhotos" type="checkbox" checked={photos} disabled={live ? scope !== "month" : undefined} onChange={event => setPhotos(event.target.checked)} />
             <span>
               <strong id="mediaBackupTitle"><T k="backup.mediaTitle">{"包含照片"}</T></strong>
@@ -194,11 +196,11 @@ export function BackupDialog() {
             <div className="import-preview-actions">
               <button className="secondary-button" id="clearImportFile" type="button" onClick={() => {
                 clearImportSelection();
-                if (!desktopNativeBackup && !androidNativeBackup) fileInput.current.click();
+                if (!pageState.desktopNativeBackup && !pageState.androidNativeBackup) fileInput.current.click();
               }}>{text("backup.reselect", "重新选择")}</button>
               {" "}
-              <button className="primary-button" id="restoreImport" type="button" disabled={live && backupRestoring ? true : undefined}
-                onClick={() => restorePendingImport()}>{live && backupRestoring ? backupRestoring : text("backup.restore", "恢复此备份")}</button>
+              <button className="primary-button" id="restoreImport" type="button" disabled={live && pageState.backupRestoring ? true : undefined}
+                onClick={() => restorePendingImport()}>{live && pageState.backupRestoring ? pageState.backupRestoring : text("backup.restore", "恢复此备份")}</button>
             </div>
             <p id="importSafetyNote"><T k="backup.safety">{"恢复前会在本机保留一份安全副本。完整备份将替换当前记录，部分备份将合并到现有记录。"}</T></p>
           </div>

@@ -1,10 +1,13 @@
 // Month calendar and review page glue: the calendar's mood/heat view choice, the review page repaint order and
 // the small mood/heat helpers the React calendar, journal and day views share.
-/* global calendarViewMode:writable, cursor, moodCalendarIcons, CALENDAR_VIEW_KEY, analyticsWindow, monthKey, isoDate,
-   effectiveDemoTodayIso, syncDemoCalendarPhotos, pulseReviewInsightMotion, fitReviewText, wirePolishedEmptyCtas,
-   pendingReviewScatterFocus, tryFocusPendingReviewScatter, $ */
+/* global effectiveDemoTodayIso, syncDemoCalendarPhotos, wirePolishedEmptyCtas, pendingReviewScatterFocus */
+import { pageState } from "./page.js";
 import { writtenReview } from "../core/reviews.js";
 import { readData } from "./data-store.js";
+import { isoDate, monthKey } from "../core/model.js";
+import { tryFocusPendingReviewScatter, pulseReviewInsightMotion } from "./review-helpers.js";
+import { fitReviewText } from "./boot.js";
+import { moodCalendarIcons, $ } from "./runtime.js";
 
 export function moodCalendarIcon(mood) {
   const paths = moodCalendarIcons[mood];
@@ -24,21 +27,21 @@ export function calendarHeatLevel(progress) {
 }
 
 export function setCalendarViewMode(mode) {
-  calendarViewMode = mode === "heatmap" ? "heatmap" : "mood";
-  globalThis.LifeLedgerCore.devicePrefs.setPref(CALENDAR_VIEW_KEY, calendarViewMode);
+  pageState.calendarViewMode = mode === "heatmap" ? "heatmap" : "mood";
+  globalThis.LifeLedgerCore.devicePrefs.setPref(pageState.CALENDAR_VIEW_KEY, pageState.calendarViewMode);
   renderCalendar();
   if ($("#timelineView")?.classList.contains("active")) window.LifeLedgerViews.render("journalCalendar");
 }
 
 export function renderCalendar() {
-  syncDemoCalendarPhotos(cursor);
+  syncDemoCalendarPhotos(pageState.cursor);
   window.LifeLedgerViews.render("calendar");
 }
 
 function renderReviewHealth() {
   const today = effectiveDemoTodayIso();
-  const end = monthKey(cursor) === today.slice(0, 7) ? today : isoDate(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 12));
-  globalThis.LifeLedgerHealthReview?.render(readData().health, end, analyticsWindow);
+  const end = monthKey(pageState.cursor) === today.slice(0, 7) ? today : isoDate(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
+  globalThis.LifeLedgerHealthReview?.render(readData().health, end, pageState.analyticsWindow);
 }
 
 function renderReviewBody() {

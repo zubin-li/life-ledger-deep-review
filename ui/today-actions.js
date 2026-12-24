@@ -1,14 +1,20 @@
 // Today-page actions: tick a habit, pick a mood, move the planning day, voice into a writing field, and the
 // voice-reflection / photo-memory services the Today cards use. Data writes go through updateData().
-/* global selectedPlanningDate:writable, dayPlanRoutinesExpanded:writable, cursor:writable, voiceReflection:writable,
-   photoMemories:writable, dayPlanPrototype, currentLang, cloudMode, hostedCloudMode, photosEnabled, coreCloud,
-   calendarPhotosByDate, calendarPhotoLoadedMonths, calendarPhotoLoadingMonths, selectedDate, journalMode,
-   isoDate, parseDate, monthKey, isoWeekKey, languageText, tr, getLog, activeHabits, countsTowardDaily,
-   displayHabitName, setDailyToolPage, renderAll, renderDrawer, renderDrawerMemory, renderCalendar, renderTimeline,
-   renderJournalCalendar, setJournalCalendarPaintLoading, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
-   showToast, openMoodReasonDialog, autoGrowTextarea, LifeLedgerInteraction */
+/* global renderDrawerMemory, renderJournalCalendar, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
+   LifeLedgerInteraction */
+import { pageState } from "./page.js";
 import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
+import { tr, languageText } from "./i18n.js";
+import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
+import { openMoodReasonDialog, setDailyToolPage } from "./views/DailyToolCard.jsx";
+import { showToast } from "./toast-store.js";
+import { renderDrawer } from "./views/DayDrawer.jsx";
+import { renderAll, setJournalCalendarPaintLoading, renderTimeline, autoGrowTextarea } from "./page-render.js";
+import { getLog, activeHabits } from "./habit-model.js";
+import { renderCalendar } from "./calendar-review.js";
+import { displayHabitName } from "./page-language.js";
+import { calendarPhotoLoadingMonths, calendarPhotoLoadedMonths, calendarPhotosByDate, $ } from "./runtime.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drawerOpen = () => globalThis.drawerIsOpen?.();
@@ -31,7 +37,7 @@ export function openDayPlanDialog() {
 
 // Sample calendar for the day-plan prototype (no calendar connected).
 export function calendarPreviewEvents(date) {
-  if (!dayPlanPrototype) return [];
+  if (!pageState.dayPlanPrototype) return [];
   const selected = parseDate(date);
   const today = new Date(); today.setHours(12, 0, 0, 0);
   const offset = Math.round((selected - today) / 86400000);
@@ -56,17 +62,17 @@ export function calendarPreviewEvents(date) {
 }
 
 export function selectPlanningDate(date, options = {}) {
-  selectedPlanningDate = date;
-  dayPlanRoutinesExpanded = false;
+  pageState.selectedPlanningDate = date;
+  pageState.dayPlanRoutinesExpanded = false;
   const selected = parseDate(date);
-  cursor = new Date(selected);
+  pageState.cursor = new Date(selected);
   setDailyToolPage("journal", { smooth: false });
   renderAll();
   void loadGoogleCalendarMonth(selected);
   if (options.scroll) document.querySelector(".daily-planning-grid")?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 export function shiftPlanningDay(amount) {
-  const date = parseDate(selectedPlanningDate);
+  const date = parseDate(pageState.selectedPlanningDate);
   date.setDate(date.getDate() + amount);
   selectPlanningDate(isoDate(date));
 }
@@ -92,16 +98,16 @@ export function voiceContextTerms(date) {
 }
 
 const voiceContext = () => ({
-  date: selectedPlanningDate,
-  isToday: selectedPlanningDate === isoDate(new Date()),
-  disabled: isFutureDate(selectedPlanningDate),
-  terms: voiceContextTerms(selectedPlanningDate),
+  date: pageState.selectedPlanningDate,
+  isToday: pageState.selectedPlanningDate === isoDate(new Date()),
+  disabled: isFutureDate(pageState.selectedPlanningDate),
+  terms: voiceContextTerms(pageState.selectedPlanningDate),
 });
 
 // The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
 export function renderHomeJournal() {
   renderView("homeJournal");
-  voiceReflection?.setContext(voiceContext());
+  pageState.voiceReflection?.setContext(voiceContext());
 }
 
 // Voice into any writing field (user 10/22: weekly review gets voice too). Hosted: the existing voice
@@ -117,11 +123,11 @@ function appendToField(field, text) {
 function dictateInto(field, button) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!field || field.disabled) return;
-  if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+  if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
   if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
   if (button.recognition) { button.recognition.stop(); return; }
   const recognition = new Speech();
-  recognition.lang = { zh: "zh-CN", de: "de-DE" }[currentLang] || "en-US";
+  recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
   recognition.interimResults = false;
   recognition.continuous = true;
   recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
@@ -133,9 +139,9 @@ function dictateInto(field, button) {
 }
 // Month pickers jump the calendar cursor straight to a month.
 export function jumpToMonth(year, month) {
-  cursor.setFullYear(year, month);
+  pageState.cursor.setFullYear(year, month);
   renderAll();
-  void loadGoogleCalendarMonth(cursor);
+  void loadGoogleCalendarMonth(pageState.cursor);
 }
 
 export function attachVoiceInput(field, existingButton) {
@@ -151,11 +157,11 @@ export function attachVoiceInput(field, existingButton) {
   shell.subscribe(label); // language change (the button lives as long as the page)
   let recognition = null;
   button.addEventListener("click", () => {
-    if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
     recognition = new Speech();
-    recognition.lang = { zh: "zh-CN", de: "de-DE" }[currentLang] || "en-US";
+    recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
     recognition.interimResults = false;
     recognition.continuous = true;
     recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
@@ -171,21 +177,21 @@ async function saveVoiceReflection({ date, text }) {
   if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
   if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
   let pullResult = null;
-  if (cloudMode && !coreCloud.authExpired) pullResult = await pullCloudState();
-  if (cloudMode && (!coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
+  if (pageState.cloudMode && !pageState.coreCloud.authExpired) pullResult = await pullCloudState();
+  if (pageState.cloudMode && (!pageState.coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
   const note = window.LifeLedgerVoiceCheckin.appendReflection(getLog(date).note || "", text);
   updateData(data => { data.logs[date] = { ...getLog(date), note }; }, { skipCloud: true, bumpUpdatedAt: true });
   renderHomeJournal();
-  if (cloudMode) await pushCloudState({ force: true });
+  if (pageState.cloudMode) await pushCloudState({ force: true });
 }
 
 export function initVoiceReflection() {
   const button = document.querySelector("#voiceReflectionButton");
   const dialog = document.querySelector("#voiceReflectionDialog");
   if (!button) return;
-  button.hidden = !hostedCloudMode;
+  button.hidden = !pageState.hostedCloudMode;
   button.addEventListener("click", () => { voiceTarget = null; }, true); // Today's own voice button always writes the day note
-  if (!hostedCloudMode) return;
+  if (!pageState.hostedCloudMode) return;
   if (!window.LifeLedgerVoiceCheckin || !dialog) {
     button.disabled = true;
     button.querySelector("span").textContent = languageText("语音服务正在载入", "Voice service loading", "Sprachdienst wird geladen");
@@ -193,8 +199,8 @@ export function initVoiceReflection() {
     return;
   }
   try {
-    voiceReflection = window.LifeLedgerVoiceCheckin.create({
-      button, dialog, enabled: true, language: currentLang,
+    pageState.voiceReflection = window.LifeLedgerVoiceCheckin.create({
+      button, dialog, enabled: true, language: pageState.currentLang,
       context: voiceContext(),
       onSave: saveVoiceReflection,
       onToast: showToast,
@@ -208,17 +214,17 @@ export function initVoiceReflection() {
 
 export function initPhotoMemories() {
   if (!window.LifeLedgerPhotoMemories) return;
-  photoMemories = window.LifeLedgerPhotoMemories.create({
+  pageState.photoMemories = window.LifeLedgerPhotoMemories.create({
     section: document.querySelector("#moodPhotoSection"),
-    enabled: photosEnabled,
-    storage: hostedCloudMode ? "cloud" : "local",
-    language: currentLang,
+    enabled: pageState.photosEnabled,
+    storage: pageState.hostedCloudMode ? "cloud" : "local",
+    language: pageState.currentLang,
     onToast: showToast,
     onChange: ({ date, photos }) => {
       calendarPhotosByDate.set(date, photos);
       calendarPhotoLoadedMonths.delete(date.slice(0, 7));
       renderCalendar();
-      if (drawerOpen() && selectedDate === date) renderDrawerMemory(date);
+      if (drawerOpen() && pageState.selectedDate === date) renderDrawerMemory(date);
       if (document.querySelector("#timelineView")?.classList.contains("active")) void renderTimeline();
     },
   });
@@ -226,7 +232,7 @@ export function initPhotoMemories() {
 
 // Photo markers for one calendar month, loaded once per month.
 export async function loadCalendarPhotoMonth(date) {
-  if (!photoMemories || !photosEnabled) return;
+  if (!pageState.photoMemories || !pageState.photosEnabled) return;
   const key = monthKey(date);
   if (calendarPhotoLoadedMonths.has(key) || calendarPhotoLoadingMonths.has(key)) return;
   calendarPhotoLoadingMonths.add(key);
@@ -235,16 +241,16 @@ export async function loadCalendarPhotoMonth(date) {
   const from = isoDate(new Date(year, month, 1, 12));
   const to = isoDate(new Date(year, month + 1, 0, 12));
   try {
-    const photos = await photoMemories.listRange(from, to);
+    const photos = await pageState.photoMemories.listRange(from, to);
     [...calendarPhotosByDate.keys()].filter(day => day >= from && day <= to).forEach(day => calendarPhotosByDate.delete(day));
     photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
     calendarPhotoLoadedMonths.add(key);
-    if (monthKey(cursor) === key) renderCalendar();
-    if (document.querySelector("#timelineView")?.classList.contains("active") && !["weeks", "months", "timeline"].includes(journalMode)) {
+    if (monthKey(pageState.cursor) === key) renderCalendar();
+    if (document.querySelector("#timelineView")?.classList.contains("active") && !["weeks", "months", "timeline"].includes(pageState.journalMode)) {
       renderJournalCalendar();
       setJournalCalendarPaintLoading(false);
     }
-    if (drawerOpen() && selectedDate.slice(0, 7) === key) renderDrawerMemory(selectedDate);
+    if (drawerOpen() && pageState.selectedDate.slice(0, 7) === key) renderDrawerMemory(pageState.selectedDate);
   } catch {
     // Calendar memory markers are optional; the photo editor keeps its own actionable status.
   } finally {

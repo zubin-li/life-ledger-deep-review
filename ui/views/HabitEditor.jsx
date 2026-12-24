@@ -2,16 +2,22 @@
 // right-click menu. Both forms edit the same draft (name, look, tracking, schedule) and save it as a habit
 // version from the effective date on. Old callers: openHabitDialog(id), populateHabitInspectorForm(id),
 // renderHabitSettings(); deleting with undo is ui/habit-edits.js.
-/* global tr, languageText, currentLang, colors, iconCatalog, iconLabels, versionFor, iconKey, displayHabitName,
- trackingModeFor, periodTargetFor, countsTowardDaily, habitMetaLabel, getLog, habitStreak, parseDate, isoDate,
- createId, renderAll, showToast, deleteHabit, deleteHabitFromInspector,
- editingHabitId:writable, selectedHabitSettingsId:writable */
+/* global habitStreak */
+import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dataReady, notifyData, readData, updateData, useData } from "../data-store.js";
 import { Icon } from "../kit/Icon.jsx";
 import { T, useLang } from "../kit/T.jsx";
 import { runSubmitButton } from "../kit/submit.js";
 import { toggleHabit } from "../today-actions.js";
+import { tr, languageText } from "../i18n.js";
+import { isoDate, parseDate, countsTowardDaily, periodTargetFor, trackingModeFor, versionFor } from "../../core/model.js";
+import { displayHabitName, iconKey } from "../page-language.js";
+import { getLog, habitMetaLabel } from "../habit-model.js";
+import { deleteHabitFromInspector, deleteHabit } from "../habit-edits.js";
+import { renderAll } from "../page-render.js";
+import { showToast } from "../toast-store.js";
+import { colors, iconLabels, iconCatalog } from "../runtime.js";
 
 const today = () => isoDate(new Date());
 const L = (zh, en, de) => languageText(zh, en, de);
@@ -65,7 +71,7 @@ const BLANK = { name: "", note: "", icon: "target", color: "sage", target: 30, u
 const dialog = store({ draft: BLANK, opened: 0, habitId: null });
 
 export function openHabitDialog(id = null) {
-  editingHabitId = id;
+  pageState.editingHabitId = id;
   const habit = findHabit(id);
   const v = habit ? latest(habit) : null;
   dialog.set({
@@ -89,7 +95,7 @@ export function openHabitDialog(id = null) {
 }
 export function closeHabitDialog() {
   document.querySelector("#habitDialog")?.close();
-  editingHabitId = null;
+  pageState.editingHabitId = null;
   // Like the old form.reset(): fields clear, the title and the hidden icon/colour keep their last values.
   const { draft } = dialog.get();
   dialog.set({ ...dialog.get(), draft: { ...BLANK, icon: draft.icon, color: draft.color } });
@@ -136,15 +142,15 @@ export function HabitDialog() {
   const icon = iconName(d.icon), color = colorKey(d.color);
   const save = event => {
     event.preventDefault();
-    const isEditing = Boolean(editingHabitId);
+    const isEditing = Boolean(pageState.editingHabitId);
     const version = versionFromDraft(d);
     updateData(data => {
       if (isEditing) {
-        const h = data.habits.find(item => item.id === editingHabitId);
+        const h = data.habits.find(item => item.id === pageState.editingHabitId);
         Object.assign(h, { name: d.name, icon: d.icon, color: d.color });
         writeVersion(h, version);
       } else {
-        data.habits.push({ id: createId(), name: d.name, icon: d.icon, color: d.color, active: true, versions: [version] });
+        data.habits.push({ id: pageState.createId(), name: d.name, icon: d.icon, color: d.color, active: true, versions: [version] });
       }
     });
     closeHabitDialog();
@@ -183,14 +189,14 @@ export function HabitDialog() {
             <input name="icon" type="hidden" required value={d.icon} />
             <button className="icon-picker-trigger" id="iconPickerTrigger" type="button" aria-expanded={String(picker === "icon")} aria-haspopup="dialog" aria-controls="iconPickerPopover" onClick={() => toggle("icon")}>
               <span id="iconPickerPreview">{live && <Icon name={icon} />}</span>
-              <span id="iconPickerName">{live ? iconLabels[currentLang][icon] : "目标"}</span>
+              <span id="iconPickerName">{live ? iconLabels[pageState.currentLang][icon] : "目标"}</span>
               <b>{"⌄"}</b>
             </button>
             <div className="icon-picker-popover" id="iconPickerPopover" role="dialog" aria-label={live ? tr("dialog.icon") : "选择图标"} hidden={picker !== "icon"}>
               {live && Object.keys(iconCatalog).map(key => (
-                <button key={key} type="button" className={`icon-choice ${key === icon ? "selected" : ""}`} data-icon={key} title={iconLabels[currentLang][key]} onClick={() => choose({ icon: key })}>
+                <button key={key} type="button" className={`icon-choice ${key === icon ? "selected" : ""}`} data-icon={key} title={iconLabels[pageState.currentLang][key]} onClick={() => choose({ icon: key })}>
                   <Icon name={key} />
-                  <span>{iconLabels[currentLang][key]}</span>
+                  <span>{iconLabels[pageState.currentLang][key]}</span>
                 </button>
               ))}
             </div>
@@ -307,9 +313,9 @@ export function populateHabitInspectorForm() { edits.set(null); }
 export function renderHabitSettings() {
   const habits = readData().habits;
   document.querySelector("#habitsView")?.classList.toggle("habits-view--empty", !habits.length);
-  if (!habits.some(habit => habit.id === selectedHabitSettingsId)) selectedHabitSettingsId = null;
-  if (!selectedHabitSettingsId && habits[0]) {
-    selectedHabitSettingsId = habits[0].id;
+  if (!habits.some(habit => habit.id === pageState.selectedHabitSettingsId)) pageState.selectedHabitSettingsId = null;
+  if (!pageState.selectedHabitSettingsId && habits[0]) {
+    pageState.selectedHabitSettingsId = habits[0].id;
     edits.set(null);
   }
   notifyData();
@@ -374,7 +380,7 @@ export function HabitInspector() {
   const [iconOpen, setIconOpen] = useState(null); // null until first toggled: the trigger has no aria-expanded before
   const live = dataReady();
   const habits = live ? readData().habits : [];
-  const habit = live ? findHabit(selectedHabitSettingsId) : null;
+  const habit = live ? findHabit(pageState.selectedHabitSettingsId) : null;
   const d = pending || (habit ? inspectorDraft(habit) : { ...BLANK, unit: "min", active: true, countsTowardDaily: false });
   const set = patch => edits.set({ ...d, ...patch });
   const field = name => ({ name, value: d[name], onChange: event => set({ [name]: event.target.value }) });
@@ -383,8 +389,8 @@ export function HabitInspector() {
   const label = (id, text) => <span id={id}>{text}</span>;
   const save = event => {
     event.preventDefault();
-    if (!selectedHabitSettingsId) { openHabitDialog(); return; }
-    const id = selectedHabitSettingsId, draft = d;
+    if (!pageState.selectedHabitSettingsId) { openHabitDialog(); return; }
+    const id = pageState.selectedHabitSettingsId, draft = d;
     void runSubmitButton(document.querySelector("#inspectorSaveHabitButton"), () => {
       if (!findHabit(id)) return;
       updateData(data => {
@@ -422,11 +428,11 @@ export function HabitInspector() {
           <input name="icon" type="hidden" value={d.icon} />
           <button className="icon-picker-trigger" id="inspectorIconPickerTrigger" type="button" aria-expanded={iconOpen === null ? undefined : String(iconOpen)} onClick={() => setIconOpen(!iconOpen)}>
             <span id="inspectorIconPickerPreview">{live && <Icon name={icon} />}</span>
-            <span id="inspectorIconPickerName">{live ? iconLabels[currentLang][icon] : "Target"}</span>
+            <span id="inspectorIconPickerName">{live ? iconLabels[pageState.currentLang][icon] : "Target"}</span>
           </button>
           <div className="icon-picker-popover" id="inspectorIconPickerPopover" hidden={!iconOpen}>
             {live && Object.keys(iconCatalog).map(key => (
-              <button key={key} type="button" className={`icon-choice ${key === icon ? "selected" : ""}`} data-icon={key} title={iconLabels[currentLang][key]}
+              <button key={key} type="button" className={`icon-choice ${key === icon ? "selected" : ""}`} data-icon={key} title={iconLabels[pageState.currentLang][key]}
                 onClick={() => { set({ icon: key }); setIconOpen(false); }}>
                 <Icon name={key} />
               </button>
@@ -536,7 +542,7 @@ function act(action) {
   if (action === "toggle") toggleHabit(date, habitId);
   else if (action === "edit") {
     if (document.body.dataset.activeView === "habits") {
-      selectedHabitSettingsId = habitId;
+      pageState.selectedHabitSettingsId = habitId;
       populateHabitInspectorForm(habitId);
       renderHabitSettings();
     } else openHabitDialog(habitId);
@@ -544,7 +550,7 @@ function act(action) {
     updateData(data => { const h = data.habits.find(item => item.id === habitId); h.active = !h.active; });
     renderAll();
   } else if (action === "delete") {
-    selectedHabitSettingsId = habitId;
+    pageState.selectedHabitSettingsId = habitId;
     deleteHabitFromInspector();
   }
 }

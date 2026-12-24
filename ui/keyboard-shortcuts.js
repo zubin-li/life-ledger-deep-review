@@ -1,5 +1,6 @@
 // App-wide single-key shortcuts ("M" opens the money ledger quick entry), ignored while typing or in a dialog.
-/* global switchToView */
+
+import { switchToView } from "./boot.js";
 function isGenericTypingTarget(target) {
   if (!target || !(target instanceof Element)) return false;
   if (target.isContentEditable) return true;

@@ -16,7 +16,7 @@ test("photo memories live inside the mood note in every edition", () => {
   assert.match(moodDialog[1], /id="moodPhotoInput"/);
   // cloud edition → private R2; local web edition + Mac app → this device (user 10/27)
   assert.match(app, /const photosEnabled = hostedCloudMode \|\| cloudProvider === "local"/);
-  assert.match(app, /enabled: photosEnabled,\s*storage: hostedCloudMode \? "cloud" : "local"/);
+  assert.match(app, /enabled: (?:pageState\.)?photosEnabled,\s*storage: (?:pageState\.)?hostedCloudMode \? "cloud" : "local"/);
   assert.match(photos, /function localStore\(\)/);
   assert.match(photos, /bytes: await blob\.arrayBuffer\(\)/);
   assert.match(app, /indexedDB\.deleteDatabase\(`life-ledger-photos/);

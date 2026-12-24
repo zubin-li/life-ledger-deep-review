@@ -2,13 +2,10 @@
 // empty-month art. The old renderTimeline still loads the month's photos and picks the selected day; it hands the
 // result over (timelineListModel / journalLibraryPhotos / timelineCalendarEmpty) and asks for repaints:
 // LifeLedgerViews.render("timelineList" | "timelineDetail" | "journalLibrary" | "timelineSelect").
-/* global selectedTimelineDate:writable, timelineListEntering:writable, timelineListModel, journalLibraryPhotos,
- timelineCalendarEmpty, timelineCursor, calendarPhotosByDate, tr, languageText, moodLabel, moodCalendarIcon,
- moodCalendarIcons, moodCalendarClass, getLog, dailyHabits, isoDate, parseDate, calendarEventsForDate,
- habitStyle, iconKey, displayHabitName, timelineDateLabel, formatLocalizedDate,
- timelineEntriesForMonth, applyTimelineFilter, renderJournalCalendar, renderJournalComposer, 
- openDrawer, showToast, goTodayJournal, journalMode, timelineFilter:writable, setJournalMode, renderTimeline,
- journalSaveTimer:writable */
+/* global journalLibraryPhotos, calendarEventsForDate, formatLocalizedDate, timelineEntriesForMonth,
+   applyTimelineFilter, renderJournalCalendar, renderJournalComposer, goTodayJournal, setJournalMode,
+   journalSaveTimer:writable */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cssVars, dataReady, updateData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
@@ -16,6 +13,15 @@ import { L, useLang } from "../kit/T.jsx";
 import { Icon } from "../kit/Icon.jsx";
 import { runSubmitButton } from "../kit/submit.js";
 import { renderToday, isFutureDate } from "../today-actions.js";
+import { languageText, tr } from "../i18n.js";
+import { isoDate, parseDate } from "../../core/model.js";
+import { getLog, habitStyle, dailyHabits } from "../habit-model.js";
+import { renderTimeline, timelineDateLabel } from "../page-render.js";
+import { openDrawer } from "./DayDrawer.jsx";
+import { displayHabitName, iconKey, moodLabel } from "../page-language.js";
+import { moodCalendarClass, moodCalendarIcon } from "../calendar-review.js";
+import { showToast } from "../toast-store.js";
+import { moodCalendarIcons, calendarPhotosByDate } from "../runtime.js";
 
 const live = tick => tick > 0 && dataReady();
 // Interface text in the current language; `fallback` is the static markup text (server renders, before boot).
@@ -26,7 +32,7 @@ function useText() {
 const frame = photo => cssVars(globalThis.LifeLedgerPhotoMemories?.frameStyle?.(photo) || "");
 const PHOTO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m5 18 5-4 3 2 3-3 3 5" /></svg>;
 const refreshList = () => {
-  const month = timelineEntriesForMonth(timelineCursor);
+  const month = timelineEntriesForMonth(pageState.timelineCursor);
   globalThis.renderTimelineEntryList(applyTimelineFilter(month), month);
 };
 
@@ -54,8 +60,8 @@ function EntryRow({ entry }) {
   const hasCollage = photos.some(photo => photo?.url);
   const mood = entry.log.mood;
   return (
-    <button type="button" className={`timeline-entry-row ${entry.date === selectedTimelineDate ? "selected" : ""}`} data-date={entry.date} role="listitem" onClick={() => {
-      selectedTimelineDate = entry.date;
+    <button type="button" className={`timeline-entry-row ${entry.date === pageState.selectedTimelineDate ? "selected" : ""}`} data-date={entry.date} role="listitem" onClick={() => {
+      pageState.selectedTimelineDate = entry.date;
       refreshList();
       globalThis.renderTimelineDetail();
       globalThis.LifeLedgerViews.render("timelineSelect");
@@ -78,18 +84,18 @@ export function TimelineEntryList() {
   const text = useText();
   const list = useRef(null);
   const ready = live(tick);
-  const { visible = [], month = [] } = ready ? timelineListModel : {};
+  const { visible = [], month = [] } = ready ? pageState.timelineListModel : {};
   useLayoutEffect(() => {
     const container = list.current;
     if (!ready || !container || !visible.length) return;
-    if (timelineListEntering) {
-      timelineListEntering = false;
+    if (pageState.timelineListEntering) {
+      pageState.timelineListEntering = false;
       container.classList.add("timeline-entry-list--entering");
       requestAnimationFrame(() => container.classList.remove("timeline-entry-list--entering"));
     }
     globalThis.LifeLedgerInteraction?.glideTo(container, container.querySelector(".timeline-entry-row.selected"));
   });
-  if (ready && !visible.length) timelineListEntering = false;
+  if (ready && !visible.length) pageState.timelineListEntering = false;
   let body = null;
   if (ready && !month.length) {
     body = (
@@ -230,7 +236,7 @@ export function TimelineDetail() {
   const text = useText();
   const host = useRef(null);
   const ready = live(tick);
-  const date = ready ? selectedTimelineDate : "";
+  const date = ready ? pageState.selectedTimelineDate : "";
   useLayoutEffect(() => {
     const container = host.current;
     if (!ready || !container) return;
@@ -270,7 +276,7 @@ export function JournalPhotoLibrary() {
         <h3>{formatLocalizedDate(parseDate(`${key}-01`), { month: "long", year: "numeric" })}</h3>
         <div className="journal-library-grid">
           {items.map((photo, i) => (
-            <button type="button" className="journal-library-card" data-date={photo.date} key={i} onClick={() => { selectedTimelineDate = photo.date; openDrawer(photo.date); }}>
+            <button type="button" className="journal-library-card" data-date={photo.date} key={i} onClick={() => { pageState.selectedTimelineDate = photo.date; openDrawer(photo.date); }}>
               <img style={frame(photo)} src={photo.url} alt="" />
               <span>{formatLocalizedDate(parseDate(photo.date), { day: "numeric", month: "short" })}</span>
             </button>
@@ -285,7 +291,7 @@ export function JournalPhotoLibrary() {
 export function JournalCalendarEmptyArt() {
   const tick = useViewTick("timelineList");
   useLang();
-  const show = live(tick) && timelineCalendarEmpty;
+  const show = live(tick) && pageState.timelineCalendarEmpty;
   if (!show) return <div className="journal-calendar-empty hairline-mount is-empty" id="journalCalendarEmptyArt" hidden aria-hidden="true"></div>;
   return (
     <div className="journal-calendar-empty ll-polished" id="journalCalendarEmptyArt" aria-hidden="false">
@@ -302,7 +308,7 @@ const MODES = [["timeline", "journalModeTimeline", "日度", "Daily", "Täglich"
 export function JournalModeTabs() {
   const tick = useViewTick("journalMode");
   const text = useText();
-  const mode = live(tick) ? journalMode : "timeline";
+  const mode = live(tick) ? pageState.journalMode : "timeline";
   return (
     <div className="journal-mode-switch" id="journalModeSwitch" data-segment="" role="tablist" aria-label={text("时间轴内容", "Timeline content", "Zeitleisteninhalt", "Journal mode")}>
       {MODES.map(([value, id, zh, en, de], i) => (
@@ -321,7 +327,7 @@ const FILTERS = [["all", "All"], ["photos", "Photos"], ["notes", "Notes"]];
 export function TimelineFilter() {
   const tick = useViewTick("journalMode");
   const text = useText();
-  const current = live(tick) ? timelineFilter : "all";
+  const current = live(tick) ? pageState.timelineFilter : "all";
   const [picked, setPicked] = useState(false);
   return (
     <div className="timeline-filter" id="timelineFilter" role="group" aria-label={text("时间轴筛选", "Timeline filter", "Zeitleisten-Filter")}>
@@ -329,10 +335,10 @@ export function TimelineFilter() {
         <React.Fragment key={value}>
           {i > 0 && " "}
           <button type="button" className={current === value ? "active" : undefined} data-timeline-filter={value} aria-pressed={picked ? String(current === value) : undefined} onClick={() => {
-            timelineFilter = value;
+            pageState.timelineFilter = value;
             setPicked(true);
             globalThis.LifeLedgerViews.render("journalMode");
-            timelineListEntering = true;
+            pageState.timelineListEntering = true;
             void renderTimeline();
           }}>{label}</button>
         </React.Fragment>
@@ -351,18 +357,18 @@ export function JournalComposer() {
   useLayoutEffect(() => {
     const el = field.current;
     if (!ready || !el || document.activeElement === el) return;
-    const date = selectedTimelineDate || isoDate(new Date());
+    const date = pageState.selectedTimelineDate || isoDate(new Date());
     el.dataset.date = date;
     el.value = getLog(date).note || "";
     if (!status.current.dataset.pending) status.current.textContent = languageText("已保存", "Saved", "Gespeichert");
   }, [tick, ready]);
   const save = () => {
     const el = field.current;
-    const date = el.dataset.date || selectedTimelineDate || isoDate(new Date());
+    const date = el.dataset.date || pageState.selectedTimelineDate || isoDate(new Date());
     updateData(data => { data.logs[date] = { ...getLog(date), note: el.value }; });
     delete status.current.dataset.pending;
     status.current.textContent = languageText("已保存", "Saved", "Gespeichert");
-    selectedTimelineDate = date;
+    pageState.selectedTimelineDate = date;
     if (document.querySelector("#timelineView")?.classList.contains("active")) {
       refreshList();
       void globalThis.renderTimelineDetail();

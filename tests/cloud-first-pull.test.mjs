@@ -69,7 +69,7 @@ function makeHarness(overrides = {}) {
 
 test("Cloudflare and CloudBase share the same pull lifecycle and remote fetch branches", () => {
   assert.match(app, /async function fetchRemoteOutcome\(\)/);
-  assert.match(app, /if \(cloudProvider === "cloudbase"\)/);
+  assert.match(app, /if \((?:pageState\.)?cloudProvider === "cloudbase"\)/);
   assert.match(app, /const response = await fetch\(parts\.url\(hashes\)/);
   assert.match(app, /runtime\.pullLifecycle\(/);
   assert.match(app, /return "missing"/);
@@ -319,7 +319,7 @@ test("production wiring uses runtime guards for push, pull, reconnect, and voice
   assert.match(app, /runtime\.pullLifecycle\(/);
   assert.match(app, /runtime\.shouldReconnectPush\(result\.outcome\)/);
   assert.match(app, /\{ skipCloud: true, bumpUpdatedAt: true \}\)/);
-  assert.match(app, /if \(cloudMode && \(!coreCloud\.syncReady\(\) \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) return;/);
+  assert.match(app, /if \((?:pageState\.)?cloudMode && \(!(?:pageState\.)?coreCloud\.syncReady\(\) \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) return;/);
   assert.match(app, /push\(\{ force: true, allowDuringPull: true \}\)/);
   assert.match(app, /allowDuringPull/);
   assert.doesNotMatch(app, /ensureMissingRemoteInit/);

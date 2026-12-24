@@ -3,7 +3,8 @@
 // scripts by bare global names, as the one script did; runtime() recreates that at the same moment app.js ran
 // (state-store.js calls it between core.js and the classic scripts that followed app.js).
 // ponytail: global names are the bridge until each module imports what it uses; the boundaries test ratchets this.
-import * as m0 from "./config.js";
+import * as runtimeSetup from "../runtime.js";
+import { variables as pageVariables } from "../page.js";
 import { functions as languageFunctions } from "../page-language.js";
 import * as m2 from "./demo.js";
 import { connectData } from "../data-bridge.js";
@@ -20,7 +21,10 @@ import * as m17 from "./profile-settings.js";
 // The data bridge is a ui/ module; it only needs its moment in the start order.
 const m3 = { functions: {}, variables: {}, init: connectData };
 const m1 = { functions: languageFunctions, variables: {}, init() {} };
-const modules = [m0, m1, m2, m3, m4, m5, m7, m8, m11, m14, m15, m16, m17];
+const pageState = { functions: {}, variables: pageVariables, init() {} };
+const { initRuntime, ...runtimeFunctions } = runtimeSetup;
+const m0 = { functions: runtimeFunctions, variables: {}, init: initRuntime };
+const modules = [pageState, m0, m1, m2, m3, m4, m5, m7, m8, m11, m14, m15, m16, m17];
 let started = false;
 export function runtime() {
   if (started) return;

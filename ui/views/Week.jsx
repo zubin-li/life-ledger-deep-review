@@ -3,6 +3,8 @@
 import { WeekInsights } from "./WeekInsights.jsx";
 import { T, L, Tx, useLang } from "../kit/T.jsx";
 import { toggleWeekModule, useWeekCollapsed } from "../week-collapse.js";
+import { languageText } from "../i18n.js";
+import { openLongTermWorkspace } from "../page-render.js";
 
 const collapseLabel = collapsed => (!globalThis.languageText ? (collapsed ? "Expand" : "Collapse")
   : collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));

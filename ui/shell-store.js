@@ -2,6 +2,7 @@
 // sidebar; facts that still live in the old page scripts (language, profile, sync status, quote) are read
 // through LifeLedgerShellFacts until those parts move here. Exposed as window.LifeLedgerShell.
 import { createStore, shallowEqual } from "./store.js";
+import { i18nReady } from "./i18n.js";
 
 const core = () => globalThis.LifeLedgerCore;
 const storage = () => globalThis.localStorage;
@@ -20,7 +21,7 @@ try { own.collapsed = storage()?.getItem(SIDEBAR_KEY) === "true"; } catch {}
 // texts once they can translate (otherwise an English start, the fallback language, never re-rendered them).
 export const shell = createStore(() => ({
   ...FALLBACK, ...(globalThis.LifeLedgerShellFacts?.() || {}), ...own,
-  i18nReady: Boolean(core()?.i18n && globalThis.tr),
+  i18nReady: i18nReady(),
 }), shallowEqual);
 
 function set(patch) {

@@ -1,6 +1,7 @@
 // Habit icon from the Lucide catalog (iconCatalog, ui/legacy/04-format-language.js), same markup as renderIcon().
-/* global iconCatalog */
+
 import React from "react";
+import { iconCatalog } from "../runtime.js";
 
 export function Icon({ name, className = "" }) {
   const key = iconCatalog[name] ? name : "target";

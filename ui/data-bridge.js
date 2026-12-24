@@ -2,9 +2,12 @@
 // (LifeLedgerData), the save/sync status the top bar and sidebar show, toasts, and re-rendering after a cloud
 // copy arrived. runtime() (ui/app/index.js) calls connectData() where the old script did, before the page code
 // that reads LifeLedgerData.
-/* global tr, cloudMode, cloudProvider, showToast, renderAll, adoptCloudProfile, renderDeviceProfile, applyCloudPrefs,
-   refreshConflictRecoveryVisibility */
+/* global adoptCloudProfile, renderDeviceProfile, applyCloudPrefs, refreshConflictRecoveryVisibility */
 
+import { tr } from "./i18n.js";
+import { renderAll } from "./page-render.js";
+import { showToast } from "./toast-store.js";
+import { pageState } from "./page.js";
 const core = () => globalThis.LifeLedgerCore;
 let status = { mode: "", text: "" };
 export const saveStatus = () => status;
@@ -15,13 +18,13 @@ export function setSaveMode(mode, text) {
   window.LifeLedgerShell?.notify();
 }
 export function saveModeTitle(mode = status.mode) {
-  return mode === "auth" ? cloudProvider === "cloudbase" ? tr("cloudbase.title") : tr("save.authTitle") : "";
+  return mode === "auth" ? pageState.cloudProvider === "cloudbase" ? tr("cloudbase.title") : tr("save.authTitle") : "";
 }
 export function profileSaveModeText(mode = status.mode) {
-  if (mode === "cloud") return cloudProvider === "cloudbase" ? tr("save.profileCloudBase") : tr("save.profileCloud");
+  if (mode === "cloud") return pageState.cloudProvider === "cloudbase" ? tr("save.profileCloudBase") : tr("save.profileCloud");
   if (mode === "syncing") return tr("save.profileSyncing");
   if (mode === "auth") return tr("save.profileAuth");
-  return cloudMode ? tr("save.profilePending") : tr("save.profileLocal");
+  return pageState.cloudMode ? tr("save.profilePending") : tr("save.profileLocal");
 }
 
 export function connectData() {

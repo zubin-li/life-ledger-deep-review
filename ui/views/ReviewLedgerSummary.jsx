@@ -3,15 +3,18 @@
 // review renderer asks (LifeLedgerViews.render("reviewLedger")), i.e. exactly when the rest of the page does.
 // The panel is keyed per render, so the old helpers that still draw the scatter charts and the money analysis
 // into containers owned here always start from fresh containers (as the old innerHTML rebuild did).
-/* global cursor:writable, escapeHtml, pendingReviewScatterFocus:writable, currentLang, i18n, languageText, monthKey, parseDate,
- effectiveDemoTodayIso, temporalSpendCompareHint, renderAll, switchToView,
- spotlightReviewScatterSection */
+/* global pendingReviewScatterFocus:writable, effectiveDemoTodayIso, temporalSpendCompareHint */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { RawSvg } from "../kit/RawSvg.jsx";
 import { disconnectReviewScatterJumpSpy, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, buildLedgerMonthDailyRows, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle } from "../review-helpers.js";
+import { languageText } from "../i18n.js";
+import { parseDate, monthKey } from "../../core/model.js";
+import { switchToView } from "../boot.js";
+import { renderAll, escapeHtml, spotlightReviewScatterSection } from "../page-render.js";
 
 // Press feedback on the stat buttons and the scatter jump chips.
 function pulseReviewLedgerStatBtn(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-stat-press"); }
@@ -23,11 +26,11 @@ const STAT_KEYS = ["reviewStatSpend", "reviewStatIncome", "reviewStatNet"];
 function monthModel() {
   const L = globalThis.LifeLedgerLedger;
   const raw = readData().ledger;
-  const ledger = L && raw ? L.readNormalized(raw, { lang: currentLang }) : null;
+  const ledger = L && raw ? L.readNormalized(raw, { lang: pageState.currentLang }) : null;
   if (!ledger?.transactions?.length) return null;
-  const ym = monthKey(cursor);
+  const ym = monthKey(pageState.cursor);
   const summary = L.monthSummary(ledger, ym);
-  const locale = i18n[currentLang]?.locale || "de-DE";
+  const locale = pageState.i18n[pageState.currentLang]?.locale || "de-DE";
   const cur = ledger.settings.defaultCurrency;
   const money = minor => L.formatMoney(minor, cur, locale);
   const todayIso = effectiveDemoTodayIso();
@@ -40,11 +43,11 @@ function monthModel() {
   const compare = { mood: L.moodSpendComparison(dailyRows), focus: L.focusSpendInsight(dailyRows), habit: L.habitCompletionSpendInsight(dailyRows) };
   const overs = L.budgetOverspendList(ledger, ym);
   const isCurrentMonth = ym === monthKey(parseDate(todayIso));
-  const pending = isCurrentMonth && L.recurringPendingForMonth(ledger, ym, { lang: currentLang }).length
-    ? L.recurringPendingOccurrenceCount(ledger, ym, { lang: currentLang }) : 0;
+  const pending = isCurrentMonth && L.recurringPendingForMonth(ledger, ym, { lang: pageState.currentLang }).length
+    ? L.recurringPendingOccurrenceCount(ledger, ym, { lang: pageState.currentLang }) : 0;
   const top = L.categoryBreakdown(ledger, ym, "expense")[0];
   const topCategory = top?.amountMinor
-    ? { name: L.localizedCategoryName(ledger.categories.find(c => c.id === top.categoryId), currentLang), amount: money(top.amountMinor) }
+    ? { name: L.localizedCategoryName(ledger.categories.find(c => c.id === top.categoryId), pageState.currentLang), amount: money(top.amountMinor) }
     : null;
   return {
     L, ledger, ym, locale, cur, money, todayIso, covered, isCurrentMonth, dailyRows, scatter, compare, overs, pending, topCategory,
@@ -200,7 +203,7 @@ function ScatterGrid({ model, host }) {
 function ScatterChart({ chart, model }) {
   const t = languageText;
   const data = model.scatter[chart.key];
-  const [svg] = useState(() => model.L[chart.render](data, { lang: currentLang, locale: model.locale, currency: model.cur }));
+  const [svg] = useState(() => model.L[chart.render](data, { lang: pageState.currentLang, locale: model.locale, currency: model.cur }));
   return (
     <div className={`review-${chart.key}-scatter-wrap`} id={`review-scatter-${chart.key}`} tabIndex={-1}>
       <p className={`review-${chart.key}-scatter-caption`}>{t(...chart.caption)}</p>
@@ -260,10 +263,10 @@ function MoneyAnalysis({ model }) {
   useLayoutEffect(() => {
     const el = box.current, ui = globalThis.LifeLedgerMoneyUI;
     ui?.renderReviewAnalysis(el, model.ledger, model.ym, {
-      text: languageText, escape: escapeHtml, lang: currentLang, locale: model.locale, today: model.todayIso,
+      text: languageText, escape: escapeHtml, lang: pageState.currentLang, locale: model.locale, today: model.todayIso,
       onMonth: month => {
         const [year, value] = month.split("-").map(Number);
-        cursor = new Date(year, value - 1, 15, 12);
+        pageState.cursor = new Date(year, value - 1, 15, 12);
         renderAll();
         requestAnimationFrame(() => document.querySelector(`#reviewLedgerSummary [data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
       },
@@ -362,7 +365,7 @@ function insightLines({ L, money, compare, overs, ledger, ym, dailyRows }) {
   }
   if (overs.length) {
     const total = money(overs.reduce((sum, row) => sum + row.overMinor, 0));
-    const worst = L.localizedCategoryName(ledger.categories.find(c => c.id === overs[0].categoryId), currentLang);
+    const worst = L.localizedCategoryName(ledger.categories.find(c => c.id === overs[0].categoryId), pageState.currentLang);
     const n = overs.length;
     lines.push(<InsightLine key="budget" className="review-ledger-budget" index={3} kicker={t("预算", "Budget", "Budget")}
       body={t(`${n} 个分类超预算，共超出 ${total}；最多的是 ${worst}。`, `${n} ${n === 1 ? "category" : "categories"} over budget (${total} total); ${worst} led.`, `${n} ${n === 1 ? "Kategorie" : "Kategorien"} über Budget (${total} gesamt); ${worst} führt.`)}

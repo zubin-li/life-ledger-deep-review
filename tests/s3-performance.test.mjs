@@ -21,7 +21,7 @@ function fixture() {
   const draft = { accountId: ledger.accounts[0].id, categoryId: expense.id, amountMinor: -100, currency: 'EUR', date: '2026-11-02', note: 'fixture' };
   const state = { ledger };
   const context = {
-    state, window: root, globalThis: root, currentLang: 'en',
+    state, window: root, globalThis: root, currentLang: 'en', pageState: { currentLang: 'en', cursor: new Date(2026, 10, 15, 12) },
     syncGate: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
     writeLocal() {}, requestPersistentStorage() {}, onSaveError(e) { throw e; }, notify() {},
   };

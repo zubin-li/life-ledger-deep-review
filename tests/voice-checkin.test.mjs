@@ -35,8 +35,8 @@ test("voice entry is not restricted to today", () => {
   assert.match(voiceSource, /form\.append\("contextTerms"/);
   assert.doesNotMatch(voiceSource, /currentContext\.isToday &&/);
   assert.match(appText, /Voice reflection cannot be saved to a future date/);
-  assert.match(appText, /button\.hidden = !hostedCloudMode/);
-  assert.match(appText, /terms: voiceContextTerms\(selectedPlanningDate\)/);
+  assert.match(appText, /button\.hidden = !(?:pageState\.)?hostedCloudMode/);
+  assert.match(appText, /terms: voiceContextTerms\((?:pageState\.)?selectedPlanningDate\)/);
   assert.match(stylesSource, /\.daily-journal-card \.daily-goals-heading \{ width: 100%; align-items: stretch; flex-direction: column/);
   assert.match(stylesSource, /\.journal-heading-actions \{ width: 100%; flex-direction: row; align-items: center; justify-content: space-between/);
 });

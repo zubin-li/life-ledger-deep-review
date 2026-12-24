@@ -1,7 +1,10 @@
 // Daily review reminder: the settings (device choice, core/device-prefs), the 30-second clock that sends one
 // notification a day after the chosen time, and the store the dialog and the Habits card render from.
-/* global tr, isoDate, showToast */
+
 import { useSyncExternalStore } from "react";
+import { i18nReady, tr } from "./i18n.js";
+import { isoDate } from "../core/model.js";
+import { showToast } from "./toast-store.js";
 
 export const REMINDER_KEY = "life-ledger-reminder";
 const DEFAULTS = { enabled: false, time: "21:00", lastSent: "" };
@@ -32,7 +35,7 @@ export function useReminder() {
 
 // Status line for the dialog and the Habits card: [kind, title, help, card text].
 export function reminderStatus(current = settings, permission = typeof window === "undefined" ? "default" : reminderPermission()) {
-  if (!globalThis.tr) return { kind: "", title: "Notifications are not enabled", help: "Permission will only be requested after you save.", card: "Off" };
+  if (!i18nReady()) return { kind: "", title: "Notifications are not enabled", help: "Permission will only be requested after you save.", card: "Off" };
   const ready = current.enabled && permission === "granted";
   const kind = permission === "denied" || permission === "unsupported" ? "blocked" : ready ? "ready" : "";
   const [title, help] = permission === "unsupported" ? ["reminder.unsupported", "reminder.unsupportedHelp"]

@@ -2,14 +2,20 @@
 // (timelineCursor month, channel "journalCalendar"). Both share the day cells, view switch, weekday row and legend.
 // The old renderers (renderCalendar / renderJournalCalendar) now only ask for a repaint; the grid is remounted per
 // repaint like the old innerHTML swap, so entrance motion keyed to fresh cells still runs.
-/* global cursor, timelineCursor, selectedTimelineDate:writable, calendarViewMode, calendarPhotosByDate, tr, i18n,
- currentLang, monthName, isoDate, isoWeekKey, getLog, dailyHabits, calendarEventsForDate, moodLabel,
- moodCalendarIcon, moodCalendarClass, calendarHeatLevel, formatDateChip, 
- openDrawer, renderTimeline, setCalendarViewMode, renderAll, loadGoogleCalendarMonth */
+/* global calendarEventsForDate, loadGoogleCalendarMonth */
+import { pageState } from "../page.js";
 import React, { useEffect } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { T, useLang } from "../kit/T.jsx";
 import { selectPlanningDate, isFutureDate, loadCalendarPhotoMonth } from "../today-actions.js";
+import { tr } from "../i18n.js";
+import { isoWeekKey, isoDate } from "../../core/model.js";
+import { renderTimeline, renderAll } from "../page-render.js";
+import { openDrawer } from "./DayDrawer.jsx";
+import { moodCalendarIcon, setCalendarViewMode, calendarHeatLevel, moodCalendarClass } from "../calendar-review.js";
+import { formatDateChip, moodLabel, monthName } from "../page-language.js";
+import { dailyHabits, getLog } from "../habit-model.js";
+import { calendarPhotosByDate } from "../runtime.js";
 
 const ZH_WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 const MOOD_KIND = { 很好: "good", 平静: "calm", 低落: "low" };
@@ -44,7 +50,7 @@ function monthModel(viewDate) {
 const title = (year, month) => tr("calendar.title", { year, month: month + 1, monthName: monthName(month) });
 
 function DayCell({ cell, selected, onPick }) {
-  const mode = calendarViewMode;
+  const mode = pageState.calendarViewMode;
   const { d, log, progress, reason, photos, events } = cell;
   const moodText = log.mood ? moodLabel(log.mood) : tr("calendar.empty");
   const memory = [reason ? tr("moodReason.summary", { reason }) : "", photos ? tr("drawer.photoCount", { count: photos }) : ""].filter(Boolean).join(" · ");
@@ -79,7 +85,7 @@ function DayCell({ cell, selected, onPick }) {
 
 function Grid({ id, model, tick, selected, onPick }) {
   return (
-    <div className="calendar-grid" id={id} data-mode={model ? calendarViewMode : undefined}>
+    <div className="calendar-grid" id={id} data-mode={model ? pageState.calendarViewMode : undefined}>
       {model && <React.Fragment key={tick}>{model.cells.map(cell => <DayCell cell={cell} key={cell.key} selected={selected === cell.key} onPick={onPick} />)}</React.Fragment>}
     </div>
   );
@@ -87,7 +93,7 @@ function Grid({ id, model, tick, selected, onPick }) {
 
 export function Weekdays() {
   const lang = useLang();
-  const days = globalThis.LifeLedgerCore?.i18n ? i18n[lang || currentLang]?.calendar.weekdays || ZH_WEEKDAYS : ZH_WEEKDAYS;
+  const days = globalThis.LifeLedgerCore?.i18n ? pageState.i18n[lang || pageState.currentLang]?.calendar.weekdays || ZH_WEEKDAYS : ZH_WEEKDAYS;
   return <div className="weekdays">{days.map((day, i) => <span key={i}>{day}</span>)}</div>;
 }
 
@@ -98,7 +104,7 @@ export function ViewSwitch({ id, channel }) {
   // renderCalendar used to mark every switch on the page, so a switch is live once either calendar painted
   const own = useCalendar(channel), today = useCalendar("calendar");
   const live = own.live || today.live;
-  const mode = live ? calendarViewMode : "mood";
+  const mode = live ? pageState.calendarViewMode : "mood";
   const button = (value, icon, key, fallback) => (
     <button className={mode === value ? "active" : undefined} type="button" data-calendar-view={value} aria-pressed={live ? String(mode === value) : undefined} onClick={() => setCalendarViewMode(value)}>
       {icon}
@@ -131,9 +137,9 @@ export function Legend({ className, channel, placeholder = false }) {
       </div>
     );
   }
-  const mood = calendarViewMode === "mood";
+  const mood = pageState.calendarViewMode === "mood";
   return (
-    <div className={className} data-mode={calendarViewMode}>
+    <div className={className} data-mode={pageState.calendarViewMode}>
       {mood ? [["很好", "good", "calendar.moodGood"], ["平静", "calm", "calendar.moodCalm"], ["低落", "low", "calendar.moodLow"]].map(([value, kind, key]) => (
         <span key={kind}><i className={`legend-mood mood-${kind}`} dangerouslySetInnerHTML={{ __html: moodCalendarIcon(value) }}></i>{tr(key)}</span>
       )) : [["0", "calendar.heatNone"], ["1", "calendar.heatLow"], ["2", "calendar.heatMedium"], ["4", "calendar.heatHigh"]].map(([level, key]) => (
@@ -146,8 +152,8 @@ export function Legend({ className, channel, placeholder = false }) {
 // ——— Today page ———
 function useTodayModel(loadPhotos = false) {
   const { tick, live } = useCalendar("calendar");
-  const model = live ? monthModel(cursor) : null;
-  useEffect(() => { if (live && loadPhotos) void loadCalendarPhotoMonth(cursor); });
+  const model = live ? monthModel(pageState.cursor) : null;
+  useEffect(() => { if (live && loadPhotos) void loadCalendarPhotoMonth(pageState.cursor); });
   return { tick, model };
 }
 
@@ -193,23 +199,23 @@ export function MonthButton({ id, step }) {
   const { live } = useCalendar("calendar");
   return (
     <button className="icon-button" id={id} aria-label={live ? tr(step < 0 ? "calendar.prev" : "calendar.next") : step < 0 ? "上个月" : "下个月"}
-      onClick={() => { cursor.setMonth(cursor.getMonth() + step); renderAll(); void loadGoogleCalendarMonth(cursor); }}>{step < 0 ? "←" : "→"}</button>
+      onClick={() => { pageState.cursor.setMonth(pageState.cursor.getMonth() + step); renderAll(); void loadGoogleCalendarMonth(pageState.cursor); }}>{step < 0 ? "←" : "→"}</button>
   );
 }
 
 // ——— Timeline sidebar ———
 export function JournalCalendarTitle() {
   const { live } = useCalendar("journalCalendar");
-  return <h2 className="calendar-month-title" id="journalCalendarTitle">{live ? title(timelineCursor.getFullYear(), timelineCursor.getMonth()) : "October 2026"}</h2>;
+  return <h2 className="calendar-month-title" id="journalCalendarTitle">{live ? title(pageState.timelineCursor.getFullYear(), pageState.timelineCursor.getMonth()) : "October 2026"}</h2>;
 }
 
 export function JournalCalendarGrid() {
   const { tick, live } = useCalendar("journalCalendar");
   useViewTick("timelineSelect"); // entry-list picks move the selection without a full repaint
-  const model = live ? monthModel(timelineCursor) : null;
-  useEffect(() => { if (live) void loadCalendarPhotoMonth(timelineCursor); });
-  return <Grid id="journalCalendarGrid" model={model} tick={tick} selected={live ? selectedTimelineDate : null} onPick={date => {
-    selectedTimelineDate = date;
+  const model = live ? monthModel(pageState.timelineCursor) : null;
+  useEffect(() => { if (live) void loadCalendarPhotoMonth(pageState.timelineCursor); });
+  return <Grid id="journalCalendarGrid" model={model} tick={tick} selected={live ? pageState.selectedTimelineDate : null} onPick={date => {
+    pageState.selectedTimelineDate = date;
     void renderTimeline().then(() => {
       // phones: the detail sits under the calendar — bring it into view so the tap visibly does something
       if (!document.documentElement.hasAttribute("data-workspace")) document.querySelector("#timelineDetail")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -219,7 +225,7 @@ export function JournalCalendarGrid() {
 
 export function JournalCalendarMarks() {
   const { live } = useCalendar("journalCalendar");
-  const model = live ? monthModel(timelineCursor) : null;
+  const model = live ? monthModel(pageState.timelineCursor) : null;
   return (
     <>
       <span id="journalCalendarMonthMark" hidden>{model ? String(model.month + 1).padStart(2, "0") : ""}</span>

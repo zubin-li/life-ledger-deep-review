@@ -36,7 +36,7 @@ test("pickTopHabitScores returns top rates capped at limit", () => {
 test("app wires review detailed summary preview", () => {
   const ui = uiSource();
   assert.match(ui, /function Summary\(\{ model \}\)/);
-  assert.match(ui, /formatPreview\(\{ avgRate: preview\.averageRate\(rates\), focusMinutes, lang: currentLang \}\)/);
+  assert.match(ui, /formatPreview\(\{ avgRate: preview\.averageRate\(rates\), focusMinutes, lang: (?:pageState\.)?currentLang \}\)/);
   assert.match(ui, /className="review-detailed-summary-chips"/);
   assert.match(ui, /const OPENED_KEY = "life-ledger-review-metrics-opened"/);
 });

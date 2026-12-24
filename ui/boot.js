@@ -1,19 +1,29 @@
 // Page start-up: page switching, the boot sequence, the first cloud pull and the service worker. Registered
 // with the page runtime (ui/app/index.js) so it starts at the same point of the sequence as before.
-/* global $, $$, NAV_PAGES, __LL_OFFLINE__, bindPageEvents, bindPointerMotion, cloudBaseAdapter, cloudMode,
-  cloudProvider, googleCalendar, hostedCloudMode, initDeviceProfile, initFocusTimer, initPhotoMemories,
-  initVoiceReflection, initializeGoogleCalendar, markAuthExpired, maybeApplyDemoWorkspace, maybeClipDemoLedgerFuture,
-  maybeRealignDemoInsights, openGoogleCalendarSettings, pullCloudState, refreshCloudBaseAccount, reloadAfterSave,
-  reloadReminders, renderAll, renderHabitSettings, renderInsights, renderLedger, renderLongRange, renderReview,
-  renderTimeline, renderWeeklyWorkspace, setSaveMode, showToast, tr */
+/* global __LL_OFFLINE__, initDeviceProfile, initializeGoogleCalendar, markAuthExpired, maybeApplyDemoWorkspace,
+   maybeClipDemoLedgerFuture, maybeRealignDemoInsights, openGoogleCalendarSettings, pullCloudState, renderInsights,
+   renderLedger, renderLongRange */
+import { tr } from "./i18n.js";
+import { showToast } from "./toast-store.js";
+import { setSaveMode } from "./data-bridge.js";
+import { refreshCloudBaseAccount } from "./shell/CloudbaseAuth.jsx";
+import { reloadReminders } from "./reminders.js";
+import { renderAll, bindPointerMotion, renderTimeline, renderWeeklyWorkspace } from "./page-render.js";
+import { initPhotoMemories, initVoiceReflection } from "./today-actions.js";
+import { bindPageEvents } from "./page-events.js";
+import { initFocusTimer } from "./views/Focus.jsx";
+import { renderHabitSettings } from "./views/HabitEditor.jsx";
+import { renderReview } from "./calendar-review.js";
+import { reloadAfterSave, $, $$ } from "./runtime.js";
+import { pageState } from "./page.js";
 let isLocalPreview;
 let lastShownView = "";
 
 let pendingReviewScatterFocus = "";
 
 export function switchToView(view) {
-  if (view === "insights" && !hostedCloudMode) return Promise.resolve();
-  if (!NAV_PAGES.includes(view) && view !== "habits") return Promise.resolve();
+  if (view === "insights" && !pageState.hostedCloudMode) return Promise.resolve();
+  if (!pageState.NAV_PAGES.includes(view) && view !== "habits") return Promise.resolve();
   const previous = lastShownView || document.body.dataset.activeView || "";
   const apply = () => {
     // Scroll while the old page is still laid out: after the class toggles below, reading
@@ -62,13 +72,13 @@ export function bootApplication() {
   initializeCloudSync();
 }
 export async function initializeCloudSync() {
-  if (!cloudMode) {
+  if (!pageState.cloudMode) {
     setSaveMode("", tr("save.localPreview"));
     return;
   }
-  if (cloudProvider === "cloudbase") {
+  if (pageState.cloudProvider === "cloudbase") {
     try {
-      await cloudBaseAdapter.initialize();
+      await pageState.cloudBaseAdapter.initialize();
       const login = await refreshCloudBaseAccount();
       if (!login?.user) {
         markAuthExpired();
@@ -87,7 +97,7 @@ export async function initializeCloudSync() {
     const url = new URL(location.href);
     url.searchParams.delete("calendar");
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    if (calendarResult === "connected" && googleCalendar.connected) {
+    if (calendarResult === "connected" && pageState.googleCalendar.connected) {
       showToast(tr("calendarSync.connected"));
       void openGoogleCalendarSettings();
     } else if (calendarResult === "denied") {

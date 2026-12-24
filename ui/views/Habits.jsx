@@ -4,13 +4,14 @@ import { T, useLang, Tx } from "../kit/T.jsx";
 import { openReminderDialog, reminderStatus, useReminder } from "../reminders.js";
 import { HabitHeaderCopy, HabitList, HabitOverview, HabitTools } from "./HabitLibrary.jsx";
 import { HabitInspector, openHabitDialog } from "./HabitEditor.jsx";
+import { i18nReady, tr } from "../i18n.js";
 
 function ReminderCard() {
   useLang();
   const status = reminderStatus(useReminder());
   return (
     <button className={`habit-reminder-card${status.kind ? ` ${status.kind}` : ""}`} id="habitReminderCard" type="button"
-      aria-label={globalThis.tr ? tr("reminder.title") : undefined} onClick={openReminderDialog}>
+      aria-label={i18nReady() ? tr("reminder.title") : undefined} onClick={openReminderDialog}>
       <span className="habit-reminder-icon">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />

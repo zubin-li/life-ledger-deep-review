@@ -26,6 +26,7 @@ var LifeLedgerCore = (() => {
     devicePrefs: () => device_prefs_exports,
     habits: () => habits_exports,
     i18n: () => i18n_exports,
+    model: () => model_exports,
     navigation: () => navigation_exports,
     parts: () => parts_exports,
     preferences: () => preferences_exports,
@@ -4493,6 +4494,125 @@ var LifeLedgerCore = (() => {
     const value = String(text || "");
     const trimmed = value.trim();
     return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
+  }
+
+  // core/model.js
+  var model_exports = {};
+  __export(model_exports, {
+    activeHabitsOn: () => activeHabitsOn,
+    completionOn: () => completionOn,
+    countsTowardDaily: () => countsTowardDaily,
+    dailyHabitsOn: () => dailyHabitsOn,
+    focusSessionMinutes: () => focusSessionMinutes,
+    focusSessionsIn: () => focusSessionsIn,
+    isoDate: () => isoDate,
+    isoWeekKey: () => isoWeekKey,
+    isoWeekYear: () => isoWeekYear,
+    logOn: () => logOn,
+    monthKey: () => monthKey,
+    parseDate: () => parseDate,
+    periodTargetFor: () => periodTargetFor,
+    scheduleLabel: () => scheduleLabel,
+    shiftWeekKey: () => shiftWeekKey,
+    trackingModeFor: () => trackingModeFor,
+    unitIsSchedule: () => unitIsSchedule,
+    versionFor: () => versionFor,
+    weekDatesFromKey: () => weekDatesFromKey,
+    weekDistance: () => weekDistance,
+    weekNumber: () => weekNumber
+  });
+  function isoDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  function parseDate(value) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, m - 1, d, 12);
+  }
+  function monthKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  }
+  function weekNumber(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil(((d - yearStart) / 864e5 + 1) / 7);
+  }
+  function isoWeekYear(date) {
+    const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 3 - (date.getDay() + 6) % 7, 12);
+    return thursday.getFullYear();
+  }
+  function isoWeekKey(date) {
+    return `${isoWeekYear(date)}-W${String(weekNumber(date)).padStart(2, "0")}`;
+  }
+  function weekDatesFromKey(key) {
+    const [yearText, weekText] = key.split("-W");
+    const year = +yearText, week = +weekText;
+    const jan4 = new Date(year, 0, 4, 12);
+    const monday = new Date(jan4);
+    monday.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (week - 1) * 7);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return { monday, sunday };
+  }
+  function shiftWeekKey(key, amount) {
+    const { monday } = weekDatesFromKey(key);
+    monday.setDate(monday.getDate() + amount * 7);
+    return isoWeekKey(monday);
+  }
+  function weekDistance(fromKey, toKey) {
+    return Math.round((weekDatesFromKey(toKey).monday - weekDatesFromKey(fromKey).monday) / 6048e5);
+  }
+  var EMPTY_LOG = () => ({ completed: [], mood: "", moodReason: "", note: "" });
+  function logOn(data, date) {
+    return data.logs[date] || EMPTY_LOG();
+  }
+  function activeHabitsOn(data, date) {
+    return data.habits.filter((h) => h.active && h.versions.some((v) => v.effectiveDate <= date));
+  }
+  function versionFor(habit, date) {
+    let latest;
+    for (const version of habit.versions) {
+      if (version.effectiveDate <= date && (!latest || version.effectiveDate.localeCompare(latest.effectiveDate) > 0)) latest = version;
+    }
+    return latest;
+  }
+  function countsTowardDaily(habit, date) {
+    const version = versionFor(habit, date);
+    if (!version) return false;
+    return version.countsTowardDaily ?? version.frequency === "daily";
+  }
+  function dailyHabitsOn(data, date) {
+    return activeHabitsOn(data, date).filter((habit) => countsTowardDaily(habit, date));
+  }
+  function completionOn(data, date) {
+    const habits = dailyHabitsOn(data, date);
+    const log = logOn(data, date);
+    return habits.length ? Math.round(log.completed.filter((id) => habits.some((h) => h.id === id)).length / habits.length * 100) : 0;
+  }
+  function periodTargetFor(version) {
+    return version?.periodTarget ?? version?.weeklyTarget ?? 1;
+  }
+  var TIME_UNIT = /^\d{1,2}:\d{2}(?:\s*[–—-]\s*\d{1,2}:\d{2})?$/;
+  var unitIsSchedule = (unit) => TIME_UNIT.test(String(unit || "").trim());
+  function scheduleLabel(version) {
+    const explicit = String(version?.scheduleTime || "").trim();
+    if (explicit) return explicit;
+    const legacyUnit = String(version?.unit || "").trim();
+    return unitIsSchedule(legacyUnit) ? legacyUnit : "";
+  }
+  function trackingModeFor(version) {
+    if (version?.trackingMode === "check" || version?.trackingMode === "measured") return version.trackingMode;
+    return unitIsSchedule(version?.unit) ? "check" : "measured";
+  }
+  function focusSessionMinutes(session) {
+    return Math.max(0, Number(session?.actualMinutes) || 0);
+  }
+  function focusSessionsIn(data, start, end) {
+    return (data.focusSessions || []).filter((session) => session.date >= start && session.date <= end);
   }
   return __toCommonJS(index_exports);
 })();

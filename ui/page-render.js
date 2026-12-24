@@ -1,11 +1,17 @@
 // The page render loop (renderAll: the page on screen only), pointer motion on cards, small motion helpers
 // and the Journal calendar render. Registered with the page runtime (ui/app/index.js).
-/* global $, $$, applyLanguage, applyTimelineFilter, calendarPhotoLoadedMonths, calendarPhotosByDate,
-  formatLocalizedDate, getLog, isoDate, journalMode, mergeDemoTimelinePhotos, monthKey, parseDate, photoMemories,
-  photosEnabled, renderCalendar, renderDemoNotice, renderHabitSettings, renderJournalCalendar, renderJournalComposer,
-  renderJournalPhotoLibrary, renderLedger, renderLongRange, renderReview, renderTimelineDetail,
-  renderTimelineEntryList, renderToday, selectedTimelineDate:writable, switchToView, timelineCalendarEmpty:writable,
-  timelineCursor, timelineMonthEntryBasis, timelineRenderVersion:writable */
+/* global applyTimelineFilter, formatLocalizedDate, mergeDemoTimelinePhotos, renderDemoNotice, renderJournalCalendar,
+   renderJournalComposer, renderJournalPhotoLibrary, renderLedger, renderLongRange, renderTimelineDetail,
+   renderTimelineEntryList, timelineMonthEntryBasis */
+import { pageState } from "./page.js";
+import { isoDate, monthKey, parseDate } from "../core/model.js";
+import { getLog } from "./habit-model.js";
+import { switchToView } from "./boot.js";
+import { renderHabitSettings } from "./views/HabitEditor.jsx";
+import { renderReview, renderCalendar } from "./calendar-review.js";
+import { renderToday } from "./today-actions.js";
+import { applyLanguage } from "./page-language.js";
+import { calendarPhotoLoadedMonths, calendarPhotosByDate, $, $$ } from "./runtime.js";
 export function renderAll() {
   applyLanguage();
   renderDemoNotice();
@@ -162,42 +168,42 @@ export function setJournalCalendarPaintLoading(loading) {
 }
 
 export async function renderTimeline() {
-  if (['weeks','months','timeline'].includes(journalMode)) {
-    const version = ++timelineRenderVersion;
+  if (['weeks','months','timeline'].includes(pageState.journalMode)) {
+    const version = ++pageState.timelineRenderVersion;
     await window.LifeLedgerViews.journalFeed(version);
     return;
   }
-  const version = ++timelineRenderVersion;
-  const photoMonthKey = monthKey(timelineCursor);
-  const awaitingPhotos = Boolean(photoMemories && photosEnabled && !calendarPhotoLoadedMonths.has(photoMonthKey));
+  const version = ++pageState.timelineRenderVersion;
+  const photoMonthKey = monthKey(pageState.timelineCursor);
+  const awaitingPhotos = Boolean(pageState.photoMemories && pageState.photosEnabled && !calendarPhotoLoadedMonths.has(photoMonthKey));
   if (awaitingPhotos) setJournalCalendarPaintLoading(true);
   // The photo library reads every month, not only the calendar's month (photos before November were hidden, user 11/15).
-  const { from, to } = journalMode === "photos" ? { from: "1970-01-01", to: isoDate(new Date()) } : timelineRange(timelineCursor);
+  const { from, to } = pageState.journalMode === "photos" ? { from: "1970-01-01", to: isoDate(new Date()) } : timelineRange(pageState.timelineCursor);
   let photos = [];
   try {
-    photos = await photoMemories?.listRange(from, to) || [];
+    photos = await pageState.photoMemories?.listRange(from, to) || [];
   } catch {
     photos = [];
   }
   photos = mergeDemoTimelinePhotos(photos, from, to);
-  if (version !== timelineRenderVersion) {
+  if (version !== pageState.timelineRenderVersion) {
     return;
   }
   [...calendarPhotosByDate.keys()].filter(day => day >= from && day <= to).forEach(day => calendarPhotosByDate.delete(day));
   photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
   calendarPhotoLoadedMonths.add(photoMonthKey);
-  const monthEntryBasis = timelineMonthEntryBasis(timelineCursor, photos);
+  const monthEntryBasis = timelineMonthEntryBasis(pageState.timelineCursor, photos);
   const entries = [...monthEntryBasis];
-  if (selectedTimelineDate && !entries.some(entry => entry.date === selectedTimelineDate)) {
-    entries.push({ date: selectedTimelineDate, log: getLog(selectedTimelineDate) });
+  if (pageState.selectedTimelineDate && !entries.some(entry => entry.date === pageState.selectedTimelineDate)) {
+    entries.push({ date: pageState.selectedTimelineDate, log: getLog(pageState.selectedTimelineDate) });
   }
   entries.sort((a, b) => b.date.localeCompare(a.date));
   const visibleEntries = applyTimelineFilter(entries);
-  if (!visibleEntries.some(entry => entry.date === selectedTimelineDate)) {
+  if (!visibleEntries.some(entry => entry.date === pageState.selectedTimelineDate)) {
     const todayKey = isoDate(new Date());
-    selectedTimelineDate = visibleEntries[0]?.date || (todayKey >= from && todayKey <= to ? todayKey : to);
+    pageState.selectedTimelineDate = visibleEntries[0]?.date || (todayKey >= from && todayKey <= to ? todayKey : to);
   }
-  timelineCalendarEmpty = journalMode === "calendar" && monthEntryBasis.length === 0;
+  pageState.timelineCalendarEmpty = pageState.journalMode === "calendar" && monthEntryBasis.length === 0;
   renderJournalCalendar();
   setJournalCalendarPaintLoading(false);
   renderTimelineEntryList(visibleEntries, monthEntryBasis);

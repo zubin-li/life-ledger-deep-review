@@ -2,13 +2,21 @@
 // keys or a horizontal swipe), the larger writing window for the day note, and the mood-note dialog.
 // The focus page is ./Focus.jsx. Old code switches pages through setDailyToolPage(page) and opens the mood note through
 // openMoodReasonDialog(date, mood); renderHomeJournal repaints "homeJournal".
-/* global selectedPlanningDate, getLog, isoDate, parseDate, formatDateChip, tr, languageText,
- moodLabel, moodCalendarIcon, dictateInto, photoMemories, renderAll, renderDrawer, showToast, hostedCloudMode */
+/* global isoDate, dictateInto */
+import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, updateData, useViewTick } from "../data-store.js";
 import { L, T, useLang } from "../kit/T.jsx";
 import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
 import { isFutureDate } from "../today-actions.js";
+import { tr, languageText } from "../i18n.js";
+import { parseDate } from "../../core/model.js";
+import { formatDateChip, moodLabel } from "../page-language.js";
+import { moodCalendarIcon } from "../calendar-review.js";
+import { showToast } from "../toast-store.js";
+import { renderDrawer } from "./DayDrawer.jsx";
+import { renderAll } from "../page-render.js";
+import { getLog } from "../habit-model.js";
 
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -38,7 +46,7 @@ function JournalPage({ page, live }) {
   useViewTick("homeJournal");
   useLang();
   const section = useRef(null), note = useRef(null), popout = useRef(null), dictate = useRef(null), badge = useRef(null);
-  const date = live ? selectedPlanningDate : "";
+  const date = live ? pageState.selectedPlanningDate : "";
   const future = live && isFutureDate(date);
   const s = (key, fallback) => (live ? tr(key) : fallback);
   const dictateLabel = live ? languageText("语音记录", "Dictate", "Diktieren") : "Dictate";
@@ -59,8 +67,8 @@ function JournalPage({ page, live }) {
     };
     const input = () => {
       overflow();
-      if (isFutureDate(selectedPlanningDate)) return;
-      const day = selectedPlanningDate, text = field.value;
+      if (isFutureDate(pageState.selectedPlanningDate)) return;
+      const day = pageState.selectedPlanningDate, text = field.value;
       updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       clearTimeout(pulse);
       pulse = setTimeout(() => restart(badge.current, "is-saved", 900), 380);
@@ -80,7 +88,7 @@ function JournalPage({ page, live }) {
     };
   }, []);
   // The hosted voice button (transcribe + refine, shown by initVoiceReflection) replaces the plain mic.
-  const hostedVoice = live && hostedCloudMode;
+  const hostedVoice = live && pageState.hostedCloudMode;
   return (
     <section className="daily-tool-page daily-journal-card" id="journalToolPanel" role="tabpanel" aria-labelledby="journalToolTab" ref={section}
       aria-hidden={String(page !== "journal")} inert={page !== "journal"}>
@@ -205,7 +213,7 @@ function FocusPage({ page }) {
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
   big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
-  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(selectedPlanningDate));
+  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(pageState.selectedPlanningDate));
   dialog.showModal();
   if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
 }
@@ -267,7 +275,7 @@ export function openMoodReasonDialog(date, mood) {
   const log = getLog(date);
   const text = document.querySelector("#moodReasonText");
   text.value = log.mood === mood ? log.moodReason || "" : "";
-  void photoMemories?.load(date);
+  void pageState.photoMemories?.load(date);
   document.querySelector("#moodReasonDialog").showModal();
   if (matchMedia("(hover: hover) and (pointer: fine)").matches) setTimeout(() => text.focus({ preventScroll: true }), 60);
 }

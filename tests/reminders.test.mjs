@@ -10,8 +10,6 @@ Object.assign(globalThis, {
   localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
   window: { setInterval: () => 1, Notification: notification },
   Notification: notification,
-  tr: (key, vars) => (vars?.time ? `${key}@${vars.time}` : key),
-  isoDate: date => date.toISOString().slice(0, 10),
   showToast: () => {},
   document: { addEventListener() {}, querySelector: () => null },
 });
@@ -19,7 +17,11 @@ globalThis.Notification = function Notification(title, options) { sent.push(opti
 Object.assign(globalThis.Notification, notification);
 Object.defineProperty(globalThis.Notification, "permission", { get: () => notification.permission });
 globalThis.window.Notification = globalThis.Notification;
-globalThis.LifeLedgerCore = { devicePrefs: await import("../core/device-prefs.js") };
+globalThis.LifeLedgerCore = {
+  devicePrefs: await import("../core/device-prefs.js"),
+  i18n: { translate: (lang, key, vars) => (vars?.time ? `${key}@${vars.time}` : key) },
+};
+(await import("../ui/page.js")).pageState.currentLang = "en";
 const reminders = await import("../ui/reminders.js");
 
 test("a stored reminder without notification permission is switched off and saved so", () => {

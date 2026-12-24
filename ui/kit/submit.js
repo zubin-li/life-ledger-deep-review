@@ -1,5 +1,6 @@
 // Save buttons that show "Saving… / Saved / Error" in place (state machine: LifeLedgerInteraction.submitStateStep).
-/* global tr */
+
+import { tr } from "../i18n.js";
 function announce(message) {
   const region = document.querySelector("#submitLiveRegion");
   if (!region) return;

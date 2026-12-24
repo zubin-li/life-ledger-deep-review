@@ -14,16 +14,15 @@ const source = name => readFileSync(new URL(name, dir), "utf8");
 // Line counts when app.js became modules (2026-12-24); their sum is the legacy ceiling. Lower a number when a file shrinks; never raise one.
 const CEILING = {
   "backup.js": 408,
-  "config.js": 291,
   "demo.js": 214,
   "foundation-bridge.js": 113,
   "google-calendar.js": 302,
   "journal.js": 145,
   "profile-settings.js": 298,
-  "week-journal.js": 305,
+  "week-journal.js": 279,
 };
 // The data parts of the old script (load/demo seed, sync merge + config, save + cloud status).
-const DATA_FILES = new Set(["config.js", "demo.js"]);
+const DATA_FILES = new Set(["demo.js"]);
 
 // Direct writes into the shared state object (assignment, ++, array mutators, delete, Object.assign).
 const STATE_WRITE = /\bstate(?:\.[A-Za-z_$][\w$]*|\[[^\]\n]+\])+\s*(?:=(?!=)|\+\+|--|[+\-*/|&]=|\?\?=|\|\|=)|\bstate(?:\.[A-Za-z_$][\w$]*|\[[^\]\n]+\])+\.(?:push|splice|unshift|pop|shift|sort|reverse)\(|\bdelete\s+state[.[]|\bstate\s*=(?!=)|Object\.assign\(state\b/g;

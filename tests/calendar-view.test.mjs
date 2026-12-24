@@ -14,7 +14,7 @@ test("month calendar switches between mood and completion heatmap", () => {
   assert.match(app, /CALENDAR_VIEW_KEY = "life-ledger-calendar-view"/);
   assert.match(app, /function setCalendarViewMode\(mode\)/);
   assert.match(app, /function calendarHeatLevel\(progress\)/);
-  assert.match(uiSource(), /className="calendar-grid" id=\{id\} data-mode=\{model \? calendarViewMode/);
+  assert.match(uiSource(), /className="calendar-grid" id=\{id\} data-mode=\{model \? (?:pageState\.)?calendarViewMode/);
 });
 
 test("calendar removes per-habit dots and uses icon-backed mood colors", () => {

@@ -1,20 +1,27 @@
 // Window-level page events (theme, resize, Escape, install prompt, sync on return) and the top bar actions.
 // Clicks on page elements are handled in their JSX; this is what has no element of its own.
-/* global $, $$, tr, cloudMode, cloudProvider, coreCloud, pullCloudState, runCloudReconnectSync, themeChoice, systemTheme,
-   applyTheme, initSettingsDialog, deferredInstallPrompt:writable, showToast, autoGrowTextarea, setDailyToolPage,
-   LifeLedgerDailyTool, closeDrawer, bindGlobalKeyboardShortcuts, currentLang:writable, LANGUAGE_KEY,
-   LANGUAGE_PREFERENCE_KEY, voiceReflection, renderAll, renderDrawer, cursor:writable, selectedPlanningDate:writable,
-   isoDate, loadGoogleCalendarMonth, openCloudBaseAuth, reloadAfterSave */
+/* global pullCloudState, runCloudReconnectSync, initSettingsDialog, LifeLedgerDailyTool, loadGoogleCalendarMonth */
 
+import { pageState } from "./page.js";
+import { isoDate } from "../core/model.js";
+import { tr } from "./i18n.js";
+import { openCloudBaseAuth } from "./shell/CloudbaseAuth.jsx";
+import { renderAll, autoGrowTextarea } from "./page-render.js";
+import { setDailyToolPage } from "./views/DailyToolCard.jsx";
+import { renderDrawer, closeDrawer } from "./views/DayDrawer.jsx";
+import { bindGlobalKeyboardShortcuts } from "./keyboard-shortcuts.js";
+import { showToast } from "./toast-store.js";
+import { applyTheme } from "./page-language.js";
+import { reloadAfterSave, $, $$ } from "./runtime.js";
 export function bindPageEvents() {
-  systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
+  pageState.systemTheme.addEventListener("change", () => { if (pageState.themeChoice === "system") applyTheme(); });
   initSettingsDialog();
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
-  const syncRecheckAllowed = () => cloudMode && !(coreCloud.authExpired && cloudProvider === "cloudbase");
+  const syncRecheckAllowed = () => pageState.cloudMode && !(pageState.coreCloud.authExpired && pageState.cloudProvider === "cloudbase");
   window.addEventListener("online", () => {
     if (!syncRecheckAllowed()) return;
-    if (coreCloud.authExpired) void pullCloudState();
+    if (pageState.coreCloud.authExpired) void pullCloudState();
     else void runCloudReconnectSync();
   });
   // Cloud edition: coming back to the window (tab switch or app switch on the Mac) picks up other devices' changes.
@@ -28,14 +35,14 @@ export function bindPageEvents() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pullOnReturn(); });
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
-    deferredInstallPrompt = event;
+    pageState.deferredInstallPrompt = event;
     $$("[data-install-app]").forEach(button => {
       button.classList.add("ready");
       button.setAttribute("title", tr("pwa.ready"));
     });
   });
   window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
+    pageState.deferredInstallPrompt = null;
     $$("[data-install-app]").forEach(button => button.classList.remove("ready"));
     showToast(tr("pwa.installed"));
   });
@@ -48,30 +55,30 @@ export function bindPageEvents() {
 }
 
 export function changeLanguage(lang) {
-  currentLang = lang;
-  LifeLedgerCore.devicePrefs.setPref(LANGUAGE_KEY, currentLang);
-  LifeLedgerCore.devicePrefs.setPref(LANGUAGE_PREFERENCE_KEY, "true");
+  pageState.currentLang = lang;
+  LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_KEY, pageState.currentLang);
+  LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_PREFERENCE_KEY, "true");
   const url = new URL(location.href);
-  url.searchParams.set("lang", currentLang);
+  url.searchParams.set("lang", pageState.currentLang);
   history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   window.LifeLedgerInteraction.restartClass(document.body, "language-changing", 260);
-  voiceReflection?.setLanguage(currentLang);
+  pageState.voiceReflection?.setLanguage(pageState.currentLang);
   renderAll();
   if ($("#dayDrawer").classList.contains("open")) renderDrawer();
 }
 
 export function goToToday() {
-  cursor = new Date();
-  cursor.setHours(12, 0, 0, 0);
-  selectedPlanningDate = isoDate(cursor);
+  pageState.cursor = new Date();
+  pageState.cursor.setHours(12, 0, 0, 0);
+  pageState.selectedPlanningDate = isoDate(pageState.cursor);
   setDailyToolPage("journal", { smooth: false });
   renderAll();
-  void loadGoogleCalendarMonth(cursor);
+  void loadGoogleCalendarMonth(pageState.cursor);
 }
 
 export function saveModeClicked() {
-  if (!coreCloud.authExpired) return;
-  if (cloudProvider === "cloudbase") openCloudBaseAuth();
+  if (!pageState.coreCloud.authExpired) return;
+  if (pageState.cloudProvider === "cloudbase") openCloudBaseAuth();
   else reloadAfterSave();
 }
 

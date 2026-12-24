@@ -3,15 +3,21 @@
 // LifeLedgerViews.render("today") (renderToday), render("dayPlan") (renderDailyGoals / calendar loads) and
 // render("dayPlanDialog"). Classes that motion code adds at runtime (just-picked, is-progress-bump, pointer
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
-/* global selectedPlanningDate, dayPlanRoutinesExpanded:writable, currentLang, tr, languageText, isoDate, parseDate,
- getLog, dailyHabits, formatDateChip, moodLabel, moodCalendarIcon, quoteFor, weekdayName,
- weekdayShortName, calendarEventsForDate, openDrawer, switchToView, openMoodReasonDialog,
- selectedDate */
+/* global calendarEventsForDate */
+import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { Roll } from "../kit/Roll.jsx";
 import { T, useLang } from "../kit/T.jsx";
 import { openDayPlanDialog, selectPlanningDate, shiftPlanningDay, isFutureDate, setMood } from "../today-actions.js";
+import { tr, languageText } from "../i18n.js";
+import { parseDate, isoDate } from "../../core/model.js";
+import { weekdayName, weekdayShortName, formatDateChip, moodLabel, quoteFor } from "../page-language.js";
+import { switchToView } from "../boot.js";
+import { openMoodReasonDialog } from "./DailyToolCard.jsx";
+import { getLog, dailyHabits } from "../habit-model.js";
+import { openDrawer } from "./DayDrawer.jsx";
+import { moodCalendarIcon } from "../calendar-review.js";
 
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
@@ -23,7 +29,7 @@ function useDay(channel) {
   const tick = useViewTick(channel);
   useLang();
   if (!(tick > 0 && dataReady())) return null;
-  const date = selectedPlanningDate;
+  const date = pageState.selectedPlanningDate;
   const log = getLog(date);
   const scored = dailyHabits(date);
   const complete = log.completed.filter(id => scored.some(h => h.id === id)).length;
@@ -90,7 +96,7 @@ function MoodButton({ mood, kind, glyph, day }) {
   const el = useRef(null);
   useToggle(el, "selected", day && day.log.mood === mood);
   return (
-    <button data-mood={mood} disabled={day?.future || undefined} ref={el} onClick={event => setMood(selectedPlanningDate, mood, true, event.currentTarget)}>
+    <button data-mood={mood} disabled={day?.future || undefined} ref={el} onClick={event => setMood(pageState.selectedPlanningDate, mood, true, event.currentTarget)}>
       {day ? <span className={`mood-option-icon mood-${kind}`} dangerouslySetInnerHTML={{ __html: moodCalendarIcon(mood) }}></span>
         : glyph ? <span>{glyph}</span> : <span className="mood-option-icon mood-calm">{CALM_ICON}</span>}
       {day ? moodLabel(mood) : mood}
@@ -104,7 +110,7 @@ export function MoodCard() {
   useToggle(card, "is-future", day?.future);
   const title = day ? tr(day.viewingToday ? "mood.title" : "mood.selectedTitle") : "今天整体感觉如何？";
   const reason = day ? String(day.log.moodReason || "").replace(/\s+/g, " ").trim() : "";
-  const openDay = () => { if (!editing()) openDrawer(selectedPlanningDate); };
+  const openDay = () => { if (!editing()) openDrawer(pageState.selectedPlanningDate); };
   return (
     <article className="mood-card" ref={card} data-future-hint={day ? (day.future ? languageText("当天再记录心情", "Mood opens on the day", "Stimmung am Tag selbst") : "") : undefined}>
       <button type="button" className="tc-card-hit" id="moodCardHit" onClick={openDay}
@@ -123,7 +129,7 @@ export function MoodCard() {
       </div>
       {" "}
       <button className="mood-reason-summary" id="quickMoodReason" type="button" hidden={!reason} title={day ? reason : undefined}
-        onClick={() => { const log = getLog(selectedPlanningDate); if (log.mood) openMoodReasonDialog(selectedPlanningDate, log.mood); }}>
+        onClick={() => { const log = getLog(pageState.selectedPlanningDate); if (log.mood) openMoodReasonDialog(pageState.selectedPlanningDate, log.mood); }}>
         {reason ? tr("moodReason.summary", { reason }) : ""}
       </button>
     </article>
@@ -159,8 +165,8 @@ function eventDuration(event) {
   const minutes = Math.max(0, (endHour * 60 + endMinute) - (startHour * 60 + startMinute));
   if (!minutes) return "";
   const hours = minutes >= 60 && minutes % 60 === 0;
-  if (currentLang === "zh") return hours ? `${minutes / 60} 小时` : `${minutes} 分钟`;
-  if (currentLang === "de") return hours ? `${minutes / 60} Std.` : `${minutes} Min.`;
+  if (pageState.currentLang === "zh") return hours ? `${minutes / 60} 小时` : `${minutes} 分钟`;
+  if (pageState.currentLang === "de") return hours ? `${minutes / 60} Std.` : `${minutes} Min.`;
   return hours ? `${minutes / 60} hr` : `${minutes} min`;
 }
 
@@ -241,13 +247,13 @@ export function DayPlanCard() {
               : <p className="day-schedule-empty">{tr("dayPlan.noEvents")}</p>}</React.Fragment>}
           </div>
           {" "}
-          <button className="routine-disclosure" id="toggleRoutineEvents" type="button" aria-expanded={day ? String(dayPlanRoutinesExpanded) : "false"} hidden={!routines.length}
-            onClick={() => { dayPlanRoutinesExpanded = !dayPlanRoutinesExpanded; globalThis.LifeLedgerViews.render("dayPlan"); }}>
-            <span>{day ? (dayPlanRoutinesExpanded ? tr("dayPlan.routinesShown") : tr("dayPlan.routinesHidden", { count: routines.length })) : ""}</span>
-            <b>{day && dayPlanRoutinesExpanded ? "⌃" : "⌄"}</b>
+          <button className="routine-disclosure" id="toggleRoutineEvents" type="button" aria-expanded={day ? String(pageState.dayPlanRoutinesExpanded) : "false"} hidden={!routines.length}
+            onClick={() => { pageState.dayPlanRoutinesExpanded = !pageState.dayPlanRoutinesExpanded; globalThis.LifeLedgerViews.render("dayPlan"); }}>
+            <span>{day ? (pageState.dayPlanRoutinesExpanded ? tr("dayPlan.routinesShown") : tr("dayPlan.routinesHidden", { count: routines.length })) : ""}</span>
+            <b>{day && pageState.dayPlanRoutinesExpanded ? "⌃" : "⌄"}</b>
           </button>
           {" "}
-          <div className="routine-event-list" id="routineEventList" hidden={!day || !dayPlanRoutinesExpanded}>
+          <div className="routine-event-list" id="routineEventList" hidden={!day || !pageState.dayPlanRoutinesExpanded}>
             {day && <React.Fragment key={day.tick}>{routines.map((event, i) => <ScheduleEvent event={event} key={event.id || i} />)}</React.Fragment>}
           </div>
         </section>
@@ -258,8 +264,8 @@ export function DayPlanCard() {
 
 function dialogDate(date) {
   const value = parseDate(date);
-  if (currentLang === "zh") return `${value.getMonth() + 1}月${value.getDate()}日 · ${weekdayName(value.getDay())}`;
-  const locale = currentLang === "de" ? "de-DE" : "en-GB";
+  if (pageState.currentLang === "zh") return `${value.getMonth() + 1}月${value.getDate()}日 · ${weekdayName(value.getDay())}`;
+  const locale = pageState.currentLang === "de" ? "de-DE" : "en-GB";
   return `${new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(value)} · ${weekdayName(value.getDay())}`;
 }
 
@@ -267,7 +273,7 @@ function dialogDate(date) {
 function useDrawerEvents() {
   const tick = useViewTick("drawerSchedule");
   const live = tick > 0 && dataReady();
-  return { tick, live, events: live ? calendarEventsForDate(selectedDate) : [] };
+  return { tick, live, events: live ? calendarEventsForDate(pageState.selectedDate) : [] };
 }
 export function DrawerScheduleCount() {
   const { live, events } = useDrawerEvents();
@@ -285,13 +291,13 @@ export function DrawerScheduleList() {
 // "Open day" dialog: heading date and the full ordered schedule.
 export function DayPlanDialogDate() {
   const tick = useViewTick("dayPlanDialog");
-  return <h2 id="dayPlanDialogDate">{tick && dataReady() ? dialogDate(selectedPlanningDate) : "August 25 · Tuesday"}</h2>;
+  return <h2 id="dayPlanDialogDate">{tick && dataReady() ? dialogDate(pageState.selectedPlanningDate) : "August 25 · Tuesday"}</h2>;
 }
 
 export function DayPlanTimeline() {
   const tick = useViewTick("dayPlanDialog");
   const live = tick > 0 && dataReady();
-  const ordered = live ? [...calendarEventsForDate(selectedPlanningDate)]
+  const ordered = live ? [...calendarEventsForDate(pageState.selectedPlanningDate)]
     .sort((a, b) => Number(Boolean(b.allDay)) - Number(Boolean(a.allDay)) || String(a.start || "").localeCompare(String(b.start || ""))) : [];
   return (
     <div className="day-plan-timeline" id="dayPlanTimeline">

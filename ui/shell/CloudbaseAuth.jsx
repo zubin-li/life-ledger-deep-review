@@ -1,8 +1,10 @@
 // CloudBase (Tencent) sign-in: the account check, the email-code dialog and sign-out. The sync itself is the
 // data core (core/cloud.js); this only connects the account and asks for a pull after signing in.
-/* global tr, cloudBaseAdapter, coreCloud, pullCloudState, markAuthExpired */
+/* global pullCloudState, markAuthExpired */
 import React, { useState, useSyncExternalStore } from "react";
 import { T, useLang } from "../kit/T.jsx";
+import { i18nReady, tr } from "../i18n.js";
+import { pageState } from "../page.js";
 
 const listeners = new Set();
 let account = { user: null, status: "", error: false };
@@ -14,7 +16,7 @@ export async function refreshCloudBaseAccount() {
   if (!globalThis.cloudBaseAdapter) return null;
   let login = null;
   try {
-    login = await cloudBaseAdapter.loginState();
+    login = await pageState.cloudBaseAdapter.loginState();
   } catch (error) {
     console.warn("CloudBase account check failed", error);
   }
@@ -35,7 +37,7 @@ export function CloudbaseAuthDialog() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(""); // "send" | "signin"
-  const t = (key, fallback) => (globalThis.tr ? tr(key) : fallback);
+  const t = (key, fallback) => (i18nReady() ? tr(key) : fallback);
   const close = () => dialog()?.close();
 
   async function sendCode(event) {
@@ -44,7 +46,7 @@ export function CloudbaseAuthDialog() {
     setBusy("send");
     set({ status: "", error: false });
     try {
-      await cloudBaseAdapter.sendEmailCode(email.trim());
+      await pageState.cloudBaseAdapter.sendEmailCode(email.trim());
       set({ status: tr("cloudbase.sent") });
       event.currentTarget.form.elements.cloudbaseCode.focus();
     } catch (failure) {
@@ -60,8 +62,8 @@ export function CloudbaseAuthDialog() {
     setBusy("signin");
     set({ status: "", error: false });
     try {
-      await cloudBaseAdapter.signInWithEmailCode(email, code);
-      coreCloud.setAuthExpired(false);
+      await pageState.cloudBaseAdapter.signInWithEmailCode(email, code);
+      pageState.coreCloud.setAuthExpired(false);
       await refreshCloudBaseAccount();
       set({ status: tr("cloudbase.connected") });
       const pullResult = await pullCloudState();
@@ -76,7 +78,7 @@ export function CloudbaseAuthDialog() {
   }
 
   async function signOut() {
-    await cloudBaseAdapter.signOut();
+    await pageState.cloudBaseAdapter.signOut();
     markAuthExpired();
     set({ user: null, status: tr("cloudbase.signedOut"), error: false });
   }

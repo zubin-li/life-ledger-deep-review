@@ -13,7 +13,7 @@ const resolveInitialLang = (storage, search = "") => initialLanguage({
 });
 
 test("app.js takes its startup language from the shared core rule", () => {
-  assert.match(appJs, /LifeLedgerCore\.i18n\.initialLanguage\(\{\s*search: location\.search, stored: localStorage\.getItem\(LANGUAGE_KEY\), explicit: localStorage\.getItem\(LANGUAGE_PREFERENCE_KEY\)/);
+  assert.match(appJs, /(?:LifeLedgerCore|core)\.i18n\.initialLanguage\(\{\s*search: location\.search, stored: localStorage\.getItem\((?:config\.)?LANGUAGE_KEY\), explicit: localStorage\.getItem\((?:config\.)?LANGUAGE_PREFERENCE_KEY\)/);
 });
 
 test("stored language applies without explicit preference flag (Playwright / deep links)", () => {

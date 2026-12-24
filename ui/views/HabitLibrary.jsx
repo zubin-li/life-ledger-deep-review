@@ -1,9 +1,8 @@
 // Habit library (Habits page): header copy, overview counts, filter + search and the habit table rows with
 // drag-to-reorder. Data goes through the data API (readData/updateData); labels and the inspector beside
 // the list still come from the old page scripts until the habit model moves to core/.
-/* global tr, languageText, versionFor, isoDate, trackingModeFor, displayUnit, habitMetaLabel, frequencyLabel,
- scheduleLabel, displayHabitName, habitStyle, renderIcon, iconKey,
- selectedPlanningDate, showToast, moveHabit, renderAll, selectedHabitSettingsId */
+/* global habitMetaLabel */
+import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cssVars, dataReady, readData, updateData, useData } from "../data-store.js";
 
@@ -11,6 +10,13 @@ const habitList = () => readData().habits;
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { rollHabitLibraryOverview } from "../review-helpers.js";
 import { openHabitContextMenu, openHabitDialog, populateHabitInspectorForm, renderHabitSettings } from "./HabitEditor.jsx";
+import { languageText, tr } from "../i18n.js";
+import { scheduleLabel, trackingModeFor, versionFor, isoDate } from "../../core/model.js";
+import { displayHabitName, iconKey, renderIcon, displayUnit } from "../page-language.js";
+import { showToast } from "../toast-store.js";
+import { renderAll } from "../page-render.js";
+import { frequencyLabel, habitStyle } from "../habit-model.js";
+import { moveHabit } from "../habit-edits.js";
 
 const today = () => isoDate(new Date());
 const currentVersion = habit => versionFor(habit, today()) || habit.versions[habit.versions.length - 1];
@@ -98,7 +104,7 @@ function HabitRow({ habit, selected, dragging, onHandleDown }) {
   const name = displayHabitName(habit);
   const className = ["setting-row habit-settings-row", !habit.active && "disabled", selected && "selected", dragging && "habit-dragging"].filter(Boolean).join(" ");
   const select = () => {
-    selectedHabitSettingsId = habit.id;
+    pageState.selectedHabitSettingsId = habit.id;
     populateHabitInspectorForm(habit.id);
     renderHabitSettings();
     if (matchMedia("(max-width:1100px)").matches) document.getElementById("habitInspectorForm")?.scrollIntoView({ block: "start" });
@@ -111,7 +117,7 @@ function HabitRow({ habit, selected, dragging, onHandleDown }) {
   };
   return (
     <article className={className} data-id={habit.id} style={rowStyle(habit)}
-      onContextMenu={event => openHabitContextMenu(event.nativeEvent, habit.id, selectedPlanningDate)}>
+      onContextMenu={event => openHabitContextMenu(event.nativeEvent, habit.id, pageState.selectedPlanningDate)}>
       <button className="habit-drag-handle" type="button" data-id={habit.id} aria-label={tr("habits.reorder", { habit: name })}
         onPointerDown={event => onHandleDown(event, habit.id)}
         onKeyDown={event => {
@@ -215,7 +221,7 @@ export function HabitList() {
   const visibleIds = visible.map(habit => habit.id);
   return (
     <div className="habit-settings-list" id="habitSettingsList" role="rowgroup" ref={list}>
-      {visible.length ? visible.map(habit => <HabitRow key={habit.id} habit={habit} selected={habit.id === selectedHabitSettingsId}
+      {visible.length ? visible.map(habit => <HabitRow key={habit.id} habit={habit} selected={habit.id === pageState.selectedHabitSettingsId}
         dragging={drag?.id === habit.id} onHandleDown={(event, id) => startDrag(event, id, visibleIds)} />)
         : <div className="habit-filter-quiet ll-polished" role="status">
           <HairlineEmpty asset="./assets/hairline/search-empty.svg" title={languageText("没有匹配的习惯", "No matching habits", "Keine passende Gewohnheit")}
