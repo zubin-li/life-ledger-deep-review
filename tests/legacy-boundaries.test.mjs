@@ -17,7 +17,6 @@ const CEILING = {
   "boot.js": 141,
   "config.js": 291,
   "demo.js": 214,
-  "events.js": 140,
   "foundation-bridge.js": 116,
   "google-calendar.js": 302,
   "journal.js": 145,

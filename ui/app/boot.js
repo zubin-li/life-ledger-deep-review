@@ -46,7 +46,7 @@ export function bootApplication() {
   maybeRealignDemoInsights();
   maybeClipDemoLedgerFuture();
   initFocusTimer();
-  bindEvents();
+  bindPageEvents();
   initVoiceReflection();
   initDeviceProfile();
   initPhotoMemories();

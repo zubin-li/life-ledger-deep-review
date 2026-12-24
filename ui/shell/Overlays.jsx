@@ -13,9 +13,15 @@ import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
 import { CloudbaseAuthDialog } from "./CloudbaseAuth.jsx";
 
+// Escape and the × buttons close the dialog (preventDefault keeps a cancelled close from firing twice).
+function closeDialog(event) {
+  event.preventDefault();
+  event.currentTarget.closest("dialog").close();
+}
+
 function DayPlanDialog() {
   return (
-    <dialog className="day-plan-dialog" id="dayPlanDialog">
+    <dialog className="day-plan-dialog" id="dayPlanDialog" onCancel={closeDialog}>
       <div className="day-plan-dialog-shell">
         <header>
           <div>
@@ -23,7 +29,7 @@ function DayPlanDialog() {
             <DayPlanDialogDate />
           </div>
           {" "}
-          <Tx as="button" className="icon-button close-day-plan" type="button" aria-label="Close day plan" attrs={{ "aria-label": "dayPlan.close" }}>{"×"}</Tx>
+          <Tx as="button" className="icon-button close-day-plan" type="button" aria-label="Close day plan" onClick={closeDialog} attrs={{ "aria-label": "dayPlan.close" }}>{"×"}</Tx>
         </header>
         <div className="day-plan-dialog-body">
           <section>
@@ -41,7 +47,7 @@ function DayPlanDialog() {
 
 function CalendarSettingsDialog() {
   return (
-    <dialog className="calendar-settings-dialog" id="calendarSettingsDialog">
+    <dialog className="calendar-settings-dialog" id="calendarSettingsDialog" onCancel={closeDialog}>
       <div className="calendar-settings-shell">
         <header>
           <div>
@@ -49,7 +55,7 @@ function CalendarSettingsDialog() {
             <h2 id="calendarSettingsTitle"><T k="calendarSync.title">{"Google Calendar"}</T></h2>
           </div>
           {" "}
-          <button className="icon-button close-calendar-settings" type="button" aria-label="Close calendar settings">{"×"}</button>
+          <button className="icon-button close-calendar-settings" type="button" aria-label="Close calendar settings" onClick={closeDialog}>{"×"}</button>
         </header>
         <div className="calendar-settings-body">
           <p className="calendar-privacy-note" id="calendarSettingsIntro"><T k="calendarSync.intro">{"Read-only access. Life Ledger only keeps the title and time needed for your review."}</T></p>
@@ -64,7 +70,7 @@ function CalendarSettingsDialog() {
             <h3 id="calendarConnectTitle"><T k="calendarSync.connectTitle">{"Bring your real schedule into each day."}</T></h3>
             <p id="calendarConnectHelp"><T k="calendarSync.connectHelp">{"Choose the calendars you want to read. Life Ledger never edits or deletes Google Calendar events."}</T></p>
             {" "}
-            <button className="primary-button" id="calendarConnectButton" type="button">{"Connect Google Calendar"}</button>
+            <button className="primary-button" id="calendarConnectButton" type="button" onClick={() => connectGoogleCalendar()}>{"Connect Google Calendar"}</button>
           </section>
           <section className="calendar-connected-state" id="calendarConnectedState" hidden>
             <div className="calendar-connected-summary">
@@ -75,14 +81,14 @@ function CalendarSettingsDialog() {
                 <small id="calendarLastSync"></small>
               </div>
               {" "}
-              <button className="secondary-button" id="calendarRefreshButton" type="button">{"Refresh"}</button>
+              <button className="secondary-button" id="calendarRefreshButton" type="button" onClick={() => refreshGoogleCalendar()}>{"Refresh"}</button>
             </div>
             <div className="calendar-picker-fieldset">
               <p className="calendar-picker-legend" id="calendarPickerLegend"><T k="calendarSync.choose">{"Calendars to include"}</T></p>
               <div className="calendar-accounts-list" id="calendarAccountsList"></div>
             </div>
             {" "}
-            <button className="calendar-add-account" id="calendarAddAccountButton" type="button">{"＋ Add another Google account"}</button>
+            <button className="calendar-add-account" id="calendarAddAccountButton" type="button" onClick={() => connectGoogleCalendar()}>{"＋ Add another Google account"}</button>
             {" "}
             <label className="calendar-routine-setting">
               <input id="calendarHideRecurring" type="checkbox" defaultChecked />
@@ -99,9 +105,9 @@ function CalendarSettingsDialog() {
         <footer>
           <span className="dialog-footer-spacer"></span>
           {" "}
-          <button className="secondary-button close-calendar-settings" id="calendarSettingsCancel" type="button"><T k="calendarSync.close">{"Close"}</T></button>
+          <button className="secondary-button close-calendar-settings" id="calendarSettingsCancel" type="button" onClick={closeDialog}><T k="calendarSync.close">{"Close"}</T></button>
           {" "}
-          <button className="primary-button" id="calendarPreferencesSave" type="button" hidden>{"Save selection"}</button>
+          <button className="primary-button" id="calendarPreferencesSave" type="button" hidden onClick={() => saveGoogleCalendarPreferences()}>{"Save selection"}</button>
         </footer>
       </div>
     </dialog>

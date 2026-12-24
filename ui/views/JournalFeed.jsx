@@ -107,16 +107,26 @@ export function JournalMonthFilterLabel() {
   return <label htmlFor="journalMonthFilter" id="journalMonthFilterLabel">{header ? t("定位月份", "Go to month", "Monat wählen") : "Month"}</label>;
 }
 
-// Click handler lives in ui/legacy/21-events.js.
-export function JournalAllMonths() {
-  const { header } = useFeed();
-  return <button type="button" id="journalAllMonths" className="text-button" hidden disabled={header ? !header.month : undefined}>{header ? t("全部月份", "All months", "Alle Monate") : "All months"}</button>;
+function showAllMonths() {
+  document.querySelector("#journalMonthFilter").value = "";
+  journalVisibleCount = 24;
+  pulseJournalFeedFilter();
+  void renderTimeline();
+}
+function loadMore() {
+  journalFeedRevealFrom = journalVisibleCount;
+  journalVisibleCount += 24;
+  void renderTimeline();
 }
 
-// Click handler lives in ui/legacy/21-events.js.
+export function JournalAllMonths() {
+  const { header } = useFeed();
+  return <button type="button" id="journalAllMonths" className="text-button" onClick={showAllMonths} hidden disabled={header ? !header.month : undefined}>{header ? t("全部月份", "All months", "Alle Monate") : "All months"}</button>;
+}
+
 export function JournalLoadMore() {
   const { list } = useFeed();
-  return <button type="button" id="journalLoadMore" className="secondary-button" hidden={!list?.hasMore}>{list ? t("继续向前翻", "Read further back", "Weiter zurücklesen") : "Load more"}</button>;
+  return <button type="button" id="journalLoadMore" className="secondary-button" onClick={loadMore} hidden={!list?.hasMore}>{list ? t("继续向前翻", "Read further back", "Weiter zurücklesen") : "Load more"}</button>;
 }
 
 export function JournalFeed() {

@@ -7,6 +7,18 @@ import { ReviewDetails } from "./ReviewDetails.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
 const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
+function pickAnalyticsWindow(event) {
+  const button = event.currentTarget, next = Number(button.dataset.analyticsWindow);
+  if (![7, 30, 90].includes(next) || next === analyticsWindow) return;
+  analyticsWindow = next;
+  document.querySelectorAll("[data-analytics-window]").forEach(item => {
+    const active = item === button;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", String(active));
+  });
+  renderReview();
+}
+
 function InsightViewSwitch() {
   const [view, setView] = useState("trend");
   return (
@@ -35,11 +47,11 @@ export function ReviewView() {
         <ReviewTitle />
         <InsightViewSwitch />
         <Tx as="div" className="analytics-period" id="analyticsPeriod" data-segment="" role="group" aria-label="Statistics window" attrs={{ "aria-label": "review.windowAria" }}>
-          <button type="button" data-analytics-window="7"><T k="review.window7">{"7 days"}</T></button>
+          <button type="button" data-analytics-window="7" onClick={pickAnalyticsWindow}><T k="review.window7">{"7 days"}</T></button>
           {" "}
-          <button type="button" className="active" data-analytics-window="30" aria-pressed="true"><T k="review.window30">{"30 days"}</T></button>
+          <button type="button" className="active" data-analytics-window="30" onClick={pickAnalyticsWindow} aria-pressed="true"><T k="review.window30">{"30 days"}</T></button>
           {" "}
-          <button type="button" data-analytics-window="90"><T k="review.window90">{"90 days"}</T></button>
+          <button type="button" data-analytics-window="90" onClick={pickAnalyticsWindow}><T k="review.window90">{"90 days"}</T></button>
         </Tx>
       </div>
       <ReviewMetrics />

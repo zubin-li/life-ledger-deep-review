@@ -2,6 +2,8 @@
 // today"; below it the sample-data notice. Actions still owned by the old page scripts are called by name.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { shell, shellActions } from "../shell-store.js";
+import { changeLanguage, goToToday, saveModeClicked } from "../page-events.js";
+import { jumpToMonth } from "../today-actions.js";
 
 const FLAGS = { zh: "🇨🇳", de: "🇩🇪", en: "🇬🇧" };
 const YEARS = Array.from({ length: 10 }, (_, i) => 2026 + i);
@@ -54,7 +56,7 @@ export function Topbar() {
           <span id="mobileToolbarLabel">{t("toolbar.short")}</span>
         </button>
         <div className={actionsClass} id="mobileTopActions">
-          <span className={saveClass} id="saveMode" title={s.saveTitle} onClick={legacy("saveModeClicked")}>
+          <span className={saveClass} id="saveMode" title={s.saveTitle} onClick={saveModeClicked}>
             <i></i>
             <span>{s.saveBadge}</span>
           </span>
@@ -66,7 +68,7 @@ export function Topbar() {
           </button>
           <label className="language-switcher" htmlFor="languageSelect">
             <span className="language-flag" id="languageFlag" aria-hidden="true">{FLAGS[s.lang] || FLAGS.en}</span>
-            <select id="languageSelect" value={s.lang} onChange={event => legacy("changeLanguage")(event.target.value)}
+            <select id="languageSelect" value={s.lang} onChange={event => changeLanguage(event.target.value)}
               aria-label={pick(s.lang, "选择界面语言", "Select interface language", "Sprache der Oberfläche wählen")}>
               <option value="en">English</option>
               <option value="de">Deutsch</option>
@@ -75,17 +77,17 @@ export function Topbar() {
           </label>
           <div className="date-jump">
             <select id="yearSelect" aria-label={pick(s.lang, "选择年份", "Select year", "Jahr wählen")} value={s.year}
-              onChange={event => legacy("jumpToMonth")(Number(event.target.value), s.month)}>
+              onChange={event => jumpToMonth(Number(event.target.value), s.month)}>
               {YEARS.map(year => <option key={year} value={year}>{year}</option>)}
             </select>
             <span>{t("yearSuffix")}</span>
             <select id="monthSelect" aria-label={pick(s.lang, "选择月份", "Select month", "Monat wählen")} value={s.month}
-              onChange={event => legacy("jumpToMonth")(s.year, Number(event.target.value))}>
+              onChange={event => jumpToMonth(s.year, Number(event.target.value))}>
               {MONTHS.map(month => <option key={month} value={month}>{String(month + 1).padStart(2, "0")}</option>)}
             </select>
             <span>{t("monthSuffix")}</span>
           </div>
-          <button className="primary-button" id="todayButton" onClick={legacy("goToToday")}>{t("todayButton")}</button>
+          <button className="primary-button" id="todayButton" onClick={goToToday}>{t("todayButton")}</button>
         </div>
       </header>
       <aside className="demo-workspace-notice" id="demoWorkspaceNotice" hidden={!s.demo} aria-live="polite">

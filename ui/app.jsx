@@ -11,6 +11,8 @@ import "./habit-edits.js";
 import "./keyboard-shortcuts.js";
 import "./calendar-review.js";
 import "./reminders.js";
+import "./page-events.js";
+import "./week-collapse.js";
 import { Sidebar } from "./shell/Sidebar.jsx";
 import { Topbar } from "./shell/Topbar.jsx";
 import { Overlays } from "./shell/Overlays.jsx";

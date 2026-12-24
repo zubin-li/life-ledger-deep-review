@@ -122,7 +122,7 @@ function weekModel() {
 
 const EMPTY = { rate: "0%", bestDay: "—", streak: "0 days", focus: "0 min", spending: "—", hasData: true, top: [] };
 
-export function WeekInsights() {
+export function WeekInsights({ collapsed = false } = {}) {
   const tick = useViewTick("weekInsights");
   const m = tick && dataReady() ? weekModel() : EMPTY;
   const grid = useRef(null), art = useRef(null);
@@ -141,7 +141,7 @@ export function WeekInsights() {
   };
   const hint = (id, text) => <small className="week-insight-hint" id={id} hidden={!text}>{text}</small>;
   return (
-    <div className="module-body" id="module-body-insights">
+    <div className="module-body" id="module-body-insights" hidden={collapsed}>
       <div className={`week-insights-empty hairline-mount is-empty${m.hasData ? "" : " ll-empty-enter"}`} id="weekInsightsEmptyArt" hidden={m.hasData} aria-hidden="true" ref={art}></div>
       <ol className="week-top-insights" id="weekTopInsights" hidden={!m.top.length}>
         {m.top.map((item, i) => (

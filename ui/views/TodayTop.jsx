@@ -199,7 +199,7 @@ export function DayPlanCard() {
           <small id="todayPlanDate">{day ? formatDateChip(parseDate(day.date)) : ""}</small>
         </div>
         <div className="day-plan-heading-actions">
-          <button className="calendar-sync-trigger" id="calendarConnectionButton" type="button" hidden>
+          <button className="calendar-sync-trigger" id="calendarConnectionButton" type="button" hidden onClick={() => openGoogleCalendarSettings()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="5" width="18" height="16" rx="3" />
               <path d="M8 3v4M16 3v4M3 10h18" />

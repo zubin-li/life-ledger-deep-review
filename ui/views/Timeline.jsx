@@ -21,7 +21,7 @@ export function TimelineView() {
           <img className="journal-page-art" src="./assets/hairline/journal-section-quiet.svg" alt="" aria-hidden="true" />
           <div className="journal-feed-filter">
             <JournalMonthFilterLabel />
-            <select id="journalMonthFilter">
+            <select id="journalMonthFilter" onChange={() => { journalVisibleCount = 24; pulseJournalFeedFilter(); void renderTimeline(); }}>
               <option value="">{"All months"}</option>
             </select>
             <JournalAllMonths />

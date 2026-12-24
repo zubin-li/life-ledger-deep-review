@@ -165,7 +165,7 @@ export function SettingsDialog() {
               : pick(s.lang, "只在这台设备上使用，不连接云端", "Use it on this device only, without the cloud", "Nur auf diesem Gerät nutzen, ohne Cloud")}</small>
           </button>
           {" "}
-          <button type="button" className="settings-action" id="settingsInstallApp" data-install-app="" onClickCapture={close}>
+          <button type="button" className="settings-action" id="settingsInstallApp" data-install-app="" onClickCapture={close} onClick={() => installApp()}>
             <span id="settingsInstallLabel"><T k="pwa.install">{"安装为应用"}</T></span>
             <small id="settingsInstallHelp"><L zh="放到桌面或主屏幕，像应用一样打开" en="Add it to your desktop or home screen and open it like an app" de="Auf Desktop oder Home-Bildschirm legen und wie eine App öffnen">{"放到桌面或主屏幕，像应用一样打开"}</L></small>
           </button>
