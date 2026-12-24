@@ -47,8 +47,7 @@ function applyTheme() {
   const resolved = themeChoice === "system" ? (systemTheme.matches ? "dark" : "light") : themeChoice;
   document.documentElement.dataset.theme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#17191d" : "#f5f5f7");
-  if ($("#themeSelect")) $("#themeSelect").value = themeChoice;
-  setText("#themeCurrentIcon", { system: "◐", light: "☀", dark: "☾" }[themeChoice]);
+  window.LifeLedgerShell?.notify();
 }
 function applyFont() {
   const storedFont = localStorage.getItem("life-ledger-font");
@@ -57,7 +56,7 @@ function applyFont() {
     if (font === "system") delete document.documentElement.dataset.font;
     else document.documentElement.dataset.font = font;
   }
-  if ($("#fontSelect")) $("#fontSelect").value = font;
+  window.LifeLedgerShell?.notify();
 }
 function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
@@ -137,21 +136,6 @@ function applyLanguage() {
   setText("#drawerDate", formatDateChip(drawerDate));
   setPlaceholder("#dayNote", tr("drawer.notePlaceholder"));
   setText("#toast p", tr("toast.saved"));
-  $("#themeControl")?.setAttribute("aria-label", tr("theme.label"));
-  setAria("#themeSelect", tr("theme.label"));
-  const themeSelect = $("#themeSelect");
-  if (themeSelect) {
-    themeSelect.options[0].textContent = tr("theme.system");
-    themeSelect.options[1].textContent = tr("theme.light");
-    themeSelect.options[2].textContent = tr("theme.dark");
-    const fontOptions = $("#fontSelect")?.options;
-    if (fontOptions) {
-      setAria("#fontSelect", languageText("字体", "Font", "Schrift"));
-      fontOptions[0].textContent = languageText("苹方 / SF", "SF Pro", "SF Pro");
-      fontOptions[1].textContent = languageText("圆体", "SF Rounded", "SF Rounded");
-      fontOptions[2].textContent = languageText("宋体 / New York", "New York", "New York");
-    }
-  }
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
@@ -185,8 +169,6 @@ function applyStaticLanguage() {
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
-  // settings dialog
-  setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));

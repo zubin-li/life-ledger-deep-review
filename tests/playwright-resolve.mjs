@@ -69,6 +69,8 @@ if (playwrightRoot) {
 /** Open a view like a user would: tab bar first, phone "More" sheet when the tab lives there. */
 export async function openView(page, view) {
   const tab = page.locator(`.main-nav > .nav-item[data-view="${view}"]`);
+  // The tab bar is rendered by React after the document loads; decide tab vs "More" only once it exists.
+  await tab.waitFor({ state: "attached" });
   if (await tab.isVisible()) await tab.click();
   else {
     await page.click(".main-nav > .nav-more");

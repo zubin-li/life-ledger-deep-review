@@ -68,8 +68,6 @@ function bootApplication() {
   initVoiceReflection();
   initJournalTools();
   initDeviceProfile();
-  initQuoteSettings();
-  initNavOrderSettings();
   initPhotoMemories();
   bindPointerMotion();
   renderAll();

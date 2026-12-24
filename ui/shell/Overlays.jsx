@@ -1,6 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { BackupDialog } from "./BackupDialog.jsx";
+import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx";
 import { T, L } from "../kit/T.jsx";
 import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
@@ -531,70 +532,6 @@ function FocusDialog() {
   );
 }
 
-function ModeDialog() {
-  return (
-    <dialog id="modeDialog" className="settings-dialog profile-dialog mode-dialog" aria-labelledby="modeDialogTitle">
-      <form method="dialog" className="settings-form" id="modeForm">
-        <header>
-          <h2 id="modeDialogTitle">{"切换到同步模式"}</h2>
-          <button className="icon-button close-settings" type="submit" value="cancel" aria-label="关闭">{"×"}</button>
-        </header>
-        <p className="mode-intro" id="modeIntro"></p>
-        {" "}
-        <label className="profile-name-field" id="modeUrlField">
-          <span id="modeUrlLabel"><L zh="你的云端地址" en="Your cloud address" de="Deine Cloud-Adresse">{"你的云端地址"}</L></span>
-          <input id="modeUrl" type="url" inputMode="url" autoComplete="url" spellCheck="false" placeholder="https://your-life-ledger.pages.dev" />
-        </label>
-        {" "}
-        <p className="profile-feedback" id="modeFeedback" role="status"></p>
-        <p className="mode-note" id="modeNote"></p>
-        <footer className="mode-actions">
-          <button type="button" className="secondary-button" id="modeBackup">{"先导出备份"}</button>
-          {" "}
-          <button type="button" className="primary-button" id="modeGo">{"打开同步版"}</button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
-
-function ProfileDialog() {
-  return (
-    <dialog id="profileDialog" className="settings-dialog profile-dialog" aria-labelledby="profileDialogTitle">
-      <form method="dialog" className="settings-form">
-        <header>
-          <h2 id="profileDialogTitle"><L zh="你的空间" en="Your space" de="Dein Bereich">{"你的空间"}</L></h2>
-          <button className="icon-button close-settings" type="submit" aria-label="关闭">{"×"}</button>
-        </header>
-        <div className="profile-editor-row">
-          <span className="avatar profile-dialog-avatar" id="profileDialogAvatar" tabIndex="0"></span>
-          {" "}
-          <div className="profile-editor-actions">
-            <button type="button" className="secondary-button" id="profileChoosePhoto">{"选择头像"}</button>
-            {" "}
-            <button type="button" className="text-button" id="profileRemovePhoto">{"移除"}</button>
-          </div>
-        </div>
-        {" "}
-        <input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-        {" "}
-        <label className="profile-zoom-field" hidden>
-          <span id="profileZoomLabel"><L zh="缩放" en="Zoom" de="Zoom">{"缩放"}</L></span>
-          <input id="profilePhotoZoom" type="range" min="1" max="3" step="0.01" defaultValue="1" />
-        </label>
-        {" "}
-        <label className="profile-name-field">
-          <span id="profileNameLabel"><L zh="显示名称" en="Display name" de="Anzeigename">{"显示名称"}</L></span>
-          <input id="profileDisplayName" type="text" maxLength="60" autoComplete="nickname" />
-        </label>
-        {" "}
-        <p className="profile-note" id="profileDeviceNote"></p>
-        <p className="profile-feedback" id="profileFeedback" role="status"></p>
-      </form>
-    </dialog>
-  );
-}
-
 function JournalPopout() {
   return (
     <dialog id="journalPopout" className="journal-popout" aria-labelledby="journalPopoutTitle">
@@ -618,111 +555,6 @@ function JournalPopout() {
         </header>
         {" "}
         <textarea id="journalPopoutText" />
-      </form>
-    </dialog>
-  );
-}
-
-function SettingsDialog() {
-  return (
-    <dialog id="settingsDialog" className="settings-dialog" aria-labelledby="settingsTitle">
-      <form method="dialog" className="settings-form">
-        <header>
-          <h2 id="settingsTitle"><L zh="设置" en="Settings" de="Einstellungen">{"设置"}</L></h2>
-          <button className="icon-button close-settings" type="submit" aria-label="关闭">{"×"}</button>
-        </header>
-        <section className="settings-group">
-          <h3 id="settingsAppearanceTitle"><L zh="外观" en="Appearance" de="Darstellung">{"外观"}</L></h3>
-          <div className="settings-row">
-            <span id="settingsThemeLabel"><L zh="颜色模式" en="Colour mode" de="Farbmodus">{"颜色模式"}</L></span>
-            {" "}
-            <label className="settings-select" id="themeControl" htmlFor="themeSelect">
-              <span className="theme-current-icon" id="themeCurrentIcon" hidden aria-hidden="true">{"◐"}</span>
-              {" "}
-              <select id="themeSelect" aria-label="外观">
-                <option value="system">{"跟随系统"}</option>
-                <option value="light">{"浅色模式"}</option>
-                <option value="dark">{"深色模式"}</option>
-              </select>
-            </label>
-          </div>
-          <div className="settings-row">
-            <span id="settingsFontLabel"><L zh="字体" en="Font" de="Schrift">{"字体"}</L></span>
-            {" "}
-            <label className="settings-select" id="fontControl" htmlFor="fontSelect">
-              <select id="fontSelect" aria-label="字体">
-                <option value="system">{"苹方 / SF"}</option>
-                <option value="rounded">{"圆体"}</option>
-                <option value="serif">{"宋体 / New York"}</option>
-              </select>
-            </label>
-          </div>
-          <p className="settings-font-preview" id="settingsFontPreview"><L zh="不积跬步，无以至千里。 Aa 123" en="Small steady steps. Aa 123" de="Kleine, stetige Schritte. Aa 123">{"不积跬步，无以至千里。 Aa 123"}</L></p>
-        </section>
-        <section className="settings-group">
-          <h3 id="settingsQuotesTitle"><L zh="名言" en="Quotes" de="Zitate">{"名言"}</L></h3>
-          <div className="settings-row">
-            <span id="settingsQuoteModeLabel"><L zh="名言来源" en="Quote source" de="Zitatquelle">{"名言来源"}</L></span>
-            {" "}
-            <label className="settings-select" htmlFor="quoteModeSelect">
-              <select id="quoteModeSelect">
-                <option value="auto">{"自动"}</option>
-                <option value="custom">{"自定义"}</option>
-              </select>
-            </label>
-          </div>
-          <div className="settings-quotes" id="settingsQuotes" hidden>
-            <textarea id="customQuotesText" rows="4" placeholder={"每行一条。出处写在 —— 后面，例如：\n慎终如始，则无败事。——《道德经》"} />
-            {" "}
-            <small id="customQuotesHelp"><L zh="写一条就一直显示它；写几条就每天轮换。" en="One quote stays put; several rotate day by day." de="Ein Zitat bleibt stehen; mehrere wechseln täglich.">{"写一条就一直显示它；写几条就每天轮换。"}</L></small>
-          </div>
-        </section>
-        <section className="settings-group">
-          <h3 id="settingsNavTitle"><L zh="页面顺序" en="Page order" de="Seitenreihenfolge">{"页面顺序"}</L></h3>
-          <ol className="settings-nav-order" id="navOrderList"></ol>
-        </section>
-        <section className="settings-group">
-          <h3 id="settingsDataTitle"><L zh="数据" en="Data" de="Daten">{"数据"}</L></h3>
-          {" "}
-          <button type="button" className="settings-action" id="settingsBackup">
-            <span id="settingsBackupLabel"><L zh="导入与导出" en="Import & export" de="Import & Export">{"导入与导出"}</L></span>
-            <small id="settingsBackupHelp"><L zh="备份到文件，或从备份恢复" en="Back up to a file or restore one" de="In Datei sichern oder wiederherstellen">{"备份到文件，或从备份恢复"}</L></small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action" id="settingsHealthImport">
-            <span id="settingsHealthLabel"><L zh="导入 Apple 健康睡眠" en="Import Apple Health sleep" de="Apple-Health-Schlaf importieren">{"导入 Apple 健康睡眠"}</L></span>
-            <small id="settingsHealthHelp"><L zh="选 iPhone“健康”导出的 export.zip，只读取睡眠" en="Pick the export.zip from iPhone Health; only sleep is read" de="export.zip aus iPhone Health wählen; nur Schlaf wird gelesen">{"选 iPhone“健康”导出的 export.zip，只读取睡眠"}</L></small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action" id="settingsSwitchMode">
-            <span id="settingsSwitchLabel">{"切换到同步模式"}</span>
-            <small id="settingsSwitchHelp">{"连接你自己部署的云端，所有设备同步"}</small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action" id="settingsInstallApp" data-install-app="">
-            <span id="settingsInstallLabel"><T k="pwa.install">{"安装为应用"}</T></span>
-            <small id="settingsInstallHelp"><L zh="放到桌面或主屏幕，像应用一样打开" en="Add it to your desktop or home screen and open it like an app" de="Auf Desktop oder Home-Bildschirm legen und wie eine App öffnen">{"放到桌面或主屏幕，像应用一样打开"}</L></small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action" id="settingsLoadDemo" hidden>
-            <span id="settingsLoadDemoLabel"><L zh="载入示例数据" en="Load sample data" de="Beispieldaten laden">{"载入示例数据"}</L></span>
-            <small id="settingsLoadDemoHelp"><L zh="看看用了三个月之后的样子" en="See what three months of use look like" de="So sieht es nach drei Monaten aus">{"看看用了三个月后的样子"}</L></small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action" id="settingsRestoreLocal" hidden>
-            <span id="settingsRestoreLabel"><L zh="恢复之前的本机记录" en="Restore earlier records" de="Frühere Einträge wiederherstellen">{"恢复之前的本机记录"}</L></span>
-            <small id="settingsRestoreHelp"><L zh="换回示例数据出现之前你在这台设备上的记录" en="Bring back what you recorded on this device before the sample" de="Holt zurück, was du vor den Beispieldaten auf diesem Gerät erfasst hast">{"换回示例数据出现之前你在这台设备上的记录"}</L></small>
-          </button>
-          {" "}
-          <button type="button" className="settings-action danger" id="settingsClearLocal">
-            <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
-            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、照片和示例数据；外观设置保留" en="Removes records, photos and sample data on this device; appearance stays" de="Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt">{"删除这台设备上的所有记录、照片和示例数据"}</L></small>
-          </button>
-        </section>
-        <p className="settings-version" id="settingsVersion"></p>
-        <p className="settings-version">
-          <button type="button" className="text-button" id="settingsCheckUpdates" hidden>{"检查更新"}</button>
-        </p>
       </form>
     </dialog>
   );

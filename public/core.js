@@ -27,6 +27,7 @@ var LifeLedgerCore = (() => {
     navigation: () => navigation_exports,
     parts: () => parts_exports,
     preferences: () => preferences_exports,
+    profile: () => profile_exports,
     store: () => store_exports,
     sync: () => sync_exports
   });
@@ -4318,6 +4319,67 @@ var LifeLedgerCore = (() => {
       offset += chunk.byteLength;
     }
     return new TextDecoder().decode(merged);
+  }
+
+  // core/profile.js
+  var profile_exports = {};
+  __export(profile_exports, {
+    CLOUD_URL_KEY: () => CLOUD_URL_KEY,
+    PROFILE_KEY: () => PROFILE_KEY,
+    SYNCED_PREF_KEYS: () => SYNCED_PREF_KEYS,
+    cloudEditionUrl: () => cloudEditionUrl,
+    profileUpdatedAt: () => profileUpdatedAt,
+    readProfile: () => readProfile,
+    shouldAdoptCloudProfile: () => shouldAdoptCloudProfile
+  });
+  var PROFILE_KEY = "life-ledger-device-profile";
+  var CLOUD_URL_KEY = "life-ledger-cloud-url";
+  function profileUpdatedAt(value) {
+    const updatedAt = Number(value);
+    return Number.isSafeInteger(updatedAt) && updatedAt >= 0 ? updatedAt : 0;
+  }
+  function readProfile(raw) {
+    let p;
+    try {
+      p = (typeof raw === "string" ? JSON.parse(raw) : raw) || {};
+    } catch {
+      p = {};
+    }
+    return {
+      name: String(p.name || "").trim().slice(0, 60),
+      avatar: validAvatar(p.avatar) ? p.avatar : "",
+      updatedAt: profileUpdatedAt(p.updatedAt),
+      frame: profileFrame(p.frame)
+    };
+  }
+  function shouldAdoptCloudProfile(remoteProfile, localProfile) {
+    if (!remoteProfile) return false;
+    const remoteUpdatedAt = profileUpdatedAt(remoteProfile.updatedAt);
+    const localUpdatedAt = profileUpdatedAt(localProfile?.updatedAt);
+    return !localProfile || remoteUpdatedAt > localUpdatedAt || remoteUpdatedAt === 0 && localUpdatedAt === 0;
+  }
+  var SYNCED_PREF_KEYS = [
+    "life-ledger-web-today-cards-v4",
+    "life-ledger-weather-city",
+    "life-ledger-heatmap-palette",
+    "life-ledger-freq-habit",
+    "life-ledger-nav-order",
+    "life-ledger-calendar-view",
+    "life-ledger-wall-prefs",
+    "life-ledger-wall-prefs-2",
+    "life-ledger-wall-prefs-3",
+    "life-ledger-photo-frames"
+  ];
+  function cloudEditionUrl(text) {
+    let url;
+    try {
+      url = new URL(String(text || "").trim());
+    } catch {
+      return null;
+    }
+    const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+    if (!(url.protocol === "https:" || local) || url.username || url.password) return null;
+    return url;
   }
   return __toCommonJS(index_exports);
 })();

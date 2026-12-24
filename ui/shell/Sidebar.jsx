@@ -18,7 +18,8 @@ function NavLabel({ view, lang, t }) {
 
 function Avatar({ s }) {
   if (s.avatar) {
-    const style = { objectPosition: `${s.fx}% ${s.fy}%`, transformOrigin: `${s.fx}% ${s.fy}%`, transform: s.fz > 1 ? `scale(${s.fz})` : "" };
+    const f = s.avatarPreview || { x: s.fx, y: s.fy, zoom: s.fz };
+    const style = { objectPosition: `${f.x}% ${f.y}%`, transformOrigin: `${f.x}% ${f.y}%`, transform: f.zoom > 1 ? `scale(${f.zoom})` : "" };
     return <span className="avatar has-photo" id="sidebarAvatar" aria-hidden="true"><img src={s.avatar} alt="" draggable={false} style={style} /></span>;
   }
   return <span className="avatar" id="sidebarAvatar" aria-hidden="true">{s.hasName ? Array.from(s.name)[0].toLocaleUpperCase() : BOOK}</span>;
@@ -112,7 +113,7 @@ export function Sidebar() {
         <p>{s.quoteText}{s.quoteSource ? <small>{s.quoteSource}</small> : null}</p>
       </div>
       <div className="profile">
-        <button className="profile-identity" id="profileEditButton" type="button" aria-haspopup="dialog" aria-label={`${s.name} · ${edit}`} title={edit}>
+        <button className="profile-identity" id="profileEditButton" type="button" onClick={() => globalThis.openProfileDialog?.()} aria-haspopup="dialog" aria-label={`${s.name} · ${edit}`} title={edit}>
           <Avatar s={s} />
           <span className="profile-copy"><strong>{s.name}</strong><small id="profileSaveMode">{s.saveText}</small></span>
         </button>

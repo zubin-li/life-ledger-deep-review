@@ -178,19 +178,8 @@ export async function prepare() {
   );
   app = replaceExact(
     app,
-    [
-      '  const checkUpdates = $("#settingsCheckUpdates");',
-      "  if (checkUpdates && window.__TAURI__?.core?.invoke) {",
-      "    checkUpdates.hidden = false;",
-      '    const label = () => setText("#settingsCheckUpdates", languageText("检查更新", "Check for updates", "Nach Updates suchen"));',
-      "    label(); dialog.addEventListener(\"toggle\", label);",
-      '    checkUpdates.addEventListener("click", () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); });',
-      "  }",
-    ].join("\n"),
-    [
-      '  const checkUpdates = $("#settingsCheckUpdates");',
-      "  if (checkUpdates) checkUpdates.hidden = true;",
-    ].join("\n"),
+    'const macUpdater = window.__TAURI__?.core?.invoke ? () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); } : null;',
+    "const macUpdater = null;",
     "updater invoke",
   );
   await writeFile(resolve(dist, "app.js"), app);

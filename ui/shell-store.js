@@ -39,6 +39,8 @@ export const shellActions = {
     try { collapsed = storage().getItem(SIDEBAR_KEY) === "true"; } catch {}
     set({ collapsed });
   },
+  // Profile dialog: the frame being dragged / zoomed, shown live on the sidebar avatar until it is saved.
+  previewAvatar(frame) { set({ avatarPreview: frame || null }); },
   navigate(view) { globalThis.switchToView?.(view); },
   t(key, vars) { return core()?.i18n.translate(shell.getSnapshot().lang, key, vars) ?? key; },
 };

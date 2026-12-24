@@ -34,5 +34,5 @@ test("timeline opens on Daily and skips mood-only days", () => {
 test("day photos: paste, framing synced with view prefs", () => {
   assert.match(photos, /addEventListener\("paste"/);
   assert.match(photos, /FRAMES_KEY = "life-ledger-photo-frames"/);
-  assert.match(app, /"life-ledger-photo-frames"\];/);
+  assert.match(readFileSync(new URL("../core/profile.js", import.meta.url), "utf8"), /"life-ledger-photo-frames"\];/, "photo framing travels with the synced view prefs");
 });

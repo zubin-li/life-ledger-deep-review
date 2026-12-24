@@ -81,22 +81,6 @@ function bindEvents() {
     }
   });
 
-  // Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
-  const fontSelect = $("#fontSelect");
-  if (fontSelect) {
-    fontSelect.value = ["rounded", "serif"].includes(localStorage.getItem("life-ledger-font")) ? localStorage.getItem("life-ledger-font") : "system";
-    fontSelect.addEventListener("change", () => {
-      const font = fontSelect.value;
-      localStorage.setItem("life-ledger-font", font);
-      if (font === "system") delete document.documentElement.dataset.font; else document.documentElement.dataset.font = font;
-      showToast(languageText("字体已切换", "Font changed", "Schrift geändert"));
-    });
-  }
-  $("#themeSelect").addEventListener("change", event => {
-    themeChoice = event.target.value;
-    localStorage.setItem(THEME_KEY, themeChoice);
-    applyTheme();
-  });
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });

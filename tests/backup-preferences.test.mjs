@@ -170,7 +170,7 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.match(app, /const SIDEBAR_KEY = "life-ledger-sidebar-collapsed";/);
   assert.match(app, /const CALENDAR_VIEW_KEY = "life-ledger-calendar-view";/);
   assert.match(app, /const REMINDER_KEY = "life-ledger-reminder";/);
-  assert.match(app, /var PROFILE_KEY = "life-ledger-device-profile"/);
+  assert.match(app, /const PROFILE_KEY = "life-ledger-device-profile"/);
   assert.match(app, /const NAV_ORDER_KEY = "life-ledger-nav-order";/);
   assert.match(app, /const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";/);
   assert.match(app, /function syncWeekCollapseState\(\) \{/, "restoring preferences re-applies collapsed Week modules");

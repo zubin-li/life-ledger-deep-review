@@ -216,8 +216,7 @@ function applyTheme() {
   const resolved = themeChoice === "system" ? (systemTheme.matches ? "dark" : "light") : themeChoice;
   document.documentElement.dataset.theme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#17191d" : "#f5f5f7");
-  if ($("#themeSelect")) $("#themeSelect").value = themeChoice;
-  setText("#themeCurrentIcon", { system: "◐", light: "☀", dark: "☾" }[themeChoice]);
+  window.LifeLedgerShell?.notify();
 }
 function applyFont() {
   const storedFont = localStorage.getItem("life-ledger-font");
@@ -226,7 +225,7 @@ function applyFont() {
     if (font === "system") delete document.documentElement.dataset.font;
     else document.documentElement.dataset.font = font;
   }
-  if ($("#fontSelect")) $("#fontSelect").value = font;
+  window.LifeLedgerShell?.notify();
 }
 function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
@@ -306,21 +305,6 @@ function applyLanguage() {
   setText("#drawerDate", formatDateChip(drawerDate));
   setPlaceholder("#dayNote", tr("drawer.notePlaceholder"));
   setText("#toast p", tr("toast.saved"));
-  $("#themeControl")?.setAttribute("aria-label", tr("theme.label"));
-  setAria("#themeSelect", tr("theme.label"));
-  const themeSelect = $("#themeSelect");
-  if (themeSelect) {
-    themeSelect.options[0].textContent = tr("theme.system");
-    themeSelect.options[1].textContent = tr("theme.light");
-    themeSelect.options[2].textContent = tr("theme.dark");
-    const fontOptions = $("#fontSelect")?.options;
-    if (fontOptions) {
-      setAria("#fontSelect", languageText("字体", "Font", "Schrift"));
-      fontOptions[0].textContent = languageText("苹方 / SF", "SF Pro", "SF Pro");
-      fontOptions[1].textContent = languageText("圆体", "SF Rounded", "SF Rounded");
-      fontOptions[2].textContent = languageText("宋体 / New York", "New York", "New York");
-    }
-  }
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
@@ -354,8 +338,6 @@ function applyStaticLanguage() {
   setAria("#focusPresetGroup", L("计时长度", "Timer length", "Timerlänge"));
   // timeline calendar repeats the Today calendar controls
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
-  // settings dialog
-  setAria("#settingsDialog .close-settings", L("关闭", "Close", "Schließen"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
@@ -3250,22 +3232,6 @@ function bindEvents() {
     }
   });
 
-  // Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
-  const fontSelect = $("#fontSelect");
-  if (fontSelect) {
-    fontSelect.value = ["rounded", "serif"].includes(localStorage.getItem("life-ledger-font")) ? localStorage.getItem("life-ledger-font") : "system";
-    fontSelect.addEventListener("change", () => {
-      const font = fontSelect.value;
-      localStorage.setItem("life-ledger-font", font);
-      if (font === "system") delete document.documentElement.dataset.font; else document.documentElement.dataset.font = font;
-      showToast(languageText("字体已切换", "Font changed", "Schrift geändert"));
-    });
-  }
-  $("#themeSelect").addEventListener("change", event => {
-    themeChoice = event.target.value;
-    localStorage.setItem(THEME_KEY, themeChoice);
-    applyTheme();
-  });
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
@@ -4627,8 +4593,6 @@ function bootApplication() {
   initVoiceReflection();
   initJournalTools();
   initDeviceProfile();
-  initQuoteSettings();
-  initNavOrderSettings();
   initPhotoMemories();
   bindPointerMotion();
   renderAll();
@@ -4712,31 +4676,21 @@ function fitReviewText() {
 // Sidebar profile (restored 10/27; first shipped in 858ede8, lost in the 10/18 revert): a display name and photo.
 // Local edition: this device only. Sync edition (10/27): stored in the synced records, the same on every device.
 // (function declarations + var: this block sits below the boot call, and applyLanguage reads the profile at boot)
-var PROFILE_KEY = "life-ledger-device-profile", deviceProfileCache = null, profileUpload = 0;
+// The profile dialog itself is ui/shell/SettingsDialogs.jsx; rules in core/profile.js.
+const coreProfile = LifeLedgerCore.profile;
+var PROFILE_KEY = coreProfile.PROFILE_KEY, deviceProfileCache = null, profileUpload = 0, profileFeedbackText = "";
 const { validAvatar, profileFrame } = LifeLedgerCore.preferences;
-function profileUpdatedAt(value) {
-  const updatedAt = Number(value);
-  return Number.isSafeInteger(updatedAt) && updatedAt >= 0 ? updatedAt : 0;
-}
-function shouldAdoptCloudProfile(remoteProfile, localProfile) {
-  if (!remoteProfile) return false;
-  const remoteUpdatedAt = profileUpdatedAt(remoteProfile.updatedAt);
-  const localUpdatedAt = profileUpdatedAt(localProfile?.updatedAt);
-  return !localProfile || remoteUpdatedAt > localUpdatedAt || (remoteUpdatedAt === 0 && localUpdatedAt === 0);
-}
-function readDeviceProfile(raw) { try { const p = JSON.parse(raw) || {}; return { name: String(p.name || "").trim().slice(0, 60), avatar: validAvatar(p.avatar) ? p.avatar : "", updatedAt: profileUpdatedAt(p.updatedAt) }; } catch { return { name: "", avatar: "", updatedAt: 0 }; } }
-// Online edition (user 10/27): name and photo travel with the synced records, so every device shows the same.
-// Local edition: they stay on this device as before.
+const readDeviceProfile = raw => coreProfile.readProfile(raw);
 function getDeviceProfile() {
-  if (!deviceProfileCache) { deviceProfileCache = readDeviceProfile(localStorage.getItem("life-ledger-device-profile")); try { deviceProfileCache.frame = profileFrame(JSON.parse(localStorage.getItem("life-ledger-device-profile") || "{}").frame); } catch { deviceProfileCache.frame = profileFrame(); } }
-  if (cloudMode && state?.profile) { const p = readDeviceProfile(JSON.stringify(state.profile)); return { ...p, frame: profileFrame(state.profile.frame) }; }
+  if (!deviceProfileCache) deviceProfileCache = readDeviceProfile(localStorage.getItem(PROFILE_KEY));
+  if (cloudMode && state?.profile) return readDeviceProfile(state.profile);
   return deviceProfileCache;
 }
 function adoptCloudProfile(remote, options = {}) {
   if (!cloudMode) return;
-  const remoteProfile = remote?.profile ? { ...readDeviceProfile(JSON.stringify(remote.profile)), frame: profileFrame(remote.profile.frame) } : null;
-  const localProfile = state.profile ? { ...readDeviceProfile(JSON.stringify(state.profile)), frame: profileFrame(state.profile.frame) } : null;
-  if (shouldAdoptCloudProfile(remoteProfile, localProfile)) {
+  const remoteProfile = remote?.profile ? readDeviceProfile(remote.profile) : null;
+  const localProfile = state.profile ? readDeviceProfile(state.profile) : null;
+  if (coreProfile.shouldAdoptCloudProfile(remoteProfile, localProfile)) {
     state.profile = cloneData(remoteProfile);
     saveState({ ...options, skipCloud: true, preserveUpdatedAt: true });
     return;
@@ -4744,44 +4698,23 @@ function adoptCloudProfile(remote, options = {}) {
   const local = deviceProfileCache || getDeviceProfile();
   if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); coreCloud.markSeedPending(); }
 }
-function placeAvatar(img, frame) { const f = profileFrame(frame); img.style.objectPosition = `${f.x}% ${f.y}%`; img.style.transformOrigin = `${f.x}% ${f.y}%`; img.style.transform = f.zoom > 1 ? `scale(${f.zoom})` : ""; }
-function renderDeviceProfile() {
-  const deviceProfile = getDeviceProfile();
-  const fallback = demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName");
-  const name = deviceProfile.name || fallback;
-  const fill = node => {
-    if (!node) return;
-    node.replaceChildren();
-    if (deviceProfile.avatar) { const img = new Image(); img.src = deviceProfile.avatar; img.alt = ""; img.draggable = false; placeAvatar(img, deviceProfile.frame); node.append(img); node.classList.add("has-photo"); }
-    else if (deviceProfile.name) { node.textContent = Array.from(deviceProfile.name)[0].toLocaleUpperCase(); node.classList.remove("has-photo"); }
-    else { node.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2v-13Z"/><path d="M8 4.5v15M11 9h5m-5 4h5"/></svg>'; node.classList.remove("has-photo"); }
-  };
-  fill($("#profileDialogAvatar"));
-  window.LifeLedgerShell?.notify();
-  setText("#profileChoosePhoto", languageText(deviceProfile.avatar ? "更换头像" : "选择头像", deviceProfile.avatar ? "Change photo" : "Choose photo", deviceProfile.avatar ? "Bild ändern" : "Bild auswählen"));
-  setText("#profileRemovePhoto", languageText("移除", "Remove", "Entfernen"));
-  if (cloudMode) setText("#profileDeviceNote", languageText("名称和头像随云端同步，所有设备显示一样。拖动照片调整位置，滑块放大缩小。", "Name and photo sync through your cloud, so every device shows the same. Drag the photo to move it; use the slider to zoom.", "Name und Bild werden über deine Cloud synchronisiert. Ziehe das Bild zum Verschieben, der Regler zoomt."));
-  else setText("#profileDeviceNote", languageText("名称和头像只保存在这台设备上，不会改动登录账户或同步的记录。拖动照片调整位置，滑块放大缩小。PNG、JPEG 或 WebP，最大 5 MB。", "Name and photo stay on this device; they do not change your sign-in or synced records. Drag the photo to move it; use the slider to zoom. PNG, JPEG or WebP, up to 5 MB.", "Name und Bild bleiben auf diesem Gerät; Anmeldung und synchronisierte Einträge bleiben unverändert. PNG, JPEG oder WebP, bis 5 MB."));
-  const input = $("#profileDisplayName");
-  if (input) { input.placeholder = fallback; if (document.activeElement !== input) input.value = deviceProfile.name; }
-  if ($("#profileRemovePhoto")) $("#profileRemovePhoto").hidden = !deviceProfile.avatar;
-  const zoom = $("#profilePhotoZoom");
-  if (zoom) { zoom.closest("label").hidden = !deviceProfile.avatar; zoom.value = String(deviceProfile.frame.zoom); zoom.setAttribute("aria-label", languageText("缩放头像", "Zoom photo", "Bild zoomen")); }
-}
+function renderDeviceProfile() { window.LifeLedgerShell?.notify(); }
+function setProfileFeedback(text) { profileFeedbackText = text; renderDeviceProfile(); }
 function saveDeviceProfile(next) {
   next = { name: next.name || "", avatar: next.avatar || "", frame: profileFrame(next.frame), updatedAt: Date.now() };
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); }
-  catch { setText("#profileFeedback", languageText("无法保存，请检查设备存储空间。", "Could not save. Check device storage.", "Speichern fehlgeschlagen. Gerätespeicher prüfen.")); return; }
+  catch { setProfileFeedback(languageText("无法保存，请检查设备存储空间。", "Could not save. Check device storage.", "Speichern fehlgeschlagen. Gerätespeicher prüfen.")); return; }
   deviceProfileCache = next;
   if (cloudMode) { state.profile = cloneData(next); saveState(); }
   renderDeviceProfile();
 }
+function cancelProfileUpload() { ++profileUpload; }
 async function chooseProfilePhoto(file) {
   const current = ++profileUpload;
-  setText("#profileFeedback", "");
+  setProfileFeedback("");
   if (!file) return;
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    setText("#profileFeedback", languageText("请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片。", "Choose a PNG, JPEG or WebP image up to 5 MB.", "Bitte PNG, JPEG oder WebP bis 5 MB auswählen.")); return;
+    setProfileFeedback(languageText("请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片。", "Choose a PNG, JPEG or WebP image up to 5 MB.", "Bitte PNG, JPEG oder WebP bis 5 MB auswählen.")); return;
   }
   const url = URL.createObjectURL(file);
   try {
@@ -4797,63 +4730,23 @@ async function chooseProfilePhoto(file) {
     if (!validAvatar(avatar)) throw new Error("invalid image");
     saveDeviceProfile({ ...getDeviceProfile(), avatar, frame: profileFrame() });
   } catch {
-    if (current === profileUpload) setText("#profileFeedback", languageText("图片无法读取，原头像已保留。请换一张较小的图片。", "Could not read this image. Your previous photo is unchanged. Try a smaller image.", "Bild nicht lesbar. Das bisherige Bild bleibt. Bitte ein kleineres Bild wählen."));
-  } finally { URL.revokeObjectURL(url); $("#profilePhotoFile").value = ""; }
+    if (current === profileUpload) setProfileFeedback(languageText("图片无法读取，原头像已保留。请换一张较小的图片。", "Could not read this image. Your previous photo is unchanged. Try a smaller image.", "Bild nicht lesbar. Das bisherige Bild bleibt. Bitte ein kleineres Bild wählen."));
+  } finally { URL.revokeObjectURL(url); if ($("#profilePhotoFile")) $("#profilePhotoFile").value = ""; }
+}
+function openProfileDialog() {
+  profileFeedbackText = "";
+  renderDeviceProfile();
+  $("#profileDialog").showModal();
 }
 function initDeviceProfile() {
-  const dialog = $("#profileDialog");
-  if (!dialog) return;
-  $("#profileEditButton").addEventListener("click", () => { renderDeviceProfile(); setText("#profileFeedback", ""); dialog.showModal(); });
-  $("#profileDisplayName").addEventListener("input", event => saveDeviceProfile({ ...getDeviceProfile(), name: event.target.value.trim().slice(0, 60) }));
-  $("#profileChoosePhoto").addEventListener("click", () => $("#profilePhotoFile").click());
-  $("#profilePhotoFile").addEventListener("change", event => void chooseProfilePhoto(event.target.files[0]));
-  $("#profileRemovePhoto").addEventListener("click", () => { ++profileUpload; saveDeviceProfile({ ...getDeviceProfile(), avatar: "", frame: profileFrame() }); $("#profileChoosePhoto").focus(); });
-  // Framing like the photo wall: drag the large preview to move, slider (or wheel / arrow keys) to zoom.
-  const stage = $("#profileDialogAvatar"), live = frame => { const img = stage.querySelector("img"); if (img) placeAvatar(img, frame); const side = $("#sidebarAvatar img"); if (side) placeAvatar(side, frame); };
-  let drag = null;
-  stage.addEventListener("pointerdown", event => { const p = getDeviceProfile(); if (!p.avatar) return; stage.setPointerCapture(event.pointerId); drag = { x: event.clientX, y: event.clientY, frame: { ...p.frame } }; });
-  stage.addEventListener("pointermove", event => {
-    if (!drag || !stage.hasPointerCapture(event.pointerId)) return;
-    const r = stage.getBoundingClientRect(), k = 100 / (r.width * drag.frame.zoom);
-    drag.next = profileFrame({ ...drag.frame, x: drag.frame.x - (event.clientX - drag.x) * k, y: drag.frame.y - (event.clientY - drag.y) * k });
-    live(drag.next);
-  });
-  const endDrag = () => { if (drag?.next) saveDeviceProfile({ ...getDeviceProfile(), frame: drag.next }); drag = null; };
-  stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag);
-  stage.addEventListener("wheel", event => { const p = getDeviceProfile(); if (!p.avatar) return; event.preventDefault(); saveDeviceProfile({ ...p, frame: { ...p.frame, zoom: p.frame.zoom - event.deltaY * 0.004 } }); }, { passive: false });
-  stage.addEventListener("keydown", event => {
-    const p = getDeviceProfile(), d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[event.key];
-    if (!p.avatar || !d) return; event.preventDefault();
-    saveDeviceProfile({ ...p, frame: { ...p.frame, x: p.frame.x + d[0], y: p.frame.y + d[1] } });
-  });
-  $("#profilePhotoZoom").addEventListener("input", event => { const p = getDeviceProfile(); live({ ...p.frame, zoom: Number(event.target.value) }); });
-  $("#profilePhotoZoom").addEventListener("change", event => { const p = getDeviceProfile(); saveDeviceProfile({ ...p, frame: { ...p.frame, zoom: Number(event.target.value) } }); });
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
   window.addEventListener("storage", event => { if (event.key === PROFILE_KEY) { deviceProfileCache = readDeviceProfile(event.newValue); renderDeviceProfile(); } });
-  renderDeviceProfile();
 }
 
 // Settings → quotes (user 10/27): automatic library, or your own list (one = always, several = daily rotation).
-function initQuoteSettings() {
-  const mode = $("#quoteModeSelect"), box = $("#settingsQuotes"), text = $("#customQuotesText");
-  if (!mode || !text) return;
-  const sync = () => {
-    const q = state.quoteSettings || { mode: "auto", items: [] };
-    mode.value = q.mode === "custom" ? "custom" : "auto";
-    box.hidden = mode.value !== "custom";
-    if (document.activeElement !== text) text.value = (q.items || []).map(item => item.source ? `${item.text}——${item.source}` : item.text).join("\n");
-  };
-  const store = () => {
-    state.quoteSettings = { mode: mode.value === "custom" ? "custom" : "auto", items: parseCustomQuotes(text.value) };
-    box.hidden = mode.value !== "custom";
-    saveState();
-    applyLanguage();
-  };
-  mode.addEventListener("change", () => { store(); if (mode.value === "custom") text.focus(); });
-  let timer = 0;
-  text.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(store, 250); });
-  text.addEventListener("blur", () => { clearTimeout(timer); store(); });
-  $("#settingsButton").addEventListener("click", sync);
+function saveQuoteSettings(mode, text) {
+  state.quoteSettings = { mode: mode === "custom" ? "custom" : "auto", items: parseCustomQuotes(text) };
+  saveState();
+  applyLanguage();
 }
 
 // Settings → page order: Today, Week, Horizon, Timeline, Insights, Money, Review; Habits stays last.
@@ -4872,34 +4765,20 @@ window.LifeLedgerShellFacts = () => {
     lang: currentLang, hosted: hostedCloudMode, cloudbase: cloudProvider === "cloudbase",
     name: profile.name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")),
     hasName: Boolean(profile.name), avatar: profile.avatar, fx: profile.frame.x, fy: profile.frame.y, fz: profile.frame.zoom,
+    fallbackName: demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName"), profileFeedback: profileFeedbackText,
+    cloud: cloudMode, theme: themeChoice, font: currentFont(), ...settingsFacts(),
     quoteText: quote.text, quoteSource: quote.source || "", saveMode: lastSaveMode, saveText: profileSaveModeText(),
     order: order.join(), tabs: coreNavigation.phoneTabs(coreNavigation.readSavedOrder(localStorage), order).join(),
     saveBadge: lastSaveText, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
     ...demoNoticeFacts(),
   };
 };
-function renderNavOrderSettings() {
-  const list = $("#navOrderList");
-  if (!list) return;
-  const order = navOrder(), up = languageText("上移", "Move up", "Nach oben"), down = languageText("下移", "Move down", "Nach unten");
-  list.innerHTML = order.map((id, i) => `<li data-id="${id}"><span>${escapeHtml(tr(`nav.${id}`))}</span>
-    <button type="button" class="icon-button" data-move="-1" aria-label="${escapeHtml(up)} · ${escapeHtml(tr(`nav.${id}`))}" ${i === 0 ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
-    <button type="button" class="icon-button" data-move="1" aria-label="${escapeHtml(down)} · ${escapeHtml(tr(`nav.${id}`))}" ${i === order.length - 1 ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></li>`).join("");
-}
-function initNavOrderSettings() {
-  const list = $("#navOrderList");
-  if (!list) return;
-  list.addEventListener("click", event => {
-    const button = event.target.closest("[data-move]");
-    if (!button) return;
-    const id = button.closest("li").dataset.id, order = coreNavigation.move(navOrder(), id, Number(button.dataset.move));
-    try { localStorage.setItem(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
-    notePrefChange();
-    window.LifeLedgerShell.notify();
-    renderNavOrderSettings();
-    list.querySelector(`li[data-id="${id}"] [data-move="${button.dataset.move}"]:not(:disabled)`)?.focus();
-  });
-  $("#settingsButton").addEventListener("click", renderNavOrderSettings);
+function renderNavOrderSettings() { window.LifeLedgerShell?.notify(); }
+function moveNavPage(id, step) {
+  const order = coreNavigation.move(navOrder(), id, step);
+  try { localStorage.setItem(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
+  notePrefChange();
+  window.LifeLedgerShell.notify();
 }
 
 // Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
@@ -4956,69 +4835,78 @@ function initJournalTools() {
 }
 
 // Settings (user 10/22): appearance + font live here instead of the top bar; local data can be wiped to start fresh.
-function initSettingsDialog() {
-  const dialog = $("#settingsDialog");
-  if (!dialog) return;
-  const localOnly = !hostedCloudMode && desktopMode !== "tauri-local";
+// The dialog is ui/shell/SettingsDialogs.jsx; these are the facts it shows and the work behind its buttons.
+var settingsVersionText = "";
+// Mac app: in-app updates (3.0.2+). The app also checks by itself at launch and once a day. (Android build: null.)
+const macUpdater = window.__TAURI__?.core?.invoke ? () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); } : null;
+function checkForUpdates() { macUpdater?.(); }
+function settingsFacts() {
   const macLocal = desktopMode === "tauri-local";
-  const label = () => {
-    const qm = $("#quoteModeSelect");
-    if (qm) { qm.options[0].text = languageText("自动", "Automatic", "Automatisch"); qm.options[1].text = languageText("自定义", "My own", "Eigene"); }
-    $("#customQuotesText")?.setAttribute("placeholder", languageText("每行一条。出处写在 —— 后面，例如：\n慎终如始，则无败事。——《道德经》", "One per line. Put the source after —, e.g.\nWell begun is half done. — Aristotle", "Eins pro Zeile. Quelle nach —, z. B.\nAller Anfang ist schwer. — Sprichwort"));
+  return {
+    canClear: (!hostedCloudMode && !macLocal) || macLocal,
+    localBackup: Boolean(stateStorage.getItem(LOCAL_BACKUP_KEY)),
+    version: settingsVersionText,
+    canUpdate: Boolean(macUpdater),
+    mac: Boolean(window.__TAURI__?.core?.invoke) && document.documentElement.classList.contains("ll-mac"),
   };
-  $("#settingsButton").addEventListener("click", () => {
-    label();
-    $("#settingsClearLocal").hidden = !localOnly;
-    $("#settingsRestoreLocal").hidden = !localOnly || !stateStorage.getItem(LOCAL_BACKUP_KEY);
-    $("#settingsLoadDemo").hidden = true; // sample entry parked (user 12/01); loadMacSample + showcase URL kept for a future "try it" button
-    $("#settingsRestoreLocal").hidden = !(localOnly || macLocal) || !stateStorage.getItem(LOCAL_BACKUP_KEY);
-    $("#settingsClearLocal").hidden = !(localOnly || macLocal);
-    pulseModalDialog(dialog);
-    dialog.showModal();
-  });
-  $("#settingsBackup").addEventListener("click", () => { dialog.close(); openBackupDialog(); });
-  $("#settingsHealthImport")?.addEventListener("click", () => { dialog.close(); window.LifeLedgerHealth?.pickAndImport(text => { if (text) showToast(text); }); });
+}
+function currentFont() {
+  const font = localStorage.getItem("life-ledger-font");
+  return ["rounded", "serif"].includes(font) ? font : "system";
+}
+function setThemeChoice(value) {
+  themeChoice = value;
+  localStorage.setItem(THEME_KEY, themeChoice);
+  applyTheme();
+}
+// Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
+function setFontChoice(font) {
+  localStorage.setItem("life-ledger-font", font);
+  applyFont();
+  showToast(languageText("字体已切换", "Font changed", "Schrift geändert"));
+}
+function openSettingsDialog() {
+  const dialog = $("#settingsDialog");
+  window.LifeLedgerViews.render("settingsOpen");
+  window.LifeLedgerShell.notify();
+  pulseModalDialog(dialog);
+  dialog.showModal();
+}
+function loadSampleWorkspace() {
+  if (desktopMode === "tauri-local") { loadMacSample(); return; }
+  localStorage.removeItem(demoDismissedStorageKey());
+  stateStorage.removeItem(STORAGE_KEY);
+  reloadAfterSave();
+}
+async function restoreLocalRecords() {
+  let backup;
+  try { backup = JSON.parse(stateStorage.getItem(LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
+  if (!backup?.keys) return;
+  if (!(await appConfirm(languageText("用之前的记录替换当前的示例数据？", "Replace the sample data with your earlier records?", "Beispieldaten durch deine früheren Einträge ersetzen?")))) return;
+  if (desktopMode === "tauri-local") { removeLocalKeys(); await removeDemoWallPhotos(); } else wipeLocalRecords();
+  Object.entries(backup.keys).forEach(([key, value]) => stateStorage.setItem(key, value));
+  localStorage.setItem(demoDismissedStorageKey(), "1"); // never re-seed over restored records
+  stateStorage.removeItem(LOCAL_BACKUP_KEY);
+  reloadAfterSave();
+}
+async function clearLocalRecords() {
+  if (!(await appConfirm(languageText(
+    "确定清除这台设备上的全部记录？此操作不能撤销。需要的话先用「导入与导出」备份。",
+    "Clear every record on this device? This cannot be undone. Export a backup first if you need one.",
+    "Alle Einträge auf diesem Gerät löschen? Das lässt sich nicht rückgängig machen. Bei Bedarf vorher sichern.")))) return;
+  lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
+  localStorage.setItem(demoDismissedStorageKey(), "1"); // start blank: never re-seed the sample
+  localStorage.setItem(LOCAL_EDITION_KEY, "wipe");      // photos are removed on the next boot, see maybeApplyDemoWorkspace
+  reloadAfterSave();
+}
+function initSettingsDialog() {
   const version = document.querySelector('script[src*="app.js?v="]')?.getAttribute("src").split("v=")[1];
-  if (version) setText("#settingsVersion", `Life Ledger ${version}`);
+  if (version) settingsVersionText = `Life Ledger ${version}`;
   // In the Mac app the line names the app's own version too (3.0 = the Mac app with the sync edition).
-  void window.__TAURI__?.app?.getVersion?.().then(mac => setText("#settingsVersion", `Life Ledger for Mac ${mac} · ${languageText("页面", "page", "Seite")} ${version}`)).catch(() => {});
-  // Mac app: in-app updates (3.0.2+). The app also checks by itself at launch and once a day.
-  const checkUpdates = $("#settingsCheckUpdates");
-  if (checkUpdates && window.__TAURI__?.core?.invoke) {
-    checkUpdates.hidden = false;
-    const label = () => setText("#settingsCheckUpdates", languageText("检查更新", "Check for updates", "Nach Updates suchen"));
-    label(); dialog.addEventListener("toggle", label);
-    checkUpdates.addEventListener("click", () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); });
-  }
-  initModeSwitch(dialog);
-  $("#settingsInstallApp").addEventListener("click", () => dialog.close(), true);
-  $("#settingsLoadDemo").addEventListener("click", () => {
-    if (macLocal) { loadMacSample(); return; }
-    localStorage.removeItem(demoDismissedStorageKey());
-    stateStorage.removeItem(STORAGE_KEY);
-    reloadAfterSave();
-  });
-  $("#settingsRestoreLocal").addEventListener("click", async () => {
-    let backup;
-    try { backup = JSON.parse(stateStorage.getItem(LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
-    if (!backup?.keys) return;
-    if (!(await appConfirm(languageText("用之前的记录替换当前的示例数据？", "Replace the sample data with your earlier records?", "Beispieldaten durch deine früheren Einträge ersetzen?")))) return;
-    if (macLocal) { removeLocalKeys(); await removeDemoWallPhotos(); } else wipeLocalRecords();
-    Object.entries(backup.keys).forEach(([key, value]) => stateStorage.setItem(key, value));
-    localStorage.setItem(demoDismissedStorageKey(), "1"); // never re-seed over restored records
-    stateStorage.removeItem(LOCAL_BACKUP_KEY);
-    reloadAfterSave();
-  });
-  $("#settingsClearLocal").addEventListener("click", async () => {
-    if (!(await appConfirm(languageText(
-      "确定清除这台设备上的全部记录？此操作不能撤销。需要的话先用「导入与导出」备份。",
-      "Clear every record on this device? This cannot be undone. Export a backup first if you need one.",
-      "Alle Einträge auf diesem Gerät löschen? Das lässt sich nicht rückgängig machen. Bei Bedarf vorher sichern.")))) return;
-    lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !KEEP_ON_CLEAR.has(key)).forEach(key => stateStorage.removeItem(key));
-    localStorage.setItem(demoDismissedStorageKey(), "1"); // start blank: never re-seed the sample
-    localStorage.setItem(LOCAL_EDITION_KEY, "wipe");      // photos are removed on the next boot, see maybeApplyDemoWorkspace
-    reloadAfterSave();
-  });
+  void window.__TAURI__?.app?.getVersion?.().then(mac => {
+    settingsVersionText = `Life Ledger for Mac ${mac} · ${languageText("页面", "page", "Seite")} ${version}`;
+    window.LifeLedgerShell.notify();
+  }).catch(() => {});
 }
 
 // Mac app: the sample is only ever loaded on request, never over real records (hasMeaningfulUserData guards the offer).
@@ -5062,62 +4950,27 @@ window.LifeLedgerLoadMacSample = () => { if (desktopMode === "tauri-local") load
 // Settings → switch between the local edition and the sync edition (user 10/28: easy for people upgrading).
 // Mac app: back to its launcher (local or your own cloud). Browser: open the other edition; records do not move
 // by themselves, so the dialog offers a backup first and says how to bring them over.
-var CLOUD_URL_KEY = "life-ledger-cloud-url";
-function initModeSwitch(settings) {
-  const dialog = $("#modeDialog"), button = $("#settingsSwitchMode");
-  if (!dialog || !button) return;
-  const mac = Boolean(window.__TAURI__?.core?.invoke) && document.documentElement.classList.contains("ll-mac");
-  const toCloud = () => !cloudMode;
-  const label = () => {
-    setText("#settingsSwitchLabel", toCloud() ? languageText("切换到同步模式", "Switch to sync mode", "Zum Sync-Modus wechseln") : languageText("切换到本机模式", "Switch to local mode", "Zum lokalen Modus wechseln"));
-    setText("#settingsSwitchHelp", mac ? languageText("回到启动窗口，选择本机或你自己的云端", "Back to the start window: this Mac or your own cloud", "Zurück zum Startfenster: dieser Mac oder deine eigene Cloud")
-      : toCloud() ? languageText("连接你自己部署的云端，所有设备同步", "Connect your own deployment and sync every device", "Mit deiner eigenen Bereitstellung verbinden, alle Geräte synchron")
-      : languageText("只在这台设备上使用，不连接云端", "Use it on this device only, without the cloud", "Nur auf diesem Gerät nutzen, ohne Cloud"));
-  };
-  label();
-  settings.addEventListener("close", label);
-  settings.addEventListener("toggle", label);
-  button.addEventListener("click", () => {
-    settings.close();
-    if (mac) { void window.__TAURI__.core.invoke("switch_workspace").catch(() => {}); return; }
-    const cloud = toCloud(), guide = currentLang === "zh" ? "self-hosting.zh-CN.md" : "self-hosting.md";
-    setText("#modeDialogTitle", cloud ? languageText("切换到同步模式", "Switch to sync mode", "Zum Sync-Modus wechseln") : languageText("切换到本机模式", "Switch to local mode", "Zum lokalen Modus wechseln"));
-    setText("#modeIntro", cloud
-      ? languageText("同步模式打开你自己部署的 Life Ledger：用邮箱验证码登录，手机、电脑和 Mac 应用看到同一份记录。", "Sync mode opens your own Life Ledger deployment: sign in with an email code and your phone, computer and Mac app share the same records.", "Der Sync-Modus öffnet deine eigene Life-Ledger-Bereitstellung: mit E-Mail-Code anmelden, Handy, Computer und Mac-App teilen dieselben Einträge.")
-      : languageText("本机模式不连接云端，记录只保存在这台设备的浏览器里。", "Local mode does not use the cloud; records stay in this device's browser.", "Der lokale Modus nutzt keine Cloud; Einträge bleiben im Browser dieses Geräts."));
-    setText("#modeNote", cloud
-      ? languageText("记录不会自动带过去：先导出备份，打开同步版后在 设置 → 导入与导出 里导入。", "Records do not move by themselves: export a backup first, then import it in the sync edition under Settings → Import & export.", "Einträge wandern nicht von selbst: zuerst ein Backup exportieren, dann in der Sync-Version unter Einstellungen → Import & Export importieren.")
-      : languageText("云端记录不会被删除。想在本机版继续用：先导出备份，打开本机版后导入。", "Your cloud records are not deleted. To continue locally: export a backup first, then import it in the local edition.", "Deine Cloud-Einträge bleiben erhalten. Lokal weitermachen: zuerst ein Backup exportieren, dann in der lokalen Version importieren."));
-    const note = $("#modeNote");
-    if (cloud) { const a = document.createElement("a"); a.href = `https://github.com/zubin-li/life-ledger-deep-review/blob/main/docs/${guide}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = languageText(" 还没有云端？看部署教程", " No cloud yet? Read the setup guide", " Noch keine Cloud? Zur Anleitung"); note.append(a); }
-    $("#modeUrlField").hidden = !cloud;
-    $("#modeUrl").value = localStorage.getItem(CLOUD_URL_KEY) || "";
-    setText("#modeFeedback", "");
-    setText("#modeBackup", languageText("先导出备份", "Export a backup first", "Zuerst Backup exportieren"));
-    setText("#modeGo", cloud ? languageText("打开同步版", "Open sync edition", "Sync-Version öffnen") : languageText("打开本机版", "Open local edition", "Lokale Version öffnen"));
-    dialog.showModal();
-  });
-  $("#modeBackup").addEventListener("click", () => { dialog.close(); openBackupDialog(); });
-  $("#modeGo").addEventListener("click", () => {
-    if (!toCloud()) { location.assign("https://zubin-li.github.io/life-ledger-deep-review/?mode=local"); return; }
-    let url;
-    try { url = new URL($("#modeUrl").value.trim()); } catch { url = null; }
-    const local = url && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
-    if (!url || !(url.protocol === "https:" || local) || url.username || url.password) {
-      setText("#modeFeedback", languageText("请输入以 https:// 开头的完整地址。", "Enter a full address starting with https://.", "Bitte eine vollständige Adresse mit https:// eingeben.")); return;
-    }
-    localStorage.setItem(CLOUD_URL_KEY, url.origin + url.pathname);
-    location.assign(url.href);
-  });
+// Mac app: back to its launcher. Browser: the dialog (ui/shell/SettingsDialogs.jsx) explains and asks for the address.
+function openModeSwitch() {
+  $("#settingsDialog").close();
+  if (settingsFacts().mac) { void window.__TAURI__.core.invoke("switch_workspace").catch(() => {}); return; }
+  window.LifeLedgerViews.render("modeOpen");
+  $("#modeDialog").showModal();
+}
+// Opens the other edition; false when the typed cloud address is not usable.
+function openEdition(toCloud, address) {
+  if (!toCloud) { location.assign("https://zubin-li.github.io/life-ledger-deep-review/?mode=local"); return true; }
+  const url = coreProfile.cloudEditionUrl(address);
+  if (!url) return false;
+  localStorage.setItem(coreProfile.CLOUD_URL_KEY, url.origin + url.pathname);
+  location.assign(url.href);
+  return true;
 }
 
 // Cloud edition (user 10/28): the Today layout, weather city and similar view choices travel with the records,
 // so the browser, the phone and the Mac app look the same. Local edition: they stay on the device as before.
 // Stored as the raw localStorage strings under state.prefs; theme, font and language stay per device.
-function syncedPrefKeys() {
-  return ["life-ledger-web-today-cards-v4", "life-ledger-weather-city", "life-ledger-heatmap-palette", "life-ledger-freq-habit", "life-ledger-nav-order", "life-ledger-calendar-view",
-    "life-ledger-wall-prefs", "life-ledger-wall-prefs-2", "life-ledger-wall-prefs-3", "life-ledger-photo-frames"];
-}
+function syncedPrefKeys() { return [...coreProfile.SYNCED_PREF_KEYS]; }
 function localPrefs({ seed = false } = {}) {
   const prefs = {};
   for (const key of syncedPrefKeys()) {
