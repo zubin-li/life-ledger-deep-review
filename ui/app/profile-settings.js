@@ -93,8 +93,7 @@ export function demoNoticeFacts() {
 export function renderNavOrderSettings() { window.LifeLedgerShell?.notify(); }
 export function moveNavPage(id, step) {
   const order = coreNavigation.move(navOrder(), id, step);
-  try { localStorage.setItem(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
-  notePrefChange();
+  LifeLedgerCore.devicePrefs.setPref(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order));
   window.LifeLedgerShell.notify();
 }
 
@@ -121,12 +120,12 @@ export function currentFont() {
 }
 export function setThemeChoice(value) {
   themeChoice = value;
-  localStorage.setItem(THEME_KEY, themeChoice);
+  LifeLedgerCore.devicePrefs.setPref(THEME_KEY, themeChoice);
   applyTheme();
 }
 // Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
 export function setFontChoice(font) {
-  localStorage.setItem("life-ledger-font", font);
+  LifeLedgerCore.devicePrefs.setPref("life-ledger-font", font);
   applyFont();
   showToast(languageText("字体已切换", "Font changed", "Schrift geändert"));
 }
@@ -236,21 +235,9 @@ export function openEdition(toCloud, address) {
 // Stored as the raw localStorage strings under state.prefs; theme, font and language stay per device.
 export function syncedPrefKeys() { return [...coreProfile.SYNCED_PREF_KEYS]; }
 export function localPrefs({ seed = false } = {}) {
-  const prefs = {};
-  for (const key of syncedPrefKeys()) {
-    const value = localStorage.getItem(key);
-    if (value == null) continue;
-    // Never share an untouched default layout as if it were a choice.
-    if (seed && key === "life-ledger-web-today-cards-v4" && window.LifeLedgerTodayCards?.isDefault?.() !== false) continue;
-    prefs[key] = value;
-  }
-  return prefs;
+  return LifeLedgerCore.devicePrefs.sharedPrefs({ seed, defaultLayout: window.LifeLedgerTodayCards?.isDefault?.() !== false });
 }
-export function notePrefChange() {
-  if (!cloudMode || typeof state === "undefined") return;
-  state.prefs = localPrefs();
-  saveState();
-}
+export function notePrefChange() { LifeLedgerCore.devicePrefs.notePrefChange(); }
 export function applyCloudPrefs(options = {}) {
   if (!cloudMode) return;
   window.LifeLedgerCloudPulled = true;
@@ -264,13 +251,7 @@ export function applyCloudPrefs(options = {}) {
     if (Object.keys(seed).length) { state.prefs = seed; saveState(options); coreCloud.markSeedPending(); }
     return;
   }
-  let changed = false;
-  for (const key of syncedPrefKeys()) {
-    if (typeof remote[key] === "string" && localStorage.getItem(key) !== remote[key]) {
-      try { localStorage.setItem(key, remote[key]); changed = true; } catch {}
-    }
-  }
-  if (!changed) return;
+  if (!LifeLedgerCore.devicePrefs.adoptRemotePrefs(remote)) return;
   calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
   window.LifeLedgerShell.reload();
   window.LifeLedgerTodayCards?.reload?.();

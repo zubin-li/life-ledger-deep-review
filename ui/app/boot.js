@@ -72,7 +72,7 @@ export function bootApplication() {
   initPhotoMemories();
   bindPointerMotion();
   renderAll();
-  armReminderClock();
+  reloadReminders();
   initializeCloudSync();
 }
 export async function initializeCloudSync() {

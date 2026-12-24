@@ -23,12 +23,14 @@ var LifeLedgerCore = (() => {
     backup: () => backup_exports,
     cloud: () => cloud_exports,
     config: () => config_exports,
+    devicePrefs: () => device_prefs_exports,
     habits: () => habits_exports,
     i18n: () => i18n_exports,
     navigation: () => navigation_exports,
     parts: () => parts_exports,
     preferences: () => preferences_exports,
     profile: () => profile_exports,
+    reviews: () => reviews_exports,
     store: () => store_exports,
     sync: () => sync_exports
   });
@@ -465,12 +467,12 @@ var LifeLedgerCore = (() => {
     const currentPermission = permission !== void 0 ? permission : typeof globalThis.reminderPermission === "function" ? globalThis.reminderPermission() : "Notification" in globalThis ? globalThis.Notification?.permission : "unsupported";
     return { enabled: Boolean(cleaned.enabled && currentPermission === "granted"), time: cleaned.time };
   }
-  function encodeBackupPreferences(storage, { suffix = "" } = {}) {
+  function encodeBackupPreferences(storage2, { suffix = "" } = {}) {
     const values = {};
     for (const field of BACKUP_PREFERENCE_FIELDS) {
       let raw = null;
       try {
-        raw = storage.getItem(backupPreferenceStorageKey(field, suffix));
+        raw = storage2.getItem(backupPreferenceStorageKey(field, suffix));
       } catch {
         raw = null;
       }
@@ -492,50 +494,50 @@ var LifeLedgerCore = (() => {
     }
     return Object.keys(values).length ? { version: BACKUP_PREFERENCES_VERSION, values } : null;
   }
-  function backupPreferencesForScope(scope, storage, options) {
-    return scope === "all" ? encodeBackupPreferences(storage, options) : null;
+  function backupPreferencesForScope(scope, storage2, options) {
+    return scope === "all" ? encodeBackupPreferences(storage2, options) : null;
   }
   function importedBackupPreferences(raw) {
     if (raw?.format !== BACKUP_FORMAT || !(Number(raw.schemaVersion) >= BACKUP_PREFERENCES_MIN_SCHEMA) || raw.scope !== "all") return null;
     return decodeBackupPreferences(raw.preferences);
   }
-  function applyBackupPreferences(storage, envelope, { suffix = "", permission } = {}) {
+  function applyBackupPreferences(storage2, envelope, { suffix = "", permission } = {}) {
     const decoded = decodeBackupPreferences(envelope);
-    if (!decoded || !storage || typeof storage.setItem !== "function") return false;
+    if (!decoded || !storage2 || typeof storage2.setItem !== "function") return false;
     for (const field of BACKUP_PREFERENCE_FIELDS) {
       const key = backupPreferenceStorageKey(field, suffix);
       if (Object.hasOwn(decoded.values, field.name)) {
         const value = field.name === "reminder" ? backupPrefEffectiveReminder(decoded.values[field.name], permission) : decoded.values[field.name];
         if (value === void 0) {
           try {
-            storage.removeItem?.(key);
+            storage2.removeItem?.(key);
           } catch {
           }
           continue;
         }
         try {
-          storage.setItem(key, field.write(value));
+          storage2.setItem(key, field.write(value));
         } catch {
         }
       } else {
         try {
-          storage.removeItem?.(key);
+          storage2.removeItem?.(key);
         } catch {
         }
       }
     }
     return true;
   }
-  function restoreBackupPreferences(storage, snapshot, options = {}) {
-    return applyBackupPreferences(storage, snapshot, options);
+  function restoreBackupPreferences(storage2, snapshot, options = {}) {
+    return applyBackupPreferences(storage2, snapshot, options);
   }
   var RESTORE_SAFETY_VERSION = 1;
-  function createRestoreSafetySnapshot(currentState, storage, { suffix = "" } = {}) {
+  function createRestoreSafetySnapshot(currentState, storage2, { suffix = "" } = {}) {
     return {
       version: RESTORE_SAFETY_VERSION,
       savedAt: Date.now(),
       state: cloneData(currentState),
-      preferences: encodeBackupPreferences(storage, { suffix })
+      preferences: encodeBackupPreferences(storage2, { suffix })
     };
   }
 
@@ -794,14 +796,14 @@ var LifeLedgerCore = (() => {
     merged.meta = { ...merged.meta || {}, updatedAt: Math.max(localAt, remoteAt) };
     return merged;
   }
-  function createConflictRecoveryPortableBackup(currentState, storage, {
+  function createConflictRecoveryPortableBackup(currentState, storage2, {
     backupFormat,
     backupSchemaVersion,
     encodePreferences,
     cloneDataFn,
     suffix = ""
   } = {}) {
-    const preferences = encodePreferences(storage, { suffix });
+    const preferences = encodePreferences(storage2, { suffix });
     return {
       format: backupFormat,
       schemaVersion: backupSchemaVersion,
@@ -854,11 +856,11 @@ var LifeLedgerCore = (() => {
   function syncConflictRecordPendingRemote(record) {
     return record?.pendingRemoteResolution === true;
   }
-  function readSyncConflictRecord(storage, options) {
-    if (!storage || typeof storage.getItem !== "function") return null;
+  function readSyncConflictRecord(storage2, options) {
+    if (!storage2 || typeof storage2.getItem !== "function") return null;
     let rawText = null;
     try {
-      rawText = storage.getItem(SYNC_CONFLICT_STORAGE_KEY);
+      rawText = storage2.getItem(SYNC_CONFLICT_STORAGE_KEY);
     } catch {
       return null;
     }
@@ -869,19 +871,19 @@ var LifeLedgerCore = (() => {
       return null;
     }
   }
-  function writeSyncConflictRecord(storage, record) {
-    if (!storage || typeof storage.setItem !== "function" || !record) return false;
+  function writeSyncConflictRecord(storage2, record) {
+    if (!storage2 || typeof storage2.setItem !== "function" || !record) return false;
     try {
-      storage.setItem(SYNC_CONFLICT_STORAGE_KEY, JSON.stringify(record));
+      storage2.setItem(SYNC_CONFLICT_STORAGE_KEY, JSON.stringify(record));
       return true;
     } catch {
       return false;
     }
   }
-  function clearSyncConflictRecord(storage) {
-    if (!storage || typeof storage.removeItem !== "function") return false;
+  function clearSyncConflictRecord(storage2) {
+    if (!storage2 || typeof storage2.removeItem !== "function") return false;
     try {
-      storage.removeItem(SYNC_CONFLICT_STORAGE_KEY);
+      storage2.removeItem(SYNC_CONFLICT_STORAGE_KEY);
       return true;
     } catch {
       return false;
@@ -896,7 +898,7 @@ var LifeLedgerCore = (() => {
   }
   function planCloudStateConflict({
     losingState,
-    storage,
+    storage: storage2,
     conflictBody,
     baseRevision,
     provider,
@@ -908,7 +910,7 @@ var LifeLedgerCore = (() => {
     base,
     suffix = ""
   }) {
-    const backup = createConflictRecoveryPortableBackup(losingState, storage, {
+    const backup = createConflictRecoveryPortableBackup(losingState, storage2, {
       backupFormat,
       backupSchemaVersion,
       encodePreferences,
@@ -944,13 +946,13 @@ var LifeLedgerCore = (() => {
       remoteRevision: cloudStateRevision(conflictBody.revision)
     };
   }
-  function commitCloudConflictPlan(plan, storage, persist = writeSyncConflictRecord) {
-    if (!persist(storage, plan.record)) return { status: "storage_failed" };
+  function commitCloudConflictPlan(plan, storage2, persist = writeSyncConflictRecord) {
+    if (!persist(storage2, plan.record)) return { status: "storage_failed" };
     if (plan.kind === "adopted") return { status: "adopted", plan };
     return { status: "pending_remote" };
   }
-  function resolvePendingConflictOnRemoteGet(remote, storage, seed2, cloneDataFn, codecOptions, persist = writeSyncConflictRecord, { base, localState } = {}) {
-    const pending = readSyncConflictRecord(storage, codecOptions);
+  function resolvePendingConflictOnRemoteGet(remote, storage2, seed2, cloneDataFn, codecOptions, persist = writeSyncConflictRecord, { base, localState } = {}) {
+    const pending = readSyncConflictRecord(storage2, codecOptions);
     if (!syncConflictRecordPendingRemote(pending)) return null;
     const local = localState || pending?.backup?.data;
     const remoteState = mergeRemoteCloudPayload(remote?.payload, seed2, cloneDataFn, local?.ledger);
@@ -963,7 +965,7 @@ var LifeLedgerCore = (() => {
       remoteRevision: remote?.revision,
       detectedAt: pending.detectedAt
     });
-    if (!persist(storage, cleared)) return null;
+    if (!persist(storage2, cleared)) return null;
     return {
       adoptedState,
       remoteState,
@@ -4015,9 +4017,9 @@ var LifeLedgerCore = (() => {
   });
   var NAV_ORDER_KEY = "life-ledger-nav-order";
   var PHONE_DEFAULT_TABS = ["today", "week", "timeline", "ledger"];
-  function readSavedOrder(storage) {
+  function readSavedOrder(storage2) {
     try {
-      const saved = JSON.parse(storage.getItem(NAV_ORDER_KEY) || "[]");
+      const saved = JSON.parse(storage2.getItem(NAV_ORDER_KEY) || "[]");
       return Array.isArray(saved) ? saved : [];
     } catch {
       return [];
@@ -4146,9 +4148,9 @@ var LifeLedgerCore = (() => {
   }
   function createBackup(scope, options = {}) {
     const range = exportRange(scope, options);
-    const storage = options.storage || globalThis.localStorage;
+    const storage2 = options.storage || globalThis.localStorage;
     const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
-    const preferences = backupPreferencesForScope(scope, storage, { suffix });
+    const preferences = backupPreferencesForScope(scope, storage2, { suffix });
     return {
       format: BACKUP_FORMAT,
       schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -4426,6 +4428,71 @@ var LifeLedgerCore = (() => {
     const [habit] = state2.habits.splice(index, 1);
     state2.habits.splice(next, 0, habit);
     return true;
+  }
+
+  // core/device-prefs.js
+  var device_prefs_exports = {};
+  __export(device_prefs_exports, {
+    adoptRemotePrefs: () => adoptRemotePrefs,
+    notePrefChange: () => notePrefChange,
+    setPref: () => setPref,
+    sharedPrefs: () => sharedPrefs
+  });
+  var storage = () => globalThis.localStorage;
+  function sharedPrefs({ seed: seed2 = false, defaultLayout = false } = {}) {
+    const prefs = {};
+    for (const key of SYNCED_PREF_KEYS) {
+      const value = storage().getItem(key);
+      if (value == null) continue;
+      if (seed2 && key === "life-ledger-web-today-cards-v4" && defaultLayout) continue;
+      prefs[key] = value;
+    }
+    return prefs;
+  }
+  function notePrefChange() {
+    if (!cloudMode || !getState()) return;
+    update((state2) => {
+      state2.prefs = sharedPrefs();
+    });
+  }
+  function setPref(key, value) {
+    try {
+      if (value == null) storage().removeItem(key);
+      else storage().setItem(key, String(value));
+    } catch {
+    }
+    if (SYNCED_PREF_KEYS.includes(key)) notePrefChange();
+  }
+  function adoptRemotePrefs(remote) {
+    if (!remote || typeof remote !== "object") return false;
+    let changed = false;
+    for (const key of SYNCED_PREF_KEYS) {
+      if (typeof remote[key] === "string" && storage().getItem(key) !== remote[key]) {
+        try {
+          storage().setItem(key, remote[key]);
+          changed = true;
+        } catch {
+        }
+      }
+    }
+    return changed;
+  }
+
+  // core/reviews.js
+  var reviews_exports = {};
+  __export(reviews_exports, {
+    writtenReview: () => writtenReview
+  });
+  var GENERATED_REVIEW_TAILS = [
+    "## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?",
+    "## \u6211\u7684\u7406\u89E3\n\u8FD9\u4E2A\u6708\u54EA\u4E9B\u505A\u6CD5\u503C\u5F97\u4FDD\u7559\uFF1F\u54EA\u4E9B\u76EE\u6807\u9700\u8981\u8C03\u6574\uFF1F\n\n## \u4E0B\u4E2A\u6708\u7684\u4E00\u4E2A\u5173\u952E\u6539\u53D8",
+    "## My Understanding\nWhat should I keep? Which goals need to evolve?\n\n## One key change for next month",
+    "## Meine Einordnung\nWas sollte bleiben? Welche Ziele d\xFCrfen wachsen?\n\n## Eine zentrale Ver\xE4nderung f\xFCr den n\xE4chsten Monat"
+  ];
+  function writtenReview(text) {
+    const value = String(text || "");
+    const trimmed = value.trim();
+    return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
   }
   return __toCommonJS(index_exports);
 })();

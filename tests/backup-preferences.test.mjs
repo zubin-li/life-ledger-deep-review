@@ -551,8 +551,7 @@ function saveState() { calls.saved.push(JSON.stringify(state)); }
 function applyTheme() { calls.themes.push(themeChoice); }
 function applyFont() {}
 function applySidebarState() {}
-function updateReminderStatus() {}
-function armReminderClock() {}
+function reloadReminders() { calls.reminderReloads++; }
 function renderDeviceProfile() {}
 function applyNavOrder() {}
 function renderNavOrderSettings() {}
@@ -567,7 +566,7 @@ function clearImportSelection() { pendingImport = null; pendingMediaImport = nul
 `;
 function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix = "" } = {}) {
   const storage = makeWritableStorage(stored);
-  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0, views: [] };
+  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0, views: [], reminderReloads: 0 };
   const elements = {
     "#exportDialog": { closed: false, close() { this.closed = true; } },
     "#reminderEnabled": { checked: false },
@@ -603,8 +602,6 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     extractFunctionSource(app, "function keepCloudWallMedia(wallMedia)"),
     extractFunctionSource(app, "function importedPayload(raw)"),
     extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
-    extractFunctionSource(app, "function loadReminderSettings()"),
-    extractFunctionSource(app, "function reminderPermission()"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),
     extractFunctionSource(app, "async function restorePendingImport()"),
     extractFunctionSource(app, "function undoLastRestore()"),
@@ -658,9 +655,7 @@ test("restorePendingImport applies state and valid preferences from a full v3 ba
   assert.equal(context.themeChoice, "dark");
   assert.ok(calls.shellReloads >= 1, "the React shell re-reads the restored sidebar preference");
   assert.equal(context.calendarViewMode, "heatmap");
-  assert.deepEqual(plain(context.reminderSettings), { enabled: true, time: "08:30", lastSent: "" });
-  assert.equal(elements["#reminderEnabled"].checked, true);
-  assert.equal(elements["#reminderTime"].value, "08:30");
+  assert.equal(calls.reminderReloads, 1, "the reminder store re-reads the restored choice (clamping: tests/reminders.test.mjs)");
   assert.deepEqual(calls.themes, ["dark"]);
   assert.equal(calls.saved.length, 1);
   assert.deepEqual(JSON.parse(calls.saved[0]).habits.map(habit => habit.id), ["new"]);
@@ -670,14 +665,6 @@ test("restorePendingImport applies state and valid preferences from a full v3 ba
   assert.equal(elements["#exportDialog"].closed, true);
   assert.equal(context.backupRestoring, "", "the restore button is back to its idle label");
   assert.equal(context.pendingImport, null);
-});
-
-test("restorePendingImport clamps a restored reminder off when notification permission is not granted", async () => {
-  const harness = loadRestoreHarness({ stored: CURRENT_STORED, state: OLD_STATE, permission: "default" });
-  await restoreWith(harness, fullBackup());
-  assert.deepEqual(JSON.parse(harness.storage.getItem("life-ledger-reminder")), { enabled: false, time: "08:30" });
-  assert.equal(harness.context.reminderSettings.enabled, false);
-  assert.equal(harness.elements["#reminderEnabled"].checked, false);
 });
 
 test("restorePendingImport with a valid empty preferences envelope clears the allowlisted settings", async () => {

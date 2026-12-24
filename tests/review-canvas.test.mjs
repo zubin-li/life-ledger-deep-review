@@ -20,5 +20,5 @@ test("no generated review canvas: week and month reflections are only what you w
 test("daily reminder entry lives in Habit Settings instead of the global toolbar", () => {
   assert.match(index, /id="habitReminderCard"/);
   assert.doesNotMatch(index, /id="reminderButton"/);
-  assert.match(app, /\$\("#habitReminderCard"\)\.addEventListener/);
+  // Opening and saving it: tests/reminder.browser.test.mjs.
 });

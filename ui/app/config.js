@@ -1,5 +1,5 @@
 // Moved from ui/legacy/01-config.js, ui/legacy/02-i18n.js, ui/legacy/03-runtime.js, ui/legacy/06-data-sync-merge.js (the old public/app.js).
-let STORAGE_KEY, LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, THEME_KEY, SIDEBAR_KEY, CALENDAR_VIEW_KEY, REMINDER_KEY, RESTORE_SAFETY_KEY, LOCAL_EDITION_KEY, LOCAL_EDITION, LOCAL_BACKUP_KEY, KEEP_ON_CLEAR, FOCUS_ACTIVE_KEY, BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, NAV_PAGES, DEMO_PREVIEW_SLUG, cloneData, createId, seed, STARTER_PACK_VERSION, coreStore, coreCloud, stateStorage, i18n, dailyQuoteLibrary, monthNames, supportedLanguages, requestedLanguage, currentLang, selectedDate, selectedPlanningDate, selectedReviewWeek, selectedFocusReviewMonth, selectedWorkspaceWeek, calendarViewMode, previewName, dayPlanPrototype, searchParams, requestedMode, desktopMode, cloudBaseConfigured, deploymentMode, hostedCloudMode, cloudProvider, photosEnabled, cloudMode, cloudBaseAdapter, desktopBridge, desktopNativeBackup, androidNativeBackup, themeChoice, reminderSettings, systemTheme, clearSyncConflictRecord, clearSyncConflictStorageBlock, conflictRecoveryDownloadName, conflictRecoveryStorageFallbackActive, readSyncConflictRecord, syncConflictRecordPendingRemote;
+let STORAGE_KEY, LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, THEME_KEY, SIDEBAR_KEY, CALENDAR_VIEW_KEY, REMINDER_KEY, RESTORE_SAFETY_KEY, LOCAL_EDITION_KEY, LOCAL_EDITION, LOCAL_BACKUP_KEY, KEEP_ON_CLEAR, FOCUS_ACTIVE_KEY, BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, NAV_PAGES, DEMO_PREVIEW_SLUG, cloneData, createId, seed, STARTER_PACK_VERSION, coreStore, coreCloud, stateStorage, i18n, dailyQuoteLibrary, monthNames, supportedLanguages, requestedLanguage, currentLang, selectedDate, selectedPlanningDate, selectedReviewWeek, selectedFocusReviewMonth, selectedWorkspaceWeek, calendarViewMode, previewName, dayPlanPrototype, searchParams, requestedMode, desktopMode, cloudBaseConfigured, deploymentMode, hostedCloudMode, cloudProvider, photosEnabled, cloudMode, cloudBaseAdapter, desktopBridge, desktopNativeBackup, androidNativeBackup, themeChoice, systemTheme, clearSyncConflictRecord, clearSyncConflictStorageBlock, conflictRecoveryDownloadName, conflictRecoveryStorageFallbackActive, readSyncConflictRecord, syncConflictRecordPendingRemote;
 // Data, storage keys and cloud sync live in the data core (core/, built to public/core.js).
 
 // Saves reach IndexedDB in the background; let them land before the page goes away.
@@ -109,7 +109,6 @@ let cloudBaseLoginState = null;
 
 let deferredInstallPrompt = null;
 
-let reminderTimer = null;
 
 let voiceReflection = null;
 
@@ -202,7 +201,6 @@ export function init() {
     && window.__TAURI__?.core?.invoke,
   );
   themeChoice = ["system", "light", "dark"].includes(localStorage.getItem(THEME_KEY)) ? localStorage.getItem(THEME_KEY) : "system";
-  reminderSettings = loadReminderSettings();
   timelineCursor.setDate(1);
   timelineCursor.setHours(12, 0, 0, 0);
   systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -265,7 +263,6 @@ export const variables = {
   desktopNativeBackup: [() => desktopNativeBackup, value => { desktopNativeBackup = value; }],
   androidNativeBackup: [() => androidNativeBackup, value => { androidNativeBackup = value; }],
   themeChoice: [() => themeChoice, value => { themeChoice = value; }],
-  reminderSettings: [() => reminderSettings, value => { reminderSettings = value; }],
   systemTheme: [() => systemTheme, value => { systemTheme = value; }],
   clearSyncConflictRecord: [() => clearSyncConflictRecord, value => { clearSyncConflictRecord = value; }],
   clearSyncConflictStorageBlock: [() => clearSyncConflictStorageBlock, value => { clearSyncConflictStorageBlock = value; }],
@@ -282,7 +279,6 @@ export const variables = {
   analyticsChartType: [() => analyticsChartType, value => { analyticsChartType = value; }],
   cloudBaseLoginState: [() => cloudBaseLoginState, value => { cloudBaseLoginState = value; }],
   deferredInstallPrompt: [() => deferredInstallPrompt, value => { deferredInstallPrompt = value; }],
-  reminderTimer: [() => reminderTimer, value => { reminderTimer = value; }],
   voiceReflection: [() => voiceReflection, value => { voiceReflection = value; }],
   photoMemories: [() => photoMemories, value => { photoMemories = value; }],
   timelineCursor: [() => timelineCursor, value => { timelineCursor = value; }],

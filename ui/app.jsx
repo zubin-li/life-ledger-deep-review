@@ -9,6 +9,8 @@ import "./today-actions.js";
 import "./toast-store.js";
 import "./habit-edits.js";
 import "./keyboard-shortcuts.js";
+import "./calendar-review.js";
+import "./reminders.js";
 import { Sidebar } from "./shell/Sidebar.jsx";
 import { Topbar } from "./shell/Topbar.jsx";
 import { Overlays } from "./shell/Overlays.jsx";

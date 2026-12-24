@@ -1,8 +1,32 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
-import { T } from "../kit/T.jsx";
+import { T, useLang } from "../kit/T.jsx";
+import { openReminderDialog, reminderStatus, useReminder } from "../reminders.js";
 import { HabitHeaderCopy, HabitList, HabitOverview, HabitTools } from "./HabitLibrary.jsx";
 import { HabitInspector, openHabitDialog } from "./HabitEditor.jsx";
+
+function ReminderCard() {
+  useLang();
+  const status = reminderStatus(useReminder());
+  return (
+    <button className={`habit-reminder-card${status.kind ? ` ${status.kind}` : ""}`} id="habitReminderCard" type="button"
+      aria-label={globalThis.tr ? tr("reminder.title") : undefined} onClick={openReminderDialog}>
+      <span className="habit-reminder-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+        </svg>
+      </span>
+      {" "}
+      <span className="habit-reminder-copy">
+        <small id="habitReminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></small>
+        <strong id="habitReminderTitle"><T k="reminder.title">{"Daily review reminder"}</T></strong>
+        <span id="habitReminderStatus">{status.card}</span>
+      </span>
+      {" "}
+      <span className="habit-reminder-arrow" aria-hidden="true">{"→"}</span>
+    </button>
+  );
+}
 
 export function HabitsView() {
   return (
@@ -22,21 +46,7 @@ export function HabitsView() {
         <button className="primary-button" id="addHabitButton" onClick={() => openHabitDialog()}><T k="habits.add">{"＋ Add habit"}</T></button>
       </header>
       {" "}
-      <button className="habit-reminder-card" id="habitReminderCard" type="button">
-        <span className="habit-reminder-icon">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-          </svg>
-        </span>
-        {" "}
-        <span className="habit-reminder-copy">
-          <small id="habitReminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></small>
-          <strong id="habitReminderTitle"><T k="reminder.title">{"Daily review reminder"}</T></strong>
-          <span id="habitReminderStatus">{"Off"}</span>
-        </span>
-        {" "}
-        <span className="habit-reminder-arrow" aria-hidden="true">{"→"}</span>
-      </button>
+      <ReminderCard />
       {" "}
       <HabitOverview />
       <HabitTools />

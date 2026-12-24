@@ -12,3 +12,5 @@ export * as navigation from "./navigation.js";
 export * as backup from "./backup.js";
 export * as profile from "./profile.js";
 export * as habits from "./habits.js";
+export * as devicePrefs from "./device-prefs.js";
+export * as reviews from "./reviews.js";

@@ -263,15 +263,7 @@ export function syncBackupPreferencesToRuntime() {
   applyFont();
   window.LifeLedgerShell?.reload();
   calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
-  reminderSettings = loadReminderSettings();
-  if (reminderSettings.enabled && reminderPermission() !== "granted") {
-    reminderSettings = { ...reminderSettings, enabled: false };
-    try { localStorage.setItem(REMINDER_KEY, JSON.stringify({ enabled: false, time: reminderSettings.time })); } catch { /* quota */ }
-  }
-  if ($("#reminderEnabled")) $("#reminderEnabled").checked = Boolean(reminderSettings.enabled);
-  if ($("#reminderTime")) $("#reminderTime").value = reminderSettings.time;
-  updateReminderStatus();
-  armReminderClock();
+  reloadReminders();
   deviceProfileCache = null;
   if (cloudMode && state) {
     const localProfile = readDeviceProfile(localStorage.getItem(PROFILE_KEY));

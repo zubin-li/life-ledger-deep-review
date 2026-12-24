@@ -43,7 +43,7 @@ export function bindEvents() {
     applyWeekCollapse(card, collapsed);
     if (!collapsed) { const body = card.querySelector(".module-body"); window.LifeLedgerInteraction.restartClass(body, "module-open"); }
     const ids = readWeekCollapsed();
-    try { localStorage.setItem(WEEK_COLLAPSE_KEY, JSON.stringify(collapsed ? [...new Set([...ids, card.dataset.module])] : ids.filter(id => id !== card.dataset.module))); } catch {}
+    LifeLedgerCore.devicePrefs.setPref(WEEK_COLLAPSE_KEY, JSON.stringify(collapsed ? [...new Set([...ids, card.dataset.module])] : ids.filter(id => id !== card.dataset.module)));
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
@@ -115,24 +115,6 @@ export function bindEvents() {
     $("#cloudbaseSignOut").hidden = true;
     setCloudBaseAuthStatus(tr("cloudbase.signedOut"));
   });
-  $("#habitReminderCard").addEventListener("click", openReminderDialog);
-  $$(".close-reminder-dialog").forEach(button => button.addEventListener("click", () => $("#reminderDialog").close()));
-  $("#testReminderButton").addEventListener("click", async () => {
-    const permission = await requestNotificationPermission();
-    updateReminderStatus();
-    if (permission === "granted") await sendReminderNotification(true);
-  });
-  $("#saveReminderButton").addEventListener("click", async () => {
-    const enabled = $("#reminderEnabled").checked;
-    const time = $("#reminderTime").value || "21:00";
-    const permission = enabled ? await requestNotificationPermission() : reminderPermission();
-    reminderSettings = { ...reminderSettings, enabled: enabled && permission === "granted", time };
-    localStorage.setItem(REMINDER_KEY, JSON.stringify(reminderSettings));
-    updateReminderStatus();
-    armReminderClock();
-    showToast(tr("reminder.saved"));
-    if (!enabled || permission === "granted") $("#reminderDialog").close();
-  });
   $$('[data-install-app]').forEach(button => button.addEventListener("click", installApp));
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
@@ -152,7 +134,6 @@ export function bindEvents() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       pullOnReturn();
-      maybeSendDailyReminder();
     }
   });
   window.addEventListener("beforeinstallprompt", event => {
@@ -182,8 +163,8 @@ export function bindEvents() {
 // Top bar actions (ui/shell/Topbar.jsx calls these by name).
 export function changeLanguage(lang) {
   currentLang = lang;
-  localStorage.setItem(LANGUAGE_KEY, currentLang);
-  localStorage.setItem(LANGUAGE_PREFERENCE_KEY, "true");
+  LifeLedgerCore.devicePrefs.setPref(LANGUAGE_KEY, currentLang);
+  LifeLedgerCore.devicePrefs.setPref(LANGUAGE_PREFERENCE_KEY, "true");
   const url = new URL(location.href);
   url.searchParams.set("lang", currentLang);
   history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);

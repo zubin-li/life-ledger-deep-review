@@ -5,8 +5,9 @@ import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx
 import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
 import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
-import { T, L } from "../kit/T.jsx";
-import { useSyncExternalStore } from "react";
+import { T, L, useLang } from "../kit/T.jsx";
+import { reminderStatus, saveReminder, testReminder, useReminder } from "../reminders.js";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast, runToastAction, dismissToast } from "../toast-store.js";
 import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
@@ -175,6 +176,13 @@ function VoiceReflectionDialog() {
 }
 
 function ReminderDialog() {
+  useLang();
+  const current = useReminder();
+  const [enabled, setEnabled] = useState(current.enabled);
+  const [time, setTime] = useState(current.time);
+  useEffect(() => { setEnabled(current.enabled); setTime(current.time); }, [current]);
+  const status = reminderStatus(current);
+  const close = () => document.querySelector("#reminderDialog")?.close();
   return (
     <dialog id="reminderDialog" className="reminder-dialog">
       <div className="reminder-dialog-content">
@@ -183,11 +191,11 @@ function ReminderDialog() {
             <span className="kicker" id="reminderKicker"><T k="reminder.kicker">{"DAILY RHYTHM"}</T></span>
             <h2 id="reminderDialogTitle"><T k="reminder.title">{"Daily review reminder"}</T></h2>
           </div>
-          <button className="icon-button close-reminder-dialog" type="button" aria-label="Close">{"×"}</button>
+          <button className="icon-button close-reminder-dialog" type="button" aria-label={globalThis.tr ? tr("reminder.close") : "Close"} onClick={close}>{"×"}</button>
         </header>
         <div className="reminder-body">
           <label className="reminder-toggle">
-            <input id="reminderEnabled" type="checkbox" />
+            <input id="reminderEnabled" type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
             <span>
               <strong id="reminderEnableTitle"><T k="reminder.enable">{"Remind me every day"}</T></strong>
               <small id="reminderEnableHelp"><T k="reminder.enableHelp">{"A quiet prompt to close the day with intention."}</T></small>
@@ -196,23 +204,24 @@ function ReminderDialog() {
           {" "}
           <label className="reminder-time">
             <span id="reminderTimeLabel"><T k="reminder.time">{"Reminder time"}</T></span>
-            <input id="reminderTime" type="time" defaultValue="21:00" />
+            <input id="reminderTime" type="time" value={time} onChange={event => setTime(event.target.value)} />
           </label>
           {" "}
           <div className="reminder-status-card">
-            <span className="reminder-status-dot" aria-hidden="true"></span>
+            <span className={`reminder-status-dot${status.kind ? ` ${status.kind}` : ""}`} aria-hidden="true"></span>
             <div>
-              <strong id="reminderStatusTitle">{"Notifications are not enabled"}</strong>
-              <small id="reminderStatusHelp">{"Permission will only be requested after you save."}</small>
+              <strong id="reminderStatusTitle">{status.title}</strong>
+              <small id="reminderStatusHelp">{status.help}</small>
             </div>
           </div>
           <p className="reminder-caveat" id="reminderCaveat"><T k="reminder.caveat">{"Local preview can remind you while the app is open. Reliable background reminders require the installed PWA and cloud push service."}</T></p>
         </div>
         <footer>
-          <button className="secondary-button" id="testReminderButton" type="button">{"Send test"}</button>
+          <button className="secondary-button" id="testReminderButton" type="button" onClick={() => void testReminder()}><T k="reminder.test">{"Send test"}</T></button>
           <span className="dialog-footer-spacer"></span>
-          <button className="secondary-button close-reminder-dialog" type="button" id="reminderCancel"><T k="reminder.cancel">{"Cancel"}</T></button>
-          <button className="primary-button" id="saveReminderButton" type="button">{"Save reminder"}</button>
+          <button className="secondary-button close-reminder-dialog" type="button" id="reminderCancel" onClick={close}><T k="reminder.cancel">{"Cancel"}</T></button>
+          <button className="primary-button" id="saveReminderButton" type="button"
+            onClick={async () => { if (await saveReminder({ enabled, time })) close(); }}><T k="reminder.save">{"Save reminder"}</T></button>
         </footer>
       </div>
     </dialog>

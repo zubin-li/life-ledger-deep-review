@@ -105,7 +105,6 @@ export function applyLanguage() {
   setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
   setText("#toast p", tr("toast.saved"));
   applyCloudBaseLanguage();
-  applyReminderLanguage();
   applyTheme();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {

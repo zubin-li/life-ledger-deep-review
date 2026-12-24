@@ -11,16 +11,14 @@ import * as m4 from "./google-calendar.js";
 import * as m5 from "./model.js";
 import * as m7 from "./render.js";
 import * as m8 from "./foundation-bridge.js";
-import * as m9 from "./calendar-review.js";
 import * as m11 from "./backup.js";
-import * as m12 from "./reminders.js";
 import * as m13 from "./events.js";
 import * as m14 from "./week-journal.js";
 import * as m15 from "./journal.js";
 import * as m16 from "./boot.js";
 import * as m17 from "./profile-settings.js";
 
-const modules = [m0, m1, m2, m3, m4, m5, m7, m8, m9, m11, m12, m13, m14, m15, m16, m17];
+const modules = [m0, m1, m2, m3, m4, m5, m7, m8, m11, m13, m14, m15, m16, m17];
 let started = false;
 export function runtime() {
   if (started) return;

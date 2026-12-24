@@ -15,7 +15,6 @@ const source = name => readFileSync(new URL(name, dir), "utf8");
 const CEILING = {
   "backup.js": 416,
   "boot.js": 161,
-  "calendar-review.js": 78,
   "config.js": 297,
   "demo.js": 214,
   "events.js": 214,
@@ -25,7 +24,6 @@ const CEILING = {
   "language.js": 154,
   "model.js": 147,
   "profile-settings.js": 317,
-  "reminders.js": 100,
   "render.js": 212,
   "save-status.js": 97,
   "week-journal.js": 305,
