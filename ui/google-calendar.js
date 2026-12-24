@@ -1,9 +1,21 @@
 // Moved from ui/legacy/08-google-calendar.js (the old public/app.js).
+import { tr, languageText } from "./i18n.js";
+import { showToast } from "./toast-store.js";
+import { renderCalendar } from "./calendar-review.js";
+import { renderDailyGoals, renderDaySchedule, renderDayPlanDialog, calendarPreviewEvents } from "./today-actions.js";
+import { $, $$, googleCalendarLoadingMonths, googleCalendarLoadedMonths, googleCalendarEvents } from "./runtime.js";
+import { pageState } from "./page.js";
+import { renderDrawer } from "./views/DayDrawer.jsx";
+import { isoDate, parseDate } from "../core/model.js";
+import { escapeHtml } from "./page-render.js";
+import { setAria, setText } from "./page-language.js";
+import { demoWorkspaceApi } from "./demo.js";
+import { readData } from "./data-store.js";
 export function applyCalendarLanguage() {
   const button = $("#calendarConnectionButton");
   if (button) {
-    $("span", button).textContent = googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
-    button.setAttribute("aria-label", googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger"));
+    $("span", button).textContent = pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
+    button.setAttribute("aria-label", pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger"));
   }
   setText("#calendarConnectButton", tr("calendarSync.connect"));
   setText("#calendarRefreshButton", tr("calendarSync.refresh"));
@@ -15,7 +27,7 @@ export function applyCalendarLanguage() {
 
 export function formatCalendarSyncTime(timestamp) {
   if (!timestamp) return tr("calendarSync.neverSynced");
-  const locale = currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
+  const locale = pageState.currentLang === "zh" ? "zh-CN" : pageState.currentLang === "de" ? "de-DE" : "en-GB";
   return tr("calendarSync.lastSync", {
     time: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(timestamp)),
   });
@@ -29,34 +41,34 @@ export function setCalendarSettingsStatus(message = "", isError = false) {
 }
 
 export function renderCalendarConnection() {
-  const available = cloudProvider === "cloudflare" && googleCalendar.configured;
+  const available = pageState.cloudProvider === "cloudflare" && pageState.googleCalendar.configured;
   const trigger = $("#calendarConnectionButton");
   if (trigger) {
     trigger.hidden = !available;
-    trigger.classList.toggle("connected", googleCalendar.connected);
-    $("span", trigger).textContent = googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
+    trigger.classList.toggle("connected", pageState.googleCalendar.connected);
+    $("span", trigger).textContent = pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
   }
   const disconnected = $("#calendarDisconnectedState");
   const connected = $("#calendarConnectedState");
   if (!disconnected || !connected) return;
-  disconnected.hidden = googleCalendar.connected;
-  connected.hidden = !googleCalendar.connected;
-  $("#calendarPreferencesSave").hidden = !googleCalendar.connected;
-  $("#calendarHideRecurring").checked = googleCalendar.hideRecurring;
-  $("#calendarConnectedLabel").textContent = tr("calendarSync.connected", { count: googleCalendar.accounts.length });
-  $("#calendarAddAccountButton").hidden = googleCalendar.accounts.length >= 2;
-  $("#calendarLastSync").textContent = formatCalendarSyncTime(googleCalendar.lastSyncedAt);
-  if (googleCalendar.connected) renderCalendarPicker();
+  disconnected.hidden = pageState.googleCalendar.connected;
+  connected.hidden = !pageState.googleCalendar.connected;
+  $("#calendarPreferencesSave").hidden = !pageState.googleCalendar.connected;
+  $("#calendarHideRecurring").checked = pageState.googleCalendar.hideRecurring;
+  $("#calendarConnectedLabel").textContent = tr("calendarSync.connected", { count: pageState.googleCalendar.accounts.length });
+  $("#calendarAddAccountButton").hidden = pageState.googleCalendar.accounts.length >= 2;
+  $("#calendarLastSync").textContent = formatCalendarSyncTime(pageState.googleCalendar.lastSyncedAt);
+  if (pageState.googleCalendar.connected) renderCalendarPicker();
 }
 
 export function renderCalendarPicker() {
   const list = $("#calendarAccountsList");
   if (!list) return;
-  if (!googleCalendar.accounts.length) {
+  if (!pageState.googleCalendar.accounts.length) {
     list.innerHTML = `<p class="calendar-picker-empty">${escapeHtml(tr("calendarSync.noCalendars"))}</p>`;
     return;
   }
-  list.innerHTML = googleCalendar.accounts.map(account => {
+  list.innerHTML = pageState.googleCalendar.accounts.map(account => {
     const selected = new Set(account.selectedCalendarIds || []);
     const calendars = account.calendars || [];
     return `<section class="calendar-account-card" data-connection-id="${escapeHtml(account.connectionId)}">
@@ -116,15 +128,15 @@ export function calendarEventTime(value, allDay) {
   if (allDay || !value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value).slice(11, 16);
-  return new Intl.DateTimeFormat(currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB", {
+  return new Intl.DateTimeFormat(pageState.currentLang === "zh" ? "zh-CN" : pageState.currentLang === "de" ? "de-DE" : "en-GB", {
     hour: "2-digit", minute: "2-digit", hour12: false,
   }).format(date);
 }
 
 export function calendarEventsForDate(date) {
-  if (dayPlanPrototype) return calendarPreviewEvents(date);
+  if (pageState.dayPlanPrototype) return calendarPreviewEvents(date);
   // sample workspace: the persona's own calendar, until a real calendar is connected
-  if (!googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(state)) return demoWorkspaceApi().demoScheduleFor(currentLang, date, new Date());
+  if (!pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData())) return demoWorkspaceApi().demoScheduleFor(pageState.currentLang, date, new Date());
   return [...googleCalendarEvents.values()]
     .filter(event => event.date === date)
     .map(event => ({
@@ -137,7 +149,7 @@ export function calendarEventsForDate(date) {
 }
 
 export async function loadGoogleCalendarMonth(date, options = {}) {
-  if (!googleCalendar.connected) return;
+  if (!pageState.googleCalendar.connected) return;
   const range = calendarMonthRange(date);
   if (!options.force && (googleCalendarLoadedMonths.has(range.key) || googleCalendarLoadingMonths.has(range.key))) return;
   googleCalendarLoadingMonths.add(range.key);
@@ -150,9 +162,9 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
       if (event.date >= startKey && event.date < endKey) googleCalendarEvents.delete(id);
     }
     for (const event of payload.events || []) googleCalendarEvents.set(event.id, event);
-    googleCalendar.lastSyncedAt = Number(payload.syncedAt || Date.now());
-    googleCalendar.stale = Boolean(payload.stale);
-    googleCalendar.hideRecurring = payload.hideRecurring !== false;
+    pageState.googleCalendar.lastSyncedAt = Number(payload.syncedAt || Date.now());
+    pageState.googleCalendar.stale = Boolean(payload.stale);
+    pageState.googleCalendar.hideRecurring = payload.hideRecurring !== false;
     if (Array.isArray(payload.accountErrors) && payload.accountErrors.length) {
       setCalendarSettingsStatus(tr("calendarSync.accountNeedsReconnect"), true);
     }
@@ -162,11 +174,11 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
     if ($("#dayDrawer").classList.contains("open")) renderDrawer();
     if ($("#dayPlanDialog").open) renderDayPlanDialog();
     renderCalendarConnection();
-    if (googleCalendar.stale) setCalendarSettingsStatus(tr("calendarSync.stale"));
+    if (pageState.googleCalendar.stale) setCalendarSettingsStatus(tr("calendarSync.stale"));
   } catch (error) {
     console.warn("Calendar event load failed", { code: error.code, status: error.status });
     if (error.code === "CALENDAR_NOT_CONNECTED") {
-      googleCalendar.connected = false;
+      pageState.googleCalendar.connected = false;
       renderCalendarConnection();
       setCalendarSettingsStatus(tr("calendarSync.authExpired"), true);
     } else {
@@ -179,12 +191,12 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
 }
 
 export async function loadGoogleCalendarChoices() {
-  if (!googleCalendar.connected) return;
+  if (!pageState.googleCalendar.connected) return;
   try {
     const payload = await calendarApi("calendars");
-    googleCalendar.accounts = payload.accounts || [];
-    googleCalendar.connected = googleCalendar.accounts.length > 0;
-    googleCalendar.hideRecurring = payload.hideRecurring !== false;
+    pageState.googleCalendar.accounts = payload.accounts || [];
+    pageState.googleCalendar.connected = pageState.googleCalendar.accounts.length > 0;
+    pageState.googleCalendar.hideRecurring = payload.hideRecurring !== false;
     renderCalendarConnection();
   } catch (error) {
     console.warn("Calendar list failed", { code: error.code, status: error.status });
@@ -193,13 +205,13 @@ export async function loadGoogleCalendarChoices() {
 }
 
 export async function initializeGoogleCalendar() {
-  if (cloudProvider !== "cloudflare") return;
+  if (pageState.cloudProvider !== "cloudflare") return;
   try {
     const status = await calendarApi("status");
-    googleCalendar = { ...googleCalendar, ...status, accounts: status.accounts || [], configured: Boolean(status.configured), connected: Boolean(status.connected) };
+    pageState.googleCalendar = { ...pageState.googleCalendar, ...status, accounts: status.accounts || [], configured: Boolean(status.configured), connected: Boolean(status.connected) };
     renderCalendarConnection();
-    if (!googleCalendar.configured || !googleCalendar.connected) return;
-    await Promise.all([loadGoogleCalendarChoices(), loadGoogleCalendarMonth(cursor), loadGoogleCalendarMonth(selectedPlanningDate)]);
+    if (!pageState.googleCalendar.configured || !pageState.googleCalendar.connected) return;
+    await Promise.all([loadGoogleCalendarChoices(), loadGoogleCalendarMonth(pageState.cursor), loadGoogleCalendarMonth(pageState.selectedPlanningDate)]);
   } catch (error) {
     console.warn("Calendar status failed", { code: error.code, status: error.status });
   }
@@ -209,26 +221,26 @@ export async function openGoogleCalendarSettings() {
   renderCalendarConnection();
   setCalendarSettingsStatus();
   $("#calendarSettingsDialog").showModal();
-  if (googleCalendar.connected) await loadGoogleCalendarChoices();
+  if (pageState.googleCalendar.connected) await loadGoogleCalendarChoices();
 }
 
 export async function connectGoogleCalendar() {
-  if (googleCalendar.accounts.length >= 2) {
+  if (pageState.googleCalendar.accounts.length >= 2) {
     setCalendarSettingsStatus(tr("calendarSync.accountLimit"), true);
     return;
   }
-  const button = googleCalendar.connected ? $("#calendarAddAccountButton") : $("#calendarConnectButton");
+  const button = pageState.googleCalendar.connected ? $("#calendarAddAccountButton") : $("#calendarConnectButton");
   button.disabled = true;
   button.textContent = tr("calendarSync.connecting");
   try {
     const payload = await calendarApi("connect", {
       method: "POST",
-      headers: desktopMode === "tauri-cloud" ? { "X-Life-Ledger-Desktop": "tauri-cloud" } : {},
+      headers: pageState.desktopMode === "tauri-cloud" ? { "X-Life-Ledger-Desktop": "tauri-cloud" } : {},
     });
     location.assign(payload.authorizationUrl);
   } catch (error) {
     button.disabled = false;
-    button.textContent = googleCalendar.connected ? tr("calendarSync.addAccount") : tr("calendarSync.connect");
+    button.textContent = pageState.googleCalendar.connected ? tr("calendarSync.addAccount") : tr("calendarSync.connect");
     setCalendarSettingsStatus(tr("calendarSync.error"), true);
   }
 }
@@ -250,14 +262,14 @@ export async function saveGoogleCalendarPreferences() {
       method: "PUT",
       body: JSON.stringify({ accounts, hideRecurring: $("#calendarHideRecurring").checked }),
     });
-    googleCalendar.accounts = googleCalendar.accounts.map(account => ({
+    pageState.googleCalendar.accounts = pageState.googleCalendar.accounts.map(account => ({
       ...account,
       selectedCalendarIds: payload.accounts.find(item => item.connectionId === account.connectionId)?.selectedCalendarIds || account.selectedCalendarIds,
     }));
-    googleCalendar.hideRecurring = payload.hideRecurring;
-    dayPlanRoutinesExpanded = !googleCalendar.hideRecurring;
+    pageState.googleCalendar.hideRecurring = payload.hideRecurring;
+    pageState.dayPlanRoutinesExpanded = !pageState.googleCalendar.hideRecurring;
     resetCalendarEventCache();
-    await Promise.all([loadGoogleCalendarMonth(cursor, { force: true }), loadGoogleCalendarMonth(selectedPlanningDate, { force: true })]);
+    await Promise.all([loadGoogleCalendarMonth(pageState.cursor, { force: true }), loadGoogleCalendarMonth(pageState.selectedPlanningDate, { force: true })]);
     setCalendarSettingsStatus(tr("calendarSync.saved"));
   } catch (error) {
     setCalendarSettingsStatus(tr("calendarSync.error"), true);
@@ -272,18 +284,18 @@ export async function refreshGoogleCalendar() {
   button.disabled = true;
   button.textContent = tr("calendarSync.refreshing");
   resetCalendarEventCache();
-  await Promise.all([loadGoogleCalendarMonth(cursor, { force: true }), loadGoogleCalendarMonth(selectedPlanningDate, { force: true })]);
+  await Promise.all([loadGoogleCalendarMonth(pageState.cursor, { force: true }), loadGoogleCalendarMonth(pageState.selectedPlanningDate, { force: true })]);
   button.disabled = false;
   button.textContent = tr("calendarSync.refresh");
 }
 
 export async function disconnectGoogleCalendar(connectionId) {
-  if (!(await appConfirm(tr("calendarSync.disconnectConfirm")))) return;
+  if (!(await window.appConfirm(tr("calendarSync.disconnectConfirm")))) return;
   try {
     const payload = await calendarApi(`disconnect?connectionId=${encodeURIComponent(connectionId)}`, { method: "DELETE" });
     resetCalendarEventCache();
-    googleCalendar = { ...googleCalendar, connected: Boolean(payload.connected), accounts: payload.accounts || [], lastSyncedAt: 0, stale: false };
-    if (!googleCalendar.connected) $("#calendarSettingsDialog").close();
+    pageState.googleCalendar = { ...pageState.googleCalendar, connected: Boolean(payload.connected), accounts: payload.accounts || [], lastSyncedAt: 0, stale: false };
+    if (!pageState.googleCalendar.connected) $("#calendarSettingsDialog").close();
     else await loadGoogleCalendarChoices();
     renderCalendarConnection();
     renderDailyGoals();
@@ -294,9 +306,3 @@ export async function disconnectGoogleCalendar(connectionId) {
   }
 }
 
-export function init() {}
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { applyCalendarLanguage, formatCalendarSyncTime, setCalendarSettingsStatus, renderCalendarConnection, renderCalendarPicker, calendarApi, calendarMonthRange, resetCalendarEventCache, calendarEventTime, calendarEventsForDate, loadGoogleCalendarMonth, loadGoogleCalendarChoices, initializeGoogleCalendar, openGoogleCalendarSettings, connectGoogleCalendar, saveGoogleCalendarPreferences, refreshGoogleCalendar, disconnectGoogleCalendar };
-export const variables = {
-  
-};

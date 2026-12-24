@@ -4461,8 +4461,10 @@ var LifeLedgerCore = (() => {
       if (value == null) storage().removeItem(key);
       else storage().setItem(key, String(value));
     } catch {
+      return false;
     }
     if (SYNCED_PREF_KEYS.includes(key)) notePrefChange();
+    return true;
   }
   function adoptRemotePrefs(remote) {
     if (!remote || typeof remote !== "object") return false;

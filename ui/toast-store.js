@@ -40,5 +40,3 @@ export function runToastAction() {
   return true;
 }
 
-// Old page scripts call these by bare name.
-Object.assign(globalThis, { showToast, dismissToast });

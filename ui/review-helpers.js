@@ -1,7 +1,6 @@
 // Review-page helpers: month dates and daily rows for the wellness charts, the scatter-plot tooltips and
 // keyboard walk, the "jump to chart" chips that follow scrolling, number roll motion, and the review⇄ledger
 // month links. Used by ui/views/Review*.jsx, HabitLibrary.jsx and the ledger page bridge.
-/* global pendingReviewScatterFocus:writable, effectiveDemoTodayIso, formatLocalizedDate */
 import { pageState } from "./page.js";
 import { readData } from "./data-store.js";
 import { countsTowardDaily, versionFor, parseDate, isoDate, focusSessionMinutes } from "../core/model.js";
@@ -9,6 +8,8 @@ import { tr } from "./i18n.js";
 import { spotlightReviewScatterSection } from "./page-render.js";
 import { switchToView } from "./boot.js";
 import { getLog, dailyHabits, focusSessionsBetween } from "./habit-model.js";
+import { formatLocalizedDate } from "./week-journal.js";
+import { effectiveDemoTodayIso } from "./demo.js";
 
 export function rollInsightMetricValues(container, selector, storageKey) {
   const roll = globalThis.LifeLedgerInteraction?.rollText;
@@ -300,7 +301,7 @@ export function openReviewScatterForMonth(ym, scatterId) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || "")) || !scatterId) return;
   const [y, m] = ym.split("-").map(Number);
   pageState.cursor = new Date(y, m - 1, 15, 12);
-  pendingReviewScatterFocus = scatterId;
+  pageState.pendingReviewScatterFocus = scatterId;
   void switchToView("review");
 }
 
@@ -320,11 +321,11 @@ export function openLedgerForReviewMonth(ym) {
 }
 
 export function tryFocusPendingReviewScatter() {
-  if (!pendingReviewScatterFocus) return;
-  const scatterId = pendingReviewScatterFocus;
+  if (!pageState.pendingReviewScatterFocus) return;
+  const scatterId = pageState.pendingReviewScatterFocus;
   const target = document.getElementById(scatterId);
   if (!target) return;
-  pendingReviewScatterFocus = "";
+  pageState.pendingReviewScatterFocus = "";
   const reduced = document.documentElement.classList.contains("motion-reduced");
   spotlightReviewScatterSection(target);
   target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
@@ -355,4 +356,3 @@ export function insightDailyModel(dates) {
   return globalThis.LifeLedgerAnalytics.dailySummary(dates,data.habits,data.logs,(habit,date)=>Boolean(versionFor(habit,date)) && countsTowardDaily(habit,date));
 }
 
-Object.assign(globalThis, { rollInsightMetricValues, rollHabitLibraryOverview, pulseReviewHabitCompareMotion, pulseReviewInsightMotion, disconnectReviewScatterJumpSpy, hideReviewScatterTip, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, ledgerViewMonthDates, buildLedgerMonthDailyRows, openReviewScatterForMonth, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle, reviewMonthDates, reportRangeSentence, insightDailyModel });

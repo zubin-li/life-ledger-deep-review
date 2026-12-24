@@ -107,5 +107,5 @@ test("pull after load backfills ledger to cloud when remote had none", () => {
 });
 
 test("preview showcase demo seeds in online mode", () => {
-  assert.match(app, /isPreviewShowcaseEligible\?\.\(previewName\)/);
+  assert.match(app, /isPreviewShowcaseEligible\?\.\((?:pageState\.)?previewName\)/);
 });

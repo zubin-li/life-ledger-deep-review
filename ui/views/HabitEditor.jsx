@@ -2,7 +2,7 @@
 // right-click menu. Both forms edit the same draft (name, look, tracking, schedule) and save it as a habit
 // version from the effective date on. Old callers: openHabitDialog(id), populateHabitInspectorForm(id),
 // renderHabitSettings(); deleting with undo is ui/habit-edits.js.
-/* global habitStreak */
+
 import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dataReady, notifyData, readData, updateData, useData } from "../data-store.js";
@@ -18,6 +18,7 @@ import { deleteHabitFromInspector, deleteHabit } from "../habit-edits.js";
 import { renderAll } from "../page-render.js";
 import { showToast } from "../toast-store.js";
 import { colors, iconLabels, iconCatalog } from "../runtime.js";
+import { habitStreak } from "../week-journal.js";
 
 const today = () => isoDate(new Date());
 const L = (zh, en, de) => languageText(zh, en, de);
@@ -340,9 +341,9 @@ function PeriodStepper({ value, onChange }) {
   });
   const step = delta => {
     const el = valueRef.current, previous = el.textContent;
-    const next = LifeLedgerInteraction.clampStepper((Number(value) || 1) + delta, 1, 7, 1);
+    const next = window.LifeLedgerInteraction.clampStepper((Number(value) || 1) + delta, 1, 7, 1);
     onChange(next);
-    LifeLedgerInteraction.rollText(el, String(next), previous);
+    window.LifeLedgerInteraction.rollText(el, String(next), previous);
   };
   return (
     <div className="stepper-chip" role="group" aria-label={tr("dialog.periodTarget")}>
@@ -528,7 +529,7 @@ export function HabitInspector() {
 // ── Right-click menu on a habit ──────────────────────────────────────────────────────────────────────────
 const menu = store({ open: false, habitId: "", date: "", x: null, y: null });
 
-export function openHabitContextMenu(event, habitId, date = globalThis.selectedPlanningDate) {
+export function openHabitContextMenu(event, habitId, date = pageState.selectedPlanningDate) {
   event.preventDefault();
   menu.set({ open: true, habitId, date, x: event.clientX, y: event.clientY });
 }
@@ -593,4 +594,3 @@ export function HabitContextMenu() {
   );
 }
 
-Object.assign(globalThis, { openHabitDialog, closeHabitDialog, populateHabitInspectorForm, renderHabitSettings, openHabitContextMenu });

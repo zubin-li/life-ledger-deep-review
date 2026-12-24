@@ -1,5 +1,5 @@
 export { mount } from "./app.jsx";
-export { runtime } from "./app/index.js";
+export { runtime } from "./start.js";
 import { mountToday, mountWeek, mountReview } from "./index.jsx";
 
 // Called by state-store.js after the page scripts ran: starts the live React parts that read their data.

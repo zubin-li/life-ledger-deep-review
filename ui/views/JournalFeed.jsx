@@ -2,8 +2,6 @@
 // of written entries with their photos, the month filter's "All months" button and "Read further back".
 // The old timeline renderer calls LifeLedgerViews.journalFeed(version) where it used to build the feed HTML;
 // loadJournalFeed gathers the entries (the daily feed waits for the month's photos) and publishes them here.
-/* global writtenReview, formatLocalizedDate, mergeDemoTimelinePhotos, syncJournalMonthOptions,
-   finishJournalFeedFilterMotion, feedMoodClass, dominantMoodBetween, openWeekFromTimeline, goTodayJournal */
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -17,6 +15,9 @@ import { moodCalendarIcon, moodCalendarClass } from "../calendar-review.js";
 import { moodLabel } from "../page-language.js";
 import { renderAll, renderTimeline } from "../page-render.js";
 import { formatWeekRange } from "../habit-model.js";
+import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimeline, finishJournalFeedFilterMotion, pulseJournalFeedFilter, syncJournalMonthOptions, dominantMoodBetween } from "../week-journal.js";
+import { mergeDemoTimelinePhotos } from "../demo.js";
+import { writtenReview } from "../../core/reviews.js";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).

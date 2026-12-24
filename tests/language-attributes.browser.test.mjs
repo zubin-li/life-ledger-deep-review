@@ -51,7 +51,7 @@ test("translated attributes follow the language from the first paint", { skip: !
     }, lang);
     await page.waitForFunction(() => document.querySelector("#journalPrevMonth")?.getAttribute("aria-label") !== "上个月");
     assert.deepEqual(await pick(page), await expected("en"));
-    await page.evaluate(() => changeLanguage("de"));
+    await page.evaluate(() => LifeLedgerPage.changeLanguage("de"));
     await page.waitForFunction(() => document.querySelector("#journalFeedPane")?.getAttribute("aria-label") === "Zeitleiste");
     assert.deepEqual(await pick(page), await expected("de"));
     assert.deepEqual(errors, []);

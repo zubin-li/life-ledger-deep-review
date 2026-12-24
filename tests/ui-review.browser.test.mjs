@@ -27,8 +27,8 @@ test("monthly reflection: saves each keystroke, survives re-render while typing,
   await page.locator("#reviewReflectionEmptyWrite").click();
   await page.waitForFunction(() => document.activeElement?.id === "reviewText");
   await page.keyboard.type("Local");
-  assert.equal(await page.evaluate(() => state.reviews[monthKey(cursor)]), "Local", "each keystroke is saved");
-  await page.evaluate(() => { state.reviews[monthKey(cursor)] = "Remote newer"; renderReview(); });
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().reviews[LifeLedgerPage.monthKey(LifeLedgerPage.page.cursor)]), "Local", "each keystroke is saved");
+  await page.evaluate(() => { LifeLedgerData.read().reviews[LifeLedgerPage.monthKey(LifeLedgerPage.page.cursor)] = "Remote newer"; LifeLedgerPage.renderReview(); });
   assert.equal(await box.inputValue(), "Local", "a render while typing does not replace the text");
   await page.evaluate(() => document.activeElement.blur());
   await page.waitForTimeout(100);
@@ -39,9 +39,9 @@ test("monthly reflection: saves each keystroke, survives re-render while typing,
 test("monthly reflection: month switch shows that month; IME text never lands in the other month", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
   await openView(page, "review");
   const keys = await page.evaluate(() => {
-    const now = monthKey(cursor);
-    const prev = monthKey(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 15, 12));
-    state.reviews[prev] = "Last month text"; saveState(); renderReview();
+    const now = LifeLedgerPage.monthKey(LifeLedgerPage.page.cursor);
+    const prev = LifeLedgerPage.monthKey(new Date(LifeLedgerPage.page.cursor.getFullYear(), LifeLedgerPage.page.cursor.getMonth() - 1, 15, 12));
+    LifeLedgerData.read().reviews[prev] = "Last month text"; LifeLedgerData.save(); LifeLedgerPage.renderReview();
     return { now, prev };
   });
   const box = page.locator("#reviewText");
@@ -49,14 +49,14 @@ test("monthly reflection: month switch shows that month; IME text never lands in
   // Composition starts in this month, the month switches (Mac menu shortcut keeps focus), then the IME commits.
   // Synthetic events: CDP's IME emulation drops the composition when the value is replaced.
   await page.evaluate(() => document.activeElement.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" })));
-  await page.evaluate(() => { cursor.setDate(15); cursor.setMonth(cursor.getMonth() - 1); renderAll(); });
+  await page.evaluate(() => { LifeLedgerPage.page.cursor.setDate(15); LifeLedgerPage.page.cursor.setMonth(LifeLedgerPage.page.cursor.getMonth() - 1); LifeLedgerPage.renderAll(); });
   await page.evaluate(() => {
     const field = document.activeElement;
     field.value += "你";
     field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你" }));
   });
   await page.waitForTimeout(100);
-  const saved = await page.evaluate(k => ({ now: state.reviews[k.now] || "", prev: state.reviews[k.prev] }), keys);
+  const saved = await page.evaluate(k => ({ now: LifeLedgerData.read().reviews[k.now] || "", prev: LifeLedgerData.read().reviews[k.prev] }), keys);
   assert.equal(saved.prev, "Last month text", "composition from the other month is not written here");
   assert.equal(saved.now, "", "nor into the month it started in");
   await page.evaluate(() => document.activeElement.blur());

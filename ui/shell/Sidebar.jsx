@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { shell, shellActions } from "../shell-store.js";
 import { openCloudBaseAuth } from "./CloudbaseAuth.jsx";
+import { openProfileDialog } from "../profile-settings.js";
 
 const ICONS = { today: "▦", week: "✓", longrange: "⚑", timeline: "⋮", insights: "✦", ledger: "€", review: "↗", habits: "⌁" };
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
@@ -114,7 +115,7 @@ export function Sidebar() {
         <p>{s.quoteText}{s.quoteSource ? <small>{s.quoteSource}</small> : null}</p>
       </div>
       <div className="profile">
-        <button className="profile-identity" id="profileEditButton" type="button" onClick={() => globalThis.openProfileDialog?.()} aria-haspopup="dialog" aria-label={`${s.name} · ${edit}`} title={edit}>
+        <button className="profile-identity" id="profileEditButton" type="button" onClick={() => openProfileDialog()} aria-haspopup="dialog" aria-label={`${s.name} · ${edit}`} title={edit}>
           <Avatar s={s} />
           <span className="profile-copy"><strong>{s.name}</strong><small id="profileSaveMode">{s.saveText}</small></span>
         </button>

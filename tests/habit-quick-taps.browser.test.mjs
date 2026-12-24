@@ -34,9 +34,9 @@ test("quick taps inside the check-in pop are all saved", { skip: !hasPlaywright 
       const option = document.querySelector("[data-mood], .mood-option, #moodOptions button");
       option?.click();
       await new Promise(r => setTimeout(r, 900));
-      return option ? getLog(isoDate(new Date())).mood : null;
+      return option ? LifeLedgerPage.getLog(LifeLedgerPage.isoDate(new Date())).mood : null;
     }, ids);
-    const completed = await page.evaluate(() => getLog(isoDate(new Date())).completed);
+    const completed = await page.evaluate(() => LifeLedgerPage.getLog(LifeLedgerPage.isoDate(new Date())).completed);
     for (const id of ids) assert.ok(completed.includes(id), `habit ${id} lost after a quick second tap`);
     if (mood !== null) assert.ok(mood, "mood picked during the pop was overwritten");
   } finally {

@@ -6,6 +6,7 @@ import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendar
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 import { renderTimeline } from "../page-render.js";
+import { pulseJournalFeedFilter } from "../week-journal.js";
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">

@@ -79,7 +79,7 @@
       headline.textContent = `${bar.dataset.healthBarDay} · ${num(+bar.dataset.healthBarValue)} ${text('步', 'steps', 'Schritte')}`;
     };
     for (const event of ['pointerover', 'click', 'focusin', 'keydown']) stepChart?.addEventListener(event, scrub);
-    host.querySelectorAll('[data-health-window]').forEach(button=>button.addEventListener('click',()=> { analyticsWindow=+button.dataset.healthWindow; renderReview(); }));
+    host.querySelectorAll('[data-health-window]').forEach(button=>button.addEventListener('click',()=> { LifeLedgerPage.page.analyticsWindow=+button.dataset.healthWindow; LifeLedgerPage.renderReview(); }));
   }
   globalThis.LifeLedgerHealthReview = { render, bars, timing, trend, sleepNote, partial, text };
 })();

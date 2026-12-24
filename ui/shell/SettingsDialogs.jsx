@@ -7,6 +7,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { shell, shellActions } from "../shell-store.js";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { L, T } from "../kit/T.jsx";
+import { installApp } from "../backup.js";
 
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
 const useShell = () => useSyncExternalStore(shell.subscribe, shell.getSnapshot, shell.getSnapshot);

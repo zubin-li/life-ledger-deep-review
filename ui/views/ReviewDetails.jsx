@@ -2,7 +2,6 @@
 // while open, focus review (week / month), habit score cards, the daily rhythm bars and the habit comparison
 // chart. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDetails")); a closed
 // disclosure only refreshes its summary, as before.
-/* global reviewPeriodLabel */
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useReducer, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
@@ -12,7 +11,7 @@ import { uiFlags } from "../shell-store.js";
 import { tr, languageText } from "../i18n.js";
 import { periodTargetFor, versionFor, isoDate, shiftWeekKey, weekDatesFromKey, monthKey, isoWeekKey, focusSessionMinutes, parseDate } from "../../core/model.js";
 import { displayHabitName, renderIcon, iconKey, monthName, weekdayShortName, formatDateChip } from "../page-language.js";
-import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange, focusSessionsBetween } from "../habit-model.js";
+import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange, focusSessionsBetween, reviewPeriodLabel } from "../habit-model.js";
 import { escapeHtml } from "../page-render.js";
 import { renderReview } from "../calendar-review.js";
 import { openHabitDialog } from "./HabitEditor.jsx";

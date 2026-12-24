@@ -2,9 +2,7 @@
 // restore / undo, conflict copy); they keep the picked file in pendingImport and its preview in backupImportView
 // and ask for a repaint with LifeLedgerViews.render("backupDialog"). openBackupDialog() repaints "backupOpen"
 // to reset the form. Everything shown here is derived on each paint.
-/* global localStorage, sessionStorage, syncConflictRecordOptions, exportBackup, chooseBackupFile, previewImportFile,
-   clearImportSelection, restorePendingImport, undoLastRestore, downloadStoredConflictRecovery,
-   dismissStoredConflictRecovery */
+/* global localStorage, sessionStorage */
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { dataReady, readData, useViewTick } from "../data-store.js";
@@ -12,6 +10,8 @@ import { T, useLang } from "../kit/T.jsx";
 import { tr, languageText } from "../i18n.js";
 import { isoDate } from "../../core/model.js";
 import { pulseBackupTabSwitch } from "../page-render.js";
+import { undoLastRestore, restorePendingImport, clearImportSelection, chooseBackupFile, previewImportFile, dismissStoredConflictRecovery, downloadStoredConflictRecovery, exportBackup } from "../backup.js";
+import { syncConflictRecordOptions } from "../data-bridge.js";
 
 const pad = n => String(n).padStart(2, "0");
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };

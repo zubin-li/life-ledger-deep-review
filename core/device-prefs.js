@@ -26,13 +26,15 @@ export function notePrefChange() {
   update(state => { state.prefs = sharedPrefs(); });
 }
 
-// Write one choice (null removes it); shared ones are saved into the records right away.
+// Write one choice (null removes it); shared ones are saved into the records right away. False when the device
+// refused the write (storage full or blocked): the choice then lasts this session only.
 export function setPref(key, value) {
   try {
     if (value == null) storage().removeItem(key);
     else storage().setItem(key, String(value));
-  } catch { /* storage full or blocked: the choice lasts this session only */ }
+  } catch { return false; }
   if (SYNCED_PREF_KEYS.includes(key)) notePrefChange();
+  return true;
 }
 
 // After a pull: copy the record's shared choices onto this device. Returns whether anything changed.

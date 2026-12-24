@@ -22,7 +22,7 @@ test("Week modules collapse, remember it across a reload and expand again", { sk
   const card = '#weekView .module-card[data-module="goals"]';
   const open = async () => {
     await page.waitForFunction(() => globalThis.LifeLedgerData?.read && typeof switchToView === "function");
-    await page.evaluate(() => switchToView("week"));
+    await page.evaluate(() => LifeLedgerPage.switchToView("week"));
     await page.locator(`${card} .module-collapse-toggle`).waitFor();
   };
   try {

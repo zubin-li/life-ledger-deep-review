@@ -164,7 +164,7 @@ test("Batch 12 r8 — Today spending opens Money with day filter", () => {
   assert.match(ledgerUi, /function openToDay\(/);
   assert.match(ledgerUi, /openToDay,/);
   assert.match(widgets, /openLedgerForPlanningDay/);
-  assert.match(widgets, /openToDay\?\.\(selectedPlanningDate\)/);
+  assert.match(widgets, /openToDay\?\.\(pageState\.selectedPlanningDate\)/);
 });
 
 test("Batch 12 r9 — Review Money stats open ledger month", () => {

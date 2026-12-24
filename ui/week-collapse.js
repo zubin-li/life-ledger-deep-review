@@ -29,4 +29,3 @@ export function toggleWeekModule(id) {
   });
 }
 
-globalThis.syncWeekCollapseState = syncWeekCollapseState;

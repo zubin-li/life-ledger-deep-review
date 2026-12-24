@@ -1,10 +1,10 @@
 // CloudBase (Tencent) sign-in: the account check, the email-code dialog and sign-out. The sync itself is the
 // data core (core/cloud.js); this only connects the account and asks for a pull after signing in.
-/* global pullCloudState, markAuthExpired */
 import React, { useState, useSyncExternalStore } from "react";
 import { T, useLang } from "../kit/T.jsx";
 import { i18nReady, tr } from "../i18n.js";
 import { pageState } from "../page.js";
+import { pullCloudState, markAuthExpired } from "../data-bridge.js";
 
 const listeners = new Set();
 let account = { user: null, status: "", error: false };
@@ -13,7 +13,7 @@ const useAccount = () => useSyncExternalStore(listener => { listeners.add(listen
 const dialog = () => document.querySelector("#cloudbaseAuthDialog");
 
 export async function refreshCloudBaseAccount() {
-  if (!globalThis.cloudBaseAdapter) return null;
+  if (!pageState.cloudBaseAdapter) return null;
   let login = null;
   try {
     login = await pageState.cloudBaseAdapter.loginState();
@@ -25,7 +25,7 @@ export async function refreshCloudBaseAccount() {
 }
 
 export async function openCloudBaseAuth() {
-  if (!globalThis.cloudBaseAdapter) return;
+  if (!pageState.cloudBaseAdapter) return;
   set({ status: "", error: false });
   await refreshCloudBaseAccount();
   dialog()?.showModal();
@@ -132,4 +132,3 @@ export function CloudbaseAuthDialog() {
   );
 }
 
-Object.assign(globalThis, { refreshCloudBaseAccount, openCloudBaseAuth });

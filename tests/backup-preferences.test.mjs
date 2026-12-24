@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -574,7 +574,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
   };
   const notification = { permission };
   const context = {
-    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
+    window: { appConfirm: async () => true, LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
     Notification: notification,
     localStorage: storage,
     stateStorage: storage,
@@ -595,11 +595,12 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     constLine(/^const REMINDER_KEY = .*;$/m),
     constLine(/^const RESTORE_SAFETY_KEY = .*;$/m),
     RESTORE_STUBS,
+    PAGE_SHIM,
     extractFunctionSource(app, "function validAvatar(value)"),
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
     block,
-    extractFunctionSource(app, "function keepCloudWallMedia(wallMedia)"),
+    extractFunctionSource(app, "function keepCloudWallMedia(records, wallMedia)"),
     extractFunctionSource(app, "function importedPayload(raw)"),
     extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),

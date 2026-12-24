@@ -3,7 +3,7 @@
 // LifeLedgerViews.render("today") (renderToday), render("dayPlan") (renderDailyGoals / calendar loads) and
 // render("dayPlanDialog"). Classes that motion code adds at runtime (just-picked, is-progress-bump, pointer
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
-/* global calendarEventsForDate */
+
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
@@ -18,6 +18,7 @@ import { openMoodReasonDialog } from "./DailyToolCard.jsx";
 import { getLog, dailyHabits } from "../habit-model.js";
 import { openDrawer } from "./DayDrawer.jsx";
 import { moodCalendarIcon } from "../calendar-review.js";
+import { calendarEventsForDate, openGoogleCalendarSettings } from "../google-calendar.js";
 
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);

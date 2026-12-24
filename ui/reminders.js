@@ -49,7 +49,7 @@ export function reminderStatus(current = settings, permission = typeof window ==
   };
 }
 
-async function requestNotificationPermission() {
+export async function requestNotificationPermission() {
   if (!("Notification" in window)) return "unsupported";
   if (Notification.permission === "granted" || Notification.permission === "denied") return Notification.permission;
   return Notification.requestPermission();
@@ -118,4 +118,3 @@ export function openReminderDialog() {
 }
 
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (!document.hidden) maybeSendDailyReminder(); });
-Object.assign(globalThis, { openReminderDialog, reloadReminders, maybeSendDailyReminder });

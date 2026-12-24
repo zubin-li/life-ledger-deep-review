@@ -1,7 +1,7 @@
 // Week page "Weekly Insights" module: completion rate (vs last week), best day, best habit streak, focus minutes
 // with journal days (vs last week), week spending (vs last week) and the hosted top-insight links. Repaints when
 // the week workspace commits (LifeLedgerViews.render("weekInsights")).
-/* global formatLocalizedDate, habitStreak, temporalSpendCompareHint */
+
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, readData, useViewTick } from "../data-store.js";
@@ -11,6 +11,7 @@ import { tr, languageText } from "../i18n.js";
 import { weekDatesFromKey, isoDate, parseDate } from "../../core/model.js";
 import { switchToView } from "../boot.js";
 import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
+import { temporalSpendCompareHint, habitStreak, formatLocalizedDate } from "../week-journal.js";
 
 function eachDay(startIso, endIso, fn) {
   const day = parseDate(startIso), end = parseDate(endIso);

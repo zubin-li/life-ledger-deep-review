@@ -1,7 +1,6 @@
 // Habit library (Habits page): header copy, overview counts, filter + search and the habit table rows with
 // drag-to-reorder. Data goes through the data API (readData/updateData); labels and the inspector beside
 // the list still come from the old page scripts until the habit model moves to core/.
-/* global habitMetaLabel */
 import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cssVars, dataReady, readData, updateData, useData } from "../data-store.js";
@@ -15,7 +14,7 @@ import { scheduleLabel, trackingModeFor, versionFor, isoDate } from "../../core/
 import { displayHabitName, iconKey, renderIcon, displayUnit } from "../page-language.js";
 import { showToast } from "../toast-store.js";
 import { renderAll } from "../page-render.js";
-import { frequencyLabel, habitStyle } from "../habit-model.js";
+import { frequencyLabel, habitStyle, habitMetaLabel } from "../habit-model.js";
 import { moveHabit } from "../habit-edits.js";
 
 const today = () => isoDate(new Date());

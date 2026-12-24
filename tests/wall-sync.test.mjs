@@ -24,7 +24,7 @@ test("wall files live under the signed-in user's own prefix", () => {
 });
 
 test("cloud edition keeps the wall list in the synced record and never seeds before the first pull", () => {
-  assert.match(widgets, /state\.wallMedia = \{ \.\.\.\(state\.wallMedia \|\| \{\}\), \[id\]: rows\.map\(\(\{ blob, \.\.\.row \}\) => row\) \}/);
+  assert.match(widgets, /LifeLedgerData\.update\(data => \{ data\.wallMedia = \{ \.\.\.\(data\.wallMedia \|\| \{\}\), \[id\]: rows\.map\(\(\{ blob, \.\.\.row \}\) => row\) \}/);
   assert.match(widgets, /if \(!window\.LifeLedgerCloudPulled\) \{ waiting = true; return \[\]; \}/);
   assert.ok(!/if \(!shown\("weather"\)\) return;/.test(widgets), "hero chip needs the forecast even with the card hidden");
 });

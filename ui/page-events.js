@@ -1,6 +1,5 @@
 // Window-level page events (theme, resize, Escape, install prompt, sync on return) and the top bar actions.
 // Clicks on page elements are handled in their JSX; this is what has no element of its own.
-/* global pullCloudState, runCloudReconnectSync, initSettingsDialog, LifeLedgerDailyTool, loadGoogleCalendarMonth */
 
 import { pageState } from "./page.js";
 import { isoDate } from "../core/model.js";
@@ -13,6 +12,9 @@ import { bindGlobalKeyboardShortcuts } from "./keyboard-shortcuts.js";
 import { showToast } from "./toast-store.js";
 import { applyTheme } from "./page-language.js";
 import { reloadAfterSave, $, $$ } from "./runtime.js";
+import { loadGoogleCalendarMonth } from "./google-calendar.js";
+import { initSettingsDialog } from "./profile-settings.js";
+import { pullCloudState, runCloudReconnectSync } from "./data-bridge.js";
 export function bindPageEvents() {
   pageState.systemTheme.addEventListener("change", () => { if (pageState.themeChoice === "system") applyTheme(); });
   initSettingsDialog();
@@ -48,7 +50,7 @@ export function bindPageEvents() {
   });
   window.addEventListener("resize", () => {
     autoGrowTextarea($("#weeklyOutputText"));
-    setDailyToolPage(LifeLedgerDailyTool.page(), { smooth: false });
+    setDailyToolPage(window.LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
   document.addEventListener("keydown", event => { if (event.key === "Escape") closeDrawer(); }, true);
   bindGlobalKeyboardShortcuts();
@@ -56,8 +58,8 @@ export function bindPageEvents() {
 
 export function changeLanguage(lang) {
   pageState.currentLang = lang;
-  LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_KEY, pageState.currentLang);
-  LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_PREFERENCE_KEY, "true");
+  window.LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_KEY, pageState.currentLang);
+  window.LifeLedgerCore.devicePrefs.setPref(pageState.LANGUAGE_PREFERENCE_KEY, "true");
   const url = new URL(location.href);
   url.searchParams.set("lang", pageState.currentLang);
   history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
@@ -82,4 +84,3 @@ export function saveModeClicked() {
   else reloadAfterSave();
 }
 
-Object.assign(globalThis, { bindPageEvents, changeLanguage, goToToday, saveModeClicked });

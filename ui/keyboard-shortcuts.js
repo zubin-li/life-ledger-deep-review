@@ -35,4 +35,3 @@ export function bindGlobalKeyboardShortcuts() {
   });
 }
 
-Object.assign(globalThis, { bindGlobalKeyboardShortcuts });

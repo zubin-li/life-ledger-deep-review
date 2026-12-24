@@ -318,7 +318,7 @@
   function renderIconMarkup(iconKey) {
     const render = typeof root.renderIcon === "function"
       ? root.renderIcon
-      : (typeof globalThis.renderIcon === "function" ? globalThis.renderIcon : null);
+      : (globalThis.LifeLedgerPage?.renderIcon ?? null);
     if (!render) return ctx.escape(String(iconKey || "more").slice(0, 1).toUpperCase());
     return render(iconKey || "more", "ledger-cat-icon-svg");
   }

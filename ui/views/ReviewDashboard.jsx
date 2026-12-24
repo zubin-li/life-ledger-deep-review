@@ -3,7 +3,7 @@
 // the weekly / monthly habits. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDashboard")).
 // Each block's content is keyed per render (fresh DOM, as the old innerHTML rebuild gave) inside a stable host
 // that remembers the previous values for the roll animations.
-/* global formatLocalizedDate */
+
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { cssVars, dataReady, readData, useViewTick } from "../data-store.js";
@@ -16,6 +16,7 @@ import { frequencyLabel, habitStyle, getLog, activeHabits, focusSessionsBetween 
 import { displayHabitName, iconKey, renderIcon, moodLabel } from "../page-language.js";
 import { moodCalendarIcon } from "../calendar-review.js";
 import { renderAll } from "../page-render.js";
+import { formatLocalizedDate } from "../week-journal.js";
 
 const t = (...args) => languageText(...args);
 const monthLabel = date => formatLocalizedDate(date, { year: "numeric", month: "long" });

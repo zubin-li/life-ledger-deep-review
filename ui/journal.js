@@ -1,20 +1,30 @@
 // Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages are still bridges.
-import { readData } from "../data-store.js";
+import { readData } from "./data-store.js";
+import { $$, $ } from "./runtime.js";
+import { renderTimeline, escapeHtml, renderWeeklyWorkspace } from "./page-render.js";
+import { pageState } from "./page.js";
+import { hydrateHairlineMounts, hairlineEmptyMarkup, syncJournalMonthOptions, formatLocalizedDate, dateLocale } from "./week-journal.js";
+import { switchToView } from "./boot.js";
+import { bindReviewScatterDotTips, openReviewScatterForMonth, buildLedgerMonthDailyRows } from "./review-helpers.js";
+import { showToast } from "./toast-store.js";
+import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
+import { languageText, tr } from "./i18n.js";
+import { renderIcon } from "./page-language.js";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
 
 export function renderInsights() {
   window.LifeLedgerInsights?.render({
-    state: readData, save: () => LifeLedgerCore.store.save(), text: languageText, escape: escapeHtml,
+    state: readData, save: () => window.LifeLedgerCore.store.save(), text: languageText, escape: escapeHtml,
     toast: showToast, changed: () => window.LifeLedgerViews.render("weekInsights"), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
     // same rule as the photo wall: cloud edition → R2, everything else → this device
-    cloud: () => !window.LifeLedgerStorageSuffix && cloudMode && cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
+    cloud: () => !window.LifeLedgerStorageSuffix && pageState.cloudMode && pageState.cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
   });
 }
 export function renderLongRange() {
   window.LifeLedgerLongRange?.render({
-    state:readData,save:()=>LifeLedgerCore.store.save(),text:languageText,escape:escapeHtml,iso:isoDate,
+    state:readData,save:()=>window.LifeLedgerCore.store.save(),text:languageText,escape:escapeHtml,iso:isoDate,
     date:value=>formatLocalizedDate(parseDate(value),{year:'numeric',month:'short',day:'numeric'}),
     icon:renderIcon,status:value=>tr(`longTerm.${value}`),changed:()=>renderWeeklyWorkspace(),
     openMonth:key=>{syncJournalMonthOptions();$('#journalMonthFilter').value=key;setJournalMode('months');switchToView('timeline');},
@@ -26,13 +36,13 @@ export function renderLongRange() {
 export function renderLedger() {
   window.LifeLedgerLedgerUI?.render({
     state: readData,
-    save: () => LifeLedgerCore.store.save(),
+    save: () => window.LifeLedgerCore.store.save(),
     text: languageText,
     escape: escapeHtml,
     iso: isoDate,
-    lang: () => currentLang,
-    locale: () => i18n[currentLang]?.locale || "de-DE",
-    monthName: date => new Intl.DateTimeFormat(i18n[currentLang].locale, { month: "long", year: "numeric" }).format(date),
+    lang: () => pageState.currentLang,
+    locale: () => pageState.i18n[pageState.currentLang]?.locale || "de-DE",
+    monthName: date => new Intl.DateTimeFormat(pageState.i18n[pageState.currentLang].locale, { month: "long", year: "numeric" }).format(date),
     toast: (message, options) => showToast(message, options),
     monthDailyRows: buildLedgerMonthDailyRows,
     openReviewScatter: openReviewScatterForMonth,
@@ -47,26 +57,26 @@ export function renderLedger() {
 }
 
 export function setJournalMode(mode) {
-  const previousMode = journalMode;
-  const previousRects = journalMode === "photos" || mode === "photos"
+  const previousMode = pageState.journalMode;
+  const previousRects = pageState.journalMode === "photos" || mode === "photos"
     ? captureSiblingRects(".journal-photo-library img, .timeline-entry-list img", node => node.src)
     : null;
-  journalMode = ['weeks','months','photos','calendar'].includes(mode) ? mode : 'timeline';
-  journalVisibleCount = 24;
+  pageState.journalMode = ['weeks','months','photos','calendar'].includes(mode) ? mode : 'timeline';
+  pageState.journalVisibleCount = 24;
   const layout = $(".timeline-layout");
-  if (layout) layout.dataset.journalLayout = journalMode;
+  if (layout) layout.dataset.journalLayout = pageState.journalMode;
   const journal = $("#timelineView");
-  if (journal) journal.dataset.journalLayout = journalMode;
+  if (journal) journal.dataset.journalLayout = pageState.journalMode;
 
-  if (journalMode === "photos") timelineFilter = "photos";
-  else if (timelineFilter === "photos") timelineFilter = "all";
+  if (pageState.journalMode === "photos") pageState.timelineFilter = "photos";
+  else if (pageState.timelineFilter === "photos") pageState.timelineFilter = "all";
   window.LifeLedgerViews.render("journalMode");
   const feedModes = ["weeks", "months", "timeline"];
-  const feedModeChanged = feedModes.includes(previousMode) && feedModes.includes(journalMode) && previousMode !== journalMode;
+  const feedModeChanged = feedModes.includes(previousMode) && feedModes.includes(pageState.journalMode) && previousMode !== pageState.journalMode;
   const feedPane = $("#journalFeedPane");
   if (feedModeChanged && feedPane) feedPane.classList.add("is-mode-entering");
   const timelineView = $("#timelineView");
-  const calendarEntering = journalMode === "calendar" && previousMode !== "calendar";
+  const calendarEntering = pageState.journalMode === "calendar" && previousMode !== "calendar";
   if (calendarEntering && timelineView) timelineView.classList.add("is-calendar-entering");
   if ($("#timelineView")?.classList.contains("active")) {
     void renderTimeline().then(() => {
@@ -137,9 +147,3 @@ export function renderJournalCalendar() {
   window.LifeLedgerViews.render("journalCalendar");
 }
 
-export function init() {}
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { analyticsApi, renderInsights, renderLongRange, renderLedger, setJournalMode, captureSiblingRects, playFlipFromMap, renderJournalCalendar };
-export const variables = {
-  
-};

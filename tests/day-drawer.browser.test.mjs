@@ -28,11 +28,11 @@ test("Day panel: open, tick a habit, write the note, close; saved data and langu
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof openDrawer === "function" && globalThis.LifeLedgerData?.read);
     const day = "2026-11-24";
-    await page.evaluate(date => openDrawer(date), day);
+    await page.evaluate(date => LifeLedgerPage.openDrawer(date), day);
     await page.waitForSelector("#dayDrawer.open[aria-hidden=false]");
     assert.equal(await page.locator("#drawerBackdrop.open").count(), 1);
     assert.match(await page.locator("#drawerDate").innerText(), /24/);
-    assert.equal(await page.locator("#closeDrawer").getAttribute("aria-label"), await page.evaluate(() => tr("drawer.close")));
+    assert.equal(await page.locator("#closeDrawer").getAttribute("aria-label"), await page.evaluate(() => LifeLedgerPage.tr("drawer.close")));
 
     const read = () => page.evaluate(date => {
       const log = LifeLedgerData.read().logs[date] || { completed: [] };
@@ -50,7 +50,7 @@ test("Day panel: open, tick a habit, write the note, close; saved data and langu
 
     await page.locator("#dayNote").fill("A quiet day by the river");
     assert.equal((await read()).note, "A quiet day by the river");
-    assert.equal(await page.locator("#saveState").innerText(), await page.evaluate(() => tr("drawer.saved")));
+    assert.equal(await page.locator("#saveState").innerText(), await page.evaluate(() => LifeLedgerPage.tr("drawer.saved")));
 
     // Mood buttons show the localized label and mark the chosen mood.
     const labels = await page.locator("#drawerMood button").allInnerTexts();
@@ -62,7 +62,7 @@ test("Day panel: open, tick a habit, write the note, close; saved data and langu
     assert.equal(await page.locator("#drawerBackdrop.open").count(), 0);
 
     // Reopening shows the saved note.
-    await page.evaluate(date => openDrawer(date), day);
+    await page.evaluate(date => LifeLedgerPage.openDrawer(date), day);
     await page.waitForSelector("#dayDrawer.open");
     assert.equal(await page.locator("#dayNote").inputValue(), "A quiet day by the river");
     await page.locator("#closeDrawer").click();

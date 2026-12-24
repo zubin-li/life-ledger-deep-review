@@ -1,7 +1,7 @@
 // The day panel that slides in from the right (open a calendar day, a journal photo, "open day" on Today):
 // habits ticked that day, schedule, mood (+ reason and photos) and the day's note. Data writes go through
 // updateData(); openDrawer/closeDrawer/renderDrawer stay global for the old page code that opens it.
-/* global renderTimelineDetail */
+
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { T } from "../kit/T.jsx";
@@ -17,6 +17,7 @@ import { renderAll } from "../page-render.js";
 import { getLog, dailyHabits, activeHabits, habitMetaLabel, habitStyle } from "../habit-model.js";
 import { openMoodReasonDialog } from "./DailyToolCard.jsx";
 import { calendarPhotosByDate } from "../runtime.js";
+import { renderTimelineDetail } from "../week-journal.js";
 
 let open = false;
 export const drawerIsOpen = () => open;
@@ -215,4 +216,3 @@ export function DayDrawer() {
   );
 }
 
-Object.assign(globalThis, { openDrawer, closeDrawer, renderDrawer, renderDrawerMemory: renderDrawer, drawerIsOpen });

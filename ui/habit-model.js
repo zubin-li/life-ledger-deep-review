@@ -1,6 +1,5 @@
-// The habit and date helpers the page code calls by bare name: the rules come from core/model.js, applied to
-// the current data; labels and date ranges in the current language live here. Registered with the page
-// runtime (ui/app/index.js).
+// Habit and date helpers for the page: the rules come from core/model.js, applied to the current data; labels
+// and date ranges in the current language live here.
 
 import { readData } from "./data-store.js";
 import {
@@ -10,7 +9,7 @@ import {
 } from "../core/model.js";
 import { pageState } from "./page.js";
 import { tr } from "./i18n.js";
-import { displayUnit } from "./page-language.js";
+import { displayUnit, monthName } from "./page-language.js";
 import { colors } from "./runtime.js";
 
 export function getLog(date) { return logOn(readData(), date); }
@@ -48,6 +47,16 @@ export function formatWeekRange(key) {
   const fullDate = date => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(date);
   return sameYear ? `${dayMonth(monday)} — ${dayMonth(sunday)} ${sunday.getFullYear()}` : `${fullDate(monday)} — ${fullDate(sunday)}`;
 }
+// "12–18 Jan" for a week key, "2026年12月" / "December 2026" for a month key.
+export function reviewPeriodLabel(scope, key) {
+  if (scope === "week") {
+    const { monday, sunday } = weekDatesFromKey(key);
+    return formatCompactDateSpan(monday, sunday);
+  }
+  const [year, month] = key.split("-").map(Number);
+  return pageState.currentLang === "zh" ? `${year}年${month}月` : `${monthName(month - 1)} ${year}`;
+}
+
 export function formatCompactDateSpan(startValue, endValue) {
   const start = typeof startValue === "string" ? parseDate(startValue) : startValue;
   const end = typeof endValue === "string" ? parseDate(endValue) : endValue;
@@ -72,11 +81,3 @@ export function focusTodayStats() {
   return { minutes: Math.round(focusSessionsBetween(today, today).reduce((sum, session) => sum + focusSessionMinutes(session), 0)) };
 }
 
-export function init() {}
-export const functions = {
-  isoDate, parseDate, monthKey, getLog, activeHabits, versionFor, countsTowardDaily, dailyHabits, periodTargetFor,
-  frequencyLabel, scheduleLabel, trackingModeFor, habitMetaLabel, habitStyle, completionFor, weekNumber, isoWeekKey,
-  shiftWeekKey, weekDistance, weekDatesFromKey, formatWeekRange, formatCompactDateSpan, formatWeekRangeFull,
-  focusSessionMinutes, focusSessionsBetween, focusTodayStats,
-};
-export const variables = {};

@@ -3,6 +3,7 @@
 // through LifeLedgerShellFacts until those parts move here. Exposed as window.LifeLedgerShell.
 import { createStore, shallowEqual } from "./store.js";
 import { i18nReady } from "./i18n.js";
+import { switchToView } from "./boot.js";
 
 const core = () => globalThis.LifeLedgerCore;
 const storage = () => globalThis.localStorage;
@@ -47,7 +48,7 @@ export const shellActions = {
   },
   // Profile dialog: the frame being dragged / zoomed, shown live on the sidebar avatar until it is saved.
   previewAvatar(frame) { set({ avatarPreview: frame || null }); },
-  navigate(view) { globalThis.switchToView?.(view); },
+  navigate(view) { switchToView(view); },
   t(key, vars) { return core()?.i18n.translate(shell.getSnapshot().lang, key, vars) ?? key; },
 };
 

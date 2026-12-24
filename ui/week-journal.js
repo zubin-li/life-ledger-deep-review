@@ -1,56 +1,55 @@
-import { readData } from "../data-store.js";
+import { pageState } from "./page.js";
+import { readData } from "./data-store.js";
+import { isoDate, weekDatesFromKey, parseDate } from "../core/model.js";
+import { calendarPhotosByDate, $, googleCalendarLoadingMonths } from "./runtime.js";
+import { getLog } from "./habit-model.js";
+import { timelineRange, escapeHtml } from "./page-render.js";
+import { switchToView } from "./boot.js";
+import { languageText, tr } from "./i18n.js";
+import { setDailyToolPage } from "./views/DailyToolCard.jsx";
+import { isFutureDate } from "./today-actions.js";
+import { calendarEventsForDate, calendarMonthRange } from "./google-calendar.js";
+import { demoWorkspaceApi } from "./demo.js";
 
-
-
-
-
-
-
-
-let journalLibraryPhotos = null;
-
-
+pageState.journalLibraryPhotos = null;
 
 export function pulseJournalFeedFilter() {
-  journalFeedRevealFrom = 0;
-  journalFeedFilterEntering = true;
+  pageState.journalFeedRevealFrom = 0;
+  pageState.journalFeedFilterEntering = true;
   $("#journalFeedPane")?.classList.add("is-filter-entering");
 }
 
 export function finishJournalFeedFilterMotion() {
-  if (!journalFeedFilterEntering) return;
+  if (!pageState.journalFeedFilterEntering) return;
   const feedPane = $("#journalFeedPane");
   requestAnimationFrame(() => {
     feedPane?.classList.remove("is-filter-entering");
-    journalFeedFilterEntering = false;
+    pageState.journalFeedFilterEntering = false;
   });
 }
 
-
-let journalSaveTimer = 0;
-
-
+pageState.journalSaveTimer = 0;
 
 export function renderWeekCalendar() {
   const host = $('#weekCalendar');
   if (!host) return;
-  const {monday} = weekDatesFromKey(selectedWorkspaceWeek);
+  const {monday} = weekDatesFromKey(pageState.selectedWorkspaceWeek);
   const range = calendarMonthRange(monday), loading = googleCalendarLoadingMonths.has(range.key);
-  const available = cloudProvider === 'cloudflare' && googleCalendar.configured;
+  const available = pageState.cloudProvider === 'cloudflare' && pageState.googleCalendar.configured;
   let count = 0;
   host.innerHTML = Array.from({length:7},(_,index)=>{
     const day = new Date(monday);day.setDate(monday.getDate()+index);const key = isoDate(day);
-    const demo = !googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
-    const events = googleCalendar.connected || demo ? calendarEventsForDate(key) : [];
+    const demo = !pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
+    const events = pageState.googleCalendar.connected || demo ? calendarEventsForDate(key) : [];
     count += events.length;
-    return `<section class="week-calendar-day ${key === isoDate(new Date()) ? 'is-today' : ''}" role="listitem"><header><span>${escapeHtml(formatLocalizedDate(day,{weekday:'short'}))}</span><strong>${escapeHtml(formatLocalizedDate(day,{month:'short',day:'numeric'}))}</strong></header><div>${events.length ? events.map(event=>`<article class="week-calendar-event"><time>${escapeHtml(event.allDay ? languageText('全天','All day','Ganztägig') : [event.start,event.end].filter(Boolean).join('–'))}</time><strong>${escapeHtml(event.title || languageText('未命名日程','Untitled event','Unbenannter Termin'))}</strong>${event.calendarName ? `<small>${escapeHtml(event.calendarName)}</small>` : ''}</article>`).join('') : `<p class="week-calendar-empty ll-empty-enter">${escapeHtml(googleCalendar.connected ? loading ? languageText('读取中…','Loading…','Wird geladen…') : languageText('留一点空白','Room to breathe','Raum für dich') : '—')}</p>`}</div></section>`;
+    return `<section class="week-calendar-day ${key === isoDate(new Date()) ? 'is-today' : ''}" role="listitem"><header><span>${escapeHtml(formatLocalizedDate(day,{weekday:'short'}))}</span><strong>${escapeHtml(formatLocalizedDate(day,{month:'short',day:'numeric'}))}</strong></header><div>${events.length ? events.map(event=>`<article class="week-calendar-event"><time>${escapeHtml(event.allDay ? languageText('全天','All day','Ganztägig') : [event.start,event.end].filter(Boolean).join('–'))}</time><strong>${escapeHtml(event.title || languageText('未命名日程','Untitled event','Unbenannter Termin'))}</strong>${event.calendarName ? `<small>${escapeHtml(event.calendarName)}</small>` : ''}</article>`).join('') : `<p class="week-calendar-empty ll-empty-enter">${escapeHtml(pageState.googleCalendar.connected ? loading ? languageText('读取中…','Loading…','Wird geladen…') : languageText('留一点空白','Room to breathe','Raum für dich') : '—')}</p>`}</div></section>`;
   }).join('');
   const status = $('#weekCalendarStatus'), connect = $('#weekCalendarConnect');
-  const demoCalendar = !googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
-  status.textContent = demoCalendar ? languageText('示例日程','Sample schedule','Beispieltermine') : !googleCalendar.connected ? available ? languageText('连接后，这一周的日程会显示在这里。','Connect to see this week’s schedule here.','Verbinde deinen Kalender für die Termine dieser Woche.') : languageText('在线连接版可读取 Google 日历；纯本地模式尚未连接。','Google Calendar is available in the connected edition; local mode is not connected.','Google Kalender ist in der verbundenen Ausgabe verfügbar; lokal nicht verbunden.') : loading ? languageText('正在读取本周日程…','Reading this week’s events…','Wochentermine werden geladen…') : weekCalendarReadError || googleCalendar.stale ? languageText('暂时无法更新，保留已缓存日程。','Cannot refresh. Showing any cached events.','Aktualisierung nicht möglich. Vorhandene Termine bleiben sichtbar.') : languageText(`${count} 项日程 · 只读`,`${count} events · Read only`,`${count} Termine · Nur lesen`);
+  const demoCalendar = !pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
+  status.textContent = demoCalendar ? languageText('示例日程','Sample schedule','Beispieltermine') : !pageState.googleCalendar.connected ? available ? languageText('连接后，这一周的日程会显示在这里。','Connect to see this week’s schedule here.','Verbinde deinen Kalender für die Termine dieser Woche.') : languageText('在线连接版可读取 Google 日历；纯本地模式尚未连接。','Google Calendar is available in the connected edition; local mode is not connected.','Google Kalender ist in der verbundenen Ausgabe verfügbar; lokal nicht verbunden.') : loading ? languageText('正在读取本周日程…','Reading this week’s events…','Wochentermine werden geladen…') : pageState.weekCalendarReadError || pageState.googleCalendar.stale ? languageText('暂时无法更新，保留已缓存日程。','Cannot refresh. Showing any cached events.','Aktualisierung nicht möglich. Vorhandene Termine bleiben sichtbar.') : languageText(`${count} 项日程 · 只读`,`${count} events · Read only`,`${count} Termine · Nur lesen`);
   connect.hidden = !available;
-  connect.textContent = googleCalendar.connected ? languageText('选择日历','Calendars','Kalender wählen') : tr('calendarSync.trigger');
-  host.dataset.connected = String(googleCalendar.connected);
+  connect.textContent = pageState.googleCalendar.connected ? languageText('选择日历','Calendars','Kalender wählen') : tr('calendarSync.trigger');
+  host.dataset.connected = String(pageState.googleCalendar.connected);
 }
 
 export function formatLocalizedDate(date, options = {}) {
@@ -58,7 +57,7 @@ export function formatLocalizedDate(date, options = {}) {
 }
 
 export function dateLocale() {
-  return currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
+  return pageState.currentLang === "zh" ? "zh-CN" : pageState.currentLang === "de" ? "de-DE" : "en-GB";
 }
 
 /** Shared caption for Today / Week / Review temporal spend compare rows. */
@@ -72,8 +71,8 @@ export function temporalSpendCompareHint(cmp, keys) {
   }
   if (cmp.direction === "up") {
     if (L?.preferSpendCompareAmountCaption?.(cmp) && readData().ledger && keys.moreAmount) {
-      const ledger = L.normalize(readData().ledger, { lang: currentLang });
-      const locale = i18n[currentLang]?.locale || "de-DE";
+      const ledger = L.normalize(readData().ledger, { lang: pageState.currentLang });
+      const locale = pageState.i18n[pageState.currentLang]?.locale || "de-DE";
       const amount = L.formatMoney(Math.abs(cmp.deltaMinor), ledger.settings.defaultCurrency, locale);
       return tr(keys.moreAmount, { amount });
     }
@@ -99,7 +98,7 @@ export function habitStreak(habitId, date) {
 }
 
 export function renderWeekPromotedReview() {
-  const key = selectedWorkspaceWeek;
+  const key = pageState.selectedWorkspaceWeek;
   const output = readData().weeklyOutputs[key] || "";
   const art = $("#weekReviewHairline");
   const artSrc = output.trim() ? "./assets/hairline/week-review-done.svg" : "./assets/hairline/week-review-empty.svg";
@@ -218,8 +217,8 @@ export function syncWeekReviewEmptyHint(output) {
 }
 
 export function openWeekFromTimeline(key) {
-  selectedWorkspaceWeek = key;
-  selectedPlanningDate = isoDate(weekDatesFromKey(key).monday);
+  pageState.selectedWorkspaceWeek = key;
+  pageState.selectedPlanningDate = isoDate(weekDatesFromKey(key).monday);
   switchToView('week');
   $('#weeklyOutputText')?.focus({preventScroll:true});
 }
@@ -245,13 +244,13 @@ export function timelineMonthEntryBasis(monthDate, photosInMonth = []) {
 }
 
 export function applyTimelineFilter(entries) {
-  if (timelineFilter === "photos") return entries.filter(entry => (calendarPhotosByDate.get(entry.date) || []).length);
-  if (timelineFilter === "notes") return entries.filter(entry => String(entry.log.note || "").trim());
+  if (pageState.timelineFilter === "photos") return entries.filter(entry => (calendarPhotosByDate.get(entry.date) || []).length);
+  if (pageState.timelineFilter === "notes") return entries.filter(entry => String(entry.log.note || "").trim());
   return entries;
 }
 
 export function renderTimelineEntryList(visibleEntries = [], monthEntries = visibleEntries) {
-  timelineListModel = { visible: visibleEntries, month: monthEntries };
+  pageState.timelineListModel = { visible: visibleEntries, month: monthEntries };
   window.LifeLedgerViews.render("timelineList");
 }
 
@@ -260,7 +259,7 @@ export async function renderTimelineDetail() {
 }
 
 export function renderJournalPhotoLibrary(photos) {
-  journalLibraryPhotos = photos;
+  pageState.journalLibraryPhotos = photos;
   window.LifeLedgerViews.render("journalLibrary");
 }
 
@@ -269,11 +268,5 @@ export function renderJournalComposer() {
 }
 
 export function init() {
-  selectedTimelineDate = isoDate(new Date());
+  pageState.selectedTimelineDate = isoDate(new Date());
 }
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { pulseJournalFeedFilter, finishJournalFeedFilterMotion, renderWeekCalendar, formatLocalizedDate, dateLocale, temporalSpendCompareHint, habitStreak, renderWeekPromotedReview, hairlineEmptyMarkup, hydrateHairlineMounts, weekDaysWithCompletion, syncJournalMonthOptions, dominantMoodBetween, feedMoodClass, goTodayJournal, wirePolishedEmptyCtas, syncWeekReviewEmptyHint, openWeekFromTimeline, timelineEntriesForMonth, timelineMonthEntryBasis, applyTimelineFilter, renderTimelineEntryList, renderTimelineDetail, renderJournalPhotoLibrary, renderJournalComposer };
-export const variables = {
-  journalLibraryPhotos: [() => journalLibraryPhotos, value => { journalLibraryPhotos = value; }],
-  journalSaveTimer: [() => journalSaveTimer, value => { journalSaveTimer = value; }],
-};

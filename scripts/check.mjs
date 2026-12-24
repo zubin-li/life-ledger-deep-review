@@ -69,8 +69,9 @@ const markupFiles = [...(await readdir(new URL("ui/shell/", root))).map(name => 
   ...(await readdir(new URL("ui/views/", root))).map(name => `ui/views/${name}`)];
 const index = await readFile(new URL("public/index.html", root), "utf8")
   + (await Promise.all(markupFiles.map(name => readFile(new URL(name, root), "utf8")))).join("\n");
-// The page runtime (ui/app/, the old public/app.js) and the data core.
-const app = (await Promise.all((await readdir(new URL("ui/app/", root))).map(name => readFile(new URL(`ui/app/${name}`, root), "utf8")))).join("\n")
+// The page modules (ui/*.js, which replaced the old public/app.js) and the data core.
+const app = (await Promise.all((await readdir(new URL("ui/", root))).filter(name => name.endsWith(".js"))
+  .map(name => readFile(new URL(`ui/${name}`, root), "utf8")))).join("\n")
   + await readFile(new URL("public/core.js", root), "utf8");
 if (!/(?:window|globalThis)\.LIFE_LEDGER_DEPLOYMENT_MODE \|\| "local"/.test(app)) {
   throw new Error("Static HTTPS hosts must default to explicit local-only mode");

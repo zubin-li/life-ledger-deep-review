@@ -32,6 +32,7 @@ export const pageState = {
   selectedWorkspaceWeek: "",
   selectedReviewWeek: "",
   selectedFocusReviewMonth: "",
+  pendingReviewScatterFocus: "",
   selectedArchiveWeek: "",
   focusReviewScope: "week",
   weekNavPulse: false,
@@ -59,7 +60,8 @@ export const pageState = {
   pendingMediaImport: null,
   backupImportView: null, // { name, badge, summary } or { error }
   backupRestoring: "", // progress label while a restore copies photos
+  // ui/week-journal.js
+  journalLibraryPhotos: undefined, journalSaveTimer: undefined,
+  // ui/profile-settings.js
+  PROFILE_KEY: undefined, profileFrame: undefined, deviceProfileCache: undefined,
 };
-
-// For the page runtime (ui/app/index.js): one [get, set] pair per name, same shape as the old modules' tables.
-export const variables = Object.fromEntries(Object.keys(pageState).map(name => [name, [() => pageState[name], value => { pageState[name] = value; }]]));

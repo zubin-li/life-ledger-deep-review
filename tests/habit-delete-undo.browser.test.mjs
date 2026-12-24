@@ -58,7 +58,7 @@ test("Habits: delete removes the habit and its ticks; Undo puts both back in pla
     await page.locator("#toastAction").press("Enter");
     await page.waitForSelector("#toast:not(.show)");
     assert.deepEqual(await snapshot(), before, "habit, position and the order of every day's ticks are back");
-    assert.equal(await page.evaluate(() => selectedHabitSettingsId), target);
+    assert.equal(await page.evaluate(() => LifeLedgerPage.page.selectedHabitSettingsId), target);
     assert.equal(await page.locator("#toastAction").isHidden(), true);
     assert.equal(confirms.length, 2);
   } finally {

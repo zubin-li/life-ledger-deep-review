@@ -327,18 +327,18 @@
           const { sleep: nights, steps, vitals } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
           const n = Object.keys(nights).length;
           if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
-          state.health = merge(state.health, nights, undefined, steps, vitals);
-          saveState();
+          window.LifeLedgerData.update(data => { data.health = merge(data.health, nights, undefined, steps, vitals); });
+          const state = window.LifeLedgerData.read();
           if (n) window.LifeLedgerTodayCards?.show("sleep");
           if (Object.keys(state.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
           if (Object.keys(state.health.vitals.rhr).length) window.LifeLedgerTodayCards?.show("vitals");
-          window.renderToday?.();
+          window.LifeLedgerPage?.renderToday();
           const sd = Object.keys(state.health.steps).length;
-          showToast(say(`已导入 ${n} 晚睡眠、${sd} 天步数`, `Imported ${n} nights of sleep, ${sd} days of steps`, `${n} Nächte Schlaf, ${sd} Tage Schritte importiert`));
+          window.LifeLedgerPage.showToast(say(`已导入 ${n} 晚睡眠、${sd} 天步数`, `Imported ${n} nights of sleep, ${sd} days of steps`, `${n} Nächte Schlaf, ${sd} Tage Schritte importiert`));
         } catch (error) {
           console.error(error);
           const code = String(error?.message || "");
-          showToast(code === "no-sleep" ? say("这个文件里没有睡眠记录", "No sleep records in this file", "Keine Schlafdaten in dieser Datei")
+          window.LifeLedgerPage.showToast(code === "no-sleep" ? say("这个文件里没有睡眠记录", "No sleep records in this file", "Keine Schlafdaten in dieser Datei")
             : code === "no-decompress" ? say("这个浏览器太旧，解不开压缩包；先在“文件”里解压，再选 export.xml", "This browser can't unzip; unzip in Files and pick export.xml", "Dieser Browser kann nicht entpacken; in Dateien entpacken und export.xml wählen")
             : say("读不了这个文件：请选“健康”导出的 export.zip", "Can't read this file: pick the Health export.zip", "Datei nicht lesbar: bitte export.zip aus Health wählen"));
         } finally {

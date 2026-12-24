@@ -15,9 +15,13 @@ function setup() {
     createId: () => "goal", showToast() {}, saveState() { saved = structuredClone(state); saves++; },
     isoWeekKey: () => "one", shiftWeekKey: (_, delta) => delta > 0 ? "two" : "one",
     renderWeeklyWorkspace() { context.weekRevision++; context.LifeLedgerUI.notify(); },
+    currentWeekRevision: () => context.weekRevision,
     // Same contract as the real data API: change, save (which notifies mounted views).
     LifeLedgerData: { update(change) { const result = change(state); context.saveState(); context.LifeLedgerUI.notify(); return result; } },
+    updateData: change => context.LifeLedgerData.update(change),
   };
+  // Page state is a module object in the app; here it reads and writes the same fake context.
+  context.pageState = new Proxy({}, { get: (_, key) => context[key], set: (_, key, value) => { context[key] = value; return true; } });
   vm.createContext(context);
   const source = app.slice(app.indexOf("  week: {", app.indexOf("globalThis.LifeLedgerFoundation")) + 8, app.indexOf("  pageLabel: (page, total)"));
   const bridge = vm.runInContext(`(${source.trim().replace(/,$/, "")})`, context);

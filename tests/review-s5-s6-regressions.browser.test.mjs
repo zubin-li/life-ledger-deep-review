@@ -22,7 +22,7 @@ async function withPage(run) {
 
 test("clearing an existing week reflection keeps the editor and focus", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
   await openView(page, "week");
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Old fictional text"; saveState(); });
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = "Old fictional text"; LifeLedgerData.save(); });
   await page.reload();
   await openView(page, "week");
   const box = page.locator("#weeklyOutputText");
@@ -33,7 +33,7 @@ test("clearing an existing week reflection keeps the editor and focus", { skip: 
   assert.equal(await box.isVisible(), true, "editor hidden after clearing the text");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "weeklyOutputText", "focus lost after clearing");
   await page.keyboard.type("New");
-  assert.equal(await page.evaluate(() => state.weeklyOutputs[selectedWorkspaceWeek]), "New");
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), "New");
 }));
 
 test("a sync landing while typing does not replace the text being typed", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
@@ -42,11 +42,11 @@ test("a sync landing while typing does not replace the text being typed", { skip
   const box = page.locator("#weeklyOutputText");
   await box.click();
   await page.keyboard.type("Typing now");
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Remote copy"; renderWeeklyWorkspace(); });
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = "Remote copy"; LifeLedgerPage.renderWeeklyWorkspace(); });
   await page.waitForTimeout(200);
   assert.equal(await box.inputValue(), "Typing now");
   await page.keyboard.type("!");
-  assert.equal(await page.evaluate(() => state.weeklyOutputs[selectedWorkspaceWeek]), "Typing now!");
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), "Typing now!");
 }));
 
 
@@ -61,16 +61,16 @@ test("IME saves only committed text and survives an external snapshot", { skip: 
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Base拼');
     el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
   });
-  assert.equal(await page.evaluate(() => state.weeklyOutputs[selectedWorkspaceWeek]), 'Base');
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = 'Remote'; renderWeeklyWorkspace(); });
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), 'Base');
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = 'Remote'; LifeLedgerPage.renderWeeklyWorkspace(); });
   await page.waitForTimeout(100);
   assert.equal(await box.inputValue(), 'Base拼');
   await box.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '拼' })));
-  assert.equal(await page.evaluate(() => state.weeklyOutputs[selectedWorkspaceWeek]), 'Base拼');
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), 'Base拼');
 }));
 
 test("long reflection grows after mounting on a hidden view", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = 'Fictional reflection\n'.repeat(60); saveState(); });
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = 'Fictional reflection\n'.repeat(60); LifeLedgerData.save(); });
   await page.reload();
   await openView(page, "week");
   await page.waitForTimeout(100);
@@ -93,7 +93,7 @@ test("typing and repeated empty-CTA wiring open one dialog per click", { skip: !
     button.addEventListener = (type, ...rest) => { if (type === "click") calls++; return add(type, ...rest); };
     document.body.prepend(button);
     try {
-      wirePolishedEmptyCtas(); wirePolishedEmptyCtas();
+      LifeLedgerPage.wirePolishedEmptyCtas(); LifeLedgerPage.wirePolishedEmptyCtas();
       return { found: true, calls };
     } finally { button.remove(); }
   });
@@ -108,7 +108,7 @@ test("sync that landed while typing is shown after blur; sync filling an empty w
   const box = page.locator("#weeklyOutputText");
   await box.click();
   await page.keyboard.type("Local");
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Remote newer"; renderWeeklyWorkspace(); });
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = "Remote newer"; LifeLedgerPage.renderWeeklyWorkspace(); });
   assert.equal(await box.inputValue(), "Local", "typing is not replaced");
   await page.evaluate(() => document.activeElement.blur());
   await page.waitForTimeout(100);
@@ -118,7 +118,7 @@ test("sync that landed while typing is shown after blur; sync filling an empty w
   await page.locator("#nextWorkspaceWeek").click();
   await page.waitForTimeout(150);
   assert.equal(await box.isVisible(), false, "an empty week shows the empty card");
-  await page.evaluate(() => { state.weeklyOutputs[selectedWorkspaceWeek] = "Synced from phone"; renderWeeklyWorkspace(); });
+  await page.evaluate(() => { LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek] = "Synced from phone"; LifeLedgerPage.renderWeeklyWorkspace(); });
   await page.waitForTimeout(150);
   assert.equal(await box.isVisible(), true, "synced text reveals the editor");
   assert.equal(await box.inputValue(), "Synced from phone");

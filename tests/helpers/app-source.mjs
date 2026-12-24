@@ -46,3 +46,16 @@ export function renderedIndex() {
   indexHtml = read(new URL("../../public/index.html", import.meta.url)).replace(/<div id="app"([^>]*)><\/div>/, (_, attrs) => `<div id="app"${attrs}>${markup}</div>`);
   return indexHtml;
 }
+
+// For vm harnesses that declare the page's values as plain globals: the moved code reads them as pageState.x,
+// the records through readData() and the store's replaceState()/save() (save calls the harness's saveState).
+export const PAGE_SHIM = `
+// Direct eval sees the harness's top-level const/let too (they are not properties of the global object).
+const pageState = new Proxy({}, {
+  get: (_, key) => { try { return eval(String(key)); } catch { return undefined; } },
+  set: (_, key, value) => { globalThis.__pageValue = value; eval(\`\${String(key)} = globalThis.__pageValue\`); return true; },
+});
+function readData() { return state; }
+function updateData(change, options) { change(state); saveState(options); }
+const coreStore = { replaceState(next) { state = next; }, save(options) { saveState(options); }, getState() { return state; } };
+`;

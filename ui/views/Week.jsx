@@ -5,9 +5,9 @@ import { T, L, Tx, useLang } from "../kit/T.jsx";
 import { toggleWeekModule, useWeekCollapsed } from "../week-collapse.js";
 import { languageText } from "../i18n.js";
 import { openLongTermWorkspace } from "../page-render.js";
+import { openGoogleCalendarSettings } from "../google-calendar.js";
 
-const collapseLabel = collapsed => (!globalThis.languageText ? (collapsed ? "Expand" : "Collapse")
-  : collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
+const collapseLabel = collapsed => (collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
 export function WeekView() {
   useLang();
   const collapsed = useWeekCollapsed();

@@ -1,11 +1,14 @@
 // Display language: names, units, quotes and icons in the current language, and the page-wide effects of a
 // language, theme or font change. Display helpers are called by bare name from the page code.
-/* global renderDeviceProfile, applyCalendarLanguage, isDemoWorkspaceActive, demoWorkspaceApi,
-   syncJournalMonthOptions */
+
 import { tr, languageText } from "./i18n.js";
 import { pageState } from "./page.js";
 import { setSaveMode } from "./data-bridge.js";
 import { iconCatalog, defaultHabitIcons, $, $$ } from "./runtime.js";
+import { syncJournalMonthOptions } from "./week-journal.js";
+import { applyCalendarLanguage } from "./google-calendar.js";
+import { demoWorkspaceApi, isDemoWorkspaceActive } from "./demo.js";
+import { renderDeviceProfile } from "./profile-settings.js";
 
 export function weekdayName(day) { return pageState.i18n[pageState.currentLang].weekdayNames[day]; }
 export function weekdayShortName(day) {
@@ -102,9 +105,3 @@ export function applyLanguage() {
   syncJournalMonthOptions();
 }
 
-// Published when the page runtime starts (ui/app/index.js), not at import: a server render of the views must
-// see these as missing and use its fallback text.
-export const functions = {
-  weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon,
-  setText, setAria, languageText, tr, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage,
-};

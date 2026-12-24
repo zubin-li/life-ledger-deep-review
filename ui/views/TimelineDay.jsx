@@ -2,9 +2,7 @@
 // empty-month art. The old renderTimeline still loads the month's photos and picks the selected day; it hands the
 // result over (timelineListModel / journalLibraryPhotos / timelineCalendarEmpty) and asks for repaints:
 // LifeLedgerViews.render("timelineList" | "timelineDetail" | "journalLibrary" | "timelineSelect").
-/* global journalLibraryPhotos, calendarEventsForDate, formatLocalizedDate, timelineEntriesForMonth,
-   applyTimelineFilter, renderJournalCalendar, renderJournalComposer, goTodayJournal, setJournalMode,
-   journalSaveTimer:writable */
+
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cssVars, dataReady, updateData, useViewTick } from "../data-store.js";
@@ -22,6 +20,10 @@ import { displayHabitName, iconKey, moodLabel } from "../page-language.js";
 import { moodCalendarClass, moodCalendarIcon } from "../calendar-review.js";
 import { showToast } from "../toast-store.js";
 import { moodCalendarIcons, calendarPhotosByDate } from "../runtime.js";
+import { setJournalMode, renderJournalCalendar } from "../journal.js";
+import { goTodayJournal, formatLocalizedDate, renderJournalComposer, applyTimelineFilter, timelineEntriesForMonth } from "../week-journal.js";
+import { calendarEventsForDate } from "../google-calendar.js";
+import { renderTimelineEntryList, renderTimelineDetail } from "../week-journal.js";
 
 const live = tick => tick > 0 && dataReady();
 // Interface text in the current language; `fallback` is the static markup text (server renders, before boot).
@@ -33,7 +35,7 @@ const frame = photo => cssVars(globalThis.LifeLedgerPhotoMemories?.frameStyle?.(
 const PHOTO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m5 18 5-4 3 2 3-3 3 5" /></svg>;
 const refreshList = () => {
   const month = timelineEntriesForMonth(pageState.timelineCursor);
-  globalThis.renderTimelineEntryList(applyTimelineFilter(month), month);
+  renderTimelineEntryList(applyTimelineFilter(month), month);
 };
 
 function Collage({ photos }) {
@@ -63,7 +65,7 @@ function EntryRow({ entry }) {
     <button type="button" className={`timeline-entry-row ${entry.date === pageState.selectedTimelineDate ? "selected" : ""}`} data-date={entry.date} role="listitem" onClick={() => {
       pageState.selectedTimelineDate = entry.date;
       refreshList();
-      globalThis.renderTimelineDetail();
+      renderTimelineDetail();
       globalThis.LifeLedgerViews.render("timelineSelect");
     }}>
       <span className="timeline-entry-date"><strong>{label.weekday}</strong><span>{label.day}</span></span>
@@ -254,7 +256,7 @@ export function JournalPhotoLibrary() {
   const tick = useViewTick("journalLibrary");
   useLang();
   const host = useRef(null);
-  const ready = live(tick) && journalLibraryPhotos;
+  const ready = live(tick) && pageState.journalLibraryPhotos;
   useLayoutEffect(() => {
     const el = host.current;
     if (!ready || !el) return;
@@ -262,12 +264,12 @@ export function JournalPhotoLibrary() {
     requestAnimationFrame(() => el.classList.add("journal-library--ready"));
   });
   let body = null;
-  if (ready && !journalLibraryPhotos.length) {
+  if (ready && !pageState.journalLibraryPhotos.length) {
     body = <HairlineEmpty asset="./assets/hairline/empty-photos.svg" empty={false} title={languageText("照片", "Photos", "Fotos")}
       help={languageText("还没有照片。在一天的详情里添加，它们会按月份出现在这里。", "No photos yet. Add one from a day and it will appear here by month.", "Noch keine Fotos. Füge eines bei einem Tag hinzu, dann erscheint es hier nach Monat.")} />;
   } else if (ready) {
     const groups = new Map();
-    journalLibraryPhotos.forEach(photo => {
+    pageState.journalLibraryPhotos.forEach(photo => {
       const key = String(photo.date || "").slice(0, 7);
       if (key) groups.set(key, [...(groups.get(key) || []), photo]);
     });
@@ -371,7 +373,7 @@ export function JournalComposer() {
     pageState.selectedTimelineDate = date;
     if (document.querySelector("#timelineView")?.classList.contains("active")) {
       refreshList();
-      void globalThis.renderTimelineDetail();
+      void renderTimelineDetail();
     }
   };
   return (
@@ -381,8 +383,8 @@ export function JournalComposer() {
       <textarea id="journalQuickNote" rows="2" ref={field} placeholder={t("这一天想记下什么？", "Any thoughts for this day?", "Was möchtest du zu diesem Tag notieren?")} onInput={() => {
         status.current.dataset.pending = "1";
         status.current.textContent = languageText("正在保存", "Saving", "Speichert");
-        clearTimeout(journalSaveTimer);
-        journalSaveTimer = setTimeout(save, 280);
+        clearTimeout(pageState.journalSaveTimer);
+        pageState.journalSaveTimer = setTimeout(save, 280);
       }} />
       {" "}
       <div className="journal-composer-actions">

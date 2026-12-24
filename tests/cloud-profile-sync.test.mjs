@@ -1,4 +1,4 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import * as profile from "../core/profile.js";
 const app = appSource();
 
 function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
-  const start = app.indexOf("let deviceProfileCache = null;");
+  const start = app.indexOf("\npageState.deviceProfileCache = null;");
   const end = app.indexOf("function renderDeviceProfile", start);
   assert.ok(start >= 0 && end > start, "cloud profile block must exist");
 
@@ -21,12 +21,13 @@ function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
       getItem() { return deviceProfile ? JSON.stringify(deviceProfile) : null; },
     },
     cloneData: structuredClone,
+    profileFrame,
     LifeLedgerCore: { preferences: { validAvatar, profileFrame }, profile },
     coreCloud: { markSeedPending() {} },
     saveState(options) { saved.push(structuredClone(options)); },
   };
   vm.createContext(context);
-  vm.runInContext(`var coreProfile = LifeLedgerCore.profile, PROFILE_KEY = coreProfile.PROFILE_KEY;\n${app.slice(start, end)}`, context);
+  vm.runInContext(`${PAGE_SHIM}\nvar coreProfile = LifeLedgerCore.profile, PROFILE_KEY = coreProfile.PROFILE_KEY, deviceProfileCache;\n${app.slice(start, end)}`, context);
   return { context, saved };
 }
 
@@ -77,7 +78,7 @@ test("legacy profiles without their own timestamp adopt the remote copy once", (
 test("saving a profile assigns a dedicated profile timestamp", () => {
   assert.match(
     app,
-    /next = \{ name: next\.name \|\| "", avatar: next\.avatar \|\| "", frame: profileFrame\(next\.frame\), updatedAt: Date\.now\(\) \};/,
+    /next = \{ name: next\.name \|\| "", avatar: next\.avatar \|\| "", frame: (?:pageState\.)?profileFrame\(next\.frame\), updatedAt: Date\.now\(\) \};/,
   );
 });
 

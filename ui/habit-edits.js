@@ -1,7 +1,6 @@
 // Habit list edits: move a habit up/down (keyboard in the list) and delete one (dialog or inspector) with an
 // Undo in the toast. The data changes are core/habits.js, written through the data API; this file only asks,
 // picks the next selection and moves focus.
-/* global appConfirm */
 import { pageState } from "./page.js";
 import { deletionSnapshot, moveHabit as moveInList, removeHabit, restoreHabit } from "../core/habits.js";
 import { readData, updateData } from "./data-store.js";
@@ -40,7 +39,7 @@ function undoHabitDeletion(snapshot, options) {
 export async function confirmAndDeleteHabit(habitId, options = {}) {
   const habit = readData().habits.find(item => item.id === habitId);
   if (!habit) return false;
-  if (!await appConfirm(tr("habits.deleteConfirm", { habit: displayHabitName(habit) }))) return false;
+  if (!await window.appConfirm(tr("habits.deleteConfirm", { habit: displayHabitName(habit) }))) return false;
   const snapshot = deletionSnapshot(readData(), habit.id);
   if (!snapshot) return false;
   const wasSelected = pageState.selectedHabitSettingsId === habit.id;
@@ -74,4 +73,3 @@ export function moveHabit(id, direction) {
 export const deleteHabit = () => confirmAndDeleteHabit(pageState.editingHabitId, { source: "dialog", closeDialog: true });
 export const deleteHabitFromInspector = () => confirmAndDeleteHabit(pageState.selectedHabitSettingsId, { source: "inspector", closeDialog: false });
 
-Object.assign(globalThis, { moveHabit, confirmAndDeleteHabit, deleteHabit, deleteHabitFromInspector });

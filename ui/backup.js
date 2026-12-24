@@ -1,17 +1,33 @@
-// Moved from ui/legacy/18-backup.js (the old public/app.js).
+// Moved from ui/legacy/18-backup.js (the old public/app.js). A restore replaces the records in the data core's
+// store (coreStore.replaceState), adjusts them (cloud wall list, demo flag, synced profile and prefs) and saves once.
+import { readData } from "./data-store.js";
+import { tr } from "./i18n.js";
+import { $$, $ } from "./runtime.js";
+import { pageState } from "./page.js";
+import { showToast } from "./toast-store.js";
+import { renderDrawer } from "./views/DayDrawer.jsx";
+import { renderAll, pulseModalDialog } from "./page-render.js";
+import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive } from "./demo.js";
+import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
+import { syncWeekCollapseState } from "./week-collapse.js";
+import { reloadReminders } from "./reminders.js";
+import { applyFont, applyTheme } from "./page-language.js";
+import { isoDate } from "../core/model.js";
+import { setSaveMode, pullCloudState, syncConflictRecordOptions } from "./data-bridge.js";
+import { readDeviceProfile } from "./profile-settings.js";
 let encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences, applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION, backupCore, importedPayload, isRecord;
 export function refreshConflictRecoveryVisibility() {
   window.LifeLedgerViews.render("backupDialog");
 }
 export function downloadStoredConflictRecovery() {
-  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
-  const fallback = conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
+  const record = pageState.readSyncConflictRecord(pageState.stateStorage, syncConflictRecordOptions());
+  const fallback = pageState.conflictRecoveryStorageFallbackActive(record, pageState.cloudProvider, localStorage, sessionStorage);
   if (fallback) {
     try {
       const backup = createBackupFile("all");
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       triggerFileDownload(blob, `life-ledger-conflict-backup-${isoDate(new Date())}.json`);
-      clearSyncConflictStorageBlock(localStorage, sessionStorage);
+      pageState.clearSyncConflictStorageBlock(localStorage, sessionStorage);
       refreshConflictRecoveryVisibility();
       void pullCloudState();
       showToast(tr("backup.conflictDownloaded"));
@@ -26,17 +42,17 @@ export function downloadStoredConflictRecovery() {
     return;
   }
   const blob = new Blob([JSON.stringify(record.backup, null, 2)], { type: "application/json" });
-  triggerFileDownload(blob, conflictRecoveryDownloadName(record));
+  triggerFileDownload(blob, pageState.conflictRecoveryDownloadName(record));
   showToast(tr("backup.conflictDownloaded"));
 }
 export async function dismissStoredConflictRecovery() {
-  const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
+  const record = pageState.readSyncConflictRecord(pageState.stateStorage, syncConflictRecordOptions());
   if (!record) {
     refreshConflictRecoveryVisibility();
     return;
   }
-  if (!await appConfirm(tr("backup.conflictDismissConfirm"))) return;
-  clearSyncConflictRecord(stateStorage);
+  if (!await window.appConfirm(tr("backup.conflictDismissConfirm"))) return;
+  pageState.clearSyncConflictRecord(pageState.stateStorage);
   refreshConflictRecoveryVisibility();
 }
 export function openBackupDialog() {
@@ -49,9 +65,9 @@ export function openBackupDialog() {
 
 // Backup files (export, validation, merge, native file bridges): core/backup.js.
 
-const createBackupFile = (scope, range = {}) => backupCore.createBackup(scope, { ...range, state, lang: currentLang });
+const createBackupFile = (scope, range = {}) => backupCore.createBackup(scope, { ...range, state: readData(), lang: pageState.currentLang });
 
-const mergeBackupData = (current, incoming) => backupCore.mergeBackupData(current, incoming, currentLang);
+const mergeBackupData = (current, incoming) => backupCore.mergeBackupData(current, incoming, pageState.currentLang);
 
 const androidReadSource = uri => backupCore.androidReadSource(window.LifeLedgerAndroidBackup, uri);
 
@@ -93,13 +109,13 @@ export async function exportAndroidMediaBackup(backup, photos) {
   }
 }
 export async function saveBackupBlob(blob, filename) {
-  if (!desktopNativeBackup) {
+  if (!pageState.desktopNativeBackup) {
     triggerFileDownload(blob, filename);
     showToast(tr("toast.exported"));
     return;
   }
   if (filename.endsWith(".llmedia") || blob.type === "application/x-life-ledger-media") {
-    const result = await desktopBridge.saveBackupBinary(new Uint8Array(await blob.arrayBuffer()), filename);
+    const result = await pageState.desktopBridge.saveBackupBinary(new Uint8Array(await blob.arrayBuffer()), filename);
     if (!result?.cancelled) showToast(tr("toast.exported"));
     return;
   }
@@ -109,7 +125,7 @@ export async function saveBackupBlob(blob, filename) {
     return;
   }
   const contents = await blob.text();
-  const result = await desktopBridge.saveBackupJson({ filename, contents });
+  const result = await pageState.desktopBridge.saveBackupJson({ filename, contents });
   if (!result?.cancelled) showToast(tr("toast.exported"));
 }
 // Export from the dialog: { scope, month, date, includePhotos }.
@@ -118,8 +134,8 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
   try {
     if (includePhotos) {
       if (scope !== "month") throw new Error("photo-backup-month-only");
-      const photos = await photoMemories?.listRange(backup.range.start, backup.range.end) || [];
-      if (androidNativeBackup) {
+      const photos = await pageState.photoMemories?.listRange(backup.range.start, backup.range.end) || [];
+      if (pageState.androidNativeBackup) {
         await exportAndroidMediaBackup(backup, photos);
       } else {
         const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos);
@@ -127,7 +143,7 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
       }
     } else {
       const filename = `life-ledger-backup-${scope}-${backup.range.start || "all"}-${isoDate(new Date())}.json`;
-      if (androidNativeBackup) {
+      if (pageState.androidNativeBackup) {
         await exportAndroidJsonBackup(backup, filename);
       } else {
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -136,18 +152,18 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
     }
   } catch (error) {
     console.warn("Backup export failed", error);
-    void appAlert(error?.message === "photo-backup-month-only" ? tr("backup.mediaOnlyMonth") : tr("backup.mediaInvalid"));
+    void window.appAlert(error?.message === "photo-backup-month-only" ? tr("backup.mediaOnlyMonth") : tr("backup.mediaInvalid"));
   }
 }
 
 // Backups never contain the cloud photo wall (its files live in R2, only the list is in the record), so a restore
 // or its Undo keeps the current list instead of silently emptying the wall on every device.
-export function keepCloudWallMedia(wallMedia) {
-  if (cloudMode && isRecord(wallMedia) && !isRecord(state.wallMedia)) state.wallMedia = cloneData(wallMedia);
+export function keepCloudWallMedia(records, wallMedia) {
+  return pageState.cloudMode && isRecord(wallMedia) && !isRecord(records.wallMedia) ? { ...records, wallMedia: pageState.cloneData(wallMedia) } : records;
 }
 export function importStats(candidate) {
   const date = candidate.exportedAt && !Number.isNaN(Date.parse(candidate.exportedAt))
-    ? new Intl.DateTimeFormat(i18n[currentLang].locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(candidate.exportedAt))
+    ? new Intl.DateTimeFormat(pageState.i18n[pageState.currentLang].locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(candidate.exportedAt))
     : tr("backup.legacy");
   return tr("backup.summary", {
     scope: candidate.scope === "all" ? tr("backup.scopeAll") : tr("backup.scopePartial"),
@@ -158,19 +174,19 @@ export function importStats(candidate) {
 }
 // The picked backup (pendingImport / pendingMediaImport) and what the dialog shows for it (backupImportView).
 export function showImportPreview(candidate, media, name, badge) {
-  pendingImport = candidate;
-  pendingMediaImport = media;
-  backupImportView = { name, badge, summary: importStats(candidate) };
+  pageState.pendingImport = candidate;
+  pageState.pendingMediaImport = media;
+  pageState.backupImportView = { name, badge, summary: importStats(candidate) };
   window.LifeLedgerViews.render("backupDialog");
 }
 export function showImportError(message) {
-  backupImportView = { error: message };
+  pageState.backupImportView = { error: message };
   window.LifeLedgerViews.render("backupDialog");
 }
 export function clearImportSelection() {
-  pendingImport = null;
-  pendingMediaImport = null;
-  backupImportView = null;
+  pageState.pendingImport = null;
+  pageState.pendingMediaImport = null;
+  pageState.backupImportView = null;
   if ($("#importFile")) $("#importFile").value = "";
   window.LifeLedgerViews.render("backupDialog");
 }
@@ -178,13 +194,13 @@ export async function previewImportFile(file) {
   clearImportSelection();
   if (!file) return;
   const mediaBundle = await window.LifeLedgerMediaBackup?.isBundle(file).catch(() => false);
-  if (!mediaBundle && file.size > MAX_IMPORT_BYTES) {
+  if (!mediaBundle && file.size > pageState.MAX_IMPORT_BYTES) {
     showImportError(tr("backup.tooLarge"));
     return;
   }
   try {
     const media = mediaBundle ? await window.LifeLedgerMediaBackup.parseBundle(file) : null;
-    if (media && !photosEnabled) throw new Error("media-cloud-only");
+    if (media && !pageState.photosEnabled) throw new Error("media-cloud-only");
     const candidate = importedPayload(media ? media.manifest.backup : JSON.parse(await file.text()));
     showImportPreview(candidate, media, file.name, media ? "MEDIA" : "JSON");
   } catch (error) {
@@ -194,16 +210,16 @@ export async function previewImportFile(file) {
 }
 // "Choose backup file": Android and Mac use their native pickers, the web the hidden file input.
 export async function chooseBackupFile(input) {
-  if (androidNativeBackup) {
+  if (pageState.androidNativeBackup) {
     await previewAndroidImport();
     return;
   }
-  if (!desktopNativeBackup) {
+  if (!pageState.desktopNativeBackup) {
     input.click();
     return;
   }
   try {
-    const payload = await desktopBridge.openBackupFile();
+    const payload = await pageState.desktopBridge.openBackupFile();
     const { file } = backupCore.decodeNativeOpenBackupPayload(payload);
     await previewImportFile(file);
   } catch (error) {
@@ -229,7 +245,7 @@ export async function previewAndroidImport() {
       await source.close().catch(() => {});
     }
     if (manifest) {
-      if (!photosEnabled) throw new Error("media-cloud-only");
+      if (!pageState.photosEnabled) throw new Error("media-cloud-only");
       showImportPreview(importedPayload(manifest.backup), { manifest, androidUri: picked.uri, androidImport: true }, name, "MEDIA");
       return;
     }
@@ -248,90 +264,89 @@ export async function previewAndroidImport() {
   }
 }
 export function syncBackupPreferencesToRuntime() {
-  const storedLang = localStorage.getItem(LANGUAGE_KEY);
-  const explicitLang = localStorage.getItem(LANGUAGE_PREFERENCE_KEY);
-  currentLang = explicitLang !== "false" && supportedLanguages.includes(storedLang)
+  const storedLang = localStorage.getItem(pageState.LANGUAGE_KEY);
+  const explicitLang = localStorage.getItem(pageState.LANGUAGE_PREFERENCE_KEY);
+  pageState.currentLang = explicitLang !== "false" && pageState.supportedLanguages.includes(storedLang)
     ? storedLang
-    : supportedLanguages.includes(requestedLanguage)
-      ? requestedLanguage
+    : pageState.supportedLanguages.includes(pageState.requestedLanguage)
+      ? pageState.requestedLanguage
       : "en";
-  voiceReflection?.setLanguage?.(currentLang);
-  photoMemories?.setLanguage?.(currentLang);
-  const storedTheme = localStorage.getItem(THEME_KEY);
-  themeChoice = ["system", "light", "dark"].includes(storedTheme) ? storedTheme : "system";
+  pageState.voiceReflection?.setLanguage?.(pageState.currentLang);
+  pageState.photoMemories?.setLanguage?.(pageState.currentLang);
+  const storedTheme = localStorage.getItem(pageState.THEME_KEY);
+  pageState.themeChoice = ["system", "light", "dark"].includes(storedTheme) ? storedTheme : "system";
   applyTheme();
   applyFont();
   window.LifeLedgerShell?.reload();
-  calendarViewMode = localStorage.getItem(CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
+  pageState.calendarViewMode = localStorage.getItem(pageState.CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
   reloadReminders();
-  deviceProfileCache = null;
-  if (cloudMode && state) {
-    const localProfile = readDeviceProfile(localStorage.getItem(PROFILE_KEY));
-    let frame = profileFrame();
-    try { frame = profileFrame(JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}").frame); } catch { frame = profileFrame(); }
-    if (localProfile.name || localProfile.avatar) state.profile = { ...localProfile, frame };
-    else delete state.profile;
+  pageState.deviceProfileCache = null;
+  if (pageState.cloudMode && readData()) {
+    const localProfile = readDeviceProfile(localStorage.getItem(pageState.PROFILE_KEY));
+    let frame = pageState.profileFrame();
+    try { frame = pageState.profileFrame(JSON.parse(localStorage.getItem(pageState.PROFILE_KEY) || "{}").frame); } catch { frame = pageState.profileFrame(); }
+    const { profile, ...records } = readData();
+    pageState.coreStore.replaceState(localProfile.name || localProfile.avatar ? { ...records, profile: { ...localProfile, frame } } : records);
   }
   renderDeviceProfile();
   renderNavOrderSettings();
   syncWeekCollapseState();
   window.LifeLedgerTodayCards?.reload?.();
   window.LifeLedgerTodayWidgets?.reload?.();
-  if (cloudMode && state && !(window.LifeLedgerStorageSuffix || "")) {
+  if (pageState.cloudMode && readData() && !(window.LifeLedgerStorageSuffix || "")) {
     const nextPrefs = localPrefs();
-    if (Object.keys(nextPrefs).length) state.prefs = nextPrefs;
-    else delete state.prefs;
+    const { prefs, ...records } = readData();
+    pageState.coreStore.replaceState(Object.keys(nextPrefs).length ? { ...records, prefs: nextPrefs } : records);
   }
 }
 export async function restorePendingImport() {
-  if (!pendingImport) return;
-  const isComplete = pendingImport.scope === "all";
-  const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
-  if (!(await appConfirm(warning))) return;
-  const media = pendingMediaImport;
+  if (!pageState.pendingImport) return;
+  const isComplete = pageState.pendingImport.scope === "all";
+  const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
+  if (!(await window.appConfirm(warning))) return;
+  const media = pageState.pendingMediaImport;
   const suffix = window.LifeLedgerStorageSuffix || "";
-  stateStorage.setItem(RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(state, localStorage, { suffix })));
+  pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
   const demoWasActive = isDemoWorkspaceActive();
-  const wallMedia = state.wallMedia;
-  state = isComplete
-    ? cloneData(pendingImport.data)
-    : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : state, pendingImport.data);
-  keepCloudWallMedia(wallMedia);
+  const restored = isComplete
+    ? pageState.cloneData(pageState.pendingImport.data)
+    : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
+  pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
   if (demoWasActive) {
     dismissDemoMetadataAfterRestore();
     stripDemoCalendarPhotos();
   }
-  if (isComplete && pendingImport.preferences && applyBackupPreferences(localStorage, pendingImport.preferences, { suffix })) {
+  if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
-  saveState();
+  pageState.coreStore.save();
   if (media?.androidImport && media?.androidUri) {
-    backupRestoring = tr("backup.mediaRestoring");
+    pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
     const source = await androidReadSource(media.androidUri);
     try {
       const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
       for (const entry of parsed.entries) {
-        await photoMemories.restorePhoto(entry.photo, await entry.readBlob());
+        await pageState.photoMemories.restorePhoto(entry.photo, await entry.readBlob());
       }
     } catch (error) {
       console.warn("Photo restore failed", error);
-      void appAlert(tr("backup.mediaInvalid"));
+      void window.appAlert(tr("backup.mediaInvalid"));
     } finally {
       await source.close().catch(() => {});
     }
   } else if (media?.entries?.length) {
-    backupRestoring = tr("backup.mediaRestoring");
+    pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
     try {
-      for (const entry of media.entries) await photoMemories.restorePhoto(entry.photo, entry.blob);
+      for (const entry of media.entries) await pageState.photoMemories.restorePhoto(entry.photo, entry.blob);
     } catch (error) {
       console.warn("Photo restore failed", error);
-      void appAlert(tr("backup.mediaInvalid"));
+      void window.appAlert(tr("backup.mediaInvalid"));
     }
   }
-  selectedAnalyticsHabitIds = [];
-  backupRestoring = "";
+  pageState.selectedAnalyticsHabitIds = [];
+  pageState.backupRestoring = "";
   clearImportSelection();
   $("#exportDialog")?.close();
   renderAll();
@@ -340,7 +355,7 @@ export async function restorePendingImport() {
 }
 export function undoLastRestore() {
   try {
-    const safety = JSON.parse(stateStorage.getItem(RESTORE_SAFETY_KEY));
+    const safety = JSON.parse(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
     // Historical snapshots stored the raw application state (habits/logs at top level); they carry no preferences.
     const legacyRawState = Array.isArray(safety.habits) && isRecord(safety.logs);
@@ -350,35 +365,33 @@ export function undoLastRestore() {
     }
     const previous = importedPayload(legacyRawState ? safety : safety.state).data;
     const suffix = window.LifeLedgerStorageSuffix || "";
-    const wallMedia = state.wallMedia;
-    state = previous;
-    keepCloudWallMedia(wallMedia);
+    pageState.coreStore.replaceState(keepCloudWallMedia(previous, readData().wallMedia));
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
       syncBackupPreferencesToRuntime();
     }
-    saveState();
+    pageState.coreStore.save();
     // Undo is single-use: drop the safety copy so no redo toggle is created.
-    stateStorage.removeItem(RESTORE_SAFETY_KEY);
+    pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
-    selectedAnalyticsHabitIds = [];
+    pageState.selectedAnalyticsHabitIds = [];
     renderAll();
     if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
     showToast(tr("toast.restoreUndone"));
   } catch (error) {
     console.warn("Restore safety copy is unavailable", error);
-    stateStorage.removeItem(RESTORE_SAFETY_KEY);
+    pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
   }
 }
 
 export async function installApp() {
-  if (!deferredInstallPrompt) {
+  if (!pageState.deferredInstallPrompt) {
     showToast(tr("pwa.manual"));
     return;
   }
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
+  pageState.deferredInstallPrompt.prompt();
+  await pageState.deferredInstallPrompt.userChoice;
+  pageState.deferredInstallPrompt = null;
   $$('[data-install-app]').forEach(button => {
     button.classList.remove("ready");
     button.setAttribute("title", tr("pwa.install"));
@@ -387,22 +400,7 @@ export async function installApp() {
 
 export function init() {
   ({ encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
-    applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences);
-  backupCore = LifeLedgerCore.backup;
+    applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = window.LifeLedgerCore.preferences);
+  backupCore = window.LifeLedgerCore.backup;
   ({ importedPayload, isRecord } = backupCore);
 }
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { refreshConflictRecoveryVisibility, downloadStoredConflictRecovery, dismissStoredConflictRecovery, openBackupDialog, triggerFileDownload, exportAndroidJsonBackup, exportAndroidMediaBackup, saveBackupBlob, exportBackup, keepCloudWallMedia, importStats, showImportPreview, showImportError, clearImportSelection, previewImportFile, chooseBackupFile, previewAndroidImport, syncBackupPreferencesToRuntime, restorePendingImport, undoLastRestore, installApp, createBackupFile, mergeBackupData, androidReadSource, androidWriteSink };
-export const variables = {
-  encodeBackupPreferences: [() => encodeBackupPreferences, value => { encodeBackupPreferences = value; }],
-  decodeBackupPreferences: [() => decodeBackupPreferences, value => { decodeBackupPreferences = value; }],
-  backupPreferencesForScope: [() => backupPreferencesForScope, value => { backupPreferencesForScope = value; }],
-  importedBackupPreferences: [() => importedBackupPreferences, value => { importedBackupPreferences = value; }],
-  applyBackupPreferences: [() => applyBackupPreferences, value => { applyBackupPreferences = value; }],
-  restoreBackupPreferences: [() => restoreBackupPreferences, value => { restoreBackupPreferences = value; }],
-  createRestoreSafetySnapshot: [() => createRestoreSafetySnapshot, value => { createRestoreSafetySnapshot = value; }],
-  RESTORE_SAFETY_VERSION: [() => RESTORE_SAFETY_VERSION, value => { RESTORE_SAFETY_VERSION = value; }],
-  backupCore: [() => backupCore, value => { backupCore = value; }],
-  importedPayload: [() => importedPayload, value => { importedPayload = value; }],
-  isRecord: [() => isRecord, value => { isRecord = value; }]
-};

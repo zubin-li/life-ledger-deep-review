@@ -13,6 +13,7 @@ import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
 import { CloudbaseAuthDialog } from "./CloudbaseAuth.jsx";
 import { i18nReady, tr } from "../i18n.js";
+import { saveGoogleCalendarPreferences, connectGoogleCalendar, refreshGoogleCalendar } from "../google-calendar.js";
 
 // Escape and the × buttons close the dialog (preventDefault keeps a cancelled close from firing twice).
 function closeDialog(event) {
@@ -235,7 +236,6 @@ function ReminderDialog() {
     </dialog>
   );
 }
-
 
 function Celebration() {
   return (

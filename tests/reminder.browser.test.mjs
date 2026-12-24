@@ -32,10 +32,10 @@ test("Reminder: enable from the Habits card, status follows, survives reload", {
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof switchToView === "function" && globalThis.LifeLedgerData?.read);
-    await page.evaluate(() => switchToView("habits"));
+    await page.evaluate(() => LifeLedgerPage.switchToView("habits"));
     const card = page.locator("#habitReminderCard");
     await card.waitFor();
-    assert.equal(await page.locator("#habitReminderStatus").innerText(), await page.evaluate(() => tr("reminder.cardOff")));
+    assert.equal(await page.locator("#habitReminderStatus").innerText(), await page.evaluate(() => LifeLedgerPage.tr("reminder.cardOff")));
     await card.click();
     await page.waitForSelector("#reminderDialog[open]");
     assert.equal(await page.locator("#reminderEnabled").isChecked(), false);
@@ -43,7 +43,7 @@ test("Reminder: enable from the Habits card, status follows, survives reload", {
     await page.locator("#reminderTime").fill("23:59");
     await page.locator("#saveReminderButton").click();
     await page.waitForFunction(() => !document.querySelector("#reminderDialog").open);
-    const onText = await page.evaluate(() => tr("reminder.cardOn", { time: "23:59" }));
+    const onText = await page.evaluate(() => LifeLedgerPage.tr("reminder.cardOn", { time: "23:59" }));
     assert.equal(await page.locator("#habitReminderStatus").innerText(), onText);
     assert.match(await card.getAttribute("class"), /\bready\b/);
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("life-ledger-reminder"))),
@@ -51,13 +51,13 @@ test("Reminder: enable from the Habits card, status follows, survives reload", {
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => typeof switchToView === "function" && globalThis.LifeLedgerData?.read);
-    await page.evaluate(() => switchToView("habits"));
+    await page.evaluate(() => LifeLedgerPage.switchToView("habits"));
     await page.waitForFunction(text => document.querySelector("#habitReminderStatus")?.textContent === text, onText);
     await page.locator("#habitReminderCard").click();
     await page.waitForSelector("#reminderDialog[open]");
     assert.equal(await page.locator("#reminderEnabled").isChecked(), true);
     assert.equal(await page.locator("#reminderTime").inputValue(), "23:59");
-    assert.equal(await page.locator("#reminderStatusTitle").innerText(), await page.evaluate(() => tr("reminder.ready")));
+    assert.equal(await page.locator("#reminderStatusTitle").innerText(), await page.evaluate(() => LifeLedgerPage.tr("reminder.ready")));
     await page.locator("#reminderCancel").click();
     await page.waitForFunction(() => !document.querySelector("#reminderDialog").open);
     assert.deepEqual(errors, []);

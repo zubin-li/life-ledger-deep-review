@@ -1,17 +1,17 @@
 // Connects the data core (core/store.js, core/cloud.js) to the page: the data API for views
 // (LifeLedgerData), the save/sync status the top bar and sidebar show, toasts, and re-rendering after a cloud
-// copy arrived. runtime() (ui/app/index.js) calls connectData() where the old script did, before the page code
+// copy arrived. runtime() (ui/start.js) calls connectData() where the old script did, before the page code
 // that reads LifeLedgerData.
-/* global adoptCloudProfile, renderDeviceProfile, applyCloudPrefs, refreshConflictRecoveryVisibility */
 
 import { tr } from "./i18n.js";
 import { renderAll } from "./page-render.js";
 import { showToast } from "./toast-store.js";
 import { pageState } from "./page.js";
+import { refreshConflictRecoveryVisibility } from "./backup.js";
+import { applyCloudPrefs, renderDeviceProfile, adoptCloudProfile } from "./profile-settings.js";
 const core = () => globalThis.LifeLedgerCore;
 let status = { mode: "", text: "" };
 export const saveStatus = () => status;
-globalThis.saveStatus = saveStatus;
 
 export function setSaveMode(mode, text) {
   status = { mode, text };
@@ -37,7 +37,7 @@ export function connectData() {
   });
   // The one write path for new code: read the state, or change it inside update() (saved, queued for sync,
   // subscribers notified).
-  globalThis.LifeLedgerData = { read: store.getState, update: store.update, subscribe: store.subscribe };
+  globalThis.LifeLedgerData = { read: store.getState, update: store.update, save: store.save, subscribe: store.subscribe };
   store.subscribe(() => globalThis.LifeLedgerUI?.notify());
   cloud.connect({
     status: (mode, key) => setSaveMode(mode, tr(key)),
@@ -51,15 +51,11 @@ export function connectData() {
     },
     conflictChanged: () => refreshConflictRecoveryVisibility(),
   });
-  // Old page code calls these by bare name.
-  Object.assign(globalThis, {
-    saveState: options => store.save(options),
-    pullCloudState: cloud.pull,
-    pushCloudState: cloud.push,
-    runCloudReconnectSync: cloud.reconnect,
-    markAuthExpired: cloud.markAuthExpired,
-    syncConflictRecordOptions: cloud.syncConflictRecordOptions,
-  });
 }
 
-Object.assign(globalThis, { setSaveMode, saveModeTitle, profileSaveModeText });
+// Cloud actions of the data core, for the page code.
+export const pullCloudState = (...args) => core().cloud.pull(...args);
+export const pushCloudState = (...args) => core().cloud.push(...args);
+export const runCloudReconnectSync = (...args) => core().cloud.reconnect(...args);
+export const markAuthExpired = (...args) => core().cloud.markAuthExpired(...args);
+export const syncConflictRecordOptions = (...args) => core().cloud.syncConflictRecordOptions(...args);

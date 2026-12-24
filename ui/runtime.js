@@ -110,7 +110,6 @@ export function initRuntime() {
   pageState.currentLang = core.i18n.initialLanguage({
     search: location.search, stored: localStorage.getItem(config.LANGUAGE_KEY), explicit: localStorage.getItem(config.LANGUAGE_PREFERENCE_KEY),
   });
-  Object.defineProperty(globalThis, "state", { configurable: true, get: core.store.getState, set: core.store.replaceState });
   pageState.cursor.setHours(12, 0, 0, 0);
   pageState.selectedDate = isoDate(pageState.cursor);
   pageState.selectedPlanningDate = isoDate(pageState.cursor);

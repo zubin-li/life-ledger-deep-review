@@ -1,7 +1,5 @@
 // Today-page actions: tick a habit, pick a mood, move the planning day, voice into a writing field, and the
 // voice-reflection / photo-memory services the Today cards use. Data writes go through updateData().
-/* global renderDrawerMemory, renderJournalCalendar, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
-   LifeLedgerInteraction */
 import { pageState } from "./page.js";
 import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
@@ -9,20 +7,25 @@ import { tr, languageText } from "./i18n.js";
 import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { openMoodReasonDialog, setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { showToast } from "./toast-store.js";
-import { renderDrawer } from "./views/DayDrawer.jsx";
+import { renderDrawer, drawerIsOpen } from "./views/DayDrawer.jsx";
 import { renderAll, setJournalCalendarPaintLoading, renderTimeline, autoGrowTextarea } from "./page-render.js";
 import { getLog, activeHabits } from "./habit-model.js";
 import { renderCalendar } from "./calendar-review.js";
 import { displayHabitName } from "./page-language.js";
 import { calendarPhotoLoadingMonths, calendarPhotoLoadedMonths, calendarPhotosByDate, $ } from "./runtime.js";
+import { renderJournalCalendar } from "./journal.js";
+import { loadGoogleCalendarMonth } from "./google-calendar.js";
+import { pullCloudState, pushCloudState } from "./data-bridge.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const drawerOpen = () => globalThis.drawerIsOpen?.();
+const drawerOpen = () => drawerIsOpen();
 
 export function renderToday() {
   renderView("today");
   globalThis.LifeLedgerUI?.notify();
   renderDailyGoals();
+  // The extra Today cards (public/today-widgets.js) redraw with every Today render (date change, check-in, language).
+  try { globalThis.LifeLedgerTodayWidgets?.render(); } catch (error) { console.error(error); }
 }
 export function renderDailyGoals() {
   renderView("dayPlan");
@@ -120,7 +123,7 @@ function appendToField(field, text) {
   autoGrowTextarea?.(field);
 }
 // Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
-function dictateInto(field, button) {
+export function dictateInto(field, button) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!field || field.disabled) return;
   if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
@@ -224,7 +227,7 @@ export function initPhotoMemories() {
       calendarPhotosByDate.set(date, photos);
       calendarPhotoLoadedMonths.delete(date.slice(0, 7));
       renderCalendar();
-      if (drawerOpen() && pageState.selectedDate === date) renderDrawerMemory(date);
+      if (drawerOpen() && pageState.selectedDate === date) renderDrawer(date);
       if (document.querySelector("#timelineView")?.classList.contains("active")) void renderTimeline();
     },
   });
@@ -250,7 +253,7 @@ export async function loadCalendarPhotoMonth(date) {
       renderJournalCalendar();
       setJournalCalendarPaintLoading(false);
     }
-    if (drawerOpen() && pageState.selectedDate.slice(0, 7) === key) renderDrawerMemory(pageState.selectedDate);
+    if (drawerOpen() && pageState.selectedDate.slice(0, 7) === key) renderDrawer(pageState.selectedDate);
   } catch {
     // Calendar memory markers are optional; the photo editor keeps its own actionable status.
   } finally {
@@ -329,7 +332,7 @@ export function toggleHabit(date, id) {
 
 export function pulseMoodButton(button) {
   if (!button || reducedMotion()) return;
-  LifeLedgerInteraction?.retarget?.(button);
+  window.LifeLedgerInteraction?.retarget?.(button);
   window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
 }
 export function setMood(date, mood, promptReason = true, sourceButton = null) {
@@ -343,9 +346,3 @@ export function setMood(date, mood, promptReason = true, sourceButton = null) {
   if (promptReason) openMoodReasonDialog(date, mood);
 }
 
-Object.assign(globalThis, {
-  renderToday, renderDailyGoals, renderDaySchedule, renderDayPlanDialog, openDayPlanDialog, calendarPreviewEvents,
-  selectPlanningDate, shiftPlanningDay, isFutureDate, voiceContextTerms, renderHomeJournal, attachVoiceInput,
-  initVoiceReflection, initPhotoMemories, loadCalendarPhotoMonth, applyHabitCardPulse, pulseProgressOrbit, toggleHabit,
-  pulseMoodButton, setMood, dictateInto, jumpToMonth,
-});

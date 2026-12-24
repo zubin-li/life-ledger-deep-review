@@ -1,7 +1,13 @@
 // Extra Today cards: weather, 7-day rhythm, habit heatmap, frequency calendar, photo wall, day photos, focus.
-// Plain DOM fed from app.js state (same globals the original Today uses); today-cards.js lays them out.
+// Plain DOM fed from the page API (window.LifeLedgerPage, ui/page-api.js); today-cards.js lays them out.
 // Ported from 858ede8 (today-extras.js / weather-widget.js) onto the 780b6a1 base.
 (() => {
+  // The page's API (ui/page-api.js): functions, and pageState for the shared page values.
+  const { activeHabits, colors, dailyHabits, displayHabitName, escapeHtml, focusTodayStats, getLog,
+    handleFocusQuickPrimary, isFutureDate, isoDate, mergeDemoTimelinePhotos, monthKey, openDrawer, parseDate,
+    periodTargetFor, renderIcon, selectPlanningDate, setDailyToolPage, switchToView, tr, versionFor, weekdayShortName } = window.LifeLedgerPage;
+  const pageState = window.LifeLedgerPage.page;
+  const appData = () => window.LifeLedgerData.read();
   const view = document.getElementById("todayView");
   if (!view) return;
   const $ = (s, r = document) => r.querySelector(s);
@@ -46,7 +52,7 @@
       wallEmptyShort: "Fotos in den Karteneinstellungen hinzufügen", wallMedia: "Fotos und Videos", wallAuto: "Automatisch wechseln", wallFit: "Darstellung", fill: "Füllen", fit: "Ganz zeigen", wallFocus: "Tippe oder ziehe in der Vorschau, um den Ausschnitt zu wählen", wallTip: "Wischen oder seitlich tippen zum Wechseln",
       spendingEmpty: "Heute noch keine Ausgaben erfasst.", spendingEmptyQuiet: "Heute noch keine Ausgaben", spendingHint: "Z. B.: 12,50 Kaffee", spendingToday: "Ausgaben heute", spendingTodayCountOne: "1 Buchung", spendingTodayCountMany: "{n} Buchungen", openLedger: "Finanzen öffnen", spendingOpenDay: "Buchungen für diesen Tag in Finanzen anzeigen", spendingMonth: "Diesen Monat", spendingSameDay: "Wie gestern", spendingMoreDay: "+{pct} % gg. gestern", spendingMoreDayAmount: "+{amount} gg. gestern", spendingLessDay: "−{pct} % gg. gestern", spendingNewDay: "Neue Ausgaben gg. gestern", spendingZeroDay: "Heute nichts gebucht (gestern schon)", moodGood: "Gut", moodCalm: "Ruhig", moodLow: "Schwer", spendingMoodTip: "Stimmung heute · in der Monatsübersicht mit Ausgaben vergleichen", spendingMoodReview: "Rückblick · Stimmung und Ausgaben", spendingRecurringOne: "1 offener Posten", spendingRecurringMany: "{n} offene Posten", spendingRecurringOpen: "Finanzen · feste Buchungen offen", spendingQuickTitle: "Schnell buchen", spendingQuickRecent: "Zuletzt", spendingQuickFull: "Alle Ausgaben", spendingQuickSave: "Hinzufügen", spendingQuickOther: "Sonstiges", spendingQuickTap: "Ausgabe erfassen", spendingClose: "Schließen" },
   };
-  const lang = () => (T[currentLang] ? currentLang : "en");
+  const lang = () => (T[pageState.currentLang] ? pageState.currentLang : "en");
   const t = (k, v = {}) => String(T[lang()][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
   // Demo preview workspace keeps its own settings and media, so it can never touch the real ones.
   const NS = new URLSearchParams(location.search).get("local-preview") ? `-preview-${new URLSearchParams(location.search).get("local-preview")}` : "";
@@ -140,7 +146,7 @@
   const narrowDay = label => lang() === "zh" ? label.slice(-1) : label.slice(0, 1);
   // ---- 7-day rhythm (from 858ede8 renderTodayContext) ----
   function rhythm() {
-    const end = parseDate(selectedPlanningDate), days = [];
+    const end = parseDate(pageState.selectedPlanningDate), days = [];
     for (let off = 6; off >= 0; off--) {
       const d = new Date(end); d.setDate(end.getDate() - off);
       const key = isoDate(d), scored = dailyHabits(key);
@@ -150,8 +156,8 @@
     const c = cards.rhythm;
     $(".tw-rhythm-pct", c).textContent = `${sumAll ? Math.round(sumDone / sumAll * 100) : 0}%`;
     $(".tw-rhythm-pct", c).title = t("rhythmAvg");
-    $(".tw-rhythm-days", c).innerHTML = days.map(d => `<li><button type="button" data-date="${d.key}" class="${d.key === selectedPlanningDate ? "is-selected" : ""}" ${d.future ? "disabled" : ""}><span data-n="${escapeHtml(narrowDay(d.label))}">${escapeHtml(d.label)}</span><i style="--fill:${d.total ? d.done / d.total : 0}"></i><b>${d.future ? "—" : `${d.done}/${d.total}`}</b></button></li>`).join("");
-    const tm = parseDate(selectedPlanningDate); tm.setDate(tm.getDate() + 1);
+    $(".tw-rhythm-days", c).innerHTML = days.map(d => `<li><button type="button" data-date="${d.key}" class="${d.key === pageState.selectedPlanningDate ? "is-selected" : ""}" ${d.future ? "disabled" : ""}><span data-n="${escapeHtml(narrowDay(d.label))}">${escapeHtml(d.label)}</span><i style="--fill:${d.total ? d.done / d.total : 0}"></i><b>${d.future ? "—" : `${d.done}/${d.total}`}</b></button></li>`).join("");
+    const tm = parseDate(pageState.selectedPlanningDate); tm.setDate(tm.getDate() + 1);
     $(".tw-rhythm-tomorrow", c).textContent = `${t("tomorrow")} · ${t("tomorrowCount", { n: dailyHabits(isoDate(tm)).length })}`;
     setHit(c, [t("rhythm"), $(".tw-rhythm-pct", c).textContent, tr("review.rhythm")]);
   }
@@ -181,10 +187,10 @@
   const level = r => (r ? Math.max(1, Math.ceil(r * 4)) * 2 : 0);   // 0,2,4,6,8 → five visible steps
   function heatCell(key, palette, extra = "") {
     const d = dayScore(key), lv = level(d.ratio), label = `${key} · ${d.future ? "—" : `${d.done}/${d.total}`}`;
-    return `<button type="button" class="tw-heat-cell${d.future ? " is-future" : ""}${key === selectedPlanningDate ? " is-selected" : ""}${key === isoDate(new Date()) ? " is-today" : ""}${extra}" data-date="${key}" title="${label}" aria-label="${label}" ${d.future ? "disabled" : ""} style="background:${heatBg(palette, lv)}"></button>`;
+    return `<button type="button" class="tw-heat-cell${d.future ? " is-future" : ""}${key === pageState.selectedPlanningDate ? " is-selected" : ""}${key === isoDate(new Date()) ? " is-today" : ""}${extra}" data-date="${key}" title="${label}" aria-label="${label}" ${d.future ? "disabled" : ""} style="background:${heatBg(palette, lv)}"></button>`;
   }
   function heatmap() {
-    const c = cards.heatmap, size = c.dataset.size || "S", sel = parseDate(selectedPlanningDate), y = sel.getFullYear(), m = sel.getMonth();
+    const c = cards.heatmap, size = c.dataset.size || "S", sel = parseDate(pageState.selectedPlanningDate), y = sel.getFullYear(), m = sel.getMonth();
     const palette = read("life-ledger-heatmap-palette") || "green";
     paint(c.firstElementChild, "sage"); c.firstElementChild.style.setProperty("--w-solid", heatColor(palette, 6));
     const locale = { en: "en-GB", zh: "zh-CN", de: "de-DE" }[lang()];
@@ -232,7 +238,7 @@
   };
   const demoCity = () => {
     if (city) return;
-    city = typeof state !== "undefined" && window.LifeLedgerDemoWorkspace?.isDemoActive?.(state) ? { name: "Berlin", latitude: 52.52, longitude: 13.405 } : regionCity();
+    city = window.LifeLedgerDemoWorkspace?.isDemoActive?.(appData()) ? { name: "Berlin", latitude: 52.52, longitude: 13.405 } : regionCity();
   };
   const kind = code => ((code >= 71 && code <= 77) || code === 85 || code === 86) ? "snow" : code >= 95 ? "storm" : ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) ? "rain" : code > 1 ? "cloud" : "clear";
   async function json(url, signal) {
@@ -247,7 +253,7 @@
     demoCity();
     const empty = $(".weather-empty", cards.weather);
     empty.hidden = Boolean(city); cards.weather.classList.toggle("is-empty", !city);
-    if (forecast && city) window.LifeLedgerWeather?.update(forecast, city, lang(), t, kind, selectedPlanningDate);
+    if (forecast && city) window.LifeLedgerWeather?.update(forecast, city, lang(), t, kind, pageState.selectedPlanningDate);
     const temp = $("#weatherDetail .weather-temp", cards.weather)?.textContent || (city ? "" : t("weatherEmptyTitle"));
     setHit(cards.weather, [t("weather"), temp, t("setCity")]);
   }
@@ -305,12 +311,12 @@
     })();
     // Cloud edition (user 10/28): files in your own R2 (/api/wall/<id>), the list in the synced record (state.wallMedia),
     // so every device shows the same wall. The first device that opens with photos in its browser brings them up.
-    const cloudOn = () => !NS && typeof cloudMode !== "undefined" && cloudMode && typeof cloudProvider !== "undefined" && cloudProvider === "cloudflare";
+    const cloudOn = () => !NS && typeof cloudMode !== "undefined" && pageState.cloudMode && typeof cloudProvider !== "undefined" && pageState.cloudProvider === "cloudflare";
     const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const cloud = (() => {
       const blobs = new Map();
-      const list = () => (Array.isArray(state.wallMedia?.[id]) ? state.wallMedia[id] : null);
-      const writeList = rows => { state.wallMedia = { ...(state.wallMedia || {}), [id]: rows.map(({ blob, ...row }) => row) }; saveState(); };
+      const list = () => (Array.isArray(appData().wallMedia?.[id]) ? appData().wallMedia[id] : null);
+      const writeList = rows => { window.LifeLedgerData.update(data => { data.wallMedia = { ...(data.wallMedia || {}), [id]: rows.map(({ blob, ...row }) => row) }; }); };
       async function upload(row) {
         const r = await fetch(`/api/wall/${row.id}`, { method: "PUT", headers: { "content-type": row.type }, body: row.blob, credentials: "same-origin" });
         if (!r.ok) throw new Error(`upload ${r.status}`);
@@ -498,7 +504,7 @@
   const walls = { wall: makeWall(cards.wall, "wall", ""), wall2: makeWall(cards.wall2, "wall2", "-2"), wall3: makeWall(cards.wall3, "wall3", "-3") };
   const loadWall = () => Object.values(walls).forEach(w => w.loadWall());
   setTimeout(() => {
-    if (typeof state === "undefined" || !window.LifeLedgerDemoWorkspace?.isDemoActive?.(state) || read("life-ledger-wall-demo-seeded")) return;
+    if (!window.LifeLedgerDemoWorkspace?.isDemoActive?.(appData()) || read("life-ledger-wall-demo-seeded")) return;
     save("life-ledger-wall-demo-seeded", 1);
     void walls.wall.seedDemo(["spree-sunset", "run-park", "meetup-talk", "weekend-hike", "analyst-desk", "dinner-friends"]);
     // a second wall shows that any card can be added more than once (user 10/21)
@@ -509,7 +515,7 @@
   const freqHabits = date => activeHabits(date).filter(h => ["weekly", "monthly"].includes(versionFor(h, date)?.frequency));
   let freqPick = read("life-ledger-freq-habit");
   function freq() {
-    const c = cards.freq, date = selectedPlanningDate, sel = parseDate(date), y = sel.getFullYear(), m = sel.getMonth();
+    const c = cards.freq, date = pageState.selectedPlanningDate, sel = parseDate(date), y = sel.getFullYear(), m = sel.getMonth();
     const list = freqHabits(date), tabs = $(".tw-freq-tabs", c), grid = $(".tw-freq-grid", c), count = $(".tw-freq-count", c);
     c.classList.toggle("is-empty", !list.length);
     if (!list.length) { tabs.innerHTML = ""; $(".tw-heat-weekdays", c).innerHTML = ""; count.textContent = ""; $(".tw-freq-month", c).textContent = ""; grid.innerHTML = `<div class="tw-empty tw-freq-empty"><div class="tw-art" data-art="empty-habits"></div><strong>${escapeHtml(t("freqEmptyTitle"))}</strong><p>${escapeHtml(t("freqEmpty"))}</p></div>`; arts(c); return; }
@@ -546,20 +552,20 @@
   // ---- day photos: cloud edition from private storage, local editions from this device (user 10/27) ----
   let photoAsk = 0;
   async function photos() {
-    const c = cards.photos, list = $(".tw-photo-list", c), note = $(".tw-photo-note", c), date = selectedPlanningDate;
+    const c = cards.photos, list = $(".tw-photo-list", c), note = $(".tw-photo-note", c), date = pageState.selectedPlanningDate;
     const emptyArt = text => { list.innerHTML = `<div class="tw-empty"><div class="tw-art" data-art="photos-day-empty"></div><strong>${escapeHtml(t("photosLocalTitle"))}</strong><p>${escapeHtml(text)}</p></div>`; note.textContent = ""; arts(c); };
-    const demo = window.LifeLedgerDemoWorkspace?.isDemoActive?.(state);
-    if (!demo && (!photosEnabled || !photoMemories)) { emptyArt(t("photosLocal")); return; }
+    const demo = window.LifeLedgerDemoWorkspace?.isDemoActive?.(appData());
+    if (!demo && (!pageState.photosEnabled || !pageState.photoMemories)) { emptyArt(t("photosLocal")); return; }
     const ask = ++photoAsk;
     let rows = [];
-    try { rows = await photoMemories?.listRange(date, date) || []; } catch {}
+    try { rows = await pageState.photoMemories?.listRange(date, date) || []; } catch {}
     rows = mergeDemoTimelinePhotos(rows, date, date);
     if (ask !== photoAsk) return;
     if (!rows.length) { emptyArt(t("photosEmpty")); return; }
     list.innerHTML = rows.slice(0, 3).map(p => `<img src="${escapeHtml(p.url)}" alt="" loading="lazy">`).join("");
     note.textContent = "";
   }
-  $(".tw-open-day", cards.photos).addEventListener("click", () => openDrawer(selectedPlanningDate));
+  $(".tw-open-day", cards.photos).addEventListener("click", () => openDrawer(pageState.selectedPlanningDate));
 
   // ---- focus: mirrors the original timer; the button runs the original start/pause ----
   function focus() {
@@ -589,11 +595,11 @@
   function spending() {
     const c = cards.spending;
     const L = window.LifeLedgerLedger;
-    const ledger = state.ledger ? L?.normalize(state.ledger, { lang: currentLang }) : L?.normalize(null, { lang: currentLang });
-    const today = selectedPlanningDate;
-    const locale = ({ en: "en-GB", zh: "zh-CN", de: "de-DE" }[currentLang] || "de-DE");
+    const ledger = appData().ledger ? L?.normalize(appData().ledger, { lang: pageState.currentLang }) : L?.normalize(null, { lang: pageState.currentLang });
+    const today = pageState.selectedPlanningDate;
+    const locale = ({ en: "en-GB", zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "de-DE");
     const cur = ledger?.settings?.defaultCurrency || "EUR";
-    const detail = ledger ? L.spendingTodayDetail(ledger, today, { lang: currentLang }) : { totalMinor: 0, expenseCount: 0 };
+    const detail = ledger ? L.spendingTodayDetail(ledger, today, { lang: pageState.currentLang }) : { totalMinor: 0, expenseCount: 0 };
     const todayMinor = detail.totalMinor;
     const ledgerHasEntries = Boolean(ledger?.transactions?.length);
     const amountEl = $(".tw-spend-amount", c);
@@ -633,7 +639,7 @@
   function openLedgerForPlanningDay(event) {
     pulseTodaySpendControl(event?.currentTarget);
     if (typeof switchToView !== "function") return;
-    window.LifeLedgerLedgerUI?.openToDay?.(selectedPlanningDate);
+    window.LifeLedgerLedgerUI?.openToDay?.(pageState.selectedPlanningDate);
     switchToView("ledger");
   }
   function openTodayLedgerSheet(event) {
@@ -692,28 +698,28 @@
     }
     function refreshCatChip() {
       const L = window.LifeLedgerLedger;
-      const ledger = state.ledger ? L?.normalize(state.ledger, { lang: currentLang }) : L?.normalize(null, { lang: currentLang });
+      const ledger = appData().ledger ? L?.normalize(appData().ledger, { lang: pageState.currentLang }) : L?.normalize(null, { lang: pageState.currentLang });
       if (!ledger || !input.value.trim()) {
         catChip.hidden = true;
         return;
       }
-      const parsed = L.parseQuickEntry(input.value, ledger, { lang: currentLang, today: selectedPlanningDate });
+      const parsed = L.parseQuickEntry(input.value, ledger, { lang: pageState.currentLang, today: pageState.selectedPlanningDate });
       if (!parsed.ok || !parsed.draft) {
         catChip.hidden = true;
         return;
       }
       const categoryId = sheetCategoryOverride || parsed.draft.categoryId;
       const cat = ledger.categories.find(c => c.id === categoryId);
-      const name = cat ? L.localizedCategoryName(cat, currentLang) : t("spendingQuickOther");
+      const name = cat ? L.localizedCategoryName(cat, pageState.currentLang) : t("spendingQuickOther");
       catChip.textContent = name;
       catChip.dataset.categoryId = categoryId;
       catChip.hidden = false;
     }
     function cycleSheetCategory() {
       const L = window.LifeLedgerLedger;
-      const ledger = state.ledger ? L?.normalize(state.ledger, { lang: currentLang }) : null;
+      const ledger = appData().ledger ? L?.normalize(appData().ledger, { lang: pageState.currentLang }) : null;
       if (!ledger || !input.value.trim()) return;
-      const parsed = L.parseQuickEntry(input.value, ledger, { lang: currentLang, today: selectedPlanningDate });
+      const parsed = L.parseQuickEntry(input.value, ledger, { lang: pageState.currentLang, today: pageState.selectedPlanningDate });
       if (!parsed.ok || !parsed.draft) return;
       const kind = parsed.draft.amountMinor < 0 ? "expense" : "income";
       const cats = ledger.categories.filter(c => !c.archived && !c.isGroup && c.kind === kind);
@@ -726,20 +732,20 @@
     }
     function refreshRecent() {
       const L = window.LifeLedgerLedger;
-      const ledger = state.ledger ? L?.normalize(state.ledger, { lang: currentLang }) : null;
-      const locale = currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
+      const ledger = appData().ledger ? L?.normalize(appData().ledger, { lang: pageState.currentLang }) : null;
+      const locale = pageState.currentLang === "zh" ? "zh-CN" : pageState.currentLang === "de" ? "de-DE" : "en-GB";
       recentLabel.textContent = t("spendingQuickRecent");
       if (!ledger?.transactions?.length) {
         recentList.innerHTML = "";
         return;
       }
       const rows = ledger.transactions
-        .filter(tx => tx.date === selectedPlanningDate)
+        .filter(tx => tx.date === pageState.selectedPlanningDate)
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, 3);
       recentList.innerHTML = rows.map(tx => {
         const cat = ledger.categories.find(c => c.id === tx.categoryId);
-        const note = tx.note || L.localizedCategoryName(cat, currentLang) || "";
+        const note = tx.note || L.localizedCategoryName(cat, pageState.currentLang) || "";
         const amt = L.formatMoney(tx.amountMinor, tx.currency || ledger.settings.defaultCurrency, locale);
         const fill = categoryAccentFill(cat?.color);
         const iconHtml = typeof renderIcon === "function"
@@ -758,9 +764,9 @@
         btn.setAttribute("aria-label", t("spendingClose"));
       });
       const L = window.LifeLedgerLedger;
-      const ledger = state.ledger ? L?.normalize(state.ledger, { lang: currentLang }) : L?.normalize(null, { lang: currentLang });
-      const locale = currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
-      const detail = ledger ? L.spendingTodayDetail(ledger, selectedPlanningDate, { lang: currentLang }) : { totalMinor: 0 };
+      const ledger = appData().ledger ? L?.normalize(appData().ledger, { lang: pageState.currentLang }) : L?.normalize(null, { lang: pageState.currentLang });
+      const locale = pageState.currentLang === "zh" ? "zh-CN" : pageState.currentLang === "de" ? "de-DE" : "en-GB";
+      const detail = ledger ? L.spendingTodayDetail(ledger, pageState.selectedPlanningDate, { lang: pageState.currentLang }) : { totalMinor: 0 };
       const cur = ledger?.settings?.defaultCurrency || "EUR";
       // Same sign and serif figure as the card, so the sheet reads as the card opened up.
       totalLabel.textContent = t("spendingToday");
@@ -779,7 +785,7 @@
     closeBtns.forEach(btn => btn.addEventListener("click", close));
     form.addEventListener("submit", e => {
       e.preventDefault();
-      const result = window.LifeLedgerLedgerUI?.quickAdd?.(input.value, selectedPlanningDate, {
+      const result = window.LifeLedgerLedgerUI?.quickAdd?.(input.value, pageState.selectedPlanningDate, {
         categoryId: sheetCategoryOverride || undefined,
       });
       if (!result?.ok) {
@@ -835,8 +841,8 @@
   const hm = m => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`);
   function sleep() {
     const c = cards.sleep;
-    const data = state.health?.sleep || {};
-    const day = selectedPlanningDate, n = data[day];
+    const data = appData().health?.sleep || {};
+    const day = pageState.selectedPlanningDate, n = data[day];
     const days = Object.keys(data).sort();
     const btn = $(".tw-sleep-import", c);
     if (!btn.dataset.busy) btn.textContent = t(days.length ? "sleepUpdate" : "sleepImport");
@@ -889,7 +895,7 @@
     return `<svg class="tw-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">${m ? `<rect x="0" y="${y(m + sd)}" width="100" height="${Math.max(1, y(m - sd) - y(m + sd))}"/>` : ""}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
   }
   function vitals() {
-    const c = cards.vitals, v = state.health?.vitals || {}, day = selectedPlanningDate;
+    const c = cards.vitals, v = appData().health?.vitals || {}, day = pageState.selectedPlanningDate;
     const has = ["rhr", "hrv", "vo2"].some(k => Object.keys(v[k] || {}).length);
     // Bevel/Athlytic style: last 7 days against the 60 days before; small moves read as flat.
     const row = (k, label, unit, worseUp, flat) => {
@@ -907,7 +913,7 @@
     c.firstElementChild.classList.toggle("is-empty", !has);
   }
   function steps() {
-    const c = cards.steps, data = state.health?.steps || {}, day = selectedPlanningDate, n = data[day];
+    const c = cards.steps, data = appData().health?.steps || {}, day = pageState.selectedPlanningDate, n = data[day];
     const days = Object.keys(data).sort();
     const btn = $(".tw-steps-import", c);
     if (!btn.dataset.busy) btn.textContent = t(days.length ? "sleepUpdate" : "sleepImport");
@@ -917,7 +923,7 @@
     const say = HR.text;
     $(".tw-steps-week", c).innerHTML = stepBars(data, day, baseline);
     $(".tw-steps-week", c).hidden = !days.length;
-    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !HR.partial(state.health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", HR.partial(state.health, day)].filter(Boolean).join(" · ");
+    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !HR.partial(appData().health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", HR.partial(appData().health, day)].filter(Boolean).join(" · ");
     $(".tw-steps-baseline", c).textContent = `${say("虚线 = 前30天日均", "Dashed = prior 30-day mean", "Gestrichelt = Mittel der 30 Tage davor")} ${baseline ? fmtN(baseline) : "—"}`;
     const m30 = hMean(data, day, 30), y30 = hMean(data, H.lastYear(day), 30), comp = H.compare(data, day, 30, H.lastYear(day));
     $(".tw-steps-note", c).textContent = !days.length ? t("stepsEmpty") : comp ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${comp.percent > 0 ? "+" : ""}${Math.round(comp.percent)}%` }) : "";
@@ -926,15 +932,15 @@
   }
   for (const metric of ["steps", "sleep", "vitals"]) {
     const open = () => {
-      cursor = new Date(`${selectedPlanningDate}T12:00:00`);
-      const end = monthKey(cursor) === H.iso(new Date()).slice(0, 7) ? H.iso(new Date()) : H.iso(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 12));
-      const needed = H.dates(end, 31).indexOf(selectedPlanningDate);
-      if (!H.dates(end, analyticsWindow).includes(selectedPlanningDate)) analyticsWindow = needed === 0 ? 90 : 30;
+      pageState.cursor = new Date(`${pageState.selectedPlanningDate}T12:00:00`);
+      const end = monthKey(pageState.cursor) === H.iso(new Date()).slice(0, 7) ? H.iso(new Date()) : H.iso(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
+      const needed = H.dates(end, 31).indexOf(pageState.selectedPlanningDate);
+      if (!H.dates(end, pageState.analyticsWindow).includes(pageState.selectedPlanningDate)) pageState.analyticsWindow = needed === 0 ? 90 : 30;
       Promise.resolve(switchToView("review")).then(() => requestAnimationFrame(() => {
         const block = document.getElementById(`reviewHealth-${metric}`);
         block?.scrollIntoView({ block: "start" });
         block?.focus({ preventScroll: true });
-        const row = document.querySelector(`[data-health-date="${selectedPlanningDate}"]`);
+        const row = document.querySelector(`[data-health-date="${pageState.selectedPlanningDate}"]`);
         row?.classList.add("is-selected");
         if (row) {
           document.querySelector("#reviewHealth .health-daily").open = true;
@@ -981,12 +987,9 @@
     loadWall();
     arts(cards.weather);
   }
-  // Re-render with every original Today render (date change, check-in, language).
-  const original = window.renderToday;
-  window.renderToday = function (...args) { const r = original.apply(this, args); try { render(); } catch (e) { console.error(e); } return r; };
 
   // Month card shows moods only (heatmap is its own card now, user 10/18).
-  if (typeof calendarViewMode !== "undefined" && calendarViewMode === "heatmap") setCalendarViewMode("mood");
+  if (pageState.calendarViewMode === "heatmap") window.LifeLedgerPage.setCalendarViewMode("mood");
 
   const heatSettings = box => {
     box.innerHTML = `<label class="tw-setting"><span>${escapeHtml(t("palette"))}</span><select>${["green", "blue", "spectrum"].map(p => `<option value="${p}">${escapeHtml(t(p))}</option>`).join("")}</select></label>`;

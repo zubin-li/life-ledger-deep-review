@@ -71,7 +71,7 @@ for (const mac of [false, true]) test(`Apple Health import → cards → Health 
     const chooser = page.waitForEvent("filechooser");
     await page.locator("#settingsHealthImport").click();
     await (await chooser).setFiles(file);
-    await page.waitForFunction(() => Object.keys(state.health?.sleep || {}).length === 14, null, { timeout: 15000 });
+    await page.waitForFunction(() => Object.keys(LifeLedgerData.read().health?.sleep || {}).length === 14, null, { timeout: 15000 });
     await page.locator(".tw-sleep").waitFor({ state: "visible", timeout: 5000 });
     assert.equal(await page.locator(".tw-sleep .tw-sleep-total").textContent(), "7h 20m"); // Watch stages win; 450 − 10 awake
     assert.equal(await page.locator(".tw-sleep .tw-sleep-span").textContent(), "23:30 → 07:00");
@@ -81,7 +81,7 @@ for (const mac of [false, true]) test(`Apple Health import → cards → Health 
     // Steps (Watch + iPhone, same walk → counted once) and vitals cards appear with the import.
     await page.locator(".tw-steps").waitFor({ state: "visible", timeout: 5000 });
     await page.locator(".tw-vitals").waitFor({ state: "visible", timeout: 5000 });
-    assert.equal(Object.values(await page.evaluate(() => state.health.steps)).every(n => n === 5000), true);
+    assert.equal(Object.values(await page.evaluate(() => LifeLedgerData.read().health.steps)).every(n => n === 5000), true);
     assert.match(await page.locator(".tw-sleep .tw-sleep-note").textContent(), /平均起床 07:00/);
     assert.match(await page.locator(".tw-steps-delta").textContent(), /昨天 5,000/);
     assert.match(await page.locator(".tw-steps-baseline").textContent(), /虚线 = 前30天日均 5,000/);
@@ -108,7 +108,7 @@ for (const mac of [false, true]) test(`Apple Health import → cards → Health 
     assert.equal(await page.locator("#reviewHealth tbody tr").count(),90);
     assert.equal(await page.locator("#reviewHealth-sleep .health-chart").count(),1);
     assert.equal(await page.locator("#reviewHealth-vitals circle").count()>0,true);
-    const saved = await page.evaluate(() => JSON.parse(stateStorage.getItem(STORAGE_KEY) || "{}").health?.sleep);
+    const saved = await page.evaluate(() => JSON.parse(LifeLedgerPage.page.stateStorage.getItem(LifeLedgerPage.page.STORAGE_KEY) || "{}").health?.sleep);
     assert.equal(Object.keys(saved || {}).length, 14, "persisted with the rest of the state");
     if (process.env.LL_SHOT) { await page.waitForTimeout(2500); await page.locator(".tw-sleep").scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await page.screenshot({ path: process.env.LL_SHOT, fullPage: true }); }
   } finally {

@@ -2,15 +2,14 @@
 // keys or a horizontal swipe), the larger writing window for the day note, and the mood-note dialog.
 // The focus page is ./Focus.jsx. Old code switches pages through setDailyToolPage(page) and opens the mood note through
 // openMoodReasonDialog(date, mood); renderHomeJournal repaints "homeJournal".
-/* global isoDate, dictateInto */
 import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, updateData, useViewTick } from "../data-store.js";
 import { L, T, useLang } from "../kit/T.jsx";
 import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
-import { isFutureDate } from "../today-actions.js";
+import { isFutureDate, dictateInto } from "../today-actions.js";
 import { tr, languageText } from "../i18n.js";
-import { parseDate } from "../../core/model.js";
+import { parseDate, isoDate } from "../../core/model.js";
 import { formatDateChip, moodLabel } from "../page-language.js";
 import { moodCalendarIcon } from "../calendar-review.js";
 import { showToast } from "../toast-store.js";

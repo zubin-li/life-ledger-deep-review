@@ -63,8 +63,8 @@ test(
         const marker = `sync-503-${Date.now()}`;
         await page.evaluate(text => {
           const day = "2026-12-16";
-          state.logs[day] = { ...(state.logs[day] || {}), note: text };
-          saveState();
+          LifeLedgerData.read().logs[day] = { ...(LifeLedgerData.read().logs[day] || {}), note: text };
+          LifeLedgerData.save();
         }, marker);
 
         let inCloud = false;
@@ -123,8 +123,8 @@ test(
           await route.continue();
         });
         await page.evaluate(() => {
-          state.logs["2026-12-16"] = { ...(state.logs["2026-12-16"] || {}), note: "storm" };
-          saveState();
+          LifeLedgerData.read().logs["2026-12-16"] = { ...(LifeLedgerData.read().logs["2026-12-16"] || {}), note: "storm" };
+          LifeLedgerData.save();
         });
         await page.waitForTimeout(26_000);
         const after = await page.evaluate(() => ({ authExpired: LifeLedgerCore.cloud.authExpired, delay: LifeLedgerCore.cloud.retryDelayMs(), dirty: LifeLedgerCore.cloud.runtime.state.dirty }));

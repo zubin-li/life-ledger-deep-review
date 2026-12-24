@@ -1,11 +1,9 @@
-// Page start-up: page switching, the boot sequence, the first cloud pull and the service worker. Registered
-// with the page runtime (ui/app/index.js) so it starts at the same point of the sequence as before.
-/* global __LL_OFFLINE__, initDeviceProfile, initializeGoogleCalendar, markAuthExpired, maybeApplyDemoWorkspace,
-   maybeClipDemoLedgerFuture, maybeRealignDemoInsights, openGoogleCalendarSettings, pullCloudState, renderInsights,
-   renderLedger, renderLongRange */
+// Page start-up: page switching, the boot sequence, the first cloud pull and the service worker. Its init()
+// runs from runtime() (ui/start.js) at the same point of the start-up as before.
+/* global __LL_OFFLINE__ */
 import { tr } from "./i18n.js";
 import { showToast } from "./toast-store.js";
-import { setSaveMode } from "./data-bridge.js";
+import { setSaveMode, markAuthExpired, pullCloudState } from "./data-bridge.js";
 import { refreshCloudBaseAccount } from "./shell/CloudbaseAuth.jsx";
 import { reloadReminders } from "./reminders.js";
 import { renderAll, bindPointerMotion, renderTimeline, renderWeeklyWorkspace } from "./page-render.js";
@@ -16,10 +14,12 @@ import { renderHabitSettings } from "./views/HabitEditor.jsx";
 import { renderReview } from "./calendar-review.js";
 import { reloadAfterSave, $, $$ } from "./runtime.js";
 import { pageState } from "./page.js";
+import { openGoogleCalendarSettings, initializeGoogleCalendar } from "./google-calendar.js";
+import { renderLedger, renderInsights, renderLongRange } from "./journal.js";
+import { maybeClipDemoLedgerFuture, maybeRealignDemoInsights, maybeApplyDemoWorkspace } from "./demo.js";
+import { initDeviceProfile } from "./profile-settings.js";
 let isLocalPreview;
 let lastShownView = "";
-
-let pendingReviewScatterFocus = "";
 
 export function switchToView(view) {
   if (view === "insights" && !pageState.hostedCloudMode) return Promise.resolve();
@@ -146,10 +146,3 @@ export function init() {
     });
   }
 }
-// Bare-name access from the page code (see ui/app/index.js).
-export const functions = { switchToView, bootApplication, initializeCloudSync, fitReviewText };
-export const variables = {
-  isLocalPreview: [() => isLocalPreview, value => { isLocalPreview = value; }],
-  lastShownView: [() => lastShownView, value => { lastShownView = value; }],
-  pendingReviewScatterFocus: [() => pendingReviewScatterFocus, value => { pendingReviewScatterFocus = value; }]
-};

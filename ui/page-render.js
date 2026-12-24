@@ -1,8 +1,6 @@
 // The page render loop (renderAll: the page on screen only), pointer motion on cards, small motion helpers
-// and the Journal calendar render. Registered with the page runtime (ui/app/index.js).
-/* global applyTimelineFilter, formatLocalizedDate, mergeDemoTimelinePhotos, renderDemoNotice, renderJournalCalendar,
-   renderJournalComposer, renderJournalPhotoLibrary, renderLedger, renderLongRange, renderTimelineDetail,
-   renderTimelineEntryList, timelineMonthEntryBasis */
+// and the Journal calendar render.
+
 import { pageState } from "./page.js";
 import { isoDate, monthKey, parseDate } from "../core/model.js";
 import { getLog } from "./habit-model.js";
@@ -12,6 +10,9 @@ import { renderReview, renderCalendar } from "./calendar-review.js";
 import { renderToday } from "./today-actions.js";
 import { applyLanguage } from "./page-language.js";
 import { calendarPhotoLoadedMonths, calendarPhotosByDate, $, $$ } from "./runtime.js";
+import { renderTimelineDetail, renderJournalComposer, renderJournalPhotoLibrary, renderTimelineEntryList, applyTimelineFilter, timelineMonthEntryBasis, formatLocalizedDate } from "./week-journal.js";
+import { renderJournalCalendar, renderLedger, renderLongRange } from "./journal.js";
+import { mergeDemoTimelinePhotos, renderDemoNotice } from "./demo.js";
 export function renderAll() {
   applyLanguage();
   renderDemoNotice();
@@ -107,6 +108,8 @@ export function autoGrowTextarea(textarea) {
 }
 
 let weekRevision = 0;
+// Bumped by every renderWeeklyWorkspace(): the week view re-reads its text when it changes.
+export const currentWeekRevision = () => weekRevision;
 
 export function renderWeeklyWorkspace() {
   weekRevision++;
@@ -135,7 +138,6 @@ export function pulseBackupTabSwitch(selected) {
   if (!tabs || document.documentElement.classList.contains("motion-reduced")) return;
   window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch", 440);
 }
-
 
 export function spotlightReviewScatterSection(section) {
   if (!section) return;
@@ -215,10 +217,3 @@ export function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
 }
 
-export function init() {}
-// Bare-name access from the page code (registered by ui/app/index.js).
-export const functions = { renderAll, motionAllowed, decorateMotionSurfaces, bindPointerMotion, autoGrowTextarea, renderWeeklyWorkspace, pulseWeekWorkspaceMotion, pulseModalDialog, pulseBackupTabSwitch, spotlightReviewScatterSection, openLongTermWorkspace, timelineRange, timelineDateLabel, setJournalCalendarPaintLoading, renderTimeline, escapeHtml, motionSurfaceSelector, tiltSurfaceSelector };
-export const variables = {
-  motionObserver: [() => motionObserver, value => { motionObserver = value; }],
-  weekRevision: [() => weekRevision, value => { weekRevision = value; }]
-};

@@ -2,24 +2,24 @@
 // timer dialog. The countdown itself is public/focus-timer.js (survives reloads and background tabs); this
 // module creates it, keeps its snapshot, records finished sessions and handles wake lock, chime and
 // notifications. Old callers: initFocusTimer() at boot, handleFocusQuickPrimary() from the Today widgets.
-/* global appConfirm, requestNotificationPermission */
 import React, { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, readData, updateData, useData, useViewTick } from "../data-store.js";
 import { T, useLang } from "../kit/T.jsx";
 import { setDailyToolPage } from "./DailyToolCard.jsx";
-import { tr } from "../i18n.js";
+import { tr, languageText } from "../i18n.js";
 import { focusSessionMinutes, isoDate } from "../../core/model.js";
 import { focusTodayStats, focusSessionsBetween } from "../habit-model.js";
 import { showToast } from "../toast-store.js";
-import { reminderPermission } from "../reminders.js";
+import { reminderPermission, requestNotificationPermission } from "../reminders.js";
 import { pageState } from "../page.js";
+import { renderReview } from "../calendar-review.js";
 
 let timer = null, snap = null, wakeLock = null, audio = null;
 const listeners = new Set();
 const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
 const useSnapshot = () => useSyncExternalStore(subscribe, () => snap, () => null);
 const settings = () => ({ ...pageState.seed.focusSettings, ...(readData().focusSettings || {}) });
-const pick = (zh, en, de) => globalThis.languageText(zh, en, de);
+const pick = (zh, en, de) => languageText(zh, en, de);
 
 export function formatFocusTime(milliseconds) {
   const totalSeconds = Math.max(0, Math.ceil((Number(milliseconds) || 0) / 1000));
@@ -104,7 +104,7 @@ async function notify(title, body, tag) {
 function onFocusComplete(session) {
   if (session && !(readData().focusSessions || []).some(existing => existing.id === session.id)) {
     updateData(data => { data.focusSessions = [...(data.focusSessions || []), session]; });
-    globalThis.renderReview?.();
+    renderReview();
   }
   void releaseWakeLock();
   chime();
@@ -180,7 +180,6 @@ function openFocusTimerDialog() {
   }
   document.querySelector("#focusDialog").showModal();
 }
-Object.assign(globalThis, { initFocusTimer, handleFocusQuickPrimary, openFocusTimerDialog });
 
 // State classes are toggled, never set through className: motion code adds its own classes to these nodes.
 const useClasses = (ref, map) => useLayoutEffect(() => { Object.entries(map).forEach(([cls, on]) => ref.current?.classList.toggle(cls, Boolean(on))); });
@@ -381,7 +380,7 @@ export function FocusDialog() {
               onClick={() => { timer?.endFocus("finishedEarly"); close(); }}>{v ? tr("focus.finish") : "Finish now"}</button>
             {" "}
             <button className="text-button focus-interrupt" id="focusInterrupt" type="button" hidden={!v?.isFocus}
-              onClick={async () => { if (!(await appConfirm(tr("focus.confirmEnd")))) return; timer?.endFocus("interrupted"); close(); }}>{v ? tr("focus.interrupt") : "End session"}</button>
+              onClick={async () => { if (!(await window.appConfirm(tr("focus.confirmEnd")))) return; timer?.endFocus("interrupted"); close(); }}>{v ? tr("focus.interrupt") : "End session"}</button>
             {" "}
             <button className="text-button" id="focusSkipBreak" type="button" hidden={!v?.isBreak} onClick={() => { skipBreak(); close(); }}>{v ? tr("focus.skipBreak") : "Skip break"}</button>
           </div>

@@ -3,7 +3,6 @@
 // review renderer asks (LifeLedgerViews.render("reviewLedger")), i.e. exactly when the rest of the page does.
 // The panel is keyed per render, so the old helpers that still draw the scatter charts and the money analysis
 // into containers owned here always start from fresh containers (as the old innerHTML rebuild did).
-/* global pendingReviewScatterFocus:writable, effectiveDemoTodayIso, temporalSpendCompareHint */
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -15,6 +14,8 @@ import { languageText } from "../i18n.js";
 import { parseDate, monthKey } from "../../core/model.js";
 import { switchToView } from "../boot.js";
 import { renderAll, escapeHtml, spotlightReviewScatterSection } from "../page-render.js";
+import { temporalSpendCompareHint } from "../week-journal.js";
+import { effectiveDemoTodayIso } from "../demo.js";
 
 // Press feedback on the stat buttons and the scatter jump chips.
 function pulseReviewLedgerStatBtn(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-stat-press"); }
@@ -226,7 +227,7 @@ function jumpTo(button, id, el) {
   });
   const target = document.getElementById(id);
   if (!target && el.querySelector(".review-scatter-grid.is-scatter-pending")) {
-    pendingReviewScatterFocus = id;
+    pageState.pendingReviewScatterFocus = id;
     return;
   }
   const reduced = document.documentElement.classList.contains("motion-reduced");

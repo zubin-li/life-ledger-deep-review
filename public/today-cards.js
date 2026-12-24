@@ -117,7 +117,7 @@
       if (want !== el) prev ? prev.after(el) : view.prepend(el);
       prev = el;
     }
-    if (habitsPer() && document.readyState !== "loading") window.renderToday?.();
+    if (habitsPer() && document.readyState !== "loading") window.LifeLedgerPage?.renderToday();
     refreshControls();
     for (const row of layout) if (!row.hidden) byId[row.id].onShow?.();
   }
@@ -261,7 +261,7 @@
   }
   sheet.addEventListener("click", e => {
     const s = e.target.closest("[data-tcsize]");
-    if (s) { const size = s.dataset.tcsize; layout.find(r => r.id === sheetId).size = size; save(); apply(); renderSettings(); window.renderToday?.(); sheet.querySelector(`.tc-sizes [data-tcsize="${size}"]`)?.focus(); }
+    if (s) { const size = s.dataset.tcsize; layout.find(r => r.id === sheetId).size = size; save(); apply(); renderSettings(); window.LifeLedgerPage?.renderToday(); sheet.querySelector(`.tc-sizes [data-tcsize="${size}"]`)?.focus(); }
     if (e.target.closest(".tc-remove")) { const fromView = sheetFromView; layout.find(r => r.id === sheetId).hidden = true; save(); apply(); sheet.close(); if (fromView) setTimeout(() => toggle.focus()); else bar.querySelector(".tc-add-btn")?.focus(); }
   });
 
@@ -284,7 +284,7 @@
     const row = layout.find(r => r.id === id);
     row.hidden = false; layout = layout.filter(r => r !== row).concat(row);
     for (const k of els[id].children) if (!k.classList.contains("tc-controls")) k.inert = editing;
-    save(); apply(); window.renderToday?.(); lib.close(); flash(els[id]);
+    save(); apply(); window.LifeLedgerPage?.renderToday(); lib.close(); flash(els[id]);
   });
 
   function refreshControls() {
@@ -401,7 +401,7 @@
   });
   toggle.addEventListener("click", () => setEditing(!editing));
   bar.querySelector(".tc-done").addEventListener("click", () => setEditing(false, { saved: true }));
-  bar.querySelector(".tc-reset").addEventListener("click", () => { layout = defaults(); save(); apply(); window.renderToday?.(); });
+  bar.querySelector(".tc-reset").addEventListener("click", () => { layout = defaults(); save(); apply(); window.LifeLedgerPage?.renderToday(); });
   bar.querySelector(".tc-add-btn").addEventListener("click", openLibrary);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && editing && !document.querySelector("dialog[open], .day-drawer.open")) setEditing(false); });
   new MutationObserver(() => { refreshControls(); if (sheet.open) renderSettings(); if (onboardHint && !onboardHint.hidden) renderOnboardCopy(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
@@ -410,5 +410,5 @@
 
   apply();
   syncOnboard();
-  window.LifeLedgerTodayCards = { reload: () => { layout = load(); apply(); window.renderToday?.(); }, isDefault: () => JSON.stringify(layout) === JSON.stringify(defaults()), get: () => layout.map(r => ({ ...r })), sizes: () => Object.fromEntries(CARDS.map(c => [c.id, [...c.sizes]])), setEditing, openSettings, openLibrary, show: id => { const r = layout.find(x => x.id === id); if (r?.hidden) { r.hidden = false; save(); apply(); } }, reset: () => { layout = defaults(); save(); apply(); } };
+  window.LifeLedgerTodayCards = { reload: () => { layout = load(); apply(); window.LifeLedgerPage?.renderToday(); }, isDefault: () => JSON.stringify(layout) === JSON.stringify(defaults()), get: () => layout.map(r => ({ ...r })), sizes: () => Object.fromEntries(CARDS.map(c => [c.id, [...c.sizes]])), setEditing, openSettings, openLibrary, show: id => { const r = layout.find(x => x.id === id); if (r?.hidden) { r.hidden = false; save(); apply(); } }, reset: () => { layout = defaults(); save(); apply(); } };
 })();

@@ -1,5 +1,19 @@
 // Moved from ui/legacy/13-foundation-bridge.js, ui/legacy/14-today.js (the old public/app.js).
-import { readData } from "../data-store.js";
+import { readData, updateData } from "./data-store.js";
+import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, renderWeeklyWorkspace, motionAllowed, currentWeekRevision } from "./page-render.js";
+import { $, colors } from "./runtime.js";
+import { toggleHabit, attachVoiceInput, isFutureDate } from "./today-actions.js";
+import { tr, languageText } from "./i18n.js";
+import { weekDaysWithCompletion, hydrateHairlineMounts, wirePolishedEmptyCtas, syncWeekReviewEmptyHint, renderWeekPromotedReview, renderWeekCalendar, syncJournalMonthOptions } from "./week-journal.js";
+import { pageState } from "./page.js";
+import { weekDatesFromKey, isoDate, shiftWeekKey, isoWeekKey, weekDistance, countsTowardDaily, versionFor, monthKey } from "../core/model.js";
+import { loadGoogleCalendarMonth } from "./google-calendar.js";
+import { switchToView, fitReviewText } from "./boot.js";
+import { setJournalMode, analyticsApi } from "./journal.js";
+import { showToast } from "./toast-store.js";
+import { formatWeekRange, habitMetaLabel, activeHabits, getLog } from "./habit-model.js";
+import { iconKey, renderIcon, displayHabitName } from "./page-language.js";
+import { writtenReview } from "../core/reviews.js";
 const emptyWeekGoals = [];
 // The React pages read through these bridges; Today-page actions moved to ui/today-actions.js.
 
@@ -7,16 +21,16 @@ export function init() {
   globalThis.LifeLedgerFoundation = {
     review: {
       read() {
-        const key = monthKey(cursor);
+        const key = monthKey(pageState.cursor);
         // Same title the dashboard used to stamp over the language default once analytics are loaded.
         const title = analyticsApi()?.dailySummary ? languageText("这个月的复盘", "This month in words", "Der Monat in Worten") : tr("review.narrativeTitle");
-        return { key, text: writtenReview(readData().reviews[key]), lang: currentLang, title };
+        return { key, text: writtenReview(readData().reviews[key]), lang: pageState.currentLang, title };
       },
-      write(key, text) { LifeLedgerData.update(data => { data.reviews[key] = text; }); },
+      write(key, text) { updateData(data => { data.reviews[key] = text; }); },
       tr, languageText, fit: () => fitReviewText(), hydrate: hydrateHairlineMounts,
     },
     read() {
-      const date = selectedPlanningDate;
+      const date = pageState.selectedPlanningDate;
       return {
         motion: motionAllowed(), date, locked: isFutureDate(date), completed: [...getLog(date).completed],
         perPage: Number(document.querySelector('[data-card="habits"]')?.dataset.per) || 4,
@@ -34,8 +48,8 @@ export function init() {
     },
     week: {
       read() {
-        const key = selectedWorkspaceWeek, goals = readData().weeklyGoals[key] || emptyWeekGoals;
-        return { key, goals, output: readData().weeklyOutputs[key] || "", lang: currentLang, revision: weekRevision };
+        const key = pageState.selectedWorkspaceWeek, goals = readData().weeklyGoals[key] || emptyWeekGoals;
+        return { key, goals, output: readData().weeklyOutputs[key] || "", lang: pageState.currentLang, revision: currentWeekRevision() };
       },
       tr, languageText, range: formatWeekRange,
       relative(key) {
@@ -45,32 +59,32 @@ export function init() {
       add(key, text) {
         text = text.trim();
         if (!text) return;
-        LifeLedgerData.update(data => { data.weeklyGoals[key] = [...(data.weeklyGoals[key] || []), { id: createId(), text, done: false }]; });
+        updateData(data => { data.weeklyGoals[key] = [...(data.weeklyGoals[key] || []), { id: pageState.createId(), text, done: false }]; });
         showToast(tr("week.added"));
       },
       act(key, id, action) {
         const goals = readData().weeklyGoals[key] || [];
         if (!goals.some(goal => goal.id === id)) return;
-        LifeLedgerData.update(data => {
+        updateData(data => {
           data.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :
             goals.map(goal => goal.id === id ? { ...goal, done: !goal.done } : goal);
         });
       },
       write(key, text) {
-        LifeLedgerData.update(data => { data.weeklyOutputs[key] = text; });
+        updateData(data => { data.weeklyOutputs[key] = text; });
       },
       navigate(delta) {
-        const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(selectedWorkspaceWeek, delta);
-        if (next === selectedWorkspaceWeek) return;
-        selectedWorkspaceWeek = next; weekNavPulse = true; renderWeeklyWorkspace();
+        const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(pageState.selectedWorkspaceWeek, delta);
+        if (next === pageState.selectedWorkspaceWeek) return;
+        pageState.selectedWorkspaceWeek = next; pageState.weekNavPulse = true; renderWeeklyWorkspace();
       },
-      archive() { selectedArchiveWeek=selectedWorkspaceWeek; syncJournalMonthOptions(); $("#journalMonthFilter").value=isoDate(weekDatesFromKey(selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
+      archive() { pageState.selectedArchiveWeek=pageState.selectedWorkspaceWeek; syncJournalMonthOptions(); $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
       afterCommit() {
         if (document.body.dataset.activeView !== "week") return;
         renderWeekCalendar();
-        if (googleCalendar.connected) void loadGoogleCalendarMonth(weekDatesFromKey(selectedWorkspaceWeek).monday);
+        if (pageState.googleCalendar.connected) void loadGoogleCalendarMonth(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday);
         window.LifeLedgerViews.render("weekInsights"); renderWeekPromotedReview();
-        if (weekNavPulse) { weekNavPulse = false; pulseWeekWorkspaceMotion(); }
+        if (pageState.weekNavPulse) { pageState.weekNavPulse = false; pulseWeekWorkspaceMotion(); }
         wirePolishedEmptyCtas();
       },
       syncEmpty(output, reset = false) {
@@ -106,8 +120,3 @@ export function init() {
     decorate: () => decorateMotionSurfaces(),
   };
 }
-// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { emptyWeekGoals };
-export const variables = {
-  
-};
