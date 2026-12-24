@@ -1,7 +1,10 @@
+// Moved from ui/legacy/25-navigation-boot.js (the old public/app.js).
+let isLocalPreview;
+let lastShownView = "";
 
-var lastShownView = "";
-var pendingReviewScatterFocus = "";
-function switchToView(view) {
+let pendingReviewScatterFocus = "";
+
+export function switchToView(view) {
   if (view === "insights" && !hostedCloudMode) return Promise.resolve();
   if (!NAV_PAGES.includes(view) && view !== "habits") return Promise.resolve();
   const previous = lastShownView || document.body.dataset.activeView || "";
@@ -33,7 +36,7 @@ function switchToView(view) {
   return Promise.resolve();
 }
 
-function applyPortedPageLanguage() {
+export function applyPortedPageLanguage() {
   $$("[data-analytics-window]").forEach(button => { button.textContent = tr(`review.window${button.dataset.analyticsWindow}`); });
 setAria("#insightViewSwitch", languageText("报表视图", "Report view", "Berichtansicht"));
 setAria("#analyticsPeriod", tr("review.windowAria"));
@@ -54,7 +57,7 @@ setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
 }
 
-function bootApplication() {
+export function bootApplication() {
   // Desktop workspace layout of the approved pages (same breakpoint as 858ede8).
   const workspaceMedia = window.matchMedia("(min-width: 761px)");
   const syncWorkspace = () => document.documentElement.toggleAttribute("data-workspace", workspaceMedia.matches);
@@ -72,12 +75,7 @@ function bootApplication() {
   armReminderClock();
   initializeCloudSync();
 }
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => bootApplication());
-else bootApplication();
-if (location.protocol === "file:") {
-  $$('[data-install-app]').forEach(button => { button.hidden = true; });
-}
-async function initializeCloudSync() {
+export async function initializeCloudSync() {
   if (!cloudMode) {
     setSaveMode("", tr("save.localPreview"));
     return;
@@ -114,25 +112,10 @@ async function initializeCloudSync() {
 // Local preview (localhost): no service worker, so every open shows the files on disk.
 // An old worker left from an earlier preview is removed and the page reloads once by itself.
 // Same as Vite/vite-plugin-pwa: the worker only runs on the deployed site.
-const isLocalPreview = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-if ("serviceWorker" in navigator && isLocalPreview) {
-  navigator.serviceWorker.getRegistrations().then(async regs => {
-    if (!regs.length) return;
-    await Promise.all(regs.map(r => r.unregister()));
-    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
-    if (navigator.serviceWorker.controller) reloadAfterSave();
-  });
-}
-if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__TAURI__ && !isLocalPreview) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
-      .then(registration => registration.update())
-      .catch(error => console.warn("Service worker registration failed", error));
-  });
-}
+
 
 // Monthly reflection grows with its text instead of scrolling inside a small box (user 10/27).
-function fitReviewText() {
+export function fitReviewText() {
   const field = $("#reviewText");
   // Class check, not offsetParent: called mid-switch, a layout read here forced a full pass.
   if (!field || !field.closest(".view.active")) return;
@@ -145,3 +128,34 @@ function fitReviewText() {
     return () => { field.style.height = `${height}px`; };
   }, "fitReviewText");
 }
+
+export function init() {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => bootApplication());
+  else bootApplication();
+  if (location.protocol === "file:") {
+    $$('[data-install-app]').forEach(button => { button.hidden = true; });
+  }
+  isLocalPreview = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if ("serviceWorker" in navigator && isLocalPreview) {
+    navigator.serviceWorker.getRegistrations().then(async regs => {
+      if (!regs.length) return;
+      await Promise.all(regs.map(r => r.unregister()));
+      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+      if (navigator.serviceWorker.controller) reloadAfterSave();
+    });
+  }
+  if (!__LL_OFFLINE__ && "serviceWorker" in navigator && location.protocol !== "file:" && !window.__TAURI__ && !isLocalPreview) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+        .then(registration => registration.update())
+        .catch(error => console.warn("Service worker registration failed", error));
+    });
+  }
+}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { switchToView, applyPortedPageLanguage, bootApplication, initializeCloudSync, fitReviewText };
+export const variables = {
+  isLocalPreview: [() => isLocalPreview, value => { isLocalPreview = value; }],
+  lastShownView: [() => lastShownView, value => { lastShownView = value; }],
+  pendingReviewScatterFocus: [() => pendingReviewScatterFocus, value => { pendingReviewScatterFocus = value; }]
+};

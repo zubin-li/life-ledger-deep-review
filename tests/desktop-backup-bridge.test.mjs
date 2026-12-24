@@ -8,7 +8,7 @@ const appJs = appSource();
 const libRs = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
 
 test("desktop backup bridge is progressive enhancement", () => {
-  assert.match(appJs, /const desktopNativeBackup = Boolean\([\s\S]*saveBackupBinary[\s\S]*openBackupFile/);
+  assert.match(appJs, /desktopNativeBackup = Boolean\([\s\S]*saveBackupBinary[\s\S]*openBackupFile/);
   assert.match(appJs, /filename\.endsWith\("\.llmedia"\)/);
   assert.match(appJs, /desktopBridge\.saveBackupBinary/);
   assert.match(appJs, /desktopBridge\.openBackupFile/);

@@ -1,5 +1,29 @@
+// Moved from ui/legacy/23-review-insights.js, ui/legacy/24-inspector-journal.js (the old public/app.js).
+// Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages are still bridges.
+export function analyticsApi() {
+  return globalThis.LifeLedgerAnalytics;
+}
 
-function renderLedger() {
+export function renderInsights() {
+  window.LifeLedgerInsights?.render({
+    state: () => state, save: () => saveState(), text: languageText, escape: escapeHtml,
+    toast: showToast, changed: () => window.LifeLedgerViews.render("weekInsights"), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
+    // same rule as the photo wall: cloud edition → R2, everything else → this device
+    cloud: () => !window.LifeLedgerStorageSuffix && cloudMode && cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
+  });
+}
+export function renderLongRange() {
+  window.LifeLedgerLongRange?.render({
+    state:()=>state,save:()=>saveState(),text:languageText,escape:escapeHtml,iso:isoDate,
+    date:value=>formatLocalizedDate(parseDate(value),{year:'numeric',month:'short',day:'numeric'}),
+    icon:renderIcon,status:value=>tr(`longTerm.${value}`),changed:()=>renderWeeklyWorkspace(),
+    openMonth:key=>{syncJournalMonthOptions();$('#journalMonthFilter').value=key;setJournalMode('months');switchToView('timeline');},
+    hairlineEmpty: hairlineEmptyMarkup,
+    hydrateHairline: scope => hydrateHairlineMounts(scope || document),
+  });
+}
+
+export function renderLedger() {
   window.LifeLedgerLedgerUI?.render({
     state: () => state,
     save: () => saveState(),
@@ -22,7 +46,7 @@ function renderLedger() {
   });
 }
 
-function setJournalMode(mode) {
+export function setJournalMode(mode) {
   const previousMode = journalMode;
   const previousRects = journalMode === "photos" || mode === "photos"
     ? captureSiblingRects(".journal-photo-library img, .timeline-entry-list img", node => node.src)
@@ -64,7 +88,7 @@ function setJournalMode(mode) {
   }
 }
 
-function captureSiblingRects(selector, key = node => node.dataset.id || node.dataset.date) {
+export function captureSiblingRects(selector, key = node => node.dataset.id || node.dataset.date) {
   const map = new Map();
   $$(selector).forEach(node => {
     const id = key(node);
@@ -75,7 +99,7 @@ function captureSiblingRects(selector, key = node => node.dataset.id || node.dat
   return map;
 }
 
-function playFlipFromMap(previous, selector, key = node => node.dataset.id || node.dataset.date) {
+export function playFlipFromMap(previous, selector, key = node => node.dataset.id || node.dataset.date) {
   if (!previous?.size || window.LifeLedgerInteraction?.motionTravelDisabled()) return;
   // ponytail: first 24 nodes travel, the rest snap; enough for any on-screen list.
   window.LifeLedgerInteraction.afterRender(() => {
@@ -109,6 +133,13 @@ function playFlipFromMap(previous, selector, key = node => node.dataset.id || no
   });
 }
 
-function renderJournalCalendar() {
+export function renderJournalCalendar() {
   window.LifeLedgerViews.render("journalCalendar");
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { analyticsApi, renderInsights, renderLongRange, renderLedger, setJournalMode, captureSiblingRects, playFlipFromMap, renderJournalCalendar };
+export const variables = {
+  
+};

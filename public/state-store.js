@@ -204,12 +204,18 @@
     });
     // React renders the whole document first (ui/app.jsx), so every page script finds its elements; then
     // classic scripts run in document order, then modules, then React starts the parts that read data.
+    // The <script data-ui-runtime> placeholder marks where the page runtime (ui/app/) starts: after the data
+    // core, before the classic scripts that use its functions.
     const classic = tags.filter(tag => tag.type !== "module");
     const modules = tags.filter(tag => tag.type === "module");
+    const at = classic.findIndex(tag => tag.hasAttribute("data-ui-runtime"));
+    const before = at < 0 ? classic : classic.slice(0, at), after = at < 0 ? [] : classic.slice(at + 1);
     let ui = null;
     return import(new URL(template.dataset.ui, document.baseURI).href)
       .then(module => { ui = module; ui.mount(); })
-      .then(() => Promise.all(classic.map(add)))
+      .then(() => Promise.all(before.map(add)))
+      .then(() => at >= 0 && ui.runtime())
+      .then(() => Promise.all(after.map(add)))
       .then(() => Promise.all(modules.map(add)))
       .then(() => ui.start())
       .then(() => {

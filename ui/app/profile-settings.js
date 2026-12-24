@@ -1,18 +1,22 @@
-
+// Moved from ui/legacy/26-profile-settings.js (the old public/app.js).
+let coreProfile, PROFILE_KEY, validAvatar, profileFrame, coreNavigation, macUpdater;
 // Sidebar profile (restored 10/27; first shipped in 858ede8, lost in the 10/18 revert): a display name and photo.
 // Local edition: this device only. Sync edition (10/27): stored in the synced records, the same on every device.
 // (function declarations + var: this block sits below the boot call, and applyLanguage reads the profile at boot)
 // The profile dialog itself is ui/shell/SettingsDialogs.jsx; rules in core/profile.js.
-const coreProfile = LifeLedgerCore.profile;
-var PROFILE_KEY = coreProfile.PROFILE_KEY, deviceProfileCache = null, profileUpload = 0, profileFeedbackText = "";
-const { validAvatar, profileFrame } = LifeLedgerCore.preferences;
+
+let deviceProfileCache = null;
+let profileUpload = 0;
+let profileFeedbackText = "";
+
 const readDeviceProfile = raw => coreProfile.readProfile(raw);
-function getDeviceProfile() {
+
+export function getDeviceProfile() {
   if (!deviceProfileCache) deviceProfileCache = readDeviceProfile(localStorage.getItem(PROFILE_KEY));
   if (cloudMode && state?.profile) return readDeviceProfile(state.profile);
   return deviceProfileCache;
 }
-function adoptCloudProfile(remote, options = {}) {
+export function adoptCloudProfile(remote, options = {}) {
   if (!cloudMode) return;
   const remoteProfile = remote?.profile ? readDeviceProfile(remote.profile) : null;
   const localProfile = state.profile ? readDeviceProfile(state.profile) : null;
@@ -24,9 +28,9 @@ function adoptCloudProfile(remote, options = {}) {
   const local = deviceProfileCache || getDeviceProfile();
   if (!state.profile && (local.name || local.avatar)) { state.profile = cloneData(local); saveState(options); coreCloud.markSeedPending(); }
 }
-function renderDeviceProfile() { window.LifeLedgerShell?.notify(); }
-function setProfileFeedback(text) { profileFeedbackText = text; renderDeviceProfile(); }
-function saveDeviceProfile(next) {
+export function renderDeviceProfile() { window.LifeLedgerShell?.notify(); }
+export function setProfileFeedback(text) { profileFeedbackText = text; renderDeviceProfile(); }
+export function saveDeviceProfile(next) {
   next = { name: next.name || "", avatar: next.avatar || "", frame: profileFrame(next.frame), updatedAt: Date.now() };
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); }
   catch { setProfileFeedback(languageText("无法保存，请检查设备存储空间。", "Could not save. Check device storage.", "Speichern fehlgeschlagen. Gerätespeicher prüfen.")); return; }
@@ -34,8 +38,8 @@ function saveDeviceProfile(next) {
   if (cloudMode) { state.profile = cloneData(next); saveState(); }
   renderDeviceProfile();
 }
-function cancelProfileUpload() { ++profileUpload; }
-async function chooseProfilePhoto(file) {
+export function cancelProfileUpload() { ++profileUpload; }
+export async function chooseProfilePhoto(file) {
   const current = ++profileUpload;
   setProfileFeedback("");
   if (!file) return;
@@ -59,79 +63,49 @@ async function chooseProfilePhoto(file) {
     if (current === profileUpload) setProfileFeedback(languageText("图片无法读取，原头像已保留。请换一张较小的图片。", "Could not read this image. Your previous photo is unchanged. Try a smaller image.", "Bild nicht lesbar. Das bisherige Bild bleibt. Bitte ein kleineres Bild wählen."));
   } finally { URL.revokeObjectURL(url); if ($("#profilePhotoFile")) $("#profilePhotoFile").value = ""; }
 }
-function openProfileDialog() {
+export function openProfileDialog() {
   profileFeedbackText = "";
   renderDeviceProfile();
   $("#profileDialog").showModal();
 }
-function initDeviceProfile() {
+export function initDeviceProfile() {
   window.addEventListener("storage", event => { if (event.key === PROFILE_KEY) { deviceProfileCache = readDeviceProfile(event.newValue); renderDeviceProfile(); } });
 }
 
 // Settings → quotes (user 10/27): automatic library, or your own list (one = always, several = daily rotation).
-function saveQuoteSettings(mode, text) {
+export function saveQuoteSettings(mode, text) {
   state.quoteSettings = { mode: mode === "custom" ? "custom" : "auto", items: parseCustomQuotes(text) };
   saveState();
   applyLanguage();
 }
 
 // Settings → page order: Today, Week, Horizon, Timeline, Insights, Money, Review; Habits stays last.
-const coreNavigation = LifeLedgerCore.navigation;
-function navOrder() { return coreNavigation.navOrder(coreNavigation.readSavedOrder(localStorage), NAV_PAGES, hostedCloudMode); }
-function demoNoticeFacts() {
+
+export function navOrder() { return coreNavigation.navOrder(coreNavigation.readSavedOrder(localStorage), NAV_PAGES, hostedCloudMode); }
+export function demoNoticeFacts() {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(state)) return { demo: false, demoPreview: false, demoMessage: "", demoClear: "", demoReset: "" };
   const copy = api.demoNoticeCopy(currentLang);
   return { demo: true, demoPreview: previewName === api.DEMO_PREVIEW_ID, demoMessage: copy.message, demoClear: copy.clear, demoReset: copy.previewReset };
 }
 // What the React shell (ui/shell) shows from state still owned here.
-window.LifeLedgerShellFacts = () => {
-  const profile = getDeviceProfile(), quote = quoteFor(1), order = navOrder();
-  return {
-    lang: currentLang, hosted: hostedCloudMode, cloudbase: cloudProvider === "cloudbase",
-    name: profile.name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")),
-    hasName: Boolean(profile.name), avatar: profile.avatar, fx: profile.frame.x, fy: profile.frame.y, fz: profile.frame.zoom,
-    fallbackName: demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName"), profileFeedback: profileFeedbackText,
-    cloud: cloudMode, theme: themeChoice, font: currentFont(), ...settingsFacts(),
-    quoteText: quote.text, quoteSource: quote.source || "", saveMode: lastSaveMode, saveText: profileSaveModeText(),
-    order: order.join(), tabs: coreNavigation.phoneTabs(coreNavigation.readSavedOrder(localStorage), order).join(),
-    saveBadge: lastSaveText, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
-    ...demoNoticeFacts(),
-  };
-};
-function renderNavOrderSettings() { window.LifeLedgerShell?.notify(); }
-function moveNavPage(id, step) {
+
+export function renderNavOrderSettings() { window.LifeLedgerShell?.notify(); }
+export function moveNavPage(id, step) {
   const order = coreNavigation.move(navOrder(), id, step);
   try { localStorage.setItem(coreNavigation.NAV_ORDER_KEY, JSON.stringify(order)); } catch {}
   notePrefChange();
   window.LifeLedgerShell.notify();
 }
 
-// Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
-function dictateInto(field, button) {
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!field || field.disabled) return;
-  if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
-  if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
-  if (button.recognition) { button.recognition.stop(); return; }
-  const recognition = new Speech();
-  recognition.lang = { zh: "zh-CN", de: "de-DE" }[currentLang] || "en-US";
-  recognition.interimResults = false;
-  recognition.continuous = true;
-  recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
-  recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
-  recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
-  button.recognition = recognition;
-  recognition.start();
-  button.classList.add("is-listening");
-}
 // Settings (user 10/22): appearance + font live here instead of the top bar; local data can be wiped to start fresh.
 // The dialog is ui/shell/SettingsDialogs.jsx; these are the facts it shows and the work behind its buttons.
-var settingsVersionText = "";
+let settingsVersionText = "";
+
 // Mac app: in-app updates (3.0.2+). The app also checks by itself at launch and once a day. (Android build: null.)
-const macUpdater = window.__TAURI__?.core?.invoke ? () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); } : null;
-function checkForUpdates() { macUpdater?.(); }
-function settingsFacts() {
+
+export function checkForUpdates() { macUpdater?.(); }
+export function settingsFacts() {
   const macLocal = desktopMode === "tauri-local";
   return {
     canClear: (!hostedCloudMode && !macLocal) || macLocal,
@@ -141,35 +115,35 @@ function settingsFacts() {
     mac: Boolean(window.__TAURI__?.core?.invoke) && document.documentElement.classList.contains("ll-mac"),
   };
 }
-function currentFont() {
+export function currentFont() {
   const font = localStorage.getItem("life-ledger-font");
   return ["rounded", "serif"].includes(font) ? font : "system";
 }
-function setThemeChoice(value) {
+export function setThemeChoice(value) {
   themeChoice = value;
   localStorage.setItem(THEME_KEY, themeChoice);
   applyTheme();
 }
 // Font mode (user 10/22): Apple system fonts by default; rounded and serif as calm alternatives.
-function setFontChoice(font) {
+export function setFontChoice(font) {
   localStorage.setItem("life-ledger-font", font);
   applyFont();
   showToast(languageText("字体已切换", "Font changed", "Schrift geändert"));
 }
-function openSettingsDialog() {
+export function openSettingsDialog() {
   const dialog = $("#settingsDialog");
   window.LifeLedgerViews.render("settingsOpen");
   window.LifeLedgerShell.notify();
   pulseModalDialog(dialog);
   dialog.showModal();
 }
-function loadSampleWorkspace() {
+export function loadSampleWorkspace() {
   if (desktopMode === "tauri-local") { loadMacSample(); return; }
   localStorage.removeItem(demoDismissedStorageKey());
   stateStorage.removeItem(STORAGE_KEY);
   reloadAfterSave();
 }
-async function restoreLocalRecords() {
+export async function restoreLocalRecords() {
   let backup;
   try { backup = JSON.parse(stateStorage.getItem(LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
   if (!backup?.keys) return;
@@ -180,7 +154,7 @@ async function restoreLocalRecords() {
   stateStorage.removeItem(LOCAL_BACKUP_KEY);
   reloadAfterSave();
 }
-async function clearLocalRecords() {
+export async function clearLocalRecords() {
   if (!(await appConfirm(languageText(
     "确定清除这台设备上的全部记录？此操作不能撤销。需要的话先用「导入与导出」备份。",
     "Clear every record on this device? This cannot be undone. Export a backup first if you need one.",
@@ -190,8 +164,8 @@ async function clearLocalRecords() {
   localStorage.setItem(LOCAL_EDITION_KEY, "wipe");      // photos are removed on the next boot, see maybeApplyDemoWorkspace
   reloadAfterSave();
 }
-function initSettingsDialog() {
-  const version = document.querySelector('script[src*="app.js?v="]')?.getAttribute("src").split("v=")[1];
+export function initSettingsDialog() {
+  const version = document.getElementById("lifeLedgerScripts")?.dataset.ui?.split("v=")[1];
   if (version) settingsVersionText = `Life Ledger ${version}`;
   // In the Mac app the line names the app's own version too (3.0 = the Mac app with the sync edition).
   void window.__TAURI__?.app?.getVersion?.().then(mac => {
@@ -202,7 +176,7 @@ function initSettingsDialog() {
 
 // Mac app: the sample is only ever loaded on request, never over real records (hasMeaningfulUserData guards the offer).
 // Whatever this window held goes into the same restorable backup key the web edition uses.
-async function loadMacSample() {
+export async function loadMacSample() {
   const api = demoWorkspaceApi();
   if (!api || api.hasMeaningfulUserData(state)) return;
   if (!(await appConfirm(languageText("载入三个月的虚构示例？之后可以在「设置」里换回现在的内容。",
@@ -236,20 +210,19 @@ async function loadMacSample() {
   saveState();
   reloadAfterSave();
 }
-window.LifeLedgerLoadMacSample = () => { if (desktopMode === "tauri-local") loadMacSample(); };
 
 // Settings → switch between the local edition and the sync edition (user 10/28: easy for people upgrading).
 // Mac app: back to its launcher (local or your own cloud). Browser: open the other edition; records do not move
 // by themselves, so the dialog offers a backup first and says how to bring them over.
 // Mac app: back to its launcher. Browser: the dialog (ui/shell/SettingsDialogs.jsx) explains and asks for the address.
-function openModeSwitch() {
+export function openModeSwitch() {
   $("#settingsDialog").close();
   if (settingsFacts().mac) { void window.__TAURI__.core.invoke("switch_workspace").catch(() => {}); return; }
   window.LifeLedgerViews.render("modeOpen");
   $("#modeDialog").showModal();
 }
 // Opens the other edition; false when the typed cloud address is not usable.
-function openEdition(toCloud, address) {
+export function openEdition(toCloud, address) {
   if (!toCloud) { location.assign("https://zubin-li.github.io/life-ledger-deep-review/?mode=local"); return true; }
   const url = coreProfile.cloudEditionUrl(address);
   if (!url) return false;
@@ -261,8 +234,8 @@ function openEdition(toCloud, address) {
 // Cloud edition (user 10/28): the Today layout, weather city and similar view choices travel with the records,
 // so the browser, the phone and the Mac app look the same. Local edition: they stay on the device as before.
 // Stored as the raw localStorage strings under state.prefs; theme, font and language stay per device.
-function syncedPrefKeys() { return [...coreProfile.SYNCED_PREF_KEYS]; }
-function localPrefs({ seed = false } = {}) {
+export function syncedPrefKeys() { return [...coreProfile.SYNCED_PREF_KEYS]; }
+export function localPrefs({ seed = false } = {}) {
   const prefs = {};
   for (const key of syncedPrefKeys()) {
     const value = localStorage.getItem(key);
@@ -273,12 +246,12 @@ function localPrefs({ seed = false } = {}) {
   }
   return prefs;
 }
-function notePrefChange() {
+export function notePrefChange() {
   if (!cloudMode || typeof state === "undefined") return;
   state.prefs = localPrefs();
   saveState();
 }
-function applyCloudPrefs(options = {}) {
+export function applyCloudPrefs(options = {}) {
   if (!cloudMode) return;
   window.LifeLedgerCloudPulled = true;
   window.LifeLedgerTodayWidgets?.syncWalls?.();
@@ -304,4 +277,41 @@ function applyCloudPrefs(options = {}) {
   window.LifeLedgerTodayWidgets?.reload?.();
   renderAll();
 }
-window.LifeLedgerPrefs = { keys: syncedPrefKeys, changed: () => notePrefChange() };
+
+export function init() {
+  coreProfile = LifeLedgerCore.profile;
+  PROFILE_KEY = coreProfile.PROFILE_KEY;
+  ({ validAvatar, profileFrame } = LifeLedgerCore.preferences);
+  coreNavigation = LifeLedgerCore.navigation;
+  window.LifeLedgerShellFacts = () => {
+    const profile = getDeviceProfile(), quote = quoteFor(1), order = navOrder();
+    return {
+      lang: currentLang, hosted: hostedCloudMode, cloudbase: cloudProvider === "cloudbase",
+      name: profile.name || (demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName")),
+      hasName: Boolean(profile.name), avatar: profile.avatar, fx: profile.frame.x, fy: profile.frame.y, fz: profile.frame.zoom,
+      fallbackName: demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName"), profileFeedback: profileFeedbackText,
+      cloud: cloudMode, theme: themeChoice, font: currentFont(), ...settingsFacts(),
+      quoteText: quote.text, quoteSource: quote.source || "", saveMode: lastSaveMode, saveText: profileSaveModeText(),
+      order: order.join(), tabs: coreNavigation.phoneTabs(coreNavigation.readSavedOrder(localStorage), order).join(),
+      saveBadge: lastSaveText, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
+      ...demoNoticeFacts(),
+    };
+  };
+  macUpdater = !__LL_OFFLINE__ && window.__TAURI__?.core?.invoke ? () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); } : null;
+  window.LifeLedgerLoadMacSample = () => { if (desktopMode === "tauri-local") loadMacSample(); };
+  window.LifeLedgerPrefs = { keys: syncedPrefKeys, changed: () => notePrefChange() };
+}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { getDeviceProfile, adoptCloudProfile, renderDeviceProfile, setProfileFeedback, saveDeviceProfile, cancelProfileUpload, chooseProfilePhoto, openProfileDialog, initDeviceProfile, saveQuoteSettings, navOrder, demoNoticeFacts, renderNavOrderSettings, moveNavPage, checkForUpdates, settingsFacts, currentFont, setThemeChoice, setFontChoice, openSettingsDialog, loadSampleWorkspace, restoreLocalRecords, clearLocalRecords, initSettingsDialog, loadMacSample, openModeSwitch, openEdition, syncedPrefKeys, localPrefs, notePrefChange, applyCloudPrefs, readDeviceProfile };
+export const variables = {
+  coreProfile: [() => coreProfile, value => { coreProfile = value; }],
+  PROFILE_KEY: [() => PROFILE_KEY, value => { PROFILE_KEY = value; }],
+  validAvatar: [() => validAvatar, value => { validAvatar = value; }],
+  profileFrame: [() => profileFrame, value => { profileFrame = value; }],
+  coreNavigation: [() => coreNavigation, value => { coreNavigation = value; }],
+  macUpdater: [() => macUpdater, value => { macUpdater = value; }],
+  deviceProfileCache: [() => deviceProfileCache, value => { deviceProfileCache = value; }],
+  profileUpload: [() => profileUpload, value => { profileUpload = value; }],
+  profileFeedbackText: [() => profileFeedbackText, value => { profileFeedbackText = value; }],
+  settingsVersionText: [() => settingsVersionText, value => { settingsVersionText = value; }]
+};

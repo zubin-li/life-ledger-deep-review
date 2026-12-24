@@ -84,18 +84,18 @@ test("typing and repeated empty-CTA wiring open one dialog per click", { skip: !
   await openView(page, "week");
   if (await page.locator("#weekEmptyStartReview").isVisible()) await page.locator("#weekEmptyStartReview").click();
   await page.locator('#weeklyOutputText').fill('Several fictional keystrokes');
+  // Page code calls its own functions directly (ES modules), so count the click handlers the wiring attaches.
   const result = await page.evaluate(() => {
-    const original = syncWeekReviewEmptyHint;
     let calls = 0;
-    syncWeekReviewEmptyHint = () => { calls++; };
     const button = document.createElement("button");
     button.id = "weekEmptyStartReview";
+    const add = button.addEventListener.bind(button);
+    button.addEventListener = (type, ...rest) => { if (type === "click") calls++; return add(type, ...rest); };
     document.body.prepend(button);
     try {
       wirePolishedEmptyCtas(); wirePolishedEmptyCtas();
-      button.click();
       return { found: true, calls };
-    } finally { syncWeekReviewEmptyHint = original; button.remove(); }
+    } finally { button.remove(); }
   });
   assert.deepEqual(result, { found: true, calls: 1 });
 }));

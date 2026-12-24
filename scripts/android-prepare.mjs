@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertLegacyAppBuilt } from "./build-ui.mjs";
+import { assertUIBuilt, buildUI } from "./build-ui.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "android-dist");
@@ -58,7 +58,7 @@ function replaceExact(source, from, to, label) {
 }
 
 export async function prepare() {
-  await assertLegacyAppBuilt();
+  await assertUIBuilt();
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
   await cp(publicDir, dist, { recursive: true });
@@ -133,56 +133,11 @@ export async function prepare() {
   // The offline Android build has no cloud: the data core's API address is emptied.
   const core = await readFile(resolve(dist, "core.js"), "utf8");
   await writeFile(resolve(dist, "core.js"), replaceExact(core, 'var CLOUD_API = "./api/state";', 'var CLOUD_API = "";', "cloud api"));
-  let app = await readFile(resolve(dist, "app.js"), "utf8");
-  app = replaceExact(
-    app,
-    [
-      "async function calendarApi(path, options = {}) {",
-      "  const response = await fetch(`/api/calendar/${path}`, {",
-      "    ...options,",
-      '    headers: { accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) },',
-      "  });",
-      "  const payload = await response.json().catch(() => ({}));",
-      "  if (!response.ok) {",
-      "    const error = new Error(payload.error || `HTTP ${response.status}`);",
-      '    error.code = payload.code || "CALENDAR_FAILED";',
-      "    error.status = response.status;",
-      "    throw error;",
-      "  }",
-      "  return payload;",
-      "}",
-    ].join("\n"),
-    [
-      "async function calendarApi() {",
-      '  const error = new Error("offline");',
-      '  error.code = "CALENDAR_OFFLINE";',
-      "  throw error;",
-      "}",
-    ].join("\n"),
-    "calendar api",
-  );
-  app = replaceExact(
-    app,
-    [
-      'if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.__TAURI__ && !isLocalPreview) {',
-      '  window.addEventListener("load", () => {',
-      '    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })',
-      "      .then(registration => registration.update())",
-      '      .catch(error => console.warn("Service worker registration failed", error));',
-      "  });",
-      "}",
-      "",
-    ].join("\n"),
-    "",
-    "service worker",
-  );
-  app = replaceExact(
-    app,
-    'const macUpdater = window.__TAURI__?.core?.invoke ? () => { void window.__TAURI__.core.invoke("check_for_updates").catch(() => {}); } : null;',
-    "const macUpdater = null;",
-    "updater invoke",
-  );
-  await writeFile(resolve(dist, "app.js"), app);
+  // The page code is rebuilt without its online parts (calendar API, Mac updater, service worker).
+  const distUi = resolve(dist, "ui");
+  await rm(distUi, { recursive: true, force: true });
+  await mkdir(distUi, { recursive: true });
+  for (const file of (await buildUI({ offline: true, outdir: distUi })).outputFiles) await writeFile(file.path, file.contents);
 
   for (const relative of REMOVE_FILES) {
     await rm(resolve(dist, relative), { force: false });

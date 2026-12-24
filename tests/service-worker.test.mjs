@@ -152,7 +152,7 @@ test("service worker bypasses API, Cloudflare Access, and unrelated same-origin 
   assert.equal(dispatchFetch(new Request(`${origin}/cdn-cgi/access/logout`)), 0);
   assert.equal(dispatchFetch(new Request(`${origin}/random/download.bin`)), 0);
 
-  assert.equal(dispatchFetch(new Request(`${origin}/app.js?v=2.0.6`)), 1);
+  assert.equal(dispatchFetch(new Request(`${origin}/ui/index.js?v=2.0.6`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/ledger-core.js?v=2.2.0`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/ledger-ui.js?v=2.2.0`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/assets/hairline/empty-journal.svg`)), 1);

@@ -1,0 +1,39 @@
+// The page runtime that used to be the classic script public/app.js (ui/legacy/*.js): selection, rendering
+// glue, dialogs, backup, cloud status and boot. The modules still talk to each other and to the classic page
+// scripts by bare global names, as the one script did; runtime() recreates that at the same moment app.js ran
+// (state-store.js calls it between core.js and the classic scripts that followed app.js).
+// ponytail: global names are the bridge until each module imports what it uses; the boundaries test ratchets this.
+import * as m0 from "./config.js";
+import * as m1 from "./language.js";
+import * as m2 from "./demo.js";
+import * as m3 from "./save-status.js";
+import * as m4 from "./google-calendar.js";
+import * as m5 from "./model.js";
+import * as m6 from "./toast.js";
+import * as m7 from "./render.js";
+import * as m8 from "./foundation-bridge.js";
+import * as m9 from "./calendar-review.js";
+import * as m10 from "./habit-actions.js";
+import * as m11 from "./backup.js";
+import * as m12 from "./reminders.js";
+import * as m13 from "./events.js";
+import * as m14 from "./week-journal.js";
+import * as m15 from "./journal.js";
+import * as m16 from "./boot.js";
+import * as m17 from "./profile-settings.js";
+
+const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17];
+let started = false;
+export function runtime() {
+  if (started) return;
+  started = true;
+  // Functions and variables first (a classic script's declarations exist before its first statement runs) …
+  for (const { functions, variables } of modules) {
+    Object.assign(globalThis, functions);
+    for (const [name, [get, set]] of Object.entries(variables)) {
+      Object.defineProperty(globalThis, name, { configurable: true, enumerable: true, get, set });
+    }
+  }
+  // … then every top-level statement, in the original file order.
+  for (const module of modules) module.init();
+}

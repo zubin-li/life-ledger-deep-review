@@ -1,55 +1,56 @@
-function weekdayName(day) { return i18n[currentLang].weekdayNames[day]; }
-function weekdayShortName(day) {
+// Moved from ui/legacy/04-format-language.js (the old public/app.js).
+export function weekdayName(day) { return i18n[currentLang].weekdayNames[day]; }
+export function weekdayShortName(day) {
   const name = weekdayName(day);
   return currentLang === "zh" ? name.replace(/^星期/, "周") : name.slice(0, 3);
 }
-function monthName(monthIndex) { return monthNames[currentLang]?.[monthIndex] || String(monthIndex + 1); }
-function formatDateChip(date) {
+export function monthName(monthIndex) { return monthNames[currentLang]?.[monthIndex] || String(monthIndex + 1); }
+export function formatDateChip(date) {
   return tr("dateChip", { year: date.getFullYear(), month: date.getMonth() + 1, monthName: monthName(date.getMonth()), day: date.getDate(), weekday: weekdayName(date.getDay()) });
 }
 // Built-in habits are shown in the UI language until the user renames them.
-function displayHabitName(habit) {
+export function displayHabitName(habit) {
   const local = i18n[currentLang].defaultHabits[habit.id];
   if (!local) return habit.name;
   const isDefaultName = !habit.name || Object.values(i18n).some(lang => lang.defaultHabits?.[habit.id] === habit.name);
   return isDefaultName ? local : habit.name;
 }
-function displayUnit(unit) { return i18n[currentLang].units[unit] || unit; }
-function moodLabel(mood) { return i18n[currentLang].mood.values[mood] || mood; }
-function iconKey(habit) { return iconCatalog[habit.icon] ? habit.icon : (defaultHabitIcons[habit.id] || "target"); }
-function renderIcon(value, className = "") {
+export function displayUnit(unit) { return i18n[currentLang].units[unit] || unit; }
+export function moodLabel(mood) { return i18n[currentLang].mood.values[mood] || mood; }
+export function iconKey(habit) { return iconCatalog[habit.icon] ? habit.icon : (defaultHabitIcons[habit.id] || "target"); }
+export function renderIcon(value, className = "") {
   const key = iconCatalog[value] ? value : "target";
   return `<svg class="lucide-icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconCatalog[key]}</svg>`;
 }
-function setText(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.textContent = value; }
-function setPlaceholder(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.placeholder = value; }
-function setAria(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.setAttribute("aria-label", value); }
-function languageText(zh, en, de) { return currentLang === "zh" ? zh : currentLang === "de" ? de : en; }
+export function setText(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.textContent = value; }
+export function setPlaceholder(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.placeholder = value; }
+export function setAria(selector, value) { const el = $(selector); if (el && !el.closest("[data-react-owned]")) el.setAttribute("aria-label", value); }
+export function languageText(zh, en, de) { return currentLang === "zh" ? zh : currentLang === "de" ? de : en; }
 // "慎终如始，则无败事。——《道德经》" → { text, source }; the source part is optional.
-function parseCustomQuotes(raw) {
+export function parseCustomQuotes(raw) {
   return String(raw || "").split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 100).map(line => {
     const m = /^(.*?)\s*(?:——|—|--)\s*(.+)$/.exec(line);
     return m && m[1] ? { text: m[1].trim().slice(0, 300), source: m[2].trim().slice(0, 120) } : { text: line.slice(0, 300), source: "" };
   });
 }
-function customQuotes() {
+export function customQuotes() {
   const q = state?.quoteSettings;
   return q?.mode === "custom" && Array.isArray(q.items) ? q.items.filter(item => item && String(item.text || "").trim()) : [];
 }
-function quoteFor(slot = 0) {
+export function quoteFor(slot = 0) {
   const custom = customQuotes();
   const library = custom.length ? custom : dailyQuoteLibrary[currentLang] || dailyQuoteLibrary.en;
   const now = new Date();
   const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   return library[(dayNumber + slot) % library.length];
 }
-function applyTheme() {
+export function applyTheme() {
   const resolved = themeChoice === "system" ? (systemTheme.matches ? "dark" : "light") : themeChoice;
   document.documentElement.dataset.theme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#17191d" : "#f5f5f7");
   window.LifeLedgerShell?.notify();
 }
-function applyFont() {
+export function applyFont() {
   const storedFont = localStorage.getItem("life-ledger-font");
   const font = ["rounded", "serif"].includes(storedFont) ? storedFont : "system";
   if (document.documentElement?.dataset) {
@@ -58,7 +59,7 @@ function applyFont() {
   }
   window.LifeLedgerShell?.notify();
 }
-function applyLanguage() {
+export function applyLanguage() {
   // only on change: every write fires a mutation the Mac shell turns into a native menu rebuild
   if (document.documentElement.lang !== i18n[currentLang].locale) document.documentElement.lang = i18n[currentLang].locale;
   document.body.dataset.language = currentLang;
@@ -137,7 +138,7 @@ function applyLanguage() {
   syncJournalMonthOptions();
 }
 // Strings that are created once (static HTML, one-off widgets) and so are missed by the page renderers.
-function applyStaticLanguage() {
+export function applyStaticLanguage() {
   const L = languageText, each = (sel, fn) => $$(sel).filter(n => !n.closest("[data-react-owned]")).forEach(fn);
   setAria(".daily-planning-grid", L("今日日程与复盘", "Daily calendar and reflection", "Tagesplan und Reflexion"));
   setAria("#weekCalendar", L("周日历", "Week calendar", "Wochenkalender"));
@@ -152,10 +153,17 @@ function applyStaticLanguage() {
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
 }
-function applyCloudBaseLanguage() {
+export function applyCloudBaseLanguage() {
   setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
   setText("#cloudbaseSendCode", tr("cloudbase.send"));
   setText("#cloudbaseAuthConfirm", tr("cloudbase.confirm"));
   setText("#cloudbaseSignOut", tr("cloudbase.signOut"));
   setAria(".close-cloudbase-auth", tr("cloudbase.close"));
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon, setText, setPlaceholder, setAria, languageText, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage, applyStaticLanguage, applyCloudBaseLanguage };
+export const variables = {
+  
+};

@@ -1,5 +1,5 @@
-
-function loadReminderSettings() {
+// Moved from ui/legacy/19-reminders.js (the old public/app.js).
+export function loadReminderSettings() {
   try {
     return { enabled: false, time: "21:00", lastSent: "", ...JSON.parse(localStorage.getItem(REMINDER_KEY) || "{}") };
   } catch {
@@ -7,11 +7,11 @@ function loadReminderSettings() {
   }
 }
 
-function reminderPermission() {
+export function reminderPermission() {
   return "Notification" in window ? Notification.permission : "unsupported";
 }
 
-function updateReminderStatus() {
+export function updateReminderStatus() {
   const status = reminderPermission();
   const dot = $(".reminder-status-dot");
   dot?.classList.toggle("ready", reminderSettings.enabled && status === "granted");
@@ -35,7 +35,7 @@ function updateReminderStatus() {
   setText("#habitReminderStatus", ready ? tr("reminder.cardOn", { time: reminderSettings.time }) : tr("reminder.cardOff"));
 }
 
-function applyReminderLanguage() {
+export function applyReminderLanguage() {
   setText("#testReminderButton", tr("reminder.test"));
   setText("#saveReminderButton", tr("reminder.save"));
   setAria(".close-reminder-dialog", tr("reminder.close"));
@@ -43,13 +43,13 @@ function applyReminderLanguage() {
   updateReminderStatus();
 }
 
-async function requestNotificationPermission() {
+export async function requestNotificationPermission() {
   if (!("Notification" in window)) return "unsupported";
   if (Notification.permission === "granted" || Notification.permission === "denied") return Notification.permission;
   return Notification.requestPermission();
 }
 
-async function sendReminderNotification(isTest = false) {
+export async function sendReminderNotification(isTest = false) {
   if (reminderPermission() !== "granted") return false;
   const options = {
     body: tr(isTest ? "reminder.testBody" : "reminder.body"),
@@ -67,7 +67,7 @@ async function sendReminderNotification(isTest = false) {
   return true;
 }
 
-async function maybeSendDailyReminder() {
+export async function maybeSendDailyReminder() {
   if (!reminderSettings.enabled || reminderPermission() !== "granted") return;
   const now = new Date();
   const today = isoDate(now);
@@ -79,15 +79,22 @@ async function maybeSendDailyReminder() {
   }
 }
 
-function armReminderClock() {
+export function armReminderClock() {
   clearInterval(reminderTimer);
   reminderTimer = window.setInterval(maybeSendDailyReminder, 30000);
   maybeSendDailyReminder();
 }
 
-function openReminderDialog() {
+export function openReminderDialog() {
   $("#reminderEnabled").checked = reminderSettings.enabled;
   $("#reminderTime").value = reminderSettings.time;
   updateReminderStatus();
   $("#reminderDialog").showModal();
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { loadReminderSettings, reminderPermission, updateReminderStatus, applyReminderLanguage, requestNotificationPermission, sendReminderNotification, maybeSendDailyReminder, armReminderClock, openReminderDialog };
+export const variables = {
+  
+};

@@ -1,8 +1,10 @@
+// Moved from ui/legacy/21-events.js (the old public/app.js).
 const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";
-function readWeekCollapsed() {
+
+export function readWeekCollapsed() {
   try { const ids = JSON.parse(localStorage.getItem(WEEK_COLLAPSE_KEY) || "[]"); return Array.isArray(ids) ? ids : []; } catch { return []; }
 }
-function applyWeekCollapse(card, collapsed) {
+export function applyWeekCollapse(card, collapsed) {
   card.classList.toggle("is-collapsed", collapsed);
   const toggle = card.querySelector(".module-collapse-toggle"), body = card.querySelector(".module-body");
   toggle?.setAttribute("aria-expanded", String(!collapsed));
@@ -10,12 +12,12 @@ function applyWeekCollapse(card, collapsed) {
   if (body) body.hidden = collapsed;
 }
 // Applies the remembered collapsed Week modules (start-up, and after a restore brought other preferences).
-function syncWeekCollapseState() {
+export function syncWeekCollapseState() {
   const ids = readWeekCollapsed();
   $$("#weekView .module-card[data-module]").forEach(card => applyWeekCollapse(card, ids.includes(card.dataset.module)));
 }
 
-function bindEvents() {
+export function bindEvents() {
   $('#journalMonthFilter').addEventListener('change',()=>{journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalAllMonths').addEventListener('click',()=>{$('#journalMonthFilter').value='';journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
   $('#journalLoadMore').addEventListener('click',()=>{journalFeedRevealFrom=journalVisibleCount;journalVisibleCount+=24;void renderTimeline();});
@@ -195,7 +197,7 @@ function bindEvents() {
 }
 
 // Top bar actions (ui/shell/Topbar.jsx calls these by name).
-function changeLanguage(lang) {
+export function changeLanguage(lang) {
   currentLang = lang;
   localStorage.setItem(LANGUAGE_KEY, currentLang);
   localStorage.setItem(LANGUAGE_PREFERENCE_KEY, "true");
@@ -207,7 +209,7 @@ function changeLanguage(lang) {
   renderAll();
   if ($("#dayDrawer").classList.contains("open")) renderDrawer();
 }
-function goToToday() {
+export function goToToday() {
   cursor = new Date();
   cursor.setHours(12, 0, 0, 0);
   selectedPlanningDate = isoDate(cursor);
@@ -215,8 +217,15 @@ function goToToday() {
   renderAll();
   void loadGoogleCalendarMonth(cursor);
 }
-function saveModeClicked() {
+export function saveModeClicked() {
   if (!coreCloud.authExpired) return;
   if (cloudProvider === "cloudbase") openCloudBaseAuth();
   else reloadAfterSave();
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { readWeekCollapsed, applyWeekCollapse, syncWeekCollapseState, bindEvents, changeLanguage, goToToday, saveModeClicked, WEEK_COLLAPSE_KEY };
+export const variables = {
+  
+};

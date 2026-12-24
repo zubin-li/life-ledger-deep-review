@@ -11,9 +11,10 @@ export function coreSource() {
     .map(name => read(new URL(name, coreDir)).replace(/^import [\s\S]*?;\n/gm, "").replace(/^export (?!\*)/gm, ""))
     .join("\n");
 }
-// Includes the new UI modules too: code that moved out of the old page scripts is still "the app".
+// The page code (ui/: the runtime in ui/app/ that was public/app.js, plus the React views) and the data core
+// as one classic-script text: imports dropped, `export` prefixes removed, so extracted blocks run in a vm.
 export function appSource() {
-  return `${read(new URL("../../public/app.js", import.meta.url))}\n${coreSource()}\n${uiSource()}`;
+  return `${coreSource()}\n${uiSource().replace(/^import [\s\S]*?;\n/gm, "").replace(/^export (?!\*)/gm, "")}`;
 }
 
 // The new UI code (ui/**/*.jsx and ui/**/*.js outside ui/legacy), for source checks on code that moved out of

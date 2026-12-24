@@ -1,5 +1,6 @@
+// Moved from ui/legacy/10-toast-undo.js (the old public/app.js).
 /* life-ledger-habit-delete-undo-start */
-function ensureToastActionButton(toast) {
+export function ensureToastActionButton(toast) {
   if (!toast) return null;
   let button = $(".toast-action", toast) || toast.querySelector?.(".toast-action");
   if (!button && typeof document !== "undefined" && typeof document.createElement === "function") {
@@ -14,7 +15,7 @@ function ensureToastActionButton(toast) {
   return button;
 }
 
-function clearToastActionState(toast = $("#toast")) {
+export function clearToastActionState(toast = $("#toast")) {
   showToast.activeAction = null;
   if (!toast) return;
   toast.classList?.remove("has-action");
@@ -28,14 +29,14 @@ function clearToastActionState(toast = $("#toast")) {
   }
 }
 
-function dismissToast(toast = $("#toast")) {
+export function dismissToast(toast = $("#toast")) {
   clearTimeout(showToast.timer);
   showToast.timer = null;
   clearToastActionState(toast);
   toast?.classList?.remove("show");
 }
 
-function showToast(message, options = {}) {
+export function showToast(message, options = {}) {
   const toast = $("#toast");
   clearTimeout(showToast.timer);
   showToast.timer = null;
@@ -85,7 +86,7 @@ function showToast(message, options = {}) {
   }, duration);
 }
 
-function createHabitDeletionSnapshot(habitId) {
+export function createHabitDeletionSnapshot(habitId) {
   const index = state.habits.findIndex(item => item.id === habitId);
   if (index < 0) return null;
   const habit = cloneData(state.habits[index]);
@@ -98,7 +99,7 @@ function createHabitDeletionSnapshot(habitId) {
   return { habit, index, logs };
 }
 
-function restoreFocusAfterHabitChange(targetHabitId, source = "") {
+export function restoreFocusAfterHabitChange(targetHabitId, source = "") {
   const inHabitsView = source === "inspector" || document?.body?.dataset?.activeView === "habits";
   if (inHabitsView) {
     const rowButton = targetHabitId
@@ -118,7 +119,7 @@ function restoreFocusAfterHabitChange(targetHabitId, source = "") {
   }
 }
 
-function restoreHabitDeletion(snapshot, options = {}) {
+export function restoreHabitDeletion(snapshot, options = {}) {
   if (!snapshot?.habit) return false;
   const restoredHabit = cloneData(snapshot.habit);
   const existingIndex = state.habits.findIndex(item => item.id === restoredHabit.id);
@@ -142,7 +143,7 @@ function restoreHabitDeletion(snapshot, options = {}) {
   return true;
 }
 
-async function confirmAndDeleteHabit(habitId, options = {}) {
+export async function confirmAndDeleteHabit(habitId, options = {}) {
   const initialHabit = state.habits.find(item => item.id === habitId);
   if (!initialHabit) return false;
   const confirmed = await appConfirm(tr("habits.deleteConfirm", { habit: displayHabitName(initialHabit) }));
@@ -175,15 +176,22 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
   return true;
 }
 /* life-ledger-habit-delete-undo-end */
-async function deleteHabit() {
+export async function deleteHabit() {
   return confirmAndDeleteHabit(editingHabitId, { source: "dialog", closeDialog: true });
 }
-async function deleteHabitFromInspector() {
+export async function deleteHabitFromInspector() {
   return confirmAndDeleteHabit(selectedHabitSettingsId, { source: "inspector", closeDialog: false });
 }
 
-function jumpToMonth(year, month) {
+export function jumpToMonth(year, month) {
   cursor.setFullYear(year, month);
   renderAll();
   void loadGoogleCalendarMonth(cursor);
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { ensureToastActionButton, clearToastActionState, dismissToast, showToast, createHabitDeletionSnapshot, restoreFocusAfterHabitChange, restoreHabitDeletion, confirmAndDeleteHabit, deleteHabit, deleteHabitFromInspector, jumpToMonth };
+export const variables = {
+  
+};

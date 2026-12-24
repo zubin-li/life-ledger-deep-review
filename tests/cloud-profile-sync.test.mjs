@@ -9,7 +9,7 @@ import * as profile from "../core/profile.js";
 const app = appSource();
 
 function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
-  const start = app.indexOf("const coreProfile = LifeLedgerCore.profile;");
+  const start = app.indexOf("let deviceProfileCache = null;");
   const end = app.indexOf("function renderDeviceProfile", start);
   assert.ok(start >= 0 && end > start, "cloud profile block must exist");
 
@@ -26,7 +26,7 @@ function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
     saveState(options) { saved.push(structuredClone(options)); },
   };
   vm.createContext(context);
-  vm.runInContext(app.slice(start, end), context);
+  vm.runInContext(`var coreProfile = LifeLedgerCore.profile, PROFILE_KEY = coreProfile.PROFILE_KEY;\n${app.slice(start, end)}`, context);
   return { context, saved };
 }
 

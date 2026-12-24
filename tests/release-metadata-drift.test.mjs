@@ -31,7 +31,6 @@ test("latest D1 migration matches expected schema revision", () => {
 test("public cache bust markers match APP_VERSION", () => {
   const index = read("public/index.html");
   const sw = read("public/sw.js");
-  const app = read("public/app.js");
   assert.match(index, new RegExp(`\\?v=${APP_VERSION.replace(/\./g, "\\.")}`));
   assert.match(sw, new RegExp(`life-ledger-pwa-${APP_VERSION.replace(/\./g, "\\.")}`));
   assert.match(read("core/config.js"), new RegExp(`^export const BACKUP_SCHEMA_VERSION = ${BACKUP_SCHEMA_VERSION};`, "m"));

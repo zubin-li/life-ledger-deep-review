@@ -1,23 +1,33 @@
-
+// Moved from ui/legacy/22-week-journal.js (the old public/app.js).
+let selectedTimelineDate;
 let weekCalendarReadError = false;
-let selectedTimelineDate = isoDate(new Date());
+
 let timelineFilter = "all";
+
 let journalMode = "timeline";
+
 let journalVisibleCount = 24;
+
 let journalFeedRevealFrom = 0;
+
 let journalFeedFilterEntering = false;
+
 let timelineListEntering = false;
+
 let timelineListModel = { visible: [], month: [] };
+
 let journalLibraryPhotos = null;
+
 let timelineCalendarEmpty = false;
 
-function pulseJournalFeedFilter() {
+
+export function pulseJournalFeedFilter() {
   journalFeedRevealFrom = 0;
   journalFeedFilterEntering = true;
   $("#journalFeedPane")?.classList.add("is-filter-entering");
 }
 
-function finishJournalFeedFilterMotion() {
+export function finishJournalFeedFilterMotion() {
   if (!journalFeedFilterEntering) return;
   const feedPane = $("#journalFeedPane");
   requestAnimationFrame(() => {
@@ -26,11 +36,15 @@ function finishJournalFeedFilterMotion() {
   });
 }
 let analyticsWindow = 30;
+
 let selectedHabitSettingsId = "";
+
 let journalSaveTimer = 0;
+
 let selectedArchiveWeek = '';
 
-function renderWeekCalendar() {
+
+export function renderWeekCalendar() {
   const host = $('#weekCalendar');
   if (!host) return;
   const {monday} = weekDatesFromKey(selectedWorkspaceWeek);
@@ -52,16 +66,16 @@ function renderWeekCalendar() {
   host.dataset.connected = String(googleCalendar.connected);
 }
 
-function formatLocalizedDate(date, options = {}) {
+export function formatLocalizedDate(date, options = {}) {
   return new Intl.DateTimeFormat(dateLocale(), options).format(date);
 }
 
-function dateLocale() {
+export function dateLocale() {
   return currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
 }
 
 /** Shared caption for Today / Week / Review temporal spend compare rows. */
-function temporalSpendCompareHint(cmp, keys) {
+export function temporalSpendCompareHint(cmp, keys) {
   const L = globalThis.LifeLedgerLedger;
   if (!cmp || !keys) return "";
   if (cmp.direction === "same") return tr(keys.same);
@@ -84,7 +98,7 @@ function temporalSpendCompareHint(cmp, keys) {
   return "";
 }
 
-function habitStreak(habitId, date) {
+export function habitStreak(habitId, date) {
   let streak = 0;
   const cursorDate = parseDate(date);
   for (let i = 0; i < 365; i++) {
@@ -97,7 +111,7 @@ function habitStreak(habitId, date) {
   return streak;
 }
 
-function renderWeekPromotedReview() {
+export function renderWeekPromotedReview() {
   const key = selectedWorkspaceWeek;
   const output = state.weeklyOutputs[key] || "";
   const art = $("#weekReviewHairline");
@@ -109,18 +123,18 @@ function renderWeekPromotedReview() {
   }
 }
 
-function hairlineEmptyMarkup(asset, title, help, attrs = "") {
+export function hairlineEmptyMarkup(asset, title, help, attrs = "") {
   return `<div class="hairline-empty ll-empty-enter"><div class="hairline-mount is-empty" data-hairline-src="${escapeHtml(asset)}" ${attrs} aria-hidden="true"></div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(help)}</p></div>`;
 }
 
-function hydrateHairlineMounts(scope = document) {
+export function hydrateHairlineMounts(scope = document) {
   scope.querySelectorAll(".hairline-mount[data-hairline-src]:not([data-hairline-ready])").forEach(host => {
     host.dataset.hairlineReady = "true";
     window.LifeLedgerInteraction?.mountHairline(host, host.dataset.hairlineSrc);
   });
 }
 
-function weekDaysWithCompletion(key) {
+export function weekDaysWithCompletion(key) {
   const { monday } = weekDatesFromKey(key);
   let filled = 0;
   for (let index = 0; index < 7; index += 1) {
@@ -133,7 +147,7 @@ function weekDaysWithCompletion(key) {
 }
 
 // Month filter: a native menu of the months that have entries (was an empty <input type=month> "---- --").
-function syncJournalMonthOptions() {
+export function syncJournalMonthOptions() {
   const select = $('#journalMonthFilter');
   if (!select || select.tagName !== 'SELECT') return;
   const months = [...new Set(Object.keys(state.logs).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key) && !isFutureDate(key)).map(key => key.slice(0, 7)))].sort().reverse();
@@ -142,7 +156,7 @@ function syncJournalMonthOptions() {
   select.value = months.includes(current) ? current : '';
 }
 
-function dominantMoodBetween(fromIso, toIso) {
+export function dominantMoodBetween(fromIso, toIso) {
   const counts = { 很好: 0, 平静: 0, 低落: 0 };
   Object.entries(state.logs || {}).forEach(([date, log]) => {
     if (date < fromIso || date > toIso || !log?.mood) return;
@@ -152,20 +166,20 @@ function dominantMoodBetween(fromIso, toIso) {
   return best?.[1] ? best[0] : "";
 }
 
-function feedMoodClass(mood) {
+export function feedMoodClass(mood) {
   if (mood === "很好") return "mood-good";
   if (mood === "平静") return "mood-calm";
   if (mood === "低落") return "mood-low";
   return "";
 }
 
-function goTodayJournal() {
+export function goTodayJournal() {
   switchToView("today");
   setDailyToolPage("journal", { smooth: false });
   requestAnimationFrame(() => ($("#homeDayNote") || $("#dayNote"))?.focus({ preventScroll: true }));
 }
 
-function wirePolishedEmptyCtas() {
+export function wirePolishedEmptyCtas() {
   const bind = (selector, handler) => {
     const button = $(selector);
     if (!button || button.dataset.emptyCtaBound) return;
@@ -183,7 +197,7 @@ function wirePolishedEmptyCtas() {
   });
 }
 
-function syncWeekReviewEmptyHint(output) {
+export function syncWeekReviewEmptyHint(output) {
   const body = $("#module-body-review");
   if (!body) return;
   let hint = $("#weekReviewEmptyHint");
@@ -216,14 +230,14 @@ function syncWeekReviewEmptyHint(output) {
   hint.querySelector(".hairline-empty")?.classList.add("ll-empty");
 }
 
-function openWeekFromTimeline(key) {
+export function openWeekFromTimeline(key) {
   selectedWorkspaceWeek = key;
   selectedPlanningDate = isoDate(weekDatesFromKey(key).monday);
   switchToView('week');
   $('#weeklyOutputText')?.focus({preventScroll:true});
 }
 
-function timelineEntriesForMonth(monthDate) {
+export function timelineEntriesForMonth(monthDate) {
   const { from, to } = timelineRange(monthDate);
   const dates = new Set(Object.keys(state.logs || {}).filter(date => date >= from && date <= to));
   return [...dates]
@@ -232,7 +246,7 @@ function timelineEntriesForMonth(monthDate) {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function timelineMonthEntryBasis(monthDate, photosInMonth = []) {
+export function timelineMonthEntryBasis(monthDate, photosInMonth = []) {
   const basis = timelineEntriesForMonth(monthDate);
   const seen = new Set(basis.map(entry => entry.date));
   photosInMonth.forEach(photo => {
@@ -243,26 +257,49 @@ function timelineMonthEntryBasis(monthDate, photosInMonth = []) {
   return basis;
 }
 
-function applyTimelineFilter(entries) {
+export function applyTimelineFilter(entries) {
   if (timelineFilter === "photos") return entries.filter(entry => (calendarPhotosByDate.get(entry.date) || []).length);
   if (timelineFilter === "notes") return entries.filter(entry => String(entry.log.note || "").trim());
   return entries;
 }
 
-function renderTimelineEntryList(visibleEntries = [], monthEntries = visibleEntries) {
+export function renderTimelineEntryList(visibleEntries = [], monthEntries = visibleEntries) {
   timelineListModel = { visible: visibleEntries, month: monthEntries };
   window.LifeLedgerViews.render("timelineList");
 }
 
-async function renderTimelineDetail() {
+export async function renderTimelineDetail() {
   window.LifeLedgerViews.render("timelineDetail");
 }
 
-function renderJournalPhotoLibrary(photos) {
+export function renderJournalPhotoLibrary(photos) {
   journalLibraryPhotos = photos;
   window.LifeLedgerViews.render("journalLibrary");
 }
 
-function renderJournalComposer() {
+export function renderJournalComposer() {
   window.LifeLedgerViews.render("journalComposer");
 }
+
+export function init() {
+  selectedTimelineDate = isoDate(new Date());
+}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { pulseJournalFeedFilter, finishJournalFeedFilterMotion, renderWeekCalendar, formatLocalizedDate, dateLocale, temporalSpendCompareHint, habitStreak, renderWeekPromotedReview, hairlineEmptyMarkup, hydrateHairlineMounts, weekDaysWithCompletion, syncJournalMonthOptions, dominantMoodBetween, feedMoodClass, goTodayJournal, wirePolishedEmptyCtas, syncWeekReviewEmptyHint, openWeekFromTimeline, timelineEntriesForMonth, timelineMonthEntryBasis, applyTimelineFilter, renderTimelineEntryList, renderTimelineDetail, renderJournalPhotoLibrary, renderJournalComposer };
+export const variables = {
+  selectedTimelineDate: [() => selectedTimelineDate, value => { selectedTimelineDate = value; }],
+  weekCalendarReadError: [() => weekCalendarReadError, value => { weekCalendarReadError = value; }],
+  timelineFilter: [() => timelineFilter, value => { timelineFilter = value; }],
+  journalMode: [() => journalMode, value => { journalMode = value; }],
+  journalVisibleCount: [() => journalVisibleCount, value => { journalVisibleCount = value; }],
+  journalFeedRevealFrom: [() => journalFeedRevealFrom, value => { journalFeedRevealFrom = value; }],
+  journalFeedFilterEntering: [() => journalFeedFilterEntering, value => { journalFeedFilterEntering = value; }],
+  timelineListEntering: [() => timelineListEntering, value => { timelineListEntering = value; }],
+  timelineListModel: [() => timelineListModel, value => { timelineListModel = value; }],
+  journalLibraryPhotos: [() => journalLibraryPhotos, value => { journalLibraryPhotos = value; }],
+  timelineCalendarEmpty: [() => timelineCalendarEmpty, value => { timelineCalendarEmpty = value; }],
+  analyticsWindow: [() => analyticsWindow, value => { analyticsWindow = value; }],
+  selectedHabitSettingsId: [() => selectedHabitSettingsId, value => { selectedHabitSettingsId = value; }],
+  journalSaveTimer: [() => journalSaveTimer, value => { journalSaveTimer = value; }],
+  selectedArchiveWeek: [() => selectedArchiveWeek, value => { selectedArchiveWeek = value; }]
+};

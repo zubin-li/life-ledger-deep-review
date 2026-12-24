@@ -1,7 +1,9 @@
-function refreshConflictRecoveryVisibility() {
+// Moved from ui/legacy/18-backup.js (the old public/app.js).
+let encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences, applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION, backupCore, importedPayload, isRecord;
+export function refreshConflictRecoveryVisibility() {
   window.LifeLedgerViews.render("backupDialog");
 }
-function downloadStoredConflictRecovery() {
+export function downloadStoredConflictRecovery() {
   const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   const fallback = conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
   if (fallback) {
@@ -27,7 +29,7 @@ function downloadStoredConflictRecovery() {
   triggerFileDownload(blob, conflictRecoveryDownloadName(record));
   showToast(tr("backup.conflictDownloaded"));
 }
-async function dismissStoredConflictRecovery() {
+export async function dismissStoredConflictRecovery() {
   const record = readSyncConflictRecord(stateStorage, syncConflictRecordOptions());
   if (!record) {
     refreshConflictRecoveryVisibility();
@@ -37,23 +39,25 @@ async function dismissStoredConflictRecovery() {
   clearSyncConflictRecord(stateStorage);
   refreshConflictRecoveryVisibility();
 }
-function openBackupDialog() {
+export function openBackupDialog() {
   clearImportSelection();
   window.LifeLedgerViews.render("backupOpen");
   pulseModalDialog($("#exportDialog"));
   $("#exportDialog").showModal();
 }
 // Settings codec and restore safety snapshot: core/preferences.js.
-const { encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
-  applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences;
+
 // Backup files (export, validation, merge, native file bridges): core/backup.js.
-const backupCore = LifeLedgerCore.backup;
-const { importedPayload, isRecord } = backupCore;
+
 const createBackupFile = (scope, range = {}) => backupCore.createBackup(scope, { ...range, state, lang: currentLang });
+
 const mergeBackupData = (current, incoming) => backupCore.mergeBackupData(current, incoming, currentLang);
+
 const androidReadSource = uri => backupCore.androidReadSource(window.LifeLedgerAndroidBackup, uri);
+
 const androidWriteSink = uri => backupCore.androidWriteSink(window.LifeLedgerAndroidBackup, uri, window.LifeLedgerMediaBackup.STREAM_CHUNK_BYTES);
-function triggerFileDownload(blob, filename) {
+
+export function triggerFileDownload(blob, filename) {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.href = url;
@@ -65,7 +69,7 @@ function triggerFileDownload(blob, filename) {
   // WebKit may cancel a download when a Blob URL is revoked immediately.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-async function exportAndroidJsonBackup(backup, filename) {
+export async function exportAndroidJsonBackup(backup, filename) {
   const picked = await window.LifeLedgerAndroidBackup.pickExport(filename, "application/json");
   if (picked?.cancelled || !picked?.uri) return;
   const sink = await androidWriteSink(picked.uri);
@@ -76,7 +80,7 @@ async function exportAndroidJsonBackup(backup, filename) {
     await sink.close().catch(() => {});
   }
 }
-async function exportAndroidMediaBackup(backup, photos) {
+export async function exportAndroidMediaBackup(backup, photos) {
   const filename = `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`;
   const picked = await window.LifeLedgerAndroidBackup.pickExport(filename, "application/octet-stream");
   if (picked?.cancelled || !picked?.uri) return;
@@ -88,7 +92,7 @@ async function exportAndroidMediaBackup(backup, photos) {
     await sink.close().catch(() => {});
   }
 }
-async function saveBackupBlob(blob, filename) {
+export async function saveBackupBlob(blob, filename) {
   if (!desktopNativeBackup) {
     triggerFileDownload(blob, filename);
     showToast(tr("toast.exported"));
@@ -109,7 +113,7 @@ async function saveBackupBlob(blob, filename) {
   if (!result?.cancelled) showToast(tr("toast.exported"));
 }
 // Export from the dialog: { scope, month, date, includePhotos }.
-async function exportBackup({ scope, month, date, includePhotos }) {
+export async function exportBackup({ scope, month, date, includePhotos }) {
   const backup = createBackupFile(scope, { month, date });
   try {
     if (includePhotos) {
@@ -138,10 +142,10 @@ async function exportBackup({ scope, month, date, includePhotos }) {
 
 // Backups never contain the cloud photo wall (its files live in R2, only the list is in the record), so a restore
 // or its Undo keeps the current list instead of silently emptying the wall on every device.
-function keepCloudWallMedia(wallMedia) {
+export function keepCloudWallMedia(wallMedia) {
   if (cloudMode && isRecord(wallMedia) && !isRecord(state.wallMedia)) state.wallMedia = cloneData(wallMedia);
 }
-function importStats(candidate) {
+export function importStats(candidate) {
   const date = candidate.exportedAt && !Number.isNaN(Date.parse(candidate.exportedAt))
     ? new Intl.DateTimeFormat(i18n[currentLang].locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(candidate.exportedAt))
     : tr("backup.legacy");
@@ -153,24 +157,24 @@ function importStats(candidate) {
   });
 }
 // The picked backup (pendingImport / pendingMediaImport) and what the dialog shows for it (backupImportView).
-function showImportPreview(candidate, media, name, badge) {
+export function showImportPreview(candidate, media, name, badge) {
   pendingImport = candidate;
   pendingMediaImport = media;
   backupImportView = { name, badge, summary: importStats(candidate) };
   window.LifeLedgerViews.render("backupDialog");
 }
-function showImportError(message) {
+export function showImportError(message) {
   backupImportView = { error: message };
   window.LifeLedgerViews.render("backupDialog");
 }
-function clearImportSelection() {
+export function clearImportSelection() {
   pendingImport = null;
   pendingMediaImport = null;
   backupImportView = null;
   if ($("#importFile")) $("#importFile").value = "";
   window.LifeLedgerViews.render("backupDialog");
 }
-async function previewImportFile(file) {
+export async function previewImportFile(file) {
   clearImportSelection();
   if (!file) return;
   const mediaBundle = await window.LifeLedgerMediaBackup?.isBundle(file).catch(() => false);
@@ -189,7 +193,7 @@ async function previewImportFile(file) {
   }
 }
 // "Choose backup file": Android and Mac use their native pickers, the web the hidden file input.
-async function chooseBackupFile(input) {
+export async function chooseBackupFile(input) {
   if (androidNativeBackup) {
     await previewAndroidImport();
     return;
@@ -209,7 +213,7 @@ async function chooseBackupFile(input) {
     showImportError(String(error?.message || "").includes("file-too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
   }
 }
-async function previewAndroidImport() {
+export async function previewAndroidImport() {
   clearImportSelection();
   try {
     const picked = await window.LifeLedgerAndroidBackup.pickImport();
@@ -243,7 +247,7 @@ async function previewAndroidImport() {
     showImportError(String(error?.message || "").includes("too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
   }
 }
-function syncBackupPreferencesToRuntime() {
+export function syncBackupPreferencesToRuntime() {
   const storedLang = localStorage.getItem(LANGUAGE_KEY);
   const explicitLang = localStorage.getItem(LANGUAGE_PREFERENCE_KEY);
   currentLang = explicitLang !== "false" && supportedLanguages.includes(storedLang)
@@ -287,7 +291,7 @@ function syncBackupPreferencesToRuntime() {
     else delete state.prefs;
   }
 }
-async function restorePendingImport() {
+export async function restorePendingImport() {
   if (!pendingImport) return;
   const isComplete = pendingImport.scope === "all";
   const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
@@ -342,7 +346,7 @@ async function restorePendingImport() {
   if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
   showToast(tr("toast.restored"));
 }
-function undoLastRestore() {
+export function undoLastRestore() {
   try {
     const safety = JSON.parse(stateStorage.getItem(RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
@@ -375,7 +379,7 @@ function undoLastRestore() {
   }
 }
 
-async function installApp() {
+export async function installApp() {
   if (!deferredInstallPrompt) {
     showToast(tr("pwa.manual"));
     return;
@@ -388,3 +392,25 @@ async function installApp() {
     button.setAttribute("title", tr("pwa.install"));
   });
 }
+
+export function init() {
+  ({ encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
+    applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences);
+  backupCore = LifeLedgerCore.backup;
+  ({ importedPayload, isRecord } = backupCore);
+}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { refreshConflictRecoveryVisibility, downloadStoredConflictRecovery, dismissStoredConflictRecovery, openBackupDialog, triggerFileDownload, exportAndroidJsonBackup, exportAndroidMediaBackup, saveBackupBlob, exportBackup, keepCloudWallMedia, importStats, showImportPreview, showImportError, clearImportSelection, previewImportFile, chooseBackupFile, previewAndroidImport, syncBackupPreferencesToRuntime, restorePendingImport, undoLastRestore, installApp, createBackupFile, mergeBackupData, androidReadSource, androidWriteSink };
+export const variables = {
+  encodeBackupPreferences: [() => encodeBackupPreferences, value => { encodeBackupPreferences = value; }],
+  decodeBackupPreferences: [() => decodeBackupPreferences, value => { decodeBackupPreferences = value; }],
+  backupPreferencesForScope: [() => backupPreferencesForScope, value => { backupPreferencesForScope = value; }],
+  importedBackupPreferences: [() => importedBackupPreferences, value => { importedBackupPreferences = value; }],
+  applyBackupPreferences: [() => applyBackupPreferences, value => { applyBackupPreferences = value; }],
+  restoreBackupPreferences: [() => restoreBackupPreferences, value => { restoreBackupPreferences = value; }],
+  createRestoreSafetySnapshot: [() => createRestoreSafetySnapshot, value => { createRestoreSafetySnapshot = value; }],
+  RESTORE_SAFETY_VERSION: [() => RESTORE_SAFETY_VERSION, value => { RESTORE_SAFETY_VERSION = value; }],
+  backupCore: [() => backupCore, value => { backupCore = value; }],
+  importedPayload: [() => importedPayload, value => { importedPayload = value; }],
+  isRecord: [() => isRecord, value => { isRecord = value; }]
+};

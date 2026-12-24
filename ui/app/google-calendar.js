@@ -1,5 +1,5 @@
-
-function applyCalendarLanguage() {
+// Moved from ui/legacy/08-google-calendar.js (the old public/app.js).
+export function applyCalendarLanguage() {
   const button = $("#calendarConnectionButton");
   if (button) {
     $("span", button).textContent = googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
@@ -13,7 +13,7 @@ function applyCalendarLanguage() {
   renderCalendarConnection();
 }
 
-function formatCalendarSyncTime(timestamp) {
+export function formatCalendarSyncTime(timestamp) {
   if (!timestamp) return tr("calendarSync.neverSynced");
   const locale = currentLang === "zh" ? "zh-CN" : currentLang === "de" ? "de-DE" : "en-GB";
   return tr("calendarSync.lastSync", {
@@ -21,14 +21,14 @@ function formatCalendarSyncTime(timestamp) {
   });
 }
 
-function setCalendarSettingsStatus(message = "", isError = false) {
+export function setCalendarSettingsStatus(message = "", isError = false) {
   const status = $("#calendarSettingsStatus");
   if (!status) return;
   status.textContent = message;
   status.classList.toggle("error", isError);
 }
 
-function renderCalendarConnection() {
+export function renderCalendarConnection() {
   const available = cloudProvider === "cloudflare" && googleCalendar.configured;
   const trigger = $("#calendarConnectionButton");
   if (trigger) {
@@ -49,7 +49,7 @@ function renderCalendarConnection() {
   if (googleCalendar.connected) renderCalendarPicker();
 }
 
-function renderCalendarPicker() {
+export function renderCalendarPicker() {
   const list = $("#calendarAccountsList");
   if (!list) return;
   if (!googleCalendar.accounts.length) {
@@ -74,22 +74,28 @@ function renderCalendarPicker() {
   }));
 }
 
-async function calendarApi(path, options = {}) {
-  const response = await fetch(`/api/calendar/${path}`, {
-    ...options,
-    headers: { accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) },
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(payload.error || `HTTP ${response.status}`);
-    error.code = payload.code || "CALENDAR_FAILED";
-    error.status = response.status;
+export async function calendarApi(path, options = {}) {
+  if (__LL_OFFLINE__) {
+    const error = new Error("offline");
+    error.code = "CALENDAR_OFFLINE";
     throw error;
+  } else {
+    const response = await fetch(`/api/calendar/${path}`, {
+      ...options,
+      headers: { accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload.error || `HTTP ${response.status}`);
+      error.code = payload.code || "CALENDAR_FAILED";
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
   }
-  return payload;
 }
 
-function calendarMonthRange(date) {
+export function calendarMonthRange(date) {
   const value = typeof date === "string" ? parseDate(date) : new Date(date);
   const year = value.getFullYear();
   const month = value.getMonth();
@@ -100,13 +106,13 @@ function calendarMonthRange(date) {
   return { key: `${year}-${String(month + 1).padStart(2, "0")}`, start, end };
 }
 
-function resetCalendarEventCache() {
+export function resetCalendarEventCache() {
   googleCalendarEvents.clear();
   googleCalendarLoadedMonths.clear();
   googleCalendarLoadingMonths.clear();
 }
 
-function calendarEventTime(value, allDay) {
+export function calendarEventTime(value, allDay) {
   if (allDay || !value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value).slice(11, 16);
@@ -115,7 +121,7 @@ function calendarEventTime(value, allDay) {
   }).format(date);
 }
 
-function calendarEventsForDate(date) {
+export function calendarEventsForDate(date) {
   if (dayPlanPrototype) return calendarPreviewEvents(date);
   // sample workspace: the persona's own calendar, until a real calendar is connected
   if (!googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(state)) return demoWorkspaceApi().demoScheduleFor(currentLang, date, new Date());
@@ -130,7 +136,7 @@ function calendarEventsForDate(date) {
     .sort((a, b) => Number(Boolean(b.allDay)) - Number(Boolean(a.allDay)) || String(a.start || "").localeCompare(String(b.start || "")));
 }
 
-async function loadGoogleCalendarMonth(date, options = {}) {
+export async function loadGoogleCalendarMonth(date, options = {}) {
   if (!googleCalendar.connected) return;
   const range = calendarMonthRange(date);
   if (!options.force && (googleCalendarLoadedMonths.has(range.key) || googleCalendarLoadingMonths.has(range.key))) return;
@@ -172,7 +178,7 @@ async function loadGoogleCalendarMonth(date, options = {}) {
   }
 }
 
-async function loadGoogleCalendarChoices() {
+export async function loadGoogleCalendarChoices() {
   if (!googleCalendar.connected) return;
   try {
     const payload = await calendarApi("calendars");
@@ -186,7 +192,7 @@ async function loadGoogleCalendarChoices() {
   }
 }
 
-async function initializeGoogleCalendar() {
+export async function initializeGoogleCalendar() {
   if (cloudProvider !== "cloudflare") return;
   try {
     const status = await calendarApi("status");
@@ -199,14 +205,14 @@ async function initializeGoogleCalendar() {
   }
 }
 
-async function openGoogleCalendarSettings() {
+export async function openGoogleCalendarSettings() {
   renderCalendarConnection();
   setCalendarSettingsStatus();
   $("#calendarSettingsDialog").showModal();
   if (googleCalendar.connected) await loadGoogleCalendarChoices();
 }
 
-async function connectGoogleCalendar() {
+export async function connectGoogleCalendar() {
   if (googleCalendar.accounts.length >= 2) {
     setCalendarSettingsStatus(tr("calendarSync.accountLimit"), true);
     return;
@@ -227,7 +233,7 @@ async function connectGoogleCalendar() {
   }
 }
 
-async function saveGoogleCalendarPreferences() {
+export async function saveGoogleCalendarPreferences() {
   const accounts = $$(".calendar-account-card", $("#calendarAccountsList")).map(card => ({
     connectionId: card.dataset.connectionId,
     selectedCalendarIds: $$('input:checked', card).map(input => input.value),
@@ -261,7 +267,7 @@ async function saveGoogleCalendarPreferences() {
   }
 }
 
-async function refreshGoogleCalendar() {
+export async function refreshGoogleCalendar() {
   const button = $("#calendarRefreshButton");
   button.disabled = true;
   button.textContent = tr("calendarSync.refreshing");
@@ -271,7 +277,7 @@ async function refreshGoogleCalendar() {
   button.textContent = tr("calendarSync.refresh");
 }
 
-async function disconnectGoogleCalendar(connectionId) {
+export async function disconnectGoogleCalendar(connectionId) {
   if (!(await appConfirm(tr("calendarSync.disconnectConfirm")))) return;
   try {
     const payload = await calendarApi(`disconnect?connectionId=${encodeURIComponent(connectionId)}`, { method: "DELETE" });
@@ -287,3 +293,10 @@ async function disconnectGoogleCalendar(connectionId) {
     setCalendarSettingsStatus(tr("calendarSync.error"), true);
   }
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { applyCalendarLanguage, formatCalendarSyncTime, setCalendarSettingsStatus, renderCalendarConnection, renderCalendarPicker, calendarApi, calendarMonthRange, resetCalendarEventCache, calendarEventTime, calendarEventsForDate, loadGoogleCalendarMonth, loadGoogleCalendarChoices, initializeGoogleCalendar, openGoogleCalendarSettings, connectGoogleCalendar, saveGoogleCalendarPreferences, refreshGoogleCalendar, disconnectGoogleCalendar };
+export const variables = {
+  
+};

@@ -1,6 +1,6 @@
-
+// Moved from ui/legacy/17-habit-settings.js (the old public/app.js).
 // The habit list is ui/views/HabitLibrary.jsx and its editors ui/views/HabitEditor.jsx.
-function moveHabit(id, direction) {
+export function moveHabit(id, direction) {
   const index = state.habits.findIndex(habit => habit.id === id);
   const nextIndex = index + direction;
   if (index < 0 || nextIndex < 0 || nextIndex >= state.habits.length) return;
@@ -13,20 +13,20 @@ function moveHabit(id, direction) {
   nextButton?.focus({ preventScroll: true });
 }
 
-function pulseAllCompleteOrbit() {
+export function pulseAllCompleteOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   orbit.classList.remove("is-progress-bump");
   window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit", 1900);
 }
 
-function pulseHabitsAllCompleteCard() {
+export function pulseHabitsAllCompleteCard() {
   const card = document.querySelector('[data-card="habits"]');
   if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   window.LifeLedgerInteraction.restartClass(card, "is-all-complete", 1900);
 }
 
-function showCelebration() {
+export function showCelebration() {
   const celebration = $("#celebration");
   if (!celebration || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   pulseAllCompleteOrbit();
@@ -34,15 +34,15 @@ function showCelebration() {
   window.LifeLedgerInteraction.restartClass(celebration, "show", 1900);
 }
 
-function pulseReviewLedgerStatBtn(btn) {
+export function pulseReviewLedgerStatBtn(btn) {
   LifeLedgerInteraction?.pressBump?.(btn, "is-stat-press");
 }
 
-function pulseReviewScatterJumpChip(btn) {
+export function pulseReviewScatterJumpChip(btn) {
   LifeLedgerInteraction?.pressBump?.(btn, "is-jump-press");
 }
 
-function isGenericTypingTarget(target) {
+export function isGenericTypingTarget(target) {
   if (!target || !(target instanceof Element)) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;
@@ -54,14 +54,15 @@ function isGenericTypingTarget(target) {
   return false;
 }
 
-function shouldIgnoreGlobalKeyboardShortcut() {
+export function shouldIgnoreGlobalKeyboardShortcut() {
   if (document.querySelector("dialog[open], .day-drawer.open")) return true;
   if (document.querySelector(".ledger-edit-popover, .ledger-recurring-popover, .ledger-import-popover")) return true;
   return false;
 }
 
 let globalKeyboardShortcutBound = false;
-function bindGlobalKeyboardShortcuts() {
+
+export function bindGlobalKeyboardShortcuts() {
   if (globalKeyboardShortcutBound) return;
   globalKeyboardShortcutBound = true;
   document.addEventListener("keydown", event => {
@@ -75,18 +76,18 @@ function bindGlobalKeyboardShortcuts() {
   });
 }
 
-function openDrawer(date) {
+export function openDrawer(date) {
   selectedDate = date; renderDrawer();
   $("#dayDrawer").classList.add("open"); $("#drawerBackdrop").classList.add("open");
   $("#dayDrawer").setAttribute("aria-hidden", "false");
 }
-function closeDrawer() {
+export function closeDrawer() {
   $("#dayDrawer").classList.remove("open"); $("#drawerBackdrop").classList.remove("open");
   $("#dayDrawer").setAttribute("aria-hidden", "true");
   renderDailyGoals();
   if ($("#timelineView")?.classList.contains("active")) void renderTimelineDetail();
 }
-function renderDrawerMemory(date) {
+export function renderDrawerMemory(date) {
   const log = getLog(date);
   const memoryPhotos = calendarPhotosByDate.get(date) || [];
   const memoryContainer = $("#drawerMemoryPhotos");
@@ -97,7 +98,7 @@ function renderDrawerMemory(date) {
   memoryEdit.hidden = isFutureDate(date) || !log.mood;
   memoryEdit.title = memoryPhotos.length ? tr("drawer.photoCount", { count: memoryPhotos.length }) : tr("drawer.memoryEdit");
 }
-function renderDrawer() {
+export function renderDrawer() {
   const d = parseDate(selectedDate), log = getLog(selectedDate), habits = activeHabits(selectedDate), scoredHabits = dailyHabits(selectedDate), future = isFutureDate(selectedDate);
   $("#drawerWeekday").textContent = weekdayName(d.getDay()).toUpperCase();
   $("#drawerDate").textContent = tr("calendar.dayTitle", { month: d.getMonth() + 1, monthName: monthName(d.getMonth()), day: d.getDate() });
@@ -134,3 +135,10 @@ function renderDrawer() {
   $("#dayNote").disabled = future;
   $("#completeDay").disabled = future;
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { moveHabit, pulseAllCompleteOrbit, pulseHabitsAllCompleteCard, showCelebration, pulseReviewLedgerStatBtn, pulseReviewScatterJumpChip, isGenericTypingTarget, shouldIgnoreGlobalKeyboardShortcut, bindGlobalKeyboardShortcuts, openDrawer, closeDrawer, renderDrawerMemory, renderDrawer };
+export const variables = {
+  globalKeyboardShortcutBound: [() => globalKeyboardShortcutBound, value => { globalKeyboardShortcutBound = value; }]
+};

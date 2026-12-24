@@ -15,7 +15,7 @@ test("cloud edition syncs the Today layout and weather city with the records", (
     3,
     "CloudBase, Cloudflare pull, and pending conflict GET resolution apply synced prefs after a pull",
   );
-  assert.match(app, /adoptCloudProfile\(payload, \{ skipCloud: true, preserveUpdatedAt: true \}\);\n    if \(!full\) return;\n    renderDeviceProfile\(\);\n    applyCloudPrefs\(\{ skipCloud: true, preserveUpdatedAt: true \}\);/);
+  assert.match(app, /adoptCloudProfile\(payload, \{ skipCloud: true, preserveUpdatedAt: true \}\);\n\s+if \(!full\) return;\n\s+renderDeviceProfile\(\);\n\s+applyCloudPrefs\(\{ skipCloud: true, preserveUpdatedAt: true \}\);/);
   assert.match(cards, /localStorage\.setItem\(KEY, JSON\.stringify\(layout\)\); \} catch \{\} window\.LifeLedgerPrefs\?\.changed\(\);/);
   assert.match(widgets, /window\.LifeLedgerPrefs\?\.keys\(\)\.includes\(k\)/);
   assert.match(app, /function notePrefChange\(\) \{\n  if \(!cloudMode/, "local edition never writes prefs into records");

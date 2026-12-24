@@ -1,46 +1,57 @@
-// Foundation gates for the legacy app script (plan B, 2026-12-22). The old 12k-line public/app.js is now
-// assembled from ui/legacy/NN-*.js. These are ratchets (syntactic budgets that may only go down), not a
-// proof: an alias of `state` escapes the regex. New features are React components in ui/ that read and
-// write data through LifeLedgerData (ui/legacy/07-data-save-cloud.js).
+// Foundation gates for the legacy page runtime (plan B, 2026-12-22). The old 12k-line public/app.js is now the
+// ES modules in ui/app/ (they still share bare global names, see ui/app/index.js), bundled into public/ui/index.js.
+// These are ratchets (syntactic budgets that may only go down), not a proof: an alias of `state` escapes the
+// regex. New features are React components in ui/ that read and write data through LifeLedgerData
+// (ui/app/save-status.js); every move out of ui/app/ lowers its ceiling.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { buildLegacyApp } from "../scripts/build-ui.mjs";
 
-const dir = new URL("../ui/legacy/", import.meta.url);
-const files = readdirSync(dir).filter(name => name.endsWith(".js")).sort();
+const dir = new URL("../ui/app/", import.meta.url);
+const files = readdirSync(dir).filter(name => name.endsWith(".js") && name !== "index.js").sort();
 const source = name => readFileSync(new URL(name, dir), "utf8");
 
-// Line counts at the split; their sum is the legacy ceiling. Lower a number when a file shrinks; never raise one.
+// Line counts when app.js became modules (2026-12-24); their sum is the legacy ceiling. Lower a number when a file shrinks; never raise one.
 const CEILING = {
-  "01-config.js": 101, "02-i18n.js": 5, "03-runtime.js": 85, "04-format-language.js": 430,
-  "05-data-load-demo.js": 262, "06-data-sync-merge.js": 550, "07-data-save-cloud.js": 466,
-  "08-google-calendar.js": 298, "09-habit-model.js": 64, "10-toast-undo.js": 197, "11-render-motion.js": 150,
-  "12-goals-timeline.js": 185, "13-foundation-bridge.js": 105, "14-today.js": 557, "15-calendar-review.js": 386,
-  "16-week-dates.js": 71, "17-habit-settings.js": 435, "18-backup.js": 942, "19-reminders.js": 102,
-  "20-focus-timer.js": 285, "21-events.js": 556, "22-week-journal.js": 928, "23-review-insights.js": 1457,
-  "24-inspector-journal.js": 467, "25-navigation-boot.js": 208, "26-profile-settings.js": 520,
+  "backup.js": 416,
+  "boot.js": 161,
+  "calendar-review.js": 78,
+  "config.js": 297,
+  "demo.js": 214,
+  "events.js": 231,
+  "foundation-bridge.js": 116,
+  "google-calendar.js": 302,
+  "habit-actions.js": 144,
+  "journal.js": 145,
+  "language.js": 169,
+  "model.js": 147,
+  "profile-settings.js": 335,
+  "reminders.js": 100,
+  "render.js": 216,
+  "save-status.js": 97,
+  "toast.js": 197,
+  "week-journal.js": 305,
 };
-const DATA_FILES = new Set(["05-data-load-demo.js", "06-data-sync-merge.js", "07-data-save-cloud.js"]);
+// The data parts of the old script (load/demo seed, sync merge + config, save + cloud status).
+const DATA_FILES = new Set(["config.js", "demo.js", "save-status.js"]);
 
 // Direct writes into the shared state object (assignment, ++, array mutators, delete, Object.assign).
 const STATE_WRITE = /\bstate(?:\.[A-Za-z_$][\w$]*|\[[^\]\n]+\])+\s*(?:=(?!=)|\+\+|--|[+\-*/|&]=|\?\?=|\|\|=)|\bstate(?:\.[A-Za-z_$][\w$]*|\[[^\]\n]+\])+\.(?:push|splice|unshift|pop|shift|sort|reverse)\(|\bdelete\s+state[.[]|\bstate\s*=(?!=)|Object\.assign\(state\b/g;
-// Outside the data files: per-file count at the split; only goes down (use LifeLedgerData.update instead).
+// Outside the data files: per-file count; only goes down (use LifeLedgerData.update instead).
 const STATE_WRITES_OUTSIDE_DATA = {
-  "03-runtime.js": 1, "04-format-language.js": 2, "10-toast-undo.js": 5, "12-goals-timeline.js": 2,
-  "14-today.js": 4, "17-habit-settings.js": 4, "18-backup.js": 7, "20-focus-timer.js": 4,
-  "21-events.js": 4, "22-week-journal.js": 3, "24-inspector-journal.js": 2, "26-profile-settings.js": 7,
+  "backup.js": 7,
+  "events.js": 1,
+  "habit-actions.js": 2,
+  "language.js": 2,
+  "profile-settings.js": 7,
+  "toast.js": 5,
 };
 // Persistence and cloud I/O belong to the data files (the one existing exception: mode switch clears storage).
 const IO = /\bstateStorage\.(?:setItem|removeItem)\(\s*STORAGE_KEY|\bfetch\(\s*(?:CLOUD_API|cloudApiWithParts\()/g;
-const IO_OUTSIDE_DATA = { "26-profile-settings.js": 1 };
-
-test("public/app.js is exactly the ordered concatenation of ui/legacy (run npm run build:ui)", async () => {
-  assert.equal(readFileSync(new URL("../public/app.js", import.meta.url), "utf8"), await buildLegacyApp());
-});
+const IO_OUTSIDE_DATA = { "profile-settings.js": 1 };
 
 test("no new legacy files; legacy code in total only shrinks", () => {
-  assert.deepEqual(files, Object.keys(CEILING).sort(), "new features go to ui/ as components, not ui/legacy");
+  assert.deepEqual(files, Object.keys(CEILING).sort(), "new features go to ui/ as components, not ui/app");
   // A bug fix may add lines to one file if it removes as many elsewhere in the legacy code.
   const total = files.reduce((sum, name) => sum + source(name).split("\n").length - 1, 0);
   const ceiling = Object.values(CEILING).reduce((sum, lines) => sum + lines, 0);
@@ -59,7 +70,7 @@ test("state is written directly only where it already was; persistence and cloud
 
 test("React islands write through the data API, not the state object", () => {
   const components = readdirSync(new URL("../ui/", import.meta.url), { recursive: true })
-    .filter(name => /\.jsx?$/.test(name) && !name.startsWith("legacy"));
+    .filter(name => /\.jsx?$/.test(name) && !name.startsWith("app"));
   assert.ok(components.length > 0);
   for (const name of components) {
     const text = readFileSync(new URL(`../ui/${name}`, import.meta.url), "utf8");

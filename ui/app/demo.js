@@ -1,18 +1,18 @@
-
-function demoWorkspaceApi() {
+// Moved from ui/legacy/05-data-load-demo.js (the old public/app.js).
+export function demoWorkspaceApi() {
   return window.LifeLedgerDemoWorkspace;
 }
 
-function demoDismissedStorageKey() {
+export function demoDismissedStorageKey() {
   return demoWorkspaceApi()?.resolveDismissedKey(previewName) || "life-ledger-demo-dismissed-v1";
 }
 
-function isDemoWorkspaceActive() {
+export function isDemoWorkspaceActive() {
   return Boolean(demoWorkspaceApi()?.isDemoActive(state));
 }
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */
-function effectiveDemoTodayIso() {
+export function effectiveDemoTodayIso() {
   const real = isoDate(new Date());
   if (!isDemoWorkspaceActive()) return real;
   const cap = isoDate(demoWorkspaceApi().demoSeedAnchor(new Date()));
@@ -20,13 +20,13 @@ function effectiveDemoTodayIso() {
   return cap > real ? cap : real;
 }
 
-function demoPhotoAnchorDate() {
+export function demoPhotoAnchorDate() {
   const seededAt = state?.meta?.demo?.seededAt;
   if (seededAt && !Number.isNaN(Date.parse(seededAt))) return new Date(seededAt);
   return new Date();
 }
 
-function mergeDemoTimelinePhotos(photos, from, to) {
+export function mergeDemoTimelinePhotos(photos, from, to) {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(state)) return photos;
   const demoPhotos = api.demoPhotosForRange(from, to, demoPhotoAnchorDate());
@@ -34,7 +34,7 @@ function mergeDemoTimelinePhotos(photos, from, to) {
   return [...photos, ...demoPhotos];
 }
 
-function syncDemoCalendarPhotos(date) {
+export function syncDemoCalendarPhotos(date) {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(state)) return;
   const year = date.getFullYear();
@@ -52,7 +52,7 @@ function syncDemoCalendarPhotos(date) {
   });
 }
 
-function stripDemoCalendarPhotos() {
+export function stripDemoCalendarPhotos() {
   [...calendarPhotosByDate.keys()].forEach(day => {
     const kept = (calendarPhotosByDate.get(day) || []).filter(photo => !photo.demo);
     if (kept.length) calendarPhotosByDate.set(day, kept);
@@ -60,7 +60,7 @@ function stripDemoCalendarPhotos() {
   });
 }
 
-function maybeApplyDemoWorkspace() {
+export function maybeApplyDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api) return;
   const params = new URLSearchParams(location.search);
@@ -119,7 +119,7 @@ function maybeApplyDemoWorkspace() {
   saveState();
 }
 
-function maybeRealignDemoInsights() {
+export function maybeRealignDemoInsights() {
   const api = demoWorkspaceApi();
   if (!api?.needsDemoInsightAlign?.(state)) return;
   const patch = api.realignDemoInsights(state, window.LifeLedgerLedger, new Date());
@@ -128,7 +128,7 @@ function maybeRealignDemoInsights() {
   saveState();
 }
 
-function maybeClipDemoLedgerFuture() {
+export function maybeClipDemoLedgerFuture() {
   if (!isDemoWorkspaceActive()) return;
   const clip = window.LifeLedgerLedger?.clipDemoTransactionsToRealToday;
   if (!clip) return;
@@ -139,10 +139,10 @@ function maybeClipDemoLedgerFuture() {
   saveState();
 }
 
-function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
+export function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
 
 // Replaces the sample with a blank workspace: records, plans, money, focus and the sample photos on the walls.
-function dropSampleWorkspace(api) {
+export function dropSampleWorkspace(api) {
   state = api.buildClearedWorkspace({
     seedHabits: cloneData(seed.habits),
     starterPackVersion: STARTER_PACK_VERSION,
@@ -153,7 +153,7 @@ function dropSampleWorkspace(api) {
   saveState();
 }
 
-async function clearDemoWorkspace() {
+export async function clearDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(state)) return;
   const copy = api.demoNoticeCopy(currentLang);
@@ -164,7 +164,7 @@ async function clearDemoWorkspace() {
   showToast(copy.cleared);
 }
 
-async function resetPreviewDemoWorkspace() {
+export async function resetPreviewDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api || previewName !== api.DEMO_PREVIEW_ID) return;
   const copy = api.demoNoticeCopy(currentLang);
@@ -181,7 +181,7 @@ async function resetPreviewDemoWorkspace() {
   showToast(copy.cleared);
 }
 
-function cleanStarterWorkspaceBase() {
+export function cleanStarterWorkspaceBase() {
   const api = demoWorkspaceApi();
   if (api) {
     return api.buildClearedWorkspace({
@@ -195,7 +195,7 @@ function cleanStarterWorkspaceBase() {
   };
 }
 
-function dismissDemoMetadataAfterRestore() {
+export function dismissDemoMetadataAfterRestore() {
   const api = demoWorkspaceApi();
   if (!api) return;
   localStorage.setItem(demoDismissedStorageKey(), "1");
@@ -205,3 +205,10 @@ function dismissDemoMetadataAfterRestore() {
     demo: { version: api.DEMO_META_VERSION, active: false },
   };
 }
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { demoWorkspaceApi, demoDismissedStorageKey, isDemoWorkspaceActive, effectiveDemoTodayIso, demoPhotoAnchorDate, mergeDemoTimelinePhotos, syncDemoCalendarPhotos, stripDemoCalendarPhotos, maybeApplyDemoWorkspace, maybeRealignDemoInsights, maybeClipDemoLedgerFuture, renderDemoNotice, dropSampleWorkspace, clearDemoWorkspace, resetPreviewDemoWorkspace, cleanStarterWorkspaceBase, dismissDemoMetadataAfterRestore };
+export const variables = {
+  
+};

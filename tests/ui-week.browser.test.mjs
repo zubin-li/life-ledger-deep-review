@@ -39,8 +39,12 @@ test("Week React click toggles once; goals and reflection survive rerender, week
     await openView(page, "week");
     assert.equal(await row.evaluate(node => node.classList.contains("done")), true);
     assert.equal(await page.locator("#weeklyOutputText").inputValue(), "S5 fictional reflection\n第二行");
-    // Voice input writes through appendToField (value set from code + input event); it must be saved too.
-    await page.evaluate(() => appendToField(document.querySelector("#weeklyOutputText"), "语音一句"));
+    // Voice input appends from code and fires an input event (appendToField in ui/today-actions.js); it must be saved too.
+    await page.evaluate(() => {
+      const field = document.querySelector("#weeklyOutputText");
+      field.value = `${field.value.trimEnd()}\n语音一句`;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     assert.equal(await page.evaluate(() => state.weeklyOutputs[selectedWorkspaceWeek]), "S5 fictional reflection\n第二行\n语音一句");
     await page.evaluate(() => renderWeeklyWorkspace());
     assert.equal(await page.locator("#weeklyOutputText").inputValue(), "S5 fictional reflection\n第二行\n语音一句");

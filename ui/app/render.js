@@ -1,5 +1,5 @@
-
-function renderAll() {
+// Moved from ui/legacy/11-render-motion.js, ui/legacy/12-goals-timeline.js (the old public/app.js).
+export function renderAll() {
   applyLanguage();
   applyPortedPageLanguage();
   renderDemoNotice();
@@ -23,13 +23,16 @@ function renderAll() {
 const motionSurfaceSelector = ".hero-card, .mood-card, .habit-card, .daily-goals-card, .calendar-card, .panel, .weekly-goals-panel, .weekly-writing-panel, .score-card, .setting-row, " +
   "#weekView .module-card, .week-calendar-day, .week-insight-card, .horizon-phase-card, .horizon-goal, .horizon-monthly, .horizon-note, .feed-paper, " +
   "#reviewView .insight-metrics > article, #reviewView .insight-observations > article, .review-trend-chart, .insight-habit-panel, .insight-weekday-panel, .insight-period-habits, .review-narrative, .habit-management-editor";
+
 const tiltSurfaceSelector = ".mood-card, .habit-card, .daily-goals-card, .score-card, .setting-row, .week-insight-card, .horizon-goal, #reviewView .insight-metrics > article";
-function motionAllowed() {
+
+export function motionAllowed() {
   return matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 // Pages render their cards later (long-range, timeline feed, habit settings): decorate whatever appears.
 let motionObserver = null;
-function decorateMotionSurfaces() {
+
+export function decorateMotionSurfaces() {
   if (!motionAllowed()) return;
   if (!motionObserver && document.querySelector(".main-content")) {
     let queued = 0;
@@ -48,7 +51,7 @@ function decorateMotionSurfaces() {
     }
   });
 }
-function bindPointerMotion() {
+export function bindPointerMotion() {
   if (!motionAllowed()) return;
   let pendingFrame = 0;
   let pointerEvent = null;
@@ -85,19 +88,20 @@ function bindPointerMotion() {
   }, { passive: true });
 }
 
-function autoGrowTextarea(textarea) {
+export function autoGrowTextarea(textarea) {
   if (!textarea) return;
   textarea.style.height = "auto";
   textarea.style.height = `${textarea.scrollHeight}px`;
 }
 
 let weekRevision = 0;
-function renderWeeklyWorkspace() {
+
+export function renderWeeklyWorkspace() {
   weekRevision++;
   globalThis.LifeLedgerUI?.notify();
 }
 
-function pulseWeekWorkspaceMotion() {
+export function pulseWeekWorkspaceMotion() {
   const retarget = window.LifeLedgerInteraction?.retarget;
   const header = $("#weekView .week-page-header");
   retarget?.(header);
@@ -107,12 +111,12 @@ function pulseWeekWorkspaceMotion() {
   });
 }
 
-function pulseModalDialog(dialog) {
+export function pulseModalDialog(dialog) {
   if (!dialog || document.documentElement.classList.contains("motion-reduced")) return;
   window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter", 520);
 }
 
-function pulseBackupTabSwitch(selected) {
+export function pulseBackupTabSwitch(selected) {
   const panel = $(`[data-backup-panel="${selected}"]`);
   window.LifeLedgerInteraction?.retarget?.(panel);
   const tabs = $(".backup-tabs");
@@ -121,9 +125,88 @@ function pulseBackupTabSwitch(selected) {
 }
 
 
-function spotlightReviewScatterSection(section) {
+export function spotlightReviewScatterSection(section) {
   if (!section) return;
   const reduced = document.documentElement.classList.contains("motion-reduced");
   section.classList.remove(reduced ? "is-scatter-spotlight" : "is-scatter-spotlight-static");
   window.LifeLedgerInteraction.restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight", reduced ? 1400 : 720);
 }
+
+export function openLongTermWorkspace() { switchToView('longrange'); }
+
+export function timelineRange(date) {
+  const from = isoDate(new Date(date.getFullYear(), date.getMonth(), 1, 12));
+  const to = isoDate(new Date(date.getFullYear(), date.getMonth() + 1, 0, 12));
+  return { from, to };
+}
+
+export function timelineDateLabel(value) {
+  const date = parseDate(value);
+  return {
+    weekday: formatLocalizedDate(date, { weekday: "short" }),
+    day: formatLocalizedDate(date, { day: "numeric" }),
+    detail: formatLocalizedDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+  };
+}
+
+export function setJournalCalendarPaintLoading(loading) {
+  const card = document.querySelector("#timelineView .timeline-calendar-card.ll-paint-host");
+  if (!card) return;
+  card.classList.toggle("ll-paint-host--ready", !loading);
+}
+
+export async function renderTimeline() {
+  if (['weeks','months','timeline'].includes(journalMode)) {
+    const version = ++timelineRenderVersion;
+    await window.LifeLedgerViews.journalFeed(version);
+    return;
+  }
+  const version = ++timelineRenderVersion;
+  const photoMonthKey = monthKey(timelineCursor);
+  const awaitingPhotos = Boolean(photoMemories && photosEnabled && !calendarPhotoLoadedMonths.has(photoMonthKey));
+  if (awaitingPhotos) setJournalCalendarPaintLoading(true);
+  // The photo library reads every month, not only the calendar's month (photos before November were hidden, user 11/15).
+  const { from, to } = journalMode === "photos" ? { from: "1970-01-01", to: isoDate(new Date()) } : timelineRange(timelineCursor);
+  let photos = [];
+  try {
+    photos = await photoMemories?.listRange(from, to) || [];
+  } catch {
+    photos = [];
+  }
+  photos = mergeDemoTimelinePhotos(photos, from, to);
+  if (version !== timelineRenderVersion) {
+    return;
+  }
+  [...calendarPhotosByDate.keys()].filter(day => day >= from && day <= to).forEach(day => calendarPhotosByDate.delete(day));
+  photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
+  calendarPhotoLoadedMonths.add(photoMonthKey);
+  const monthEntryBasis = timelineMonthEntryBasis(timelineCursor, photos);
+  const entries = [...monthEntryBasis];
+  if (selectedTimelineDate && !entries.some(entry => entry.date === selectedTimelineDate)) {
+    entries.push({ date: selectedTimelineDate, log: getLog(selectedTimelineDate) });
+  }
+  entries.sort((a, b) => b.date.localeCompare(a.date));
+  const visibleEntries = applyTimelineFilter(entries);
+  if (!visibleEntries.some(entry => entry.date === selectedTimelineDate)) {
+    const todayKey = isoDate(new Date());
+    selectedTimelineDate = visibleEntries[0]?.date || (todayKey >= from && todayKey <= to ? todayKey : to);
+  }
+  timelineCalendarEmpty = journalMode === "calendar" && monthEntryBasis.length === 0;
+  renderJournalCalendar();
+  setJournalCalendarPaintLoading(false);
+  renderTimelineEntryList(visibleEntries, monthEntryBasis);
+  renderJournalPhotoLibrary(photos);
+  renderJournalComposer();
+  void renderTimelineDetail();
+}
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
+}
+
+export function init() {}
+// Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
+export const functions = { renderAll, motionAllowed, decorateMotionSurfaces, bindPointerMotion, autoGrowTextarea, renderWeeklyWorkspace, pulseWeekWorkspaceMotion, pulseModalDialog, pulseBackupTabSwitch, spotlightReviewScatterSection, openLongTermWorkspace, timelineRange, timelineDateLabel, setJournalCalendarPaintLoading, renderTimeline, escapeHtml, motionSurfaceSelector, tiltSurfaceSelector };
+export const variables = {
+  motionObserver: [() => motionObserver, value => { motionObserver = value; }],
+  weekRevision: [() => weekRevision, value => { weekRevision = value; }]
+};

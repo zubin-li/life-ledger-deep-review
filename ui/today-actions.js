@@ -112,6 +112,24 @@ function appendToField(field, text) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
+// Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
+function dictateInto(field, button) {
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!field || field.disabled) return;
+  if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+  if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
+  if (button.recognition) { button.recognition.stop(); return; }
+  const recognition = new Speech();
+  recognition.lang = { zh: "zh-CN", de: "de-DE" }[currentLang] || "en-US";
+  recognition.interimResults = false;
+  recognition.continuous = true;
+  recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+  recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
+  recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
+  button.recognition = recognition;
+  recognition.start();
+  button.classList.add("is-listening");
+}
 export function attachVoiceInput(field, existingButton) {
   if (!field || field.dataset.voice) return;
   field.dataset.voice = "1";
@@ -300,5 +318,5 @@ Object.assign(globalThis, {
   renderToday, renderDailyGoals, renderDaySchedule, renderDayPlanDialog, openDayPlanDialog, calendarPreviewEvents,
   selectPlanningDate, shiftPlanningDay, isFutureDate, voiceContextTerms, renderHomeJournal, attachVoiceInput,
   initVoiceReflection, initPhotoMemories, loadCalendarPhotoMonth, applyHabitCardPulse, pulseProgressOrbit, toggleHabit,
-  renderMoodReasonSummary, pulseMoodButton, setMood,
+  renderMoodReasonSummary, pulseMoodButton, setMood, dictateInto,
 });
