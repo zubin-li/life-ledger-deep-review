@@ -157,12 +157,8 @@ let pendingImport = null;
 let pendingMediaImport = null;
 let backupImportView = null; // { name, badge, summary } or { error } for the backup dialog
 let backupRestoring = ""; // progress label while a restore copies photos
-let pendingMoodDate = null;
-let pendingMood = "";
 let persistenceRequested = false;
 let demoLanguageSynced = null; // reconcile once on boot too (a stale stored tag stranded old-language text)
-let dailyToolPage = "journal";
-let dailyToolScrollFrame = 0;
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -241,7 +237,6 @@ function applyLanguage() {
   });
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
-  applyMoodReasonLanguage();
   photoMemories?.setLanguage(currentLang);
   $$("#drawerMood button").forEach(button => {
     button.innerHTML = `<span class="mood-option-icon mood-${button.dataset.mood === "低落" ? "low" : button.dataset.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(button.dataset.mood)}</span>${moodLabel(button.dataset.mood)}`;
@@ -259,19 +254,6 @@ function applyLanguage() {
   applyFocusLanguage();
   setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
-  setText(".daily-journal-card .kicker", tr("journal.kicker"));
-  setText(".daily-journal-card h3", tr("journal.title"));
-  setText(".daily-journal-card .daily-goals-heading p", tr("journal.desc"));
-  setText("#homeJournalSave", tr("journal.autosaved"));
-  setPlaceholder("#homeDayNote", tr("journal.placeholder"));
-  setText("#journalToolTab span", tr("journal.tabReflection"));
-  setText("#focusToolTab span", tr("journal.tabFocus"));
-  setAria("#dailyToolTabs", tr("journal.switchAria"));
-  setAria('#dailyToolTabs [data-daily-tool="journal"]', tr("journal.showReflection"));
-  setAria('#dailyToolTabs [data-daily-tool="focus"]', tr("journal.showFocus"));
-  setAria('[data-daily-tool-page="journal"]', tr("journal.showReflection"));
-  setAria('[data-daily-tool-page="focus"]', tr("journal.showFocus"));
-  setAria(".daily-tool-pagination", tr("journal.switchAria"));
   setAria("#previousWorkspaceWeek", tr("week.previous"));
   setAria("#nextWorkspaceWeek", tr("week.next"));
   setText(".weekly-card-heading .kicker", tr("week.checklist"));
@@ -1223,7 +1205,6 @@ function renderAll() {
   applyPortedPageLanguage();
   renderDemoNotice();
   renderToday();
-  updateDailyToolControls(dailyToolPage);
   renderFocusOverview();
   renderCalendar();
   // Only the page on screen is redrawn; switchToView() redraws a page when it is opened
@@ -1537,7 +1518,6 @@ function renderToday() {
 
 function renderDailyGoals() {
   window.LifeLedgerViews.render("dayPlan");
-  $("#journalPlanDate").textContent = formatDateChip(parseDate(selectedPlanningDate));
   renderHomeJournal();
 }
 
@@ -1600,47 +1580,6 @@ function isFutureDate(date) {
   return date > isoDate(new Date());
 }
 
-function updateDailyToolControls(page) {
-  if (page === "focus" || page === "journal") dailyToolPage = page;
-  const card = $(".daily-tool-card");
-  if (card) card.dataset.toolPage = dailyToolPage;
-  $$('[data-daily-tool]').forEach(button => {
-    const active = button.dataset.dailyTool === dailyToolPage;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-  });
-  $$('[data-daily-tool-page]').forEach(button => {
-    const active = button.dataset.dailyToolPage === dailyToolPage;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-current", active ? "true" : "false");
-  });
-  const journal = $("#journalToolPanel");
-  const focus = $("#focusToolPanel");
-  journal?.setAttribute("aria-hidden", String(dailyToolPage !== "journal"));
-  focus?.setAttribute("aria-hidden", String(dailyToolPage !== "focus"));
-  if (journal) journal.inert = dailyToolPage !== "journal";
-  if (focus) focus.inert = dailyToolPage !== "focus";
-}
-
-function setDailyToolPage(page, options = {}) {
-  const nextPage = page === "focus" ? "focus" : "journal";
-  updateDailyToolControls(nextPage);
-  const viewport = $("#dailyToolViewport");
-  if (!viewport) return;
-  const left = nextPage === "focus" ? viewport.clientWidth : 0;
-  if (typeof viewport.scrollTo === "function") {
-    viewport.scrollTo({ left, behavior: options.smooth === false ? "auto" : "smooth" });
-  } else {
-    viewport.scrollLeft = left;
-  }
-}
-
-function syncDailyToolPageFromScroll() {
-  const viewport = $("#dailyToolViewport");
-  if (!viewport?.clientWidth) return;
-  updateDailyToolControls(viewport.scrollLeft >= viewport.clientWidth / 2 ? "focus" : "journal");
-}
-
 function voiceContextTerms(date) {
   const terms = [];
   const add = value => {
@@ -1657,17 +1596,13 @@ function voiceContextTerms(date) {
   return terms;
 }
 
+// The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
 function renderHomeJournal() {
-  const future = isFutureDate(selectedPlanningDate);
-  const textarea = $("#homeDayNote");
-  textarea.value = getLog(selectedPlanningDate).note || "";
-  textarea.disabled = future;
-  $(".daily-journal-card").classList.toggle("future-locked", future);
-  $("#journalAvailability").textContent = future ? tr("journal.futureLocked") : "";
+  window.LifeLedgerViews.render("homeJournal");
   voiceReflection?.setContext({
     date: selectedPlanningDate,
     isToday: selectedPlanningDate === isoDate(new Date()),
-    disabled: future,
+    disabled: isFutureDate(selectedPlanningDate),
     terms: voiceContextTerms(selectedPlanningDate),
   });
 }
@@ -1860,48 +1795,10 @@ function renderMoodReasonSummary(selector, log) {
   button.title = reason;
 }
 
-function applyMoodReasonLanguage() {
-  const mood = pendingMood || "平静";
-  setText("#moodReasonTitle", tr("moodReason.title", { mood: moodLabel(mood) }));
-  setPlaceholder("#moodReasonText", tr("moodReason.placeholder"));
-  setAria(".close-mood-reason", tr("moodReason.close"));
-}
-
-function closeMoodReasonDialog() {
-  const dialog = $("#moodReasonDialog");
-  if (dialog.open) dialog.close();
-  pendingMoodDate = null;
-  pendingMood = "";
-}
-
-function openMoodReasonDialog(date, mood) {
-  if (!mood || isFutureDate(date)) return;
-  pendingMoodDate = date;
-  pendingMood = mood;
-  const log = getLog(date);
-  $("#moodReasonIcon").innerHTML = moodCalendarIcon(mood);
-  $("#moodReasonIcon").dataset.mood = mood === "低落" ? "low" : mood === "平静" ? "calm" : "good";
-  $("#moodReasonMood").textContent = moodLabel(mood);
-  $("#moodReasonDate").textContent = formatDateChip(parseDate(date));
-  $("#moodReasonText").value = log.mood === mood ? log.moodReason || "" : "";
-  applyMoodReasonLanguage();
-  void photoMemories?.load(date);
-  $("#moodReasonDialog").showModal();
-  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    window.setTimeout(() => $("#moodReasonText").focus({ preventScroll: true }), 60);
-  }
-}
-
 function pulseMoodButton(button) {
   if (!button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   LifeLedgerInteraction?.retarget?.(button);
   window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
-}
-
-function pulseHomeJournalSaved() {
-  const badge = $("#homeJournalSave");
-  if (!badge) return;
-  window.LifeLedgerInteraction.restartClass(badge, "is-saved", 900);
 }
 
 function setMood(date, mood, promptReason = true, sourceButton = null) {
@@ -1914,20 +1811,6 @@ function setMood(date, mood, promptReason = true, sourceButton = null) {
   if ($("#dayDrawer").classList.contains("open")) renderDrawer();
   showToast(tr("toast.mood"));
   if (promptReason) openMoodReasonDialog(date, mood);
-}
-
-function saveMoodReason(event) {
-  event.preventDefault();
-  if (!pendingMoodDate || !pendingMood) return;
-  const date = pendingMoodDate;
-  const mood = pendingMood;
-  const reason = $("#moodReasonText").value.trim();
-  state.logs[date] = { ...getLog(date), mood, moodReason: reason };
-  saveState();
-  closeMoodReasonDialog();
-  renderAll();
-  if ($("#dayDrawer").classList.contains("open")) renderDrawer();
-  showToast(tr("toast.moodReason"));
 }
 
 // Old builds wrote machine drafts into the monthly review (a facts + habit list, later the week notes copied in).
@@ -3236,18 +3119,6 @@ function bindEvents() {
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
-  $$('[data-daily-tool]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyTool)));
-  $$('[data-daily-tool-page]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyToolPage)));
-  $("#focusMiniStatus").addEventListener("click", () => setDailyToolPage("focus"));
-  $("#dailyToolViewport").addEventListener("scroll", () => {
-    cancelAnimationFrame(dailyToolScrollFrame);
-    dailyToolScrollFrame = requestAnimationFrame(syncDailyToolPageFromScroll);
-  }, { passive: true });
-  $("#dailyToolViewport").addEventListener("keydown", event => {
-    if (event.target !== event.currentTarget || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-    event.preventDefault();
-    setDailyToolPage(event.key === "ArrowRight" ? "focus" : "journal");
-  });
   $("#openFocusTimer").addEventListener("click", () => openFocusTimerDialog());
   $$('[data-quick-focus-preset]').forEach(button => button.addEventListener("click", () => selectQuickFocusPreset(button.dataset.quickFocusPreset)));
   $("#focusQuickPrimary").addEventListener("click", handleFocusQuickPrimary);
@@ -3286,12 +3157,6 @@ function bindEvents() {
     const mood = getLog(selectedDate).mood;
     if (mood) openMoodReasonDialog(selectedDate, mood);
   });
-  $$(".close-mood-reason").forEach(button => button.addEventListener("click", closeMoodReasonDialog));
-  $("#moodReasonForm").addEventListener("submit", saveMoodReason);
-  $("#moodReasonDialog").addEventListener("cancel", event => {
-    event.preventDefault();
-    closeMoodReasonDialog();
-  });
   $$(".close-day-plan").forEach(button => button.addEventListener("click", () => $("#dayPlanDialog").close()));
   $("#dayPlanDialog").addEventListener("cancel", event => { event.preventDefault(); $("#dayPlanDialog").close(); });
   $("#calendarConnectionButton").addEventListener("click", openGoogleCalendarSettings);
@@ -3301,13 +3166,6 @@ function bindEvents() {
   $("#calendarPreferencesSave").addEventListener("click", saveGoogleCalendarPreferences);
   $$(".close-calendar-settings").forEach(button => button.addEventListener("click", () => $("#calendarSettingsDialog").close()));
   $("#calendarSettingsDialog").addEventListener("cancel", event => { event.preventDefault(); $("#calendarSettingsDialog").close(); });
-  $("#homeDayNote").addEventListener("input", event => {
-    if (isFutureDate(selectedPlanningDate)) return;
-    state.logs[selectedPlanningDate] = { ...getLog(selectedPlanningDate), note: event.target.value };
-    saveState();
-    clearTimeout(pulseHomeJournalSaved.debounce);
-    pulseHomeJournalSaved.debounce = setTimeout(pulseHomeJournalSaved, 380);
-  });
   $("#closeDrawer").addEventListener("click", closeDrawer); $("#drawerBackdrop").addEventListener("click", closeDrawer);
   $("#dayNote").addEventListener("input", event => {
     if (isFutureDate(selectedDate)) return;
@@ -3445,7 +3303,7 @@ function bindEvents() {
   });
   window.addEventListener("resize", () => {
     autoGrowTextarea($("#weeklyOutputText"));
-    setDailyToolPage(dailyToolPage, { smooth: false });
+    setDailyToolPage(LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
   document.addEventListener("pointerdown", event => {
     if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;
@@ -4591,7 +4449,6 @@ function bootApplication() {
   initFocusTimer();
   bindEvents();
   initVoiceReflection();
-  initJournalTools();
   initDeviceProfile();
   initPhotoMemories();
   bindPointerMotion();
@@ -4799,41 +4656,6 @@ function dictateInto(field, button) {
   recognition.start();
   button.classList.add("is-listening");
 }
-function initJournalTools() {
-  const note = $("#homeDayNote"), dialog = $("#journalPopout"), big = $("#journalPopoutText");
-  const dictate = $("#journalDictate");
-  if (!note || !dialog) return;
-  const label = () => {
-    const d = languageText("语音记录", "Dictate", "Diktieren"), o = languageText("展开查看全文", "Open larger", "Größer öffnen");
-    [dictate, $("#journalPopoutDictate")].forEach(b => { b?.setAttribute("aria-label", d); b?.setAttribute("title", d); });
-    $("#journalPopoutButton")?.setAttribute("aria-label", o); $("#journalPopoutButton")?.setAttribute("title", o);
-  };
-  label();
-  // the hosted voice button (transcribe + refine) stays; the plain mic covers local and offline use
-  if (!$("#voiceReflectionButton")?.hidden) dictate.hidden = true;
-  dictate.addEventListener("click", () => dictateInto(note, dictate));
-  $("#journalPopoutDictate").addEventListener("click", event => dictateInto(big, event.currentTarget));
-  $("#journalPopoutButton").addEventListener("click", () => {
-    label();
-    big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
-    setText("#journalPopoutDate", formatDateChip(parseDate(selectedPlanningDate)));
-    dialog.showModal();
-    if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
-  });
-  const overflow = () => {
-    const over = note.scrollHeight > note.clientHeight + 2;
-    note.classList.toggle("is-overflowing", over);
-    $("#journalPopoutButton").classList.toggle("is-hinting", over);
-  };
-  note.addEventListener("input", overflow);
-  note.addEventListener("blur", () => { note.scrollTop = 0; overflow(); });
-  new ResizeObserver(overflow).observe(note);
-  window.addEventListener("life-ledger-rendered", overflow);
-  big.addEventListener("input", () => { note.value = big.value; note.dispatchEvent(new Event("input", { bubbles: true })); });
-  dialog.addEventListener("close", () => { $("#journalPopoutDictate").recognition?.stop(); renderHomeJournal(); });
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
-}
-
 // Settings (user 10/22): appearance + font live here instead of the top bar; local data can be wiped to start fresh.
 // The dialog is ui/shell/SettingsDialogs.jsx; these are the facts it shows and the work behind its buttons.
 var settingsVersionText = "";

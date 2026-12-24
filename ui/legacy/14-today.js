@@ -7,7 +7,6 @@ function renderToday() {
 
 function renderDailyGoals() {
   window.LifeLedgerViews.render("dayPlan");
-  $("#journalPlanDate").textContent = formatDateChip(parseDate(selectedPlanningDate));
   renderHomeJournal();
 }
 
@@ -70,47 +69,6 @@ function isFutureDate(date) {
   return date > isoDate(new Date());
 }
 
-function updateDailyToolControls(page) {
-  if (page === "focus" || page === "journal") dailyToolPage = page;
-  const card = $(".daily-tool-card");
-  if (card) card.dataset.toolPage = dailyToolPage;
-  $$('[data-daily-tool]').forEach(button => {
-    const active = button.dataset.dailyTool === dailyToolPage;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-  });
-  $$('[data-daily-tool-page]').forEach(button => {
-    const active = button.dataset.dailyToolPage === dailyToolPage;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-current", active ? "true" : "false");
-  });
-  const journal = $("#journalToolPanel");
-  const focus = $("#focusToolPanel");
-  journal?.setAttribute("aria-hidden", String(dailyToolPage !== "journal"));
-  focus?.setAttribute("aria-hidden", String(dailyToolPage !== "focus"));
-  if (journal) journal.inert = dailyToolPage !== "journal";
-  if (focus) focus.inert = dailyToolPage !== "focus";
-}
-
-function setDailyToolPage(page, options = {}) {
-  const nextPage = page === "focus" ? "focus" : "journal";
-  updateDailyToolControls(nextPage);
-  const viewport = $("#dailyToolViewport");
-  if (!viewport) return;
-  const left = nextPage === "focus" ? viewport.clientWidth : 0;
-  if (typeof viewport.scrollTo === "function") {
-    viewport.scrollTo({ left, behavior: options.smooth === false ? "auto" : "smooth" });
-  } else {
-    viewport.scrollLeft = left;
-  }
-}
-
-function syncDailyToolPageFromScroll() {
-  const viewport = $("#dailyToolViewport");
-  if (!viewport?.clientWidth) return;
-  updateDailyToolControls(viewport.scrollLeft >= viewport.clientWidth / 2 ? "focus" : "journal");
-}
-
 function voiceContextTerms(date) {
   const terms = [];
   const add = value => {
@@ -127,17 +85,13 @@ function voiceContextTerms(date) {
   return terms;
 }
 
+// The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
 function renderHomeJournal() {
-  const future = isFutureDate(selectedPlanningDate);
-  const textarea = $("#homeDayNote");
-  textarea.value = getLog(selectedPlanningDate).note || "";
-  textarea.disabled = future;
-  $(".daily-journal-card").classList.toggle("future-locked", future);
-  $("#journalAvailability").textContent = future ? tr("journal.futureLocked") : "";
+  window.LifeLedgerViews.render("homeJournal");
   voiceReflection?.setContext({
     date: selectedPlanningDate,
     isToday: selectedPlanningDate === isoDate(new Date()),
-    disabled: future,
+    disabled: isFutureDate(selectedPlanningDate),
     terms: voiceContextTerms(selectedPlanningDate),
   });
 }
@@ -330,48 +284,10 @@ function renderMoodReasonSummary(selector, log) {
   button.title = reason;
 }
 
-function applyMoodReasonLanguage() {
-  const mood = pendingMood || "平静";
-  setText("#moodReasonTitle", tr("moodReason.title", { mood: moodLabel(mood) }));
-  setPlaceholder("#moodReasonText", tr("moodReason.placeholder"));
-  setAria(".close-mood-reason", tr("moodReason.close"));
-}
-
-function closeMoodReasonDialog() {
-  const dialog = $("#moodReasonDialog");
-  if (dialog.open) dialog.close();
-  pendingMoodDate = null;
-  pendingMood = "";
-}
-
-function openMoodReasonDialog(date, mood) {
-  if (!mood || isFutureDate(date)) return;
-  pendingMoodDate = date;
-  pendingMood = mood;
-  const log = getLog(date);
-  $("#moodReasonIcon").innerHTML = moodCalendarIcon(mood);
-  $("#moodReasonIcon").dataset.mood = mood === "低落" ? "low" : mood === "平静" ? "calm" : "good";
-  $("#moodReasonMood").textContent = moodLabel(mood);
-  $("#moodReasonDate").textContent = formatDateChip(parseDate(date));
-  $("#moodReasonText").value = log.mood === mood ? log.moodReason || "" : "";
-  applyMoodReasonLanguage();
-  void photoMemories?.load(date);
-  $("#moodReasonDialog").showModal();
-  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    window.setTimeout(() => $("#moodReasonText").focus({ preventScroll: true }), 60);
-  }
-}
-
 function pulseMoodButton(button) {
   if (!button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   LifeLedgerInteraction?.retarget?.(button);
   window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
-}
-
-function pulseHomeJournalSaved() {
-  const badge = $("#homeJournalSave");
-  if (!badge) return;
-  window.LifeLedgerInteraction.restartClass(badge, "is-saved", 900);
 }
 
 function setMood(date, mood, promptReason = true, sourceButton = null) {
@@ -384,18 +300,4 @@ function setMood(date, mood, promptReason = true, sourceButton = null) {
   if ($("#dayDrawer").classList.contains("open")) renderDrawer();
   showToast(tr("toast.mood"));
   if (promptReason) openMoodReasonDialog(date, mood);
-}
-
-function saveMoodReason(event) {
-  event.preventDefault();
-  if (!pendingMoodDate || !pendingMood) return;
-  const date = pendingMoodDate;
-  const mood = pendingMood;
-  const reason = $("#moodReasonText").value.trim();
-  state.logs[date] = { ...getLog(date), mood, moodReason: reason };
-  saveState();
-  closeMoodReasonDialog();
-  renderAll();
-  if ($("#dayDrawer").classList.contains("open")) renderDrawer();
-  showToast(tr("toast.moodReason"));
 }

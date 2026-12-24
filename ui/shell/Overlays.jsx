@@ -2,6 +2,7 @@
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { BackupDialog } from "./BackupDialog.jsx";
 import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx";
+import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { T, L } from "../kit/T.jsx";
 import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
@@ -314,65 +315,6 @@ function HabitDialog() {
   );
 }
 
-function MoodReasonDialog() {
-  return (
-    <dialog id="moodReasonDialog" className="mood-reason-dialog">
-      <form method="dialog" id="moodReasonForm">
-        <header>
-          <div>
-            <span className="kicker" id="moodReasonKicker"><T k="moodReason.kicker">{"MOOD NOTE"}</T></span>
-            <h2 id="moodReasonTitle">{"为什么今天感觉很好？"}</h2>
-          </div>
-          <button className="icon-button close-mood-reason" type="button" aria-label="关闭">{"×"}</button>
-        </header>
-        <div className="mood-reason-body">
-          <div className="mood-reason-selection">
-            <span id="moodReasonIcon" aria-hidden="true">{"☀"}</span>
-            <div>
-              <strong id="moodReasonMood">{"很好"}</strong>
-              <small id="moodReasonDate"></small>
-            </div>
-          </div>
-          <p id="moodReasonHelp"><T k="moodReason.help">{"这完全是可选的。留下一句话，未来回看时会更容易理解这一天。"}</T></p>
-          {" "}
-          <label htmlFor="moodReasonText">
-            <span id="moodReasonLabel"><T k="moodReason.label">{"今天为什么会有这样的感受？"}</T></span>
-            <textarea id="moodReasonText" maxLength="800" placeholder="例如：完成了一件拖了很久的事情……" />
-          </label>
-          {" "}
-          <section className="mood-photo-section" id="moodPhotoSection" hidden>
-            <div className="mood-photo-heading">
-              <div>
-                <strong id="moodPhotoTitle">{"照片记忆"}</strong>
-                <small id="moodPhotoHelp">{"为这一天留下最多三张私人照片。"}</small>
-              </div>
-              <span id="moodPhotoCount">{"0 / 3"}</span>
-            </div>
-            <div className="mood-photo-list" id="moodPhotoList"></div>
-            {" "}
-            <button className="mood-photo-add" id="moodPhotoAdd" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="15" rx="3" />
-                <circle cx="9" cy="11" r="2" />
-                <path d="m5 18 5-4 3 2 3-3 3 5" />
-              </svg>
-              <span>{"添加照片"}</span>
-            </button>
-            {" "}
-            <input id="moodPhotoInput" type="file" accept="image/*" hidden />
-            {" "}
-            <p className="mood-photo-status" id="moodPhotoStatus" role="status" hidden></p>
-          </section>
-        </div>
-        <footer>
-          <button className="secondary-button close-mood-reason" id="skipMoodReason" type="button"><T k="moodReason.skip">{"暂不记录"}</T></button>
-          <button className="primary-button" id="saveMoodReason" type="submit"><T k="moodReason.save">{"保存原因"}</T></button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
-
 function VoiceReflectionDialog() {
   return (
     <dialog id="voiceReflectionDialog" className="voice-reflection-dialog" aria-labelledby="voiceTitle">
@@ -528,34 +470,6 @@ function FocusDialog() {
           <p className="focus-caveat" id="focusCaveat"><T k="focus.caveat">{"The timer stays accurate when this tab is in the background. Completed sessions become part of your review."}</T></p>
         </div>
       </div>
-    </dialog>
-  );
-}
-
-function JournalPopout() {
-  return (
-    <dialog id="journalPopout" className="journal-popout" aria-labelledby="journalPopoutTitle">
-      <form method="dialog" className="journal-popout-shell">
-        <header>
-          <div>
-            <span className="kicker" id="journalPopoutKicker"><L zh="每日复盘" en="JOURNAL" de="TAGEBUCH">{"JOURNAL"}</L></span>
-            <h2 id="journalPopoutTitle"><T k="journal.title">{"每日复盘"}</T></h2>
-            <small id="journalPopoutDate"></small>
-          </div>
-          <div className="journal-popout-actions">
-            <button className="journal-icon-button" id="journalPopoutDictate" type="button" aria-label="Dictate">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-              </svg>
-            </button>
-            {" "}
-            <button className="primary-button" id="journalPopoutDone" type="submit"><L zh="完成" en="Done" de="Fertig">{"完成"}</L></button>
-          </div>
-        </header>
-        {" "}
-        <textarea id="journalPopoutText" />
-      </form>
     </dialog>
   );
 }

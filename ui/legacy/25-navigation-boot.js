@@ -66,7 +66,6 @@ function bootApplication() {
   initFocusTimer();
   bindEvents();
   initVoiceReflection();
-  initJournalTools();
   initDeviceProfile();
   initPhotoMemories();
   bindPointerMotion();

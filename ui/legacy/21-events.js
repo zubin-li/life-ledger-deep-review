@@ -85,18 +85,6 @@ function bindEvents() {
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
-  $$('[data-daily-tool]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyTool)));
-  $$('[data-daily-tool-page]').forEach(button => button.addEventListener("click", () => setDailyToolPage(button.dataset.dailyToolPage)));
-  $("#focusMiniStatus").addEventListener("click", () => setDailyToolPage("focus"));
-  $("#dailyToolViewport").addEventListener("scroll", () => {
-    cancelAnimationFrame(dailyToolScrollFrame);
-    dailyToolScrollFrame = requestAnimationFrame(syncDailyToolPageFromScroll);
-  }, { passive: true });
-  $("#dailyToolViewport").addEventListener("keydown", event => {
-    if (event.target !== event.currentTarget || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-    event.preventDefault();
-    setDailyToolPage(event.key === "ArrowRight" ? "focus" : "journal");
-  });
   $("#openFocusTimer").addEventListener("click", () => openFocusTimerDialog());
   $$('[data-quick-focus-preset]').forEach(button => button.addEventListener("click", () => selectQuickFocusPreset(button.dataset.quickFocusPreset)));
   $("#focusQuickPrimary").addEventListener("click", handleFocusQuickPrimary);
@@ -135,12 +123,6 @@ function bindEvents() {
     const mood = getLog(selectedDate).mood;
     if (mood) openMoodReasonDialog(selectedDate, mood);
   });
-  $$(".close-mood-reason").forEach(button => button.addEventListener("click", closeMoodReasonDialog));
-  $("#moodReasonForm").addEventListener("submit", saveMoodReason);
-  $("#moodReasonDialog").addEventListener("cancel", event => {
-    event.preventDefault();
-    closeMoodReasonDialog();
-  });
   $$(".close-day-plan").forEach(button => button.addEventListener("click", () => $("#dayPlanDialog").close()));
   $("#dayPlanDialog").addEventListener("cancel", event => { event.preventDefault(); $("#dayPlanDialog").close(); });
   $("#calendarConnectionButton").addEventListener("click", openGoogleCalendarSettings);
@@ -150,13 +132,6 @@ function bindEvents() {
   $("#calendarPreferencesSave").addEventListener("click", saveGoogleCalendarPreferences);
   $$(".close-calendar-settings").forEach(button => button.addEventListener("click", () => $("#calendarSettingsDialog").close()));
   $("#calendarSettingsDialog").addEventListener("cancel", event => { event.preventDefault(); $("#calendarSettingsDialog").close(); });
-  $("#homeDayNote").addEventListener("input", event => {
-    if (isFutureDate(selectedPlanningDate)) return;
-    state.logs[selectedPlanningDate] = { ...getLog(selectedPlanningDate), note: event.target.value };
-    saveState();
-    clearTimeout(pulseHomeJournalSaved.debounce);
-    pulseHomeJournalSaved.debounce = setTimeout(pulseHomeJournalSaved, 380);
-  });
   $("#closeDrawer").addEventListener("click", closeDrawer); $("#drawerBackdrop").addEventListener("click", closeDrawer);
   $("#dayNote").addEventListener("input", event => {
     if (isFutureDate(selectedDate)) return;
@@ -294,7 +269,7 @@ function bindEvents() {
   });
   window.addEventListener("resize", () => {
     autoGrowTextarea($("#weeklyOutputText"));
-    setDailyToolPage(dailyToolPage, { smooth: false });
+    setDailyToolPage(LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
   document.addEventListener("pointerdown", event => {
     if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;

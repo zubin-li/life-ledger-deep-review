@@ -125,41 +125,6 @@ function dictateInto(field, button) {
   recognition.start();
   button.classList.add("is-listening");
 }
-function initJournalTools() {
-  const note = $("#homeDayNote"), dialog = $("#journalPopout"), big = $("#journalPopoutText");
-  const dictate = $("#journalDictate");
-  if (!note || !dialog) return;
-  const label = () => {
-    const d = languageText("语音记录", "Dictate", "Diktieren"), o = languageText("展开查看全文", "Open larger", "Größer öffnen");
-    [dictate, $("#journalPopoutDictate")].forEach(b => { b?.setAttribute("aria-label", d); b?.setAttribute("title", d); });
-    $("#journalPopoutButton")?.setAttribute("aria-label", o); $("#journalPopoutButton")?.setAttribute("title", o);
-  };
-  label();
-  // the hosted voice button (transcribe + refine) stays; the plain mic covers local and offline use
-  if (!$("#voiceReflectionButton")?.hidden) dictate.hidden = true;
-  dictate.addEventListener("click", () => dictateInto(note, dictate));
-  $("#journalPopoutDictate").addEventListener("click", event => dictateInto(big, event.currentTarget));
-  $("#journalPopoutButton").addEventListener("click", () => {
-    label();
-    big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
-    setText("#journalPopoutDate", formatDateChip(parseDate(selectedPlanningDate)));
-    dialog.showModal();
-    if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
-  });
-  const overflow = () => {
-    const over = note.scrollHeight > note.clientHeight + 2;
-    note.classList.toggle("is-overflowing", over);
-    $("#journalPopoutButton").classList.toggle("is-hinting", over);
-  };
-  note.addEventListener("input", overflow);
-  note.addEventListener("blur", () => { note.scrollTop = 0; overflow(); });
-  new ResizeObserver(overflow).observe(note);
-  window.addEventListener("life-ledger-rendered", overflow);
-  big.addEventListener("input", () => { note.value = big.value; note.dispatchEvent(new Event("input", { bubbles: true })); });
-  dialog.addEventListener("close", () => { $("#journalPopoutDictate").recognition?.stop(); renderHomeJournal(); });
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
-}
-
 // Settings (user 10/22): appearance + font live here instead of the top bar; local data can be wiped to start fresh.
 // The dialog is ui/shell/SettingsDialogs.jsx; these are the facts it shows and the work behind its buttons.
 var settingsVersionText = "";

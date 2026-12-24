@@ -70,12 +70,8 @@ let pendingImport = null;
 let pendingMediaImport = null;
 let backupImportView = null; // { name, badge, summary } or { error } for the backup dialog
 let backupRestoring = ""; // progress label while a restore copies photos
-let pendingMoodDate = null;
-let pendingMood = "";
 let persistenceRequested = false;
 let demoLanguageSynced = null; // reconcile once on boot too (a stale stored tag stranded old-language text)
-let dailyToolPage = "journal";
-let dailyToolScrollFrame = 0;
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
 const $ = (selector, root = document) => root.querySelector(selector);

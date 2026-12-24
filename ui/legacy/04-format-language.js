@@ -72,7 +72,6 @@ function applyLanguage() {
   });
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
-  applyMoodReasonLanguage();
   photoMemories?.setLanguage(currentLang);
   $$("#drawerMood button").forEach(button => {
     button.innerHTML = `<span class="mood-option-icon mood-${button.dataset.mood === "低落" ? "low" : button.dataset.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(button.dataset.mood)}</span>${moodLabel(button.dataset.mood)}`;
@@ -90,19 +89,6 @@ function applyLanguage() {
   applyFocusLanguage();
   setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
-  setText(".daily-journal-card .kicker", tr("journal.kicker"));
-  setText(".daily-journal-card h3", tr("journal.title"));
-  setText(".daily-journal-card .daily-goals-heading p", tr("journal.desc"));
-  setText("#homeJournalSave", tr("journal.autosaved"));
-  setPlaceholder("#homeDayNote", tr("journal.placeholder"));
-  setText("#journalToolTab span", tr("journal.tabReflection"));
-  setText("#focusToolTab span", tr("journal.tabFocus"));
-  setAria("#dailyToolTabs", tr("journal.switchAria"));
-  setAria('#dailyToolTabs [data-daily-tool="journal"]', tr("journal.showReflection"));
-  setAria('#dailyToolTabs [data-daily-tool="focus"]', tr("journal.showFocus"));
-  setAria('[data-daily-tool-page="journal"]', tr("journal.showReflection"));
-  setAria('[data-daily-tool-page="focus"]', tr("journal.showFocus"));
-  setAria(".daily-tool-pagination", tr("journal.switchAria"));
   setAria("#previousWorkspaceWeek", tr("week.previous"));
   setAria("#nextWorkspaceWeek", tr("week.next"));
   setText(".weekly-card-heading .kicker", tr("week.checklist"));

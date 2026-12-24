@@ -4,7 +4,6 @@ function renderAll() {
   applyPortedPageLanguage();
   renderDemoNotice();
   renderToday();
-  updateDailyToolControls(dailyToolPage);
   renderFocusOverview();
   renderCalendar();
   // Only the page on screen is redrawn; switchToView() redraws a page when it is opened

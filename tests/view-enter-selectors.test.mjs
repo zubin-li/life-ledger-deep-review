@@ -196,7 +196,7 @@ test("Batch 13 r2 — journal autosave pulse + mood pick polish", () => {
   const app = appSource();
   const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
   assert.match(css, /Batch 13 r2 — journal autosave pulse/);
-  assert.match(app, /function pulseHomeJournalSaved\(/);
+  assert.match(uiSource(), /restart\(badge\.current, "is-saved", 900\)/, "the day note's autosave badge pulses after typing");
   assert.match(app, /function pulseMoodButton\(/);
 });
 

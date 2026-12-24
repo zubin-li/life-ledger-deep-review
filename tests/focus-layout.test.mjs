@@ -26,9 +26,9 @@ test("today keeps focus controls inline and reports minutes rather than sessions
   assert.doesNotMatch(index, /id="focusPill"/);
   assert.doesNotMatch(index, /id="focusTodaySessions"/);
   assert.match(app, /focus\.todaySummary/);
-  assert.match(app, /function setDailyToolPage\(/);
-  assert.match(app, /const nextPage = page === "focus" \? "focus" : "journal"/);
-  assert.match(app, /syncDailyToolPageFromScroll/);
+  assert.match(uiSource(), /export function setDailyToolPage\(/);
+  assert.match(uiSource(), /showPage\(page === "focus" \? "focus" : "journal"\)/);
+  assert.match(uiSource(), /showPage\(viewport\.scrollLeft >= viewport\.clientWidth \/ 2 \? "focus" : "journal"\)/);
   assert.doesNotMatch(app, /focus\.sessionOrdinal/);
   assert.match(app, /defaultTopic/);
 });
