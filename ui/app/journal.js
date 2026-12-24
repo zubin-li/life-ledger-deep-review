@@ -1,12 +1,12 @@
-// Moved from ui/legacy/23-review-insights.js, ui/legacy/24-inspector-journal.js (the old public/app.js).
 // Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages are still bridges.
+import { readData } from "../data-store.js";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
 
 export function renderInsights() {
   window.LifeLedgerInsights?.render({
-    state: () => state, save: () => saveState(), text: languageText, escape: escapeHtml,
+    state: readData, save: () => LifeLedgerCore.store.save(), text: languageText, escape: escapeHtml,
     toast: showToast, changed: () => window.LifeLedgerViews.render("weekInsights"), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
     // same rule as the photo wall: cloud edition → R2, everything else → this device
     cloud: () => !window.LifeLedgerStorageSuffix && cloudMode && cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
@@ -14,7 +14,7 @@ export function renderInsights() {
 }
 export function renderLongRange() {
   window.LifeLedgerLongRange?.render({
-    state:()=>state,save:()=>saveState(),text:languageText,escape:escapeHtml,iso:isoDate,
+    state:readData,save:()=>LifeLedgerCore.store.save(),text:languageText,escape:escapeHtml,iso:isoDate,
     date:value=>formatLocalizedDate(parseDate(value),{year:'numeric',month:'short',day:'numeric'}),
     icon:renderIcon,status:value=>tr(`longTerm.${value}`),changed:()=>renderWeeklyWorkspace(),
     openMonth:key=>{syncJournalMonthOptions();$('#journalMonthFilter').value=key;setJournalMode('months');switchToView('timeline');},
@@ -25,8 +25,8 @@ export function renderLongRange() {
 
 export function renderLedger() {
   window.LifeLedgerLedgerUI?.render({
-    state: () => state,
-    save: () => saveState(),
+    state: readData,
+    save: () => LifeLedgerCore.store.save(),
     text: languageText,
     escape: escapeHtml,
     iso: isoDate,

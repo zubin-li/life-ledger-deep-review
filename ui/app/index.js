@@ -8,7 +8,7 @@ import { functions as languageFunctions } from "../page-language.js";
 import * as m2 from "./demo.js";
 import { connectData } from "../data-bridge.js";
 import * as m4 from "./google-calendar.js";
-import * as m5 from "./model.js";
+import * as m5 from "../habit-model.js";
 import * as m7 from "../page-render.js";
 import * as m8 from "./foundation-bridge.js";
 import * as m11 from "./backup.js";

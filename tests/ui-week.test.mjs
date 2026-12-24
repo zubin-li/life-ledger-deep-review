@@ -10,7 +10,7 @@ const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
 function setup() {
   const state = { weeklyGoals: {}, weeklyOutputs: {} };
   let saved, saves = 0;
-  const context = { state, selectedWorkspaceWeek: "one", emptyWeekGoals: [], weekRevision: 0,
+  const context = { state, readData: () => state, selectedWorkspaceWeek: "one", emptyWeekGoals: [], weekRevision: 0,
     currentLang: "en", tr: key => key, languageText() {}, formatWeekRange() {}, attachVoiceInput() {},
     createId: () => "goal", showToast() {}, saveState() { saved = structuredClone(state); saves++; },
     isoWeekKey: () => "one", shiftWeekKey: (_, delta) => delta > 0 ? "two" : "one",

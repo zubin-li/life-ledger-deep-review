@@ -1,10 +1,7 @@
 // Moved from ui/legacy/13-foundation-bridge.js, ui/legacy/14-today.js (the old public/app.js).
+import { readData } from "../data-store.js";
 const emptyWeekGoals = [];
-
-
-// A read-only UI projection: state, save/sync and all domain rules remain here during S2.
-
-// Today-page actions moved to ui/today-actions.js.
+// The React pages read through these bridges; Today-page actions moved to ui/today-actions.js.
 
 export function init() {
   globalThis.LifeLedgerFoundation = {
@@ -13,7 +10,7 @@ export function init() {
         const key = monthKey(cursor);
         // Same title the dashboard used to stamp over the language default once analytics are loaded.
         const title = analyticsApi()?.dailySummary ? languageText("这个月的复盘", "This month in words", "Der Monat in Worten") : tr("review.narrativeTitle");
-        return { key, text: writtenReview(state.reviews[key]), lang: currentLang, title };
+        return { key, text: writtenReview(readData().reviews[key]), lang: currentLang, title };
       },
       write(key, text) { LifeLedgerData.update(data => { data.reviews[key] = text; }); },
       tr, languageText, fit: () => fitReviewText(), hydrate: hydrateHairlineMounts,
@@ -37,8 +34,8 @@ export function init() {
     },
     week: {
       read() {
-        const key = selectedWorkspaceWeek, goals = state.weeklyGoals[key] || emptyWeekGoals;
-        return { key, goals, output: state.weeklyOutputs[key] || "", lang: currentLang, revision: weekRevision };
+        const key = selectedWorkspaceWeek, goals = readData().weeklyGoals[key] || emptyWeekGoals;
+        return { key, goals, output: readData().weeklyOutputs[key] || "", lang: currentLang, revision: weekRevision };
       },
       tr, languageText, range: formatWeekRange,
       relative(key) {
@@ -52,7 +49,7 @@ export function init() {
         showToast(tr("week.added"));
       },
       act(key, id, action) {
-        const goals = state.weeklyGoals[key] || [];
+        const goals = readData().weeklyGoals[key] || [];
         if (!goals.some(goal => goal.id === id)) return;
         LifeLedgerData.update(data => {
           data.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :

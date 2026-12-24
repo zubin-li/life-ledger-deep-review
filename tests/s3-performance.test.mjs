@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { focusSessionsIn } from '../core/model.js';
 
 const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
 const app = `${appSource()}\n${uiSource().replace(/^export /gm, '')}`;
@@ -84,7 +85,7 @@ test('S3 daily rows equal old per-day calculation, including refund, transfer, f
   state.focusSessions = [{ date: '2026-11-02', actualMinutes: 12.5 }, { date: '2026-11-02', actualMinutes: 0 }, { date: '2026-10-31', actualMinutes: 60 }];
   Object.assign(context, {
     ledgerViewMonthDates: () => Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`),
-    dailyHabits: () => [], getLog: () => ({ completed: [], mood: 'calm' }), readData: () => state,
+    dailyHabits: () => [], getLog: () => ({ completed: [], mood: 'calm' }), readData: () => state, focusSessionsIn,
   });
   vm.runInContext(`${fn('focusSessionMinutes')}\n${fn('focusSessionsBetween')}\n${fn('buildLedgerMonthDailyRows')}`, context);
   const rows = L.withReadCache(() => context.buildLedgerMonthDailyRows('2026-11'));

@@ -1173,8 +1173,10 @@
     return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
   }
 
+  // Year of the week's Thursday (ISO 8601), as core/model.js: 1–3 Jan 2027 are 2026-W53.
   function isoWeekKeyFromDate(date) {
-    return `${date.getFullYear()}-W${String(weekNumberIso(date)).padStart(2, "0")}`;
+    const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 3 - ((date.getDay() + 6) % 7), 12);
+    return `${thursday.getFullYear()}-W${String(weekNumberIso(date)).padStart(2, "0")}`;
   }
 
   function isoWeekKeyFromIso(iso) {

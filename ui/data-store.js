@@ -56,7 +56,8 @@ export function useViewTick(name) {
 // True once the data API is up (the old page scripts define their helpers first); false in server-side renders.
 export const dataReady = () => Boolean(globalThis.LifeLedgerData?.read);
 // The data API (ui/legacy/07-data-save-cloud.js): read() for the current state, update(change) to write.
-export const readData = () => globalThis.LifeLedgerData.read();
+// The core store directly until the data bridge is connected (page code that runs earlier in the start-up).
+export const readData = () => (globalThis.LifeLedgerData?.read ?? globalThis.LifeLedgerCore.store.getState)();
 export const updateData = (change, options) => globalThis.LifeLedgerData.update(change, options);
 
 // "--a:1;object-fit:cover" (old style strings) → React style object (custom properties kept, others camelCased).
