@@ -45,7 +45,7 @@ test("habit toggle publishes completion order, undo, inactive IDs and future loc
   };
   vm.createContext(context);
   const actions = readFileSync(new URL("../ui/today-actions.js", import.meta.url), "utf8").replace(/^export /gm, "");
-  vm.runInContext(`const reducedMotion = () => true, drawerOpen = () => false;\n${actions.slice(actions.indexOf("function toggleHabit("), actions.indexOf("function renderMoodReasonSummary("))}`, context);
+  vm.runInContext(`const reducedMotion = () => true, drawerOpen = () => false;\n${actions.slice(actions.indexOf("function toggleHabit("), actions.indexOf("function pulseMoodButton("))}`, context);
   const order = () => orderedTodayHabits(habits, store.getSnapshot().completed).map(h => h.id);
   context.toggleHabit("today", "read");
   assert.deepEqual(order(), ["walk", "write", "sleep", "move", "read"]);

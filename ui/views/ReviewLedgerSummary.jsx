@@ -4,7 +4,7 @@
 // The panel is keyed per render, so the old helpers that still draw the scatter charts and the money analysis
 // into containers owned here always start from fresh containers (as the old innerHTML rebuild did).
 /* global cursor:writable, escapeHtml, pendingReviewScatterFocus:writable, currentLang, i18n, languageText, monthKey, parseDate,
- effectiveDemoTodayIso, temporalSpendCompareHint, renderAll, switchToView, pulseReviewLedgerStatBtn, pulseReviewScatterJumpChip,
+ effectiveDemoTodayIso, temporalSpendCompareHint, renderAll, switchToView,
  spotlightReviewScatterSection */
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -12,6 +12,10 @@ import { dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { RawSvg } from "../kit/RawSvg.jsx";
 import { disconnectReviewScatterJumpSpy, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, buildLedgerMonthDailyRows, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle } from "../review-helpers.js";
+
+// Press feedback on the stat buttons and the scatter jump chips.
+function pulseReviewLedgerStatBtn(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-stat-press"); }
+function pulseReviewScatterJumpChip(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-jump-press"); }
 
 const STAT_KEYS = ["reviewStatSpend", "reviewStatIncome", "reviewStatNet"];
 

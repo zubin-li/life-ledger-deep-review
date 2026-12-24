@@ -6,11 +6,11 @@
    isoDate, parseDate, monthKey, isoWeekKey, languageText, tr, getLog, activeHabits, countsTowardDaily,
    displayHabitName, setDailyToolPage, renderAll, renderDrawer, renderDrawerMemory, renderCalendar, renderTimeline,
    renderJournalCalendar, setJournalCalendarPaintLoading, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
-   showToast, showCelebration, openMoodReasonDialog, autoGrowTextarea, LifeLedgerInteraction */
+   showToast, openMoodReasonDialog, autoGrowTextarea, LifeLedgerInteraction */
 import { readData, renderView, updateData } from "./data-store.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const drawerOpen = () => document.querySelector("#dayDrawer")?.classList.contains("open");
+const drawerOpen = () => globalThis.drawerIsOpen?.();
 
 export function renderToday() {
   renderView("today");
@@ -130,6 +130,13 @@ function dictateInto(field, button) {
   recognition.start();
   button.classList.add("is-listening");
 }
+// Month pickers jump the calendar cursor straight to a month.
+export function jumpToMonth(year, month) {
+  cursor.setFullYear(year, month);
+  renderAll();
+  void loadGoogleCalendarMonth(cursor);
+}
+
 export function attachVoiceInput(field, existingButton) {
   if (!field || field.dataset.voice) return;
   field.dataset.voice = "1";
@@ -256,6 +263,28 @@ export function pulseProgressOrbit() {
   window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump", 560);
 }
 
+// All habits of the day done: the orbit, the habits card and the confetti layer each play once.
+function pulseAllCompleteOrbit() {
+  const orbit = $("#progressOrbit");
+  if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  orbit.classList.remove("is-progress-bump");
+  window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit", 1900);
+}
+
+function pulseHabitsAllCompleteCard() {
+  const card = document.querySelector('[data-card="habits"]');
+  if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.LifeLedgerInteraction.restartClass(card, "is-all-complete", 1900);
+}
+
+function showCelebration() {
+  const celebration = $("#celebration");
+  if (!celebration || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  pulseAllCompleteOrbit();
+  pulseHabitsAllCompleteCard();
+  window.LifeLedgerInteraction.restartClass(celebration, "show", 1900);
+}
+
 export function toggleHabit(date, id) {
   if (isFutureDate(date)) return;
   if (document.querySelector(`#todayHabits .habit-card:is(.just-checked, .just-unchecked)[data-id="${CSS.escape(id)}"]`)) return; // pop in flight
@@ -290,14 +319,6 @@ export function toggleHabit(date, id) {
   showToast(i >= 0 ? tr("toast.habitOff") : tr("toast.habitOn"));
 }
 
-export function renderMoodReasonSummary(selector, log) {
-  const button = document.querySelector(selector);
-  if (!button) return;
-  const reason = String(log?.moodReason || "").replace(/\s+/g, " ").trim();
-  button.hidden = !reason;
-  button.textContent = reason ? tr("moodReason.summary", { reason }) : "";
-  button.title = reason;
-}
 export function pulseMoodButton(button) {
   if (!button || reducedMotion()) return;
   LifeLedgerInteraction?.retarget?.(button);
@@ -318,5 +339,5 @@ Object.assign(globalThis, {
   renderToday, renderDailyGoals, renderDaySchedule, renderDayPlanDialog, openDayPlanDialog, calendarPreviewEvents,
   selectPlanningDate, shiftPlanningDay, isFutureDate, voiceContextTerms, renderHomeJournal, attachVoiceInput,
   initVoiceReflection, initPhotoMemories, loadCalendarPhotoMonth, applyHabitCardPulse, pulseProgressOrbit, toggleHabit,
-  renderMoodReasonSummary, pulseMoodButton, setMood, dictateInto,
+  pulseMoodButton, setMood, dictateInto, jumpToMonth,
 });

@@ -18,18 +18,16 @@ const CEILING = {
   "calendar-review.js": 78,
   "config.js": 297,
   "demo.js": 214,
-  "events.js": 231,
+  "events.js": 214,
   "foundation-bridge.js": 116,
   "google-calendar.js": 302,
-  "habit-actions.js": 144,
   "journal.js": 145,
-  "language.js": 169,
+  "language.js": 154,
   "model.js": 147,
-  "profile-settings.js": 335,
+  "profile-settings.js": 317,
   "reminders.js": 100,
-  "render.js": 216,
+  "render.js": 212,
   "save-status.js": 97,
-  "toast.js": 197,
   "week-journal.js": 305,
 };
 // The data parts of the old script (load/demo seed, sync merge + config, save + cloud status).
@@ -40,11 +38,8 @@ const STATE_WRITE = /\bstate(?:\.[A-Za-z_$][\w$]*|\[[^\]\n]+\])+\s*(?:=(?!=)|\+\
 // Outside the data files: per-file count; only goes down (use LifeLedgerData.update instead).
 const STATE_WRITES_OUTSIDE_DATA = {
   "backup.js": 7,
-  "events.js": 1,
-  "habit-actions.js": 2,
   "language.js": 2,
   "profile-settings.js": 7,
-  "toast.js": 5,
 };
 // Persistence and cloud I/O belong to the data files (the one existing exception: mode switch clears storage).
 const IO = /\bstateStorage\.(?:setItem|removeItem)\(\s*STORAGE_KEY|\bfetch\(\s*(?:CLOUD_API|cloudApiWithParts\()/g;

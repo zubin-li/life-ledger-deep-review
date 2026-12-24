@@ -13,7 +13,7 @@ test("stable page layout stays fixed while habits expose a dedicated drag handle
   assert.match(library, /function useHabitDrag\(/);
   assert.match(library, /window\.addEventListener\("pointerup", finish\)/);
   assert.match(app, /function moveHabit\(/);
-  assert.match(app, /state\.habits\.splice\(nextIndex, 0, habit\)/);
+  assert.match(app, /state\.habits\.splice\(next, 0, habit\)/);
   assert.doesNotMatch(app, /class="habit-order-button"/);
 });
 

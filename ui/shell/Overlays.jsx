@@ -6,88 +6,10 @@ import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
 import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
 import { T, L } from "../kit/T.jsx";
-import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
-function DrawerBackdrop() {
-  return (
-    <div className="drawer-backdrop" id="drawerBackdrop"></div>
-  );
-}
-
-function DayDrawer() {
-  return (
-    <aside className="day-drawer" id="dayDrawer" aria-hidden="true">
-      <header>
-        <div>
-          <span className="kicker" id="drawerWeekday">{"SUNDAY"}</span>
-          <h2 id="drawerDate">{"6月28日"}</h2>
-        </div>
-        {" "}
-        <button className="icon-button" id="closeDrawer" aria-label="关闭">{"×"}</button>
-      </header>
-      <div className="drawer-content">
-        <p className="drawer-future-notice" id="drawerFutureNotice" hidden></p>
-        <section>
-          <div className="drawer-section-title">
-            <h3>{"今日目标"}</h3>
-            <span id="drawerProgress">{"0 / 4"}</span>
-          </div>
-          <div className="drawer-habits" id="drawerHabits"></div>
-        </section>
-        <section className="drawer-schedule-section">
-          <div className="drawer-section-title">
-            <h3 id="drawerScheduleTitle"><T k="dayPlan.schedule">{"日程安排"}</T></h3>
-            <DrawerScheduleCount />
-          </div>
-          <DrawerScheduleList />
-        </section>
-        <section>
-          <div className="drawer-section-title">
-            <h3>{"今日心情"}</h3>
-          </div>
-          <div className="mood-options compact" id="drawerMood">
-            <button data-mood="很好">
-              <span>{"☀"}</span>
-              {"很好"}
-            </button>
-            {" "}
-            <button data-mood="平静">
-              <span className="mood-option-icon mood-calm">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 4C10.4 4.5 4.3 9.8 4 19c7.1.8 14.7-3.1 16-15Z" />
-                  <path d="M4 21c3.4-7.5 8-11.8 14.4-16" />
-                </svg>
-              </span>
-              {"平静"}
-            </button>
-            {" "}
-            <button data-mood="低落">
-              <span>{"☂"}</span>
-              {"低落"}
-            </button>
-          </div>
-          {" "}
-          <button className="mood-reason-summary drawer-mood-reason" id="drawerMoodReason" type="button" hidden></button>
-          {" "}
-          <div className="drawer-memory-photos" id="drawerMemoryPhotos" hidden></div>
-          {" "}
-          <button className="drawer-memory-edit" id="drawerMemoryEdit" type="button" hidden>{"照片与原因"}</button>
-        </section>
-        <section>
-          <label className="drawer-section-title" htmlFor="dayNote">
-            <h3>{"日记与事件"}</h3>
-            <span>{"Markdown"}</span>
-          </label>
-          {" "}
-          <textarea id="dayNote" placeholder="今天发生了什么？推进了什么？有什么值得记住？" />
-        </section>
-      </div>
-      <footer>
-        <span id="saveState">{"修改将自动保存"}</span>
-        <button className="primary-button" id="completeDay">{"完成记录"}</button>
-      </footer>
-    </aside>
-  );
-}
+import { useSyncExternalStore } from "react";
+import { toast, runToastAction, dismissToast } from "../toast-store.js";
+import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
+import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
 
 function DayPlanDialog() {
   return (
@@ -351,11 +273,14 @@ function Celebration() {
 }
 
 function Toast() {
+  const { message, show, actionLabel } = useSyncExternalStore(toast.subscribe, toast.getSnapshot, toast.getSnapshot);
   return (
-    <div className="toast" id="toast" role="status" aria-live="polite">
+    <div className={`toast${show ? " show" : ""}${actionLabel ? " has-action" : ""}`} id="toast" role="status" aria-live="polite">
       <span>{"✓"}</span>
-      <p>{"已保存"}</p>
-      <button className="toast-action" id="toastAction" type="button" hidden></button>
+      <p>{message}</p>
+      <button className="toast-action" id="toastAction" type="button" hidden={!actionLabel} disabled={!actionLabel}
+        onClick={event => { event.preventDefault(); runToastAction(); }}
+        onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); dismissToast(); } }}>{actionLabel}</button>
     </div>
   );
 }

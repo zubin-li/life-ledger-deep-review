@@ -73,9 +73,6 @@ export function applyLanguage() {
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
   photoMemories?.setLanguage(currentLang);
-  $$("#drawerMood button").forEach(button => {
-    button.innerHTML = `<span class="mood-option-icon mood-${button.dataset.mood === "低落" ? "low" : button.dataset.mood === "平静" ? "calm" : "good"}">${moodCalendarIcon(button.dataset.mood)}</span>${moodLabel(button.dataset.mood)}`;
-  });
   setText("#timelineKicker", tr("timeline.kicker"));
   setText("#timelineTitle", tr("timeline.title"));
   setText("#timelineDescription", tr("timeline.description"));
@@ -106,18 +103,6 @@ export function applyLanguage() {
   setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
   
   setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
-  setText("#saveState", tr("drawer.saveIdle"));
-  setText("#completeDay", tr("drawer.complete"));
-  setAria("#closeDrawer", tr("drawer.close"));
-  setText(".drawer-content section:nth-child(1) .drawer-section-title h3", tr("drawer.goalTitle"));
-  setText(".drawer-content section:nth-child(2) .drawer-section-title h3", tr("dayPlan.schedule"));
-  setText(".drawer-content section:nth-child(3) .drawer-section-title h3", tr("drawer.moodTitle"));
-  setText('label[for="dayNote"] h3', tr("drawer.noteTitle"));
-  setText('label[for="dayNote"] span', tr("drawer.markdown"));
-  const drawerDate = parseDate(selectedDate);
-  setText("#drawerWeekday", weekdayName(drawerDate.getDay()).toUpperCase());
-  setText("#drawerDate", formatDateChip(drawerDate));
-  setPlaceholder("#dayNote", tr("drawer.notePlaceholder"));
   setText("#toast p", tr("toast.saved"));
   applyCloudBaseLanguage();
   applyReminderLanguage();

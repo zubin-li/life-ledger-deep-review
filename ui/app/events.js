@@ -51,15 +51,6 @@ export function bindEvents() {
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
-  $$("#drawerMood button").forEach(b => b.addEventListener("click", () => setMood(selectedDate, b.dataset.mood, true, b)));
-  $("#drawerMoodReason").addEventListener("click", () => {
-    const log = getLog(selectedDate);
-    if (log.mood) openMoodReasonDialog(selectedDate, log.mood);
-  });
-  $("#drawerMemoryEdit").addEventListener("click", () => {
-    const mood = getLog(selectedDate).mood;
-    if (mood) openMoodReasonDialog(selectedDate, mood);
-  });
   $$(".close-day-plan").forEach(button => button.addEventListener("click", () => $("#dayPlanDialog").close()));
   $("#dayPlanDialog").addEventListener("cancel", event => { event.preventDefault(); $("#dayPlanDialog").close(); });
   $("#calendarConnectionButton").addEventListener("click", openGoogleCalendarSettings);
@@ -69,14 +60,6 @@ export function bindEvents() {
   $("#calendarPreferencesSave").addEventListener("click", saveGoogleCalendarPreferences);
   $$(".close-calendar-settings").forEach(button => button.addEventListener("click", () => $("#calendarSettingsDialog").close()));
   $("#calendarSettingsDialog").addEventListener("cancel", event => { event.preventDefault(); $("#calendarSettingsDialog").close(); });
-  $("#closeDrawer").addEventListener("click", closeDrawer); $("#drawerBackdrop").addEventListener("click", closeDrawer);
-  $("#dayNote").addEventListener("input", event => {
-    if (isFutureDate(selectedDate)) return;
-    state.logs[selectedDate] = { ...getLog(selectedDate), note: event.target.value }; saveState();
-    $("#saveState").textContent = tr("drawer.saved"); clearTimeout(bindEvents.saveTimer);
-    bindEvents.saveTimer = setTimeout(() => $("#saveState").textContent = tr("drawer.saveIdle"), 1300);
-  });
-  $("#completeDay").addEventListener("click", () => { closeDrawer(); renderAll(); showToast(tr("drawer.completeToast")); });
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);

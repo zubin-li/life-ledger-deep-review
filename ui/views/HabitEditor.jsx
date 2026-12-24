@@ -1,7 +1,7 @@
 // Habit editing: the "new / edit habit" dialog, the inspector form beside the habit list and the habit
 // right-click menu. Both forms edit the same draft (name, look, tracking, schedule) and save it as a habit
 // version from the effective date on. Old callers: openHabitDialog(id), populateHabitInspectorForm(id),
-// renderHabitSettings(); deleting stays in ui/legacy/10-toast-undo.js (undo snapshot).
+// renderHabitSettings(); deleting with undo is ui/habit-edits.js.
 /* global tr, languageText, currentLang, colors, iconCatalog, iconLabels, versionFor, iconKey, displayHabitName,
  trackingModeFor, periodTargetFor, countsTowardDaily, habitMetaLabel, getLog, habitStreak, parseDate, isoDate,
  createId, renderAll, showToast, deleteHabit, deleteHabitFromInspector,
