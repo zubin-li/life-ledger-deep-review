@@ -23,6 +23,7 @@ var LifeLedgerCore = (() => {
     backup: () => backup_exports,
     cloud: () => cloud_exports,
     config: () => config_exports,
+    habits: () => habits_exports,
     i18n: () => i18n_exports,
     navigation: () => navigation_exports,
     parts: () => parts_exports,
@@ -4382,6 +4383,49 @@ var LifeLedgerCore = (() => {
     const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
     if (!(url.protocol === "https:" || local) || url.username || url.password) return null;
     return url;
+  }
+
+  // core/habits.js
+  var habits_exports = {};
+  __export(habits_exports, {
+    deletionSnapshot: () => deletionSnapshot,
+    moveHabit: () => moveHabit,
+    removeHabit: () => removeHabit,
+    restoreHabit: () => restoreHabit
+  });
+  function deletionSnapshot(state2, habitId) {
+    const index = state2.habits.findIndex((item) => item.id === habitId);
+    if (index < 0) return null;
+    const habit = structuredClone(state2.habits[index]);
+    const logs = Object.entries(state2.logs || {}).filter(([, log]) => Array.isArray(log?.completed) && log.completed.includes(habitId)).map(([date, log]) => ({ date, completed: [...log.completed] }));
+    return { habit, index, logs };
+  }
+  function removeHabit(state2, habitId) {
+    state2.habits = state2.habits.filter((item) => item.id !== habitId);
+    for (const log of Object.values(state2.logs || {})) {
+      if (Array.isArray(log?.completed)) log.completed = log.completed.filter((id) => id !== habitId);
+    }
+  }
+  function restoreHabit(state2, snapshot) {
+    const habit = structuredClone(snapshot.habit);
+    const existing = state2.habits.findIndex((item) => item.id === habit.id);
+    if (existing >= 0) state2.habits.splice(existing, 1);
+    state2.habits.splice(Math.max(0, Math.min(snapshot.index, state2.habits.length)), 0, habit);
+    if (!state2.logs || typeof state2.logs !== "object") state2.logs = {};
+    for (const { date, completed } of snapshot.logs || []) {
+      const log = state2.logs[date];
+      if (log && typeof log === "object") log.completed = [...completed];
+      else state2.logs[date] = { completed: [...completed], mood: null, note: "" };
+    }
+    return habit;
+  }
+  function moveHabit(state2, habitId, direction) {
+    const index = state2.habits.findIndex((habit2) => habit2.id === habitId);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= state2.habits.length) return false;
+    const [habit] = state2.habits.splice(index, 1);
+    state2.habits.splice(next, 0, habit);
+    return true;
   }
   return __toCommonJS(index_exports);
 })();
