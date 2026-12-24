@@ -49,6 +49,12 @@ export function renderedIndex() {
 
 // For vm harnesses that declare the page's values as plain globals: the moved code reads them as pageState.x,
 // the records through readData() and the store's replaceState()/save() (save calls the harness's saveState).
+// Every style sheet index.html links, in cascade order: tests should not care which file a rule lives in.
+export function styleSource() {
+  return [...renderedIndex().matchAll(/<link rel="stylesheet" href="\.\/([^"?]+)/g)]
+    .map(m => readFileSync(new URL(`../../public/${m[1]}`, import.meta.url), "utf8")).join("\n");
+}
+
 export const PAGE_SHIM = `
 // Direct eval sees the harness's top-level const/let too (they are not properties of the global object).
 const pageState = new Proxy({}, {

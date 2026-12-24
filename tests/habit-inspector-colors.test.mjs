@@ -1,3 +1,4 @@
+import { styleSource } from "./helpers/app-source.mjs";
 import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +24,7 @@ test("icon and colour pickers are not wrapped in <label> (a label forwards every
 });
 
 test("open pickers are opaque and lifted above the following form sections", () => {
-  const css = readFileSync(new URL("../public/v202.css", import.meta.url), "utf8") + readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
-  assert.match(css, /:is\(\.icon-picker-popover, \.color-picker-popover\) \{ background: #fff; \}/);
+  const css = styleSource();
+  assert.match(css, /:is\(\.icon-picker-popover, \.color-picker-popover\) \{\s*background: var\(--ll-surface-float, #ffffff\) !important;/);
   assert.match(css, /\.habit-inspector-group:has\(\.icon-picker-popover:not\(\[hidden\]\)\)/);
 });

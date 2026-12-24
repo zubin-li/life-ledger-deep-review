@@ -356,7 +356,6 @@ html.motion-reduced .ledger-heat.is-selected {
 
 .ledger-tx {
   display: grid;
-  grid-template-columns: 3rem 1fr auto auto;
   gap: 0.5rem;
   align-items: center;
   padding: 0.55rem 0.65rem;
@@ -397,9 +396,6 @@ html[data-theme="dark"] .ledger-tx {
   }
   .ledger-quick {
     grid-template-columns: 1fr;
-  }
-  .ledger-tx {
-    grid-template-columns: 2.5rem 1fr auto;
   }
   .ledger-tx-del {
     grid-column: 3;
@@ -509,10 +505,6 @@ html[data-theme="dark"] .review-ledger-stats .review-ledger-spend-hint {
       calc(240px + var(--mobile-nav-safe-bottom, 0px)),
       calc(92px + var(--mobile-nav-safe-bottom, 0px))
     );
-  }
-
-  .ledger-quick {
-    scroll-margin-bottom: calc(160px + var(--mobile-nav-safe-bottom, 0px));
   }
 }
 
@@ -1053,14 +1045,6 @@ html.motion-reduced #reviewView .rv-bar i {
   min-height: 220px;
 }
 
-.ll-skeleton--heatmap {
-  min-height: 140px;
-}
-
-.ll-skeleton--habit-bars {
-  min-height: 180px;
-}
-
 .ll-skeleton--calendar {
   min-height: 16.5rem;
   margin-bottom: 0.65rem;
@@ -1276,25 +1260,9 @@ html.motion-reduced .ledger-quick.is-success-flash button[type="submit"] {
 }
 
 .ll-empty-enter,
-.weekly-goals-section.is-empty .hairline-empty,
 .feed-empty .hairline-empty,
 #timelineView .memory-empty.ll-polished {
   animation: llEmptyReveal 520ms var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-
-.weekly-goals-section.is-empty #weeklyGoalForm {
-  position: relative;
-}
-
-.weekly-goals-section.is-empty #weeklyGoalForm::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--accent, #d97861) 35%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  animation: llGoalFormHint 2.4s var(--ease-enter, ease) 0.35s 1 both;
 }
 
 @keyframes llGoalFormHint {
@@ -1319,10 +1287,8 @@ html.motion-reduced .ledger-quick.is-success-flash button[type="submit"] {
 }
 
 html.motion-reduced .ll-empty-enter,
-html.motion-reduced .weekly-goals-section.is-empty .hairline-empty,
 html.motion-reduced .feed-empty .hairline-empty,
 html.motion-reduced #timelineView .memory-empty.ll-polished,
-html.motion-reduced .weekly-goals-section.is-empty #weeklyGoalForm::after,
 html.motion-reduced .ledger-onboarding.is-dismissed {
   animation: none !important;
   transition: none !important;
@@ -1965,7 +1931,6 @@ html.motion-reduced .review-insights-pending-skeleton {
 /* Goal 2 — Today hero daypart ambience + journal composer / feed polish */
 
 .hero-card {
-  position: relative;
   overflow: hidden;
 }
 
@@ -2077,7 +2042,6 @@ html[data-workspace] .journal-composer textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
   padding: 6px 11px;
   border-radius: 999px;
   font: 600 11px/1.2 var(--font-body);
@@ -2407,35 +2371,6 @@ html.motion-reduced .review-ledger-insights.is-retargeting :is(
 
 /* Batch 6 round 6 — inspector habit scores (data) + budget demo mood */
 
-#inspectorReviewTable .inspector-stat-list--live {
-  padding: 0.35rem 0 0.15rem;
-}
-
-#inspectorReviewTable .inspector-stat-list--live article {
-  padding: 0.65rem 0.75rem;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--separator) 88%, transparent);
-  background: color-mix(in srgb, var(--desk-canvas) 78%, transparent);
-  border-bottom: none;
-}
-
-.inspector-stat-list--live.inspector-stat-list--enter article {
-  animation: inspectorStatEnter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--ins-i, 0) * 42ms);
-}
-
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(n) {
-  --ins-i: 0;
-}
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(1) { --ins-i: 0; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(2) { --ins-i: 1; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(3) { --ins-i: 2; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(4) { --ins-i: 3; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(5) { --ins-i: 4; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(6) { --ins-i: 5; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(7) { --ins-i: 6; }
-.inspector-stat-list--live.inspector-stat-list--enter article:nth-child(8) { --ins-i: 7; }
-
 @keyframes inspectorStatEnter {
   from {
     opacity: 0;
@@ -2445,17 +2380,6 @@ html.motion-reduced .review-ledger-insights.is-retargeting :is(
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.inspector-review-focus:has(.inspector-review-focus-title) {
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 14px;
-  border: 1px dashed color-mix(in srgb, var(--separator) 70%, transparent);
-}
-
-html.motion-reduced .inspector-stat-list--live.inspector-stat-list--enter article {
-  animation: none !important;
 }
 
 /* ========== merged from v232-ledger-entry-feedback.css ========== */
@@ -3894,7 +3818,6 @@ html.motion-reduced #todayView.view.is-entering.tc-grid > .tc-card {
 /* Batch 10 r5 — week goals / review reflection empty CTAs */
 
 #weekView .weekly-goals-empty.ll-polished,
-#weekView .long-term-goals-empty.ll-polished,
 #weekView .week-review-empty-hint.ll-polished {
   display: grid;
   justify-items: center;
@@ -3913,27 +3836,23 @@ html.motion-reduced #todayView.view.is-entering.tc-grid > .tc-card {
 }
 
 #weekView .weekly-goals-empty.ll-polished .hairline-empty,
-#weekView .long-term-goals-empty.ll-polished .hairline-empty,
 #weekView .week-review-empty-hint.ll-polished .hairline-empty {
   gap: 8px;
 }
 
 #weekView .weekly-goals-empty.ll-polished .hairline-mount,
-#weekView .long-term-goals-empty.ll-polished .hairline-mount,
 #weekView .week-review-empty-hint.ll-polished .hairline-mount {
   max-width: 120px;
   margin-inline: auto;
 }
 
 #weekView .weekly-goals-empty.ll-polished .hairline-empty > strong,
-#weekView .long-term-goals-empty.ll-polished .hairline-empty > strong,
 #weekView .week-review-empty-hint.ll-polished .hairline-empty > strong {
   font: 600 1.02rem/1.35 var(--font-display, inherit);
   color: var(--label, var(--ink));
 }
 
 #weekView .weekly-goals-empty.ll-polished .hairline-empty > p,
-#weekView .long-term-goals-empty.ll-polished .hairline-empty > p,
 #weekView .week-review-empty-hint.ll-polished .hairline-empty > p {
   margin: 0;
   max-width: 22rem;
@@ -3997,7 +3916,6 @@ html.motion-reduced #todayView.view.is-entering.tc-grid > .tc-card {
 }
 
 #weekView .weekly-goals-empty.ll-polished,
-#weekView .long-term-goals-empty.ll-polished,
 #weekView .week-review-empty-hint.ll-polished,
 #reviewView .review-score-empty.ll-polished,
 #reviewView .review-inspector-empty.ll-polished,
@@ -4006,7 +3924,6 @@ html.motion-reduced #todayView.view.is-entering.tc-grid > .tc-card {
 }
 
 html.motion-reduced #weekView .weekly-goals-empty.ll-polished,
-html.motion-reduced #weekView .long-term-goals-empty.ll-polished,
 html.motion-reduced #weekView .week-review-empty-hint.ll-polished,
 html.motion-reduced #reviewView .review-score-empty.ll-polished,
 html.motion-reduced #reviewView .review-inspector-empty.ll-polished,
@@ -5809,9 +5726,8 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
 .page-art--hero .ll-art { width: 110px; color: rgba(255, 255, 255, 0.5); }
 @media (max-width: 900px) { .page-art--hero { display: none; } }
 #weekView .week-page-header { position: relative; }
-#weekView .week-page-header .page-art { position: absolute; right: 0; top: 0; }
+#weekView .week-page-header .page-art { right: 0; top: 0; }
 .horizon-heading { position: relative; flex-wrap: wrap; }
-.horizon-heading .page-art { margin-left: auto; align-self: flex-start; }
 .journal-feed-heading { align-items: flex-start; }
 .journal-feed-heading .page-art { flex: none; width: 88px; }
 .money-head { flex-wrap: wrap; }
@@ -5822,8 +5738,6 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
   .review-intro .page-art { width: 64px; display: flex; }
   .journal-feed-heading .page-art .ll-art,
   .review-intro .page-art .ll-art { width: 64px; max-height: 64px; }
-}
-@media (min-width: 900px) {
 }
 .ll-scroll-reveal { opacity: 0; transform: translateY(12px); transition: opacity 480ms var(--ease-enter, cubic-bezier(.22, 1, .36, 1)), transform 480ms var(--ease-enter, cubic-bezier(.22, 1, .36, 1)); transition-delay: var(--reveal-delay, 0ms); }
 .ll-scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
@@ -5852,7 +5766,6 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
 
   html:not([data-desktop]) body {
     overflow-x: clip;
-    min-height: 100vh;
     min-height: 100dvh;
     overscroll-behavior-y: contain;
   }
