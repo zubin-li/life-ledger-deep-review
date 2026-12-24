@@ -59,7 +59,7 @@ export function HabitOverview() {
   })() : [];
   useLayoutEffect(() => { if (ready) rollHabitLibraryOverview(); });
   return (
-    <section id="habitLibraryOverview" aria-label="Habit overview" ref={host}>
+    <section id="habitLibraryOverview" aria-label={ready ? languageText("习惯概览", "Habit overview", "Gewohnheiten im Überblick") : "Habit overview"} ref={host}>
       {stats.map(([label, value, note]) => <article key={label}><span>{label}</span><strong className="habit-overview-stat">{value}</strong><small>{note}</small></article>)}
     </section>
   );

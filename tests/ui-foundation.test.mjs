@@ -79,7 +79,7 @@ test("checked-in chart bundle is byte-identical to rebuild and within 165 KiB gz
 });
 
 test("habit path keeps legacy ownership notifications and removes snapshot animation", () => {
-  assert.match(app, /coreStore\.subscribe\(\(\) => globalThis\.LifeLedgerUI\?\.notify\(\)\);/);
+  assert.match(readFileSync(new URL("../ui/data-bridge.js", import.meta.url), "utf8"), /store\.subscribe\(\(\) => globalThis\.LifeLedgerUI\?\.notify\(\)\);/);
   assert.match(app.slice(app.indexOf("function renderAll("), app.indexOf("const motionSurfaceSelector")), /LifeLedgerUI\?\.notify/);
   assert.doesNotMatch(app, /startViewTransition|function habitCard\(|function renderHabitCarousel\(/);
 });

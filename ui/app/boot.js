@@ -36,26 +36,6 @@ export function switchToView(view) {
   return Promise.resolve();
 }
 
-export function applyPortedPageLanguage() {
-  $$("[data-analytics-window]").forEach(button => { button.textContent = tr(`review.window${button.dataset.analyticsWindow}`); });
-setAria("#insightViewSwitch", languageText("报表视图", "Report view", "Berichtansicht"));
-setAria("#analyticsPeriod", tr("review.windowAria"));
-
-
-setPlaceholder('#habitInspectorForm input[name="name"]', tr("dialog.namePlaceholder"));
-setText("#timelineKicker", tr("timeline.kicker"));
-setText("#timelineTitle", tr("timeline.title"));
-setText("#timelineDescription", tr("timeline.description"));
-setAria("#timelinePreviousMonth", tr("timeline.previous"));
-setAria("#timelineNextMonth", tr("timeline.next"));
-setAria("#previousWorkspaceWeek", tr("week.previous"));
-setAria("#nextWorkspaceWeek", tr("week.next"));
-setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Zielhorizont"));
-setText("#inspectorWeekHeading", languageText("周复盘", "Weekly reflection", "Wochenreflexion"));
-setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
-
-setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
-}
 
 export function bootApplication() {
   // Desktop workspace layout of the approved pages (same breakpoint as 858ede8).
@@ -153,7 +133,7 @@ export function init() {
   }
 }
 // Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { switchToView, applyPortedPageLanguage, bootApplication, initializeCloudSync, fitReviewText };
+export const functions = { switchToView, bootApplication, initializeCloudSync, fitReviewText };
 export const variables = {
   isLocalPreview: [() => isLocalPreview, value => { isLocalPreview = value; }],
   lastShownView: [() => lastShownView, value => { lastShownView = value; }],

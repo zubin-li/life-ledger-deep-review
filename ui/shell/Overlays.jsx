@@ -5,12 +5,13 @@ import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx
 import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
 import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
-import { T, L, useLang } from "../kit/T.jsx";
+import { T, L, useLang, Tx } from "../kit/T.jsx";
 import { reminderStatus, saveReminder, testReminder, useReminder } from "../reminders.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast, runToastAction, dismissToast } from "../toast-store.js";
 import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
+import { CloudbaseAuthDialog } from "./CloudbaseAuth.jsx";
 
 function DayPlanDialog() {
   return (
@@ -22,7 +23,7 @@ function DayPlanDialog() {
             <DayPlanDialogDate />
           </div>
           {" "}
-          <button className="icon-button close-day-plan" type="button" aria-label="Close day plan">{"×"}</button>
+          <Tx as="button" className="icon-button close-day-plan" type="button" aria-label="Close day plan" attrs={{ "aria-label": "dayPlan.close" }}>{"×"}</Tx>
         </header>
         <div className="day-plan-dialog-body">
           <section>
@@ -228,49 +229,6 @@ function ReminderDialog() {
   );
 }
 
-function CloudbaseAuthDialog() {
-  return (
-    <dialog id="cloudbaseAuthDialog" className="cloudbase-auth-dialog">
-      <form method="dialog" id="cloudbaseAuthForm">
-        <header>
-          <div>
-            <span className="kicker" id="cloudbaseAuthKicker"><T k="cloudbase.kicker">{"PRIVATE SYNC"}</T></span>
-            <h2 id="cloudbaseAuthTitle"><T k="cloudbase.title">{"连接腾讯云同步"}</T></h2>
-          </div>
-          <button className="icon-button close-cloudbase-auth" type="button" aria-label="关闭">{"×"}</button>
-        </header>
-        <div className="cloudbase-auth-body">
-          <p id="cloudbaseAuthIntro"><T k="cloudbase.intro">{"使用邮箱验证码登录。会话有效期间无需重复验证，数据只写入你自己的 CloudBase 环境。"}</T></p>
-          {" "}
-          <label>
-            <span id="cloudbaseEmailLabel"><T k="cloudbase.email">{"邮箱"}</T></span>
-            <input id="cloudbaseEmail" type="email" autoComplete="email" required placeholder="you@example.com" />
-          </label>
-          {" "}
-          <div className="cloudbase-code-row">
-            <label>
-              <span id="cloudbaseCodeLabel"><T k="cloudbase.code">{"验证码"}</T></span>
-              <input id="cloudbaseCode" inputMode="numeric" autoComplete="one-time-code" pattern={"[0-9]{6}"} maxLength="6" required placeholder="6位验证码" />
-            </label>
-            {" "}
-            <button className="secondary-button" id="cloudbaseSendCode" type="button">{"发送验证码"}</button>
-          </div>
-          <p className="cloudbase-auth-status" id="cloudbaseAuthStatus" role="status"></p>
-          <p className="cloudbase-auth-note" id="cloudbaseAuthNote"><T k="cloudbase.note">{"首次部署者需要在 CloudBase 控制台开启“邮箱验证码 → 邮件代发”。这是一次性免费设置。"}</T></p>
-        </div>
-        <footer>
-          <button className="secondary-button" id="cloudbaseSignOut" type="button" hidden>{"退出登录"}</button>
-          {" "}
-          <span className="dialog-footer-spacer"></span>
-          {" "}
-          <button className="secondary-button close-cloudbase-auth" id="cloudbaseAuthCancel" type="button"><T k="cloudbase.later">{"稍后"}</T></button>
-          {" "}
-          <button className="primary-button" id="cloudbaseAuthConfirm" type="submit">{"登录并同步"}</button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
 
 function Celebration() {
   return (

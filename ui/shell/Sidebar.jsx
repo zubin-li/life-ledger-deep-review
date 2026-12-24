@@ -2,6 +2,7 @@
 // status. The phone layout turns the same nav into the bottom tab bar (CSS).
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { shell, shellActions } from "../shell-store.js";
+import { openCloudBaseAuth } from "./CloudbaseAuth.jsx";
 
 const ICONS = { today: "▦", week: "✓", longrange: "⚑", timeline: "⋮", insights: "✦", ledger: "€", review: "↗", habits: "⌁" };
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
@@ -119,7 +120,8 @@ export function Sidebar() {
         </button>
         <div className="profile-actions">
           <button className={s.cloudbase && s.saveMode === "cloud" ? "icon-button cloud-account-button connected" : "icon-button cloud-account-button"}
-            id="cloudAccountButton" type="button" title={t("cloudbase.account")} aria-label={t("cloudbase.account")} hidden={!s.cloudbase}>
+            id="cloudAccountButton" type="button" title={t("cloudbase.account")} aria-label={t("cloudbase.account")} hidden={!s.cloudbase}
+            onClick={() => void openCloudBaseAuth()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 8.2 4.5 4.5 0 0 0 7 18Z" />
               <path d="m9.5 13 2 2 3.5-4" />

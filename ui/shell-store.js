@@ -16,7 +16,12 @@ const FALLBACK = {
 let own = { view: "today", collapsed: false, pulse: false, switched: false };
 try { own.collapsed = storage()?.getItem(SIDEBAR_KEY) === "true"; } catch {}
 
-export const shell = createStore(() => ({ ...FALLBACK, ...(globalThis.LifeLedgerShellFacts?.() || {}), ...own }), shallowEqual);
+// i18nReady: the page mounts before the translation core and tr() exist; flipping it re-renders the translated
+// texts once they can translate (otherwise an English start, the fallback language, never re-rendered them).
+export const shell = createStore(() => ({
+  ...FALLBACK, ...(globalThis.LifeLedgerShellFacts?.() || {}), ...own,
+  i18nReady: Boolean(core()?.i18n && globalThis.tr),
+}), shallowEqual);
 
 function set(patch) {
   own = { ...own, ...patch };

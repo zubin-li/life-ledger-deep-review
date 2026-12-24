@@ -272,9 +272,9 @@ export function init() {
       hasName: Boolean(profile.name), avatar: profile.avatar, fx: profile.frame.x, fy: profile.frame.y, fz: profile.frame.zoom,
       fallbackName: demoWorkspaceApi()?.isDemoActive(state) ? languageText("于朦胧", "Alan", "Alan") : tr("profileName"), profileFeedback: profileFeedbackText,
       cloud: cloudMode, theme: themeChoice, font: currentFont(), ...settingsFacts(),
-      quoteText: quote.text, quoteSource: quote.source || "", saveMode: lastSaveMode, saveText: profileSaveModeText(),
+      quoteText: quote.text, quoteSource: quote.source || "", saveMode: saveStatus().mode, saveText: profileSaveModeText(),
       order: order.join(), tabs: coreNavigation.phoneTabs(coreNavigation.readSavedOrder(localStorage), order).join(),
-      saveBadge: lastSaveText, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
+      saveBadge: saveStatus().text, saveTitle: saveModeTitle(), year: cursor.getFullYear(), month: cursor.getMonth(),
       ...demoNoticeFacts(),
     };
   };

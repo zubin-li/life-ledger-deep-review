@@ -48,8 +48,6 @@ export function bindEvents() {
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
-  $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
-  $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
   initSettingsDialog();
   $$(".close-day-plan").forEach(button => button.addEventListener("click", () => $("#dayPlanDialog").close()));
   $("#dayPlanDialog").addEventListener("cancel", event => { event.preventDefault(); $("#dayPlanDialog").close(); });
@@ -62,59 +60,6 @@ export function bindEvents() {
   $("#calendarSettingsDialog").addEventListener("cancel", event => { event.preventDefault(); $("#calendarSettingsDialog").close(); });
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
-  $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
-  $$(".close-cloudbase-auth").forEach(button => button.addEventListener("click", () => $("#cloudbaseAuthDialog").close()));
-  $("#cloudbaseSendCode").addEventListener("click", async () => {
-    const email = $("#cloudbaseEmail").value.trim();
-    if (!email || !$("#cloudbaseEmail").checkValidity()) {
-      $("#cloudbaseEmail").reportValidity();
-      return;
-    }
-    const button = $("#cloudbaseSendCode");
-    button.disabled = true;
-    button.textContent = tr("cloudbase.sending");
-    setCloudBaseAuthStatus();
-    try {
-      await cloudBaseAdapter.sendEmailCode(email);
-      setCloudBaseAuthStatus(tr("cloudbase.sent"));
-      $("#cloudbaseCode").focus();
-    } catch (error) {
-      console.warn("CloudBase verification request failed", error);
-      setCloudBaseAuthStatus(error?.message || tr("cloudbase.error"), true);
-    } finally {
-      button.disabled = false;
-      button.textContent = tr("cloudbase.send");
-    }
-  });
-  $("#cloudbaseAuthForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const button = $("#cloudbaseAuthConfirm");
-    button.disabled = true;
-    button.textContent = tr("cloudbase.signingIn");
-    setCloudBaseAuthStatus();
-    try {
-      await cloudBaseAdapter.signInWithEmailCode($("#cloudbaseEmail").value, $("#cloudbaseCode").value);
-      coreCloud.setAuthExpired(false);
-      await refreshCloudBaseAccount();
-      setCloudBaseAuthStatus(tr("cloudbase.connected"));
-      const pullResult = await pullCloudState();
-      if (pullResult?.outcome === "auth") markAuthExpired();
-      setTimeout(() => $("#cloudbaseAuthDialog").close(), 450);
-    } catch (error) {
-      console.warn("CloudBase sign-in failed", error);
-      setCloudBaseAuthStatus(error?.message || tr("cloudbase.error"), true);
-    } finally {
-      button.disabled = false;
-      button.textContent = tr("cloudbase.confirm");
-    }
-  });
-  $("#cloudbaseSignOut").addEventListener("click", async () => {
-    await cloudBaseAdapter.signOut();
-    cloudBaseLoginState = null;
-    markAuthExpired();
-    $("#cloudbaseSignOut").hidden = true;
-    setCloudBaseAuthStatus(tr("cloudbase.signedOut"));
-  });
   $$('[data-install-app]').forEach(button => button.addEventListener("click", installApp));
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).

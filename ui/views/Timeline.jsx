@@ -1,6 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
-import { T, L } from "../kit/T.jsx";
+import { T, L, Tx } from "../kit/T.jsx";
 import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendarEmptyArt, JournalModeTabs, TimelineFilter, JournalComposer } from "./TimelineDay.jsx";
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
@@ -13,7 +13,7 @@ export function TimelineView() {
         <span className="view-scroll-sentinel" data-scroll-title-sentinel="" aria-hidden="true"></span>
       </header>
       <JournalModeTabs />
-      <section id="journalFeedPane" aria-label="Timeline">
+      <Tx as="section" id="journalFeedPane" aria-label="Timeline" attrs={{ "aria-label": { zh: "时间轴", en: "Timeline", de: "Zeitleiste" } }}>
         <header className="journal-feed-heading">
           <div>
             <JournalFeedHeading />
@@ -30,7 +30,7 @@ export function TimelineView() {
         <JournalFeed />
         {" "}
         <JournalLoadMore />
-      </section>
+      </Tx>
       <div className="timeline-layout" data-journal-layout="timeline">
         <aside className="timeline-sidebar">
           <section className="calendar-embedded timeline-calendar-column" aria-labelledby="journalCalendarTitle">
@@ -39,17 +39,17 @@ export function TimelineView() {
               <div className="calendar-controls">
                 <ViewSwitch id="journalCalendarViewSwitch" channel="journalCalendar" />
                 <div className="calendar-month-nav">
-                  <button className="icon-button" id="journalPrevMonth" aria-label="上个月">
+                  <Tx as="button" className="icon-button" id="journalPrevMonth" aria-label="上个月" attrs={{ "aria-label": "calendar.prev" }}>
                     <svg className="ui-icon" viewBox="0 0 24 24">
                       <path d="m14 7-5 5 5 5" />
                     </svg>
-                  </button>
+                  </Tx>
                   {" "}
-                  <button className="icon-button" id="journalNextMonth" aria-label="下个月">
+                  <Tx as="button" className="icon-button" id="journalNextMonth" aria-label="下个月" attrs={{ "aria-label": "calendar.next" }}>
                     <svg className="ui-icon" viewBox="0 0 24 24">
                       <path d="m10 7 5 5-5 5" />
                     </svg>
-                  </button>
+                  </Tx>
                 </div>
               </div>
             </div>
@@ -71,17 +71,7 @@ export function TimelineView() {
       <JournalPhotoLibrary />
       <JournalCalendarEmptyArt />
       {" "}
-      <span id="timelineKicker" hidden></span>
-      {" "}
-      <span id="timelineTitle" hidden></span>
-      {" "}
-      <span id="timelineDescription" hidden></span>
-      {" "}
       <span id="timelineMonthLabel" hidden></span>
-      {" "}
-      <button id="timelinePreviousMonth" type="button" hidden aria-hidden="true"></button>
-      {" "}
-      <button id="timelineNextMonth" type="button" hidden aria-hidden="true"></button>
       {" "}
       <span id="timelineSummary" hidden></span>
     </section>

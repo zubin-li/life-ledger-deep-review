@@ -105,7 +105,6 @@ let analyticsChartType = "line";
 // Confirmation / notice: the Mac app injects native sheets (window.appConfirm/appAlert) before this script runs;
 // the browser keeps its own dialogs.
 
-let cloudBaseLoginState = null;
 
 let deferredInstallPrompt = null;
 
@@ -277,7 +276,6 @@ export const variables = {
   dayPlanRoutinesExpanded: [() => dayPlanRoutinesExpanded, value => { dayPlanRoutinesExpanded = value; }],
   selectedAnalyticsHabitIds: [() => selectedAnalyticsHabitIds, value => { selectedAnalyticsHabitIds = value; }],
   analyticsChartType: [() => analyticsChartType, value => { analyticsChartType = value; }],
-  cloudBaseLoginState: [() => cloudBaseLoginState, value => { cloudBaseLoginState = value; }],
   deferredInstallPrompt: [() => deferredInstallPrompt, value => { deferredInstallPrompt = value; }],
   voiceReflection: [() => voiceReflection, value => { voiceReflection = value; }],
   photoMemories: [() => photoMemories, value => { photoMemories = value; }],

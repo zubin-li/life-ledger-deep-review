@@ -1,7 +1,6 @@
 // Moved from ui/legacy/11-render-motion.js, ui/legacy/12-goals-timeline.js (the old public/app.js).
 export function renderAll() {
   applyLanguage();
-  applyPortedPageLanguage();
   renderDemoNotice();
   renderToday();
   renderCalendar();

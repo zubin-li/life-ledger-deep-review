@@ -73,38 +73,7 @@ export function applyLanguage() {
   const activeView = $(".nav-item.active")?.dataset.view || "today";
   document.body.dataset.activeView = activeView;
   photoMemories?.setLanguage(currentLang);
-  setText("#timelineKicker", tr("timeline.kicker"));
-  setText("#timelineTitle", tr("timeline.title"));
-  setText("#timelineDescription", tr("timeline.description"));
-  setAria("#timelinePreviousMonth", tr("timeline.previous"));
-  setAria("#timelineNextMonth", tr("timeline.next"));
-  setAria("#todayHabitCarousel", tr("foundations.carousel"));
-  setAria("#todayHabitViewport", tr("foundations.carousel"));
-  setAria("#habitCarouselNav", tr("foundations.carousel"));
-  setAria("#previousHabitPage", tr("foundations.previousPage"));
-  setAria("#nextHabitPage", tr("foundations.nextPage"));
-  setAria(".close-day-plan", tr("dayPlan.close"));
   applyCalendarLanguage();
-  setAria("#previousWorkspaceWeek", tr("week.previous"));
-  setAria("#nextWorkspaceWeek", tr("week.next"));
-  setText(".weekly-card-heading .kicker", tr("week.checklist"));
-  setText(".weekly-card-heading h3", tr("week.goalsTitle"));
-  setText('[data-goal-horizon="week"]', tr("longTerm.tabWeek"));
-  setText('[data-goal-horizon="long"]', tr("longTerm.tabLong"));
-  setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Zielhorizont"));
-  setText(".weekly-writing-heading .kicker", tr("week.outputKicker"));
-  setText(".weekly-writing-heading h3", tr("week.outputTitle"));
-  setText(".weekly-writing-heading .autosave", tr("week.autosave"));
-  setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
-  const weeklyFooter = $(".weekly-writing-panel footer span:last-child");
-  if (weeklyFooter) weeklyFooter.textContent = tr("week.savedToWeek");
-  setText(".monthly-reflection-panel .kicker", languageText("月度感想", "MONTHLY REFLECTION", "MONATSREFLEXION"));
-  setText(".monthly-reflection-panel h3", tr("review.reflection"));
-  setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
-  
-  setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
-  setText("#toast p", tr("toast.saved"));
-  applyCloudBaseLanguage();
   applyTheme();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {
@@ -124,30 +93,14 @@ export function applyLanguage() {
 // Strings that are created once (static HTML, one-off widgets) and so are missed by the page renderers.
 export function applyStaticLanguage() {
   const L = languageText, each = (sel, fn) => $$(sel).filter(n => !n.closest("[data-react-owned]")).forEach(fn);
-  setAria(".daily-planning-grid", L("今日日程与复盘", "Daily calendar and reflection", "Tagesplan und Reflexion"));
-  setAria("#weekCalendar", L("周日历", "Week calendar", "Wochenkalender"));
-  setAria("#weekAgenda", L("本周日程", "Week agenda", "Wochenagenda"));
-  setAria("#weeklyGoalInput", L("添加本周目标", "Add weekly goal", "Wochenziel hinzufügen"));
-  setAria("#habitLibraryOverview", L("习惯概览", "Habit overview", "Gewohnheiten im Überblick"));
-  setAria(".habit-settings-table", L("习惯列表", "Habits", "Gewohnheiten"));
-  setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
-    // timeline calendar repeats the Today calendar controls
-  setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
 }
-export function applyCloudBaseLanguage() {
-  setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
-  setText("#cloudbaseSendCode", tr("cloudbase.send"));
-  setText("#cloudbaseAuthConfirm", tr("cloudbase.confirm"));
-  setText("#cloudbaseSignOut", tr("cloudbase.signOut"));
-  setAria(".close-cloudbase-auth", tr("cloudbase.close"));
-}
 
 export function init() {}
 // Bare-name access from the other page modules and classic scripts (see ui/app/index.js).
-export const functions = { weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon, setText, setPlaceholder, setAria, languageText, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage, applyStaticLanguage, applyCloudBaseLanguage };
+export const functions = { weekdayName, weekdayShortName, monthName, formatDateChip, displayHabitName, displayUnit, moodLabel, iconKey, renderIcon, setText, setPlaceholder, setAria, languageText, parseCustomQuotes, customQuotes, quoteFor, applyTheme, applyFont, applyLanguage, applyStaticLanguage };
 export const variables = {
   
 };

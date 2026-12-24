@@ -1,7 +1,7 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { WeekInsights } from "./WeekInsights.jsx";
-import { T, L } from "../kit/T.jsx";
+import { T, L, Tx } from "../kit/T.jsx";
 export function WeekView() {
   return (
     <section className="view week-board" id="weekView" data-module-board="week">
@@ -16,9 +16,9 @@ export function WeekView() {
         <img className="week-page-art" src="./assets/hairline/week-review-empty.svg" alt="" aria-hidden="true" />
         {" "}
         <div className="week-navigation">
-          <button className="icon-button" id="previousWorkspaceWeek" type="button">{"‹"}</button>
+          <Tx as="button" className="icon-button" id="previousWorkspaceWeek" type="button" attrs={{ "aria-label": "week.previous" }}>{"‹"}</Tx>
           <button className="secondary-button" id="currentWorkspaceWeek" type="button">{"This week"}</button>
-          <button className="icon-button" id="nextWorkspaceWeek" type="button">{"›"}</button>
+          <Tx as="button" className="icon-button" id="nextWorkspaceWeek" type="button" attrs={{ "aria-label": "week.next" }}>{"›"}</Tx>
         </div>
       </header>
       <article className="module-card" data-module="review">
@@ -26,7 +26,7 @@ export function WeekView() {
           <div>
             <span className="kicker" id="weekReviewKicker"><L zh="深度复盘" en="DEEP REVIEW" de="TIEFER RÜCKBLICK">{"DEEP REVIEW"}</L></span>
             {" "}
-            <h3 className="module-title" id="inspectorWeekHeading">{"Weekly Review"}</h3>
+            <h3 className="module-title" id="inspectorWeekHeading"><L zh="周复盘" en="Weekly reflection" de="Wochenreflexion">{"Weekly Review"}</L></h3>
           </div>
           {" "}
           <button className="module-collapse-toggle icon-button" type="button" aria-expanded="true" aria-controls="module-body-review" aria-label="Collapse review module">
@@ -67,11 +67,11 @@ export function WeekView() {
             {" "}
             <h3 className="module-title" id="weeklyGoalsTitle">{"Weekly goals · 0 of 0"}</h3>
           </div>
-          <div className="goal-horizon-switch" id="goalHorizonSwitch" data-segment="" role="tablist" aria-label="Goal horizon">
-            <button className="active" type="button" role="tab" data-goal-horizon="week" aria-selected="true">{"This week"}</button>
+          <Tx as="div" className="goal-horizon-switch" id="goalHorizonSwitch" data-segment="" role="tablist" aria-label="Goal horizon" attrs={{ "aria-label": { zh: "目标周期", en: "Goal horizon", de: "Zielhorizont" } }}>
+            <button className="active" type="button" role="tab" data-goal-horizon="week" aria-selected="true"><T k="longTerm.tabWeek">{"This week"}</T></button>
             {" "}
-            <button type="button" role="tab" data-goal-horizon="long" aria-selected="false">{"Longer term"}</button>
-          </div>
+            <button type="button" role="tab" data-goal-horizon="long" aria-selected="false"><T k="longTerm.tabLong">{"Longer term"}</T></button>
+          </Tx>
           {" "}
           <button className="module-collapse-toggle icon-button" type="button" aria-expanded="true" aria-controls="module-body-goals" aria-label="Collapse goals module">
             <svg className="ui-icon" viewBox="0 0 24 24">
@@ -83,7 +83,7 @@ export function WeekView() {
           <div id="weeklyGoalsPane">
             <div className="weekly-goal-list" id="weeklyGoalList"></div>
             <form className="weekly-goal-inline-add" id="weeklyGoalForm">
-              <input id="weeklyGoalInput" maxLength="100" placeholder="添加本周必须完成的事情…" aria-label="Add weekly goal" />
+              <Tx as="input" id="weeklyGoalInput" maxLength="100" placeholder="添加本周必须完成的事情…" aria-label="Add weekly goal" attrs={{ "aria-label": { zh: "添加本周目标", en: "Add weekly goal", de: "Wochenziel hinzufügen" } }} />
             </form>
           </div>
           <span id="currentWeekNumber" hidden></span>
@@ -98,7 +98,7 @@ export function WeekView() {
           <div>
             <span className="kicker" id="weekCompletedKicker"><L zh="本周进展" en="THIS WEEK" de="DIESE WOCHE">{"THIS WEEK"}</L></span>
             {" "}
-            <h3 className="module-title" id="weekCompletedTitle">{"Completed Days"}</h3>
+            <h3 className="module-title" id="weekCompletedTitle"><L zh="周日历" en="Week calendar" de="Wochenkalender">{"Completed Days"}</L></h3>
           </div>
           {" "}
           <button className="module-collapse-toggle icon-button" type="button" aria-expanded="true" aria-controls="module-body-completed" aria-label="Collapse completed days module">
@@ -112,11 +112,11 @@ export function WeekView() {
             <p id="weekCalendarStatus" role="status"></p>
             <button className="secondary-button" id="weekCalendarConnect" type="button">{"Connect calendar"}</button>
           </div>
-          <div className="week-calendar" id="weekCalendar" role="list" aria-label="Week calendar"></div>
+          <Tx as="div" className="week-calendar" id="weekCalendar" role="list" aria-label="Week calendar" attrs={{ "aria-label": { zh: "周日历", en: "Week calendar", de: "Wochenkalender" } }} />
           <div hidden>
             <div className="week-all-done hairline-mount is-inline" id="weekAllDoneArt" hidden aria-hidden="true"></div>
             <div className="week-split">
-              <ol className="week-agenda" id="weekAgenda" role="list" aria-label="Week agenda"></ol>
+              <Tx as="ol" className="week-agenda" id="weekAgenda" role="list" aria-label="Week agenda" attrs={{ "aria-label": { zh: "本周日程", en: "Week agenda", de: "Wochenagenda" } }} />
               <article className="week-day-detail" id="weekDayDetail" aria-live="polite"></article>
             </div>
           </div>

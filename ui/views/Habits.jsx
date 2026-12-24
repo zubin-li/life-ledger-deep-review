@@ -1,6 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
-import { T, useLang } from "../kit/T.jsx";
+import { T, useLang, Tx } from "../kit/T.jsx";
 import { openReminderDialog, reminderStatus, useReminder } from "../reminders.js";
 import { HabitHeaderCopy, HabitList, HabitOverview, HabitTools } from "./HabitLibrary.jsx";
 import { HabitInspector, openHabitDialog } from "./HabitEditor.jsx";
@@ -59,7 +59,7 @@ export function HabitsView() {
           <small id="widgetStatusState"></small>
         </div>
       </div>
-      <div className="habit-settings-table" role="table" aria-label="Habits">
+      <Tx as="div" className="habit-settings-table" role="table" aria-label="Habits" attrs={{ "aria-label": { zh: "习惯列表", en: "Habits", de: "Gewohnheiten" } }}>
         <div className="habit-settings-header" role="row">
           <span className="habit-col-spacer" aria-hidden="true"></span>
           {" "}
@@ -72,7 +72,7 @@ export function HabitsView() {
           <span role="columnheader" id="habitColActive"><T k="habits.colActive">{"Active"}</T></span>
         </div>
         <HabitList />
-      </div>
+      </Tx>
       <HabitInspector />
       {" "}
       <span id="inspectorHabitHeading" hidden></span>

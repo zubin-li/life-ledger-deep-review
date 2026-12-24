@@ -4,20 +4,20 @@ import React, { useState } from "react";
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
 import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { ReviewDetails } from "./ReviewDetails.jsx";
-import { T, L } from "../kit/T.jsx";
+import { T, L, Tx } from "../kit/T.jsx";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
 const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
 function InsightViewSwitch() {
   const [view, setView] = useState("trend");
   return (
-    <div className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view">
+    <Tx as="div" className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view" attrs={{ "aria-label": { zh: "报表视图", en: "Report view", de: "Berichtansicht" } }}>
       {INSIGHT_VIEWS.map(([key, id, label, fallback], i) => (
         <React.Fragment key={key}>
           {i > 0 && " "}
           <button type="button" className={view === key ? "active" : undefined} role="tab" data-insight-view={key} aria-selected={String(view === key)} id={id} onClick={() => setView(key)}><T k={label}>{fallback}</T></button>
         </React.Fragment>
       ))}
-    </div>
+    </Tx>
   );
 }
 
@@ -34,13 +34,13 @@ export function ReviewView() {
         {" "}
         <ReviewTitle />
         <InsightViewSwitch />
-        <div className="analytics-period" id="analyticsPeriod" data-segment="" role="group" aria-label="Statistics window">
-          <button type="button" data-analytics-window="7">{"7 days"}</button>
+        <Tx as="div" className="analytics-period" id="analyticsPeriod" data-segment="" role="group" aria-label="Statistics window" attrs={{ "aria-label": "review.windowAria" }}>
+          <button type="button" data-analytics-window="7"><T k="review.window7">{"7 days"}</T></button>
           {" "}
-          <button type="button" className="active" data-analytics-window="30" aria-pressed="true">{"30 days"}</button>
+          <button type="button" className="active" data-analytics-window="30" aria-pressed="true"><T k="review.window30">{"30 days"}</T></button>
           {" "}
-          <button type="button" data-analytics-window="90">{"90 days"}</button>
-        </div>
+          <button type="button" data-analytics-window="90"><T k="review.window90">{"90 days"}</T></button>
+        </Tx>
       </div>
       <ReviewMetrics />
       <ReviewLedgerSummary />

@@ -15,7 +15,7 @@ export function init() {
         const title = analyticsApi()?.dailySummary ? languageText("这个月的复盘", "This month in words", "Der Monat in Worten") : tr("review.narrativeTitle");
         return { key, text: writtenReview(state.reviews[key]), lang: currentLang, title };
       },
-      write(key, text) { updateState(data => { data.reviews[key] = text; }); },
+      write(key, text) { LifeLedgerData.update(data => { data.reviews[key] = text; }); },
       tr, languageText, fit: () => fitReviewText(), hydrate: hydrateHairlineMounts,
     },
     read() {
@@ -48,19 +48,19 @@ export function init() {
       add(key, text) {
         text = text.trim();
         if (!text) return;
-        updateState(data => { data.weeklyGoals[key] = [...(data.weeklyGoals[key] || []), { id: createId(), text, done: false }]; });
+        LifeLedgerData.update(data => { data.weeklyGoals[key] = [...(data.weeklyGoals[key] || []), { id: createId(), text, done: false }]; });
         showToast(tr("week.added"));
       },
       act(key, id, action) {
         const goals = state.weeklyGoals[key] || [];
         if (!goals.some(goal => goal.id === id)) return;
-        updateState(data => {
+        LifeLedgerData.update(data => {
           data.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :
             goals.map(goal => goal.id === id ? { ...goal, done: !goal.done } : goal);
         });
       },
       write(key, text) {
-        updateState(data => { data.weeklyOutputs[key] = text; });
+        LifeLedgerData.update(data => { data.weeklyOutputs[key] = text; });
       },
       navigate(delta) {
         const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(selectedWorkspaceWeek, delta);
