@@ -94,7 +94,7 @@ for (const mac of [false, true]) test(`Apple Health import → cards → Health 
     await page.locator(".tw-steps .tc-card-hit").click();
     assert.equal(await page.locator("#reviewHealth").isVisible(), true);
     if (!await page.locator("#reviewHealth .health-daily").evaluate(el=>el.open)) await page.locator("#reviewHealth .health-daily summary").click();
-    const yesterday = await page.evaluate(() => LifeLedgerHealthStats.shift(LifeLedgerHealthStats.iso(new Date()), -1));
+    const yesterday = await page.evaluate(() => LifeLedgerCore.healthStats.shift(LifeLedgerCore.healthStats.iso(new Date()), -1));
     const row = page.locator(`[data-health-date="${yesterday}"]`);
     assert.equal(await row.isVisible(),true);
     assert.match(await row.textContent(), /5,000/);

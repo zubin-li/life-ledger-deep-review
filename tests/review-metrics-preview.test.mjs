@@ -2,12 +2,8 @@ import { uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import vm from "node:vm";
 
-const code = fs.readFileSync(new URL("../public/review-metrics-preview.js", import.meta.url), "utf8");
-const root = {};
-vm.runInNewContext(code, { window: root, globalThis: root });
-const RMP = root.LifeLedgerReviewMetricsPreview;
+import * as RMP from "../ui/review-metrics-preview.js";
 
 test("averageRate ignores empty list", () => {
   assert.equal(RMP.averageRate([]), null);
@@ -36,7 +32,7 @@ test("pickTopHabitScores returns top rates capped at limit", () => {
 test("app wires review detailed summary preview", () => {
   const ui = uiSource();
   assert.match(ui, /function Summary\(\{ model \}\)/);
-  assert.match(ui, /formatPreview\(\{ avgRate: preview\.averageRate\(rates\), focusMinutes, lang: (?:pageState\.)?currentLang \}\)/);
+  assert.match(ui, /formatPreview\(\{ avgRate: averageRate\(rates\), focusMinutes, lang: (?:pageState\.)?currentLang \}\)/);
   assert.match(ui, /className="review-detailed-summary-chips"/);
   assert.match(ui, /const OPENED_KEY = "life-ledger-review-metrics-opened"/);
 });

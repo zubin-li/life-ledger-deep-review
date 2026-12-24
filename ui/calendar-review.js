@@ -39,10 +39,19 @@ export function renderCalendar() {
   window.LifeLedgerViews.render("calendar");
 }
 
-function renderReviewHealth() {
+// Health history ends today in the current month, else on the month's last day.
+export function reviewHealthEnd() {
   const today = effectiveDemoTodayIso();
-  const end = monthKey(pageState.cursor) === today.slice(0, 7) ? today : isoDate(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
-  globalThis.LifeLedgerHealthReview?.render(readData().health, end, pageState.analyticsWindow);
+  return monthKey(pageState.cursor) === today.slice(0, 7) ? today : isoDate(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
+}
+
+export function setAnalyticsWindow(days) {
+  pageState.analyticsWindow = days;
+  renderReview();
+}
+
+function renderReviewHealth() {
+  window.LifeLedgerViews?.render("reviewHealth");
 }
 
 function renderReviewBody() {

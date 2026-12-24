@@ -17,6 +17,7 @@ import { renderReview } from "../calendar-review.js";
 import { openHabitDialog } from "./HabitEditor.jsx";
 import { switchToView } from "../boot.js";
 import { colors } from "../runtime.js";
+import { averageRate, formatPreview, pickTopHabitScores } from "../review-metrics-preview.js";
 
 const OPENED_KEY = "life-ledger-review-metrics-opened";
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
@@ -108,15 +109,14 @@ export function ReviewDetails() {
 }
 
 function Summary({ model }) {
-  const preview = globalThis.LifeLedgerReviewMetricsPreview;
   const rates = model.scores.map(score => score.rate);
   const end = isoDate(new Date(model.year, model.month + 1, 0, 12));
   const focusMinutes = minutesOf(focusSessionsBetween(`${monthKey(pageState.cursor)}-01`, end));
-  const chips = preview?.pickTopHabitScores(model.habits.map((h, i) => ({ rate: rates[i], label: displayHabitName(h), color: (colors[h.color] || colors.sage).solid })), 3) || [];
+  const chips = pickTopHabitScores(model.habits.map((h, i) => ({ rate: rates[i], label: displayHabitName(h), color: (colors[h.color] || colors.sage).solid })), 3) || [];
   return (
     <>
       <span className="review-detailed-summary-title">{tr("review.detailedSummary")}</span>
-      <span className="review-detailed-summary-preview">{preview?.formatPreview({ avgRate: preview.averageRate(rates), focusMinutes, lang: pageState.currentLang }) || ""}</span>
+      <span className="review-detailed-summary-preview">{formatPreview({ avgRate: averageRate(rates), focusMinutes, lang: pageState.currentLang }) || ""}</span>
       {chips.length > 0 && (
         <span className="review-detailed-summary-chips" aria-hidden="true">{chips.map((chip, i) => (
           <span className="review-detailed-habit-chip" style={{ "--chip-color": chip.color || "" }} key={i}>

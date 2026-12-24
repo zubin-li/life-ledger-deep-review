@@ -72,7 +72,8 @@ async function snapshot(port, variant) {
       const path = el => {
         const parts = [];
         for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
-          const index = e.parentElement ? [...e.parentElement.children].indexOf(e) : 0;
+          // non-rendering tags (script, template, link, style) do not count, so adding or removing a script tag shifts nothing
+          const index = e.parentElement ? [...e.parentElement.children].filter(c => !/^(SCRIPT|TEMPLATE|LINK|STYLE|META)$/.test(c.tagName)).indexOf(e) : 0;
           parts.unshift(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}:${index}`);
         }
         return parts.join(">");

@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
 import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { ReviewDetails } from "./ReviewDetails.jsx";
+import { ReviewHealth } from "./ReviewHealth.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
 import { renderReview } from "../calendar-review.js";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
@@ -58,7 +59,7 @@ export function ReviewView() {
       </div>
       <ReviewMetrics />
       <ReviewLedgerSummary />
-      <section className="panel review-health" id="reviewHealth" hidden aria-label="Health"></section>
+      <ReviewHealth />
       <ReviewObservations />
       <ReviewTrendChart />
       <div className="review-heatmap-card" id="reviewHeatmap"></div>

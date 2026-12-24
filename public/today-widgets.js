@@ -859,12 +859,12 @@
     const stats = H.sleepStats(data, day, 7);
     $(".tw-sleep-week", c).innerHTML = timingBars(data, day);
     $(".tw-sleep-week", c).hidden = !days.length;
-    $(".tw-sleep-note", c).textContent = !days.length ? t("sleepEmpty") : stats.count ? t("sleepAvg7", { h: hm(Math.round(stats.duration)) }) + " · " + HR.sleepNote(stats) : t("sleepNone");
+    $(".tw-sleep-note", c).textContent = !days.length ? t("sleepEmpty") : stats.count ? t("sleepAvg7", { h: hm(Math.round(stats.duration)) }) + " · " + LifeLedgerPage.sleepNote(stats) : t("sleepNone");
     setHit(c, [t("sleep"), tr("review.rhythm")]);
     c.firstElementChild.classList.toggle("is-empty", !days.length);
   }
   // ---- health helpers: windows end on the selected day ----
-  const H = globalThis.LifeLedgerHealthStats, HR = globalThis.LifeLedgerHealthReview;
+  const H = LifeLedgerCore.healthStats;
   const hShift = H.shift, hMean = H.windowMean;
   const fmtN = n => Math.round(n).toLocaleString(document.documentElement.lang || "zh");
   // Card charts are HTML, not scaled SVG: text stays 10–11px at every card size, bars stretch to fit.
@@ -920,10 +920,10 @@
     $(".tw-steps-total", c).textContent = n ? n.toLocaleString(document.documentElement.lang || "zh") : "—";
     $(".tw-steps-unit", c).textContent = n ? t("stepsUnit") : "";
     const week = H.dates(day, 7), baseline = hMean(data, day, 30, 7), yesterday = data[hShift(day, -1)];
-    const say = HR.text;
+    const say = LifeLedgerPage.healthText;
     $(".tw-steps-week", c).innerHTML = stepBars(data, day, baseline);
     $(".tw-steps-week", c).hidden = !days.length;
-    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !HR.partial(appData().health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", HR.partial(appData().health, day)].filter(Boolean).join(" · ");
+    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !LifeLedgerPage.healthPartial(appData().health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", LifeLedgerPage.healthPartial(appData().health, day)].filter(Boolean).join(" · ");
     $(".tw-steps-baseline", c).textContent = `${say("虚线 = 前30天日均", "Dashed = prior 30-day mean", "Gestrichelt = Mittel der 30 Tage davor")} ${baseline ? fmtN(baseline) : "—"}`;
     const m30 = hMean(data, day, 30), y30 = hMean(data, H.lastYear(day), 30), comp = H.compare(data, day, 30, H.lastYear(day));
     $(".tw-steps-note", c).textContent = !days.length ? t("stepsEmpty") : comp ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${comp.percent > 0 ? "+" : ""}${Math.round(comp.percent)}%` }) : "";

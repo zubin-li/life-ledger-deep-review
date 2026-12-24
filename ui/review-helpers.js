@@ -10,6 +10,7 @@ import { switchToView } from "./boot.js";
 import { getLog, dailyHabits, focusSessionsBetween } from "./habit-model.js";
 import { formatLocalizedDate } from "./week-journal.js";
 import { effectiveDemoTodayIso } from "./demo.js";
+import { animateBarWidthFills, rollPanelTextValues } from "./review-bars.js";
 
 export function rollInsightMetricValues(container, selector, storageKey) {
   const roll = globalThis.LifeLedgerInteraction?.rollText;
@@ -37,19 +38,18 @@ export function rollHabitLibraryOverview() {
 }
 
 export function pulseReviewHabitCompareMotion() {
-  const bars = window.LifeLedgerReviewBars;
   const retarget = window.LifeLedgerInteraction?.retarget;
   const roll = window.LifeLedgerInteraction?.rollText;
   const compare = document.querySelector("#reviewHabitCompare");
-  if (!compare || !bars) return;
+  if (!compare) return;
   compare.querySelectorAll("tbody tr").forEach((row, index) => row.style.setProperty("--spark-row-i", String(index)));
-  bars.animateBarWidthFills(compare);
+  animateBarWidthFills(compare);
   retarget?.(compare);
   const weekdayPanel = compare.querySelector(".insight-weekday-panel .rv-weekdays")
     || compare.querySelector(".analytics-bars:last-of-type");
   retarget?.(weekdayPanel);
-  bars.rollPanelTextValues(weekdayPanel || compare, "strong, .analytics-bar-row span", "rvWd", roll);
-  bars.rollPanelTextValues(compare, ".rv-bar + b, .analytics-bar-row span", "rvPct", roll);
+  rollPanelTextValues(weekdayPanel || compare, "strong, .analytics-bar-row span", "rvWd", roll);
+  rollPanelTextValues(compare, ".rv-bar + b, .analytics-bar-row span", "rvPct", roll);
 }
 
 export function pulseReviewInsightMotion() {

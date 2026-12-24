@@ -25,6 +25,7 @@ var LifeLedgerCore = (() => {
     config: () => config_exports,
     devicePrefs: () => device_prefs_exports,
     habits: () => habits_exports,
+    healthStats: () => health_stats_exports,
     i18n: () => i18n_exports,
     model: () => model_exports,
     navigation: () => navigation_exports,
@@ -469,7 +470,7 @@ var LifeLedgerCore = (() => {
     return { enabled: Boolean(cleaned.enabled && currentPermission === "granted"), time: cleaned.time };
   }
   function encodeBackupPreferences(storage2, { suffix = "" } = {}) {
-    const values = {};
+    const values2 = {};
     for (const field of BACKUP_PREFERENCE_FIELDS) {
       let raw = null;
       try {
@@ -479,21 +480,21 @@ var LifeLedgerCore = (() => {
       }
       if (typeof raw !== "string") continue;
       const value = field.clean(field.parse(raw));
-      if (value !== void 0) values[field.name] = value;
+      if (value !== void 0) values2[field.name] = value;
     }
-    return { version: BACKUP_PREFERENCES_VERSION, values };
+    return { version: BACKUP_PREFERENCES_VERSION, values: values2 };
   }
   function decodeBackupPreferences(envelope) {
     if (!backupPrefIsRecord(envelope) || envelope.version !== BACKUP_PREFERENCES_VERSION || !backupPrefIsRecord(envelope.values)) return null;
     const rawKeys = Object.keys(envelope.values);
     if (rawKeys.length === 0) return { version: BACKUP_PREFERENCES_VERSION, values: {} };
-    const values = {};
+    const values2 = {};
     for (const field of BACKUP_PREFERENCE_FIELDS) {
       if (!Object.hasOwn(envelope.values, field.name)) continue;
       const value = field.clean(envelope.values[field.name]);
-      if (value !== void 0) values[field.name] = value;
+      if (value !== void 0) values2[field.name] = value;
     }
-    return Object.keys(values).length ? { version: BACKUP_PREFERENCES_VERSION, values } : null;
+    return Object.keys(values2).length ? { version: BACKUP_PREFERENCES_VERSION, values: values2 } : null;
   }
   function backupPreferencesForScope(scope, storage2, options) {
     return scope === "all" ? encodeBackupPreferences(storage2, options) : null;
@@ -4615,6 +4616,65 @@ var LifeLedgerCore = (() => {
   }
   function focusSessionsIn(data, start, end) {
     return (data.focusSessions || []).filter((session) => session.date >= start && session.date <= end);
+  }
+
+  // core/health-stats.js
+  var health_stats_exports = {};
+  __export(health_stats_exports, {
+    clock: () => clock,
+    clockStats: () => clockStats,
+    compare: () => compare,
+    dates: () => dates,
+    duration: () => duration,
+    iso: () => iso,
+    lastYear: () => lastYear,
+    mean: () => mean,
+    sd: () => sd,
+    shift: () => shift,
+    sleepStats: () => sleepStats,
+    time: () => time,
+    values: () => values,
+    windowMean: () => windowMean
+  });
+  var iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  var shift = (day, n) => {
+    const d = /* @__PURE__ */ new Date(`${day}T12:00:00`);
+    d.setDate(d.getDate() + n);
+    return iso(d);
+  };
+  var dates = (end, n) => Array.from({ length: n }, (_, i) => shift(end, i - n + 1));
+  var values = (data, end, n, from = 0, pick2 = (v) => v) => dates(shift(end, -from), n).map((d) => data?.[d] == null ? null : pick2(data[d])).filter((v) => Number.isFinite(v) && v > 0);
+  var mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+  var sd = (xs) => xs.length > 1 ? Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2))) : 0;
+  var windowMean = (data, end, n, from = 0, pick2 = (v) => v) => mean(values(data, end, n, from, pick2));
+  var clock = (s) => /^\d{2}:\d{2}$/.test(s || "") && +s.slice(0, 2) < 24 && +s.slice(3) < 60 ? +s.slice(0, 2) * 60 + +s.slice(3) : null;
+  function clockStats(times) {
+    const xs = times.map(clock).filter((x) => x !== null);
+    if (!xs.length) return { count: 0, mean: null, sd: 0, spread: 0 };
+    const angle = Math.atan2(mean(xs.map((x) => Math.sin(x * Math.PI / 720))), mean(xs.map((x) => Math.cos(x * Math.PI / 720))));
+    const center = (angle * 720 / Math.PI + 1440) % 1440;
+    const unwrapped = xs.map((x) => center + ((x - center + 2160) % 1440 - 720));
+    return { count: xs.length, mean: (mean(unwrapped) + 1440) % 1440, sd: sd(unwrapped), spread: Math.max(...unwrapped) - Math.min(...unwrapped) };
+  }
+  var time = (m) => m == null ? "\u2014" : `${String(Math.floor((Math.round(m) + 1440) % 1440 / 60)).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
+  var duration = (m) => !Number.isFinite(m) ? "\u2014" : `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
+  function compare(data, end, n, otherEnd, pick2 = (v) => v) {
+    const a = values(data, end, n, 0, pick2), b = values(data, otherEnd, n, 0, pick2);
+    return a.length >= 7 && b.length >= 7 ? { delta: mean(a) - mean(b), percent: (mean(a) / mean(b) - 1) * 100 } : null;
+  }
+  function lastYear(day) {
+    const d = /* @__PURE__ */ new Date(`${day}T12:00:00`), month = d.getMonth();
+    d.setFullYear(d.getFullYear() - 1);
+    if (d.getMonth() !== month) d.setDate(0);
+    return iso(d);
+  }
+  function sleepStats(data, end, n) {
+    const rows = dates(end, n).filter((d) => data?.[d]?.asleep > 0).map((d) => ({ day: d, ...data[d] }));
+    const beds = clockStats(rows.map((x) => x.bed)), wakes = clockStats(rows.map((x) => x.wake));
+    const group = (weekend2) => clockStats(rows.filter((x) => [0, 6].includes((/* @__PURE__ */ new Date(`${x.day}T12:00:00`)).getDay()) === weekend2).map((x) => x.bed));
+    const weekday = group(false), weekend = group(true);
+    const jetlag = weekday.count >= 2 && weekend.count >= 2 ? (weekend.mean - weekday.mean + 2160) % 1440 - 720 : null;
+    return { count: rows.length, duration: mean(rows.map((x) => x.asleep)), deep: mean(rows.filter((x) => x.deep > 0).map((x) => x.deep)), rem: mean(rows.filter((x) => x.rem > 0).map((x) => x.rem)), beds, wakes, jetlag };
   }
   return __toCommonJS(index_exports);
 })();
