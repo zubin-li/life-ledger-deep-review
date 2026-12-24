@@ -1,62 +1,3 @@
-
-function reviewPeriodLabel(scope, key) {
-  if (scope === "week") {
-    const { monday, sunday } = weekDatesFromKey(key);
-    return formatCompactDateSpan(monday, sunday);
-  }
-  const [year, month] = key.split("-").map(Number);
-  return currentLang === "zh" ? `${year}年${month}月` : `${monthName(month - 1)} ${year}`;
-}
-
-function exportRange(scope) {
-  const selected = $("#exportDate").value || isoDate(new Date());
-  let start = null, end = null;
-  if (scope === "month") {
-    const value = $("#exportMonth").value || monthKey(new Date());
-    const [year, month] = value.split("-").map(Number);
-    start = `${value}-01`;
-    end = isoDate(new Date(year, month, 0, 12));
-  } else if (scope === "week") {
-    const dates = weekDatesFromKey(isoWeekKey(parseDate(selected)));
-    start = isoDate(dates.monday);
-    end = isoDate(dates.sunday);
-  } else if (scope === "day") {
-    start = end = selected;
-  }
-  return { scope, start, end };
-}
-function withinRange(date, range) { return range.scope === "all" || (date >= range.start && date <= range.end); }
-function scopedState(range) {
-  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
-  Object.entries(state.logs || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.logs[key] = value; });
-  Object.entries(state.dailyGoals || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.dailyGoals[key] = value; });
-  Object.entries(state.reviews || {}).forEach(([key, value]) => {
-    if (range.scope === "all" || (range.start.slice(0, 7) <= key && key <= range.end.slice(0, 7))) result.reviews[key] = value;
-  });
-  Object.entries(state.weeklyGoals || {}).forEach(([key, value]) => {
-    const { monday, sunday } = weekDatesFromKey(key);
-    if (range.scope === "all" || (isoDate(sunday) >= range.start && isoDate(monday) <= range.end)) result.weeklyGoals[key] = value;
-  });
-  Object.entries(state.weeklyOutputs || {}).forEach(([key, value]) => {
-    const { monday, sunday } = weekDatesFromKey(key);
-    if (range.scope === "all" || (isoDate(sunday) >= range.start && isoDate(monday) <= range.end)) result.weeklyOutputs[key] = value;
-  });
-  Object.entries(state.weeklyReviews || {}).forEach(([key, value]) => {
-    const { monday, sunday } = weekDatesFromKey(key);
-    if (range.scope === "all" || (isoDate(sunday) >= range.start && isoDate(monday) <= range.end)) result.weeklyReviews[key] = value;
-  });
-  result.focusSessions = (state.focusSessions || []).filter(session => withinRange(session.date, range)).map(cloneData);
-  if (state.ledger && window.LifeLedgerLedger?.scopeLedgerForBackup) {
-    result.ledger = window.LifeLedgerLedger.scopeLedgerForBackup(
-      state.ledger,
-      date => withinRange(date, range),
-      { lang: currentLang },
-    );
-  } else if (state.ledger) {
-    result.ledger = cloneData(state.ledger);
-  }
-  return result;
-}
 function updateExportFields() {
   const scope = $('#exportForm input[name="exportScope"]:checked')?.value || "all";
   $("#exportMonth").hidden = scope !== "month";
@@ -135,7 +76,7 @@ function downloadStoredConflictRecovery() {
   const fallback = conflictRecoveryStorageFallbackActive(record, cloudProvider, localStorage, sessionStorage);
   if (fallback) {
     try {
-      const backup = createBackup("all");
+      const backup = createBackupFile("all");
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       triggerFileDownload(blob, `life-ledger-conflict-backup-${isoDate(new Date())}.json`);
       clearSyncConflictStorageBlock(localStorage, sessionStorage);
@@ -182,20 +123,13 @@ function openBackupDialog() {
 // Settings codec and restore safety snapshot: core/preferences.js.
 const { encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
   applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = LifeLedgerCore.preferences;
-function createBackup(scope) {
-  const range = exportRange(scope);
-  const preferences = backupPreferencesForScope(scope, localStorage, { suffix: window.LifeLedgerStorageSuffix || "" });
-  return {
-    format: BACKUP_FORMAT,
-    schemaVersion: BACKUP_SCHEMA_VERSION,
-    app: "Life Ledger · Deep Review",
-    exportedAt: new Date().toISOString(),
-    scope,
-    range,
-    data: scopedState(range),
-    ...(preferences ? { preferences } : {}),
-  };
-}
+// Backup files (export, validation, merge, native file bridges): core/backup.js.
+const backupCore = LifeLedgerCore.backup;
+const { importedPayload, isRecord } = backupCore;
+const createBackupFile = scope => backupCore.createBackup(scope, { state, month: $("#exportMonth").value, date: $("#exportDate").value, lang: currentLang });
+const mergeBackupData = (current, incoming) => backupCore.mergeBackupData(current, incoming, currentLang);
+const androidReadSource = uri => backupCore.androidReadSource(window.LifeLedgerAndroidBackup, uri);
+const androidWriteSink = uri => backupCore.androidWriteSink(window.LifeLedgerAndroidBackup, uri, window.LifeLedgerMediaBackup.STREAM_CHUNK_BYTES);
 function triggerFileDownload(blob, filename) {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
@@ -210,84 +144,6 @@ function triggerFileDownload(blob, filename) {
 }
 function inspectorSolidColor(value) {
   return /^#[0-9a-fA-F]{6}$/.test(value) ? value : colors.sage.solid;
-}
-function bytesToBase64(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-function base64ToBytes(base64) {
-  const binary = atob(base64);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-async function androidWriteSink(uri) {
-  const { handle } = await window.LifeLedgerAndroidBackup.openWrite(uri);
-  const chunkSize = window.LifeLedgerMediaBackup.STREAM_CHUNK_BYTES;
-  let closed = false;
-  return {
-    async write(chunk) {
-      let offset = 0;
-      while (offset < chunk.byteLength) {
-        const slice = chunk.subarray(offset, offset + chunkSize);
-        await window.LifeLedgerAndroidBackup.writeChunk(handle, bytesToBase64(slice));
-        offset += slice.byteLength;
-      }
-    },
-    async close() {
-      if (closed) return;
-      closed = true;
-      await window.LifeLedgerAndroidBackup.closeWrite(handle);
-    },
-  };
-}
-async function androidReadSource(uri) {
-  const { length } = await window.LifeLedgerAndroidBackup.documentLength(uri);
-  const { handle } = await window.LifeLedgerAndroidBackup.openRead(uri);
-  let pending = new Uint8Array(0);
-  let closed = false;
-  return {
-    length,
-    async read(maxLength) {
-      while (pending.byteLength < maxLength) {
-        const chunk = await window.LifeLedgerAndroidBackup.readChunk(handle, maxLength);
-        if (chunk.done) break;
-        const bytes = base64ToBytes(chunk.data);
-        if (!bytes.byteLength) break;
-        const next = new Uint8Array(pending.byteLength + bytes.byteLength);
-        next.set(pending);
-        next.set(bytes, pending.byteLength);
-        pending = next;
-      }
-      const take = pending.subarray(0, Math.min(maxLength, pending.byteLength));
-      pending = pending.subarray(take.byteLength);
-      return take;
-    },
-    async close() {
-      if (closed) return;
-      closed = true;
-      await window.LifeLedgerAndroidBackup.closeRead(handle);
-    },
-  };
-}
-async function readAndroidTextBackup(source) {
-  const chunks = [];
-  let total = 0;
-  while (true) {
-    const part = await source.read(65_536);
-    if (!part.byteLength) break;
-    chunks.push(part);
-    total += part.byteLength;
-    if (total > MAX_IMPORT_BYTES) throw new Error("too-large");
-  }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
 }
 async function exportAndroidJsonBackup(backup, filename) {
   const picked = await window.LifeLedgerAndroidBackup.pickExport(filename, "application/json");
@@ -312,18 +168,6 @@ async function exportAndroidMediaBackup(backup, photos) {
     await sink.close().catch(() => {});
   }
 }
-function decodeNativeOpenBackupPayload(buffer) {
-  const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
-  if (bytes.length < 3 || bytes[0] !== 1) throw new Error("invalid-bridge-frame");
-  const nameLength = bytes[1] | (bytes[2] << 8);
-  const nameStart = 3;
-  const nameEnd = nameStart + nameLength;
-  if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
-  const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
-  const data = bytes.subarray(nameEnd);
-  const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
-  return { name, file: new File([data], name, { type }) };
-}
 async function saveBackupBlob(blob, filename) {
   if (!desktopNativeBackup) {
     triggerFileDownload(blob, filename);
@@ -347,7 +191,7 @@ async function saveBackupBlob(blob, filename) {
 async function downloadExport(event) {
   event.preventDefault();
   const scope = $('#exportForm input[name="exportScope"]:checked').value;
-  const backup = createBackup(scope);
+  const backup = createBackupFile(scope);
   const includePhotos = photosEnabled && $("#includePhotos")?.checked;
   const confirmButton = $("#exportConfirm");
   const originalLabel = confirmButton.textContent;
@@ -381,63 +225,19 @@ async function downloadExport(event) {
   }
 }
 
-function isRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 // Backups never contain the cloud photo wall (its files live in R2, only the list is in the record), so a restore
 // or its Undo keeps the current list instead of silently emptying the wall on every device.
 function keepCloudWallMedia(wallMedia) {
   if (cloudMode && isRecord(wallMedia) && !isRecord(state.wallMedia)) state.wallMedia = cloneData(wallMedia);
 }
-function importedPayload(raw) {
-  const modern = raw?.format === BACKUP_FORMAT && isRecord(raw.data);
-  if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
-  const payload = modern ? raw.data : raw;
-  if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions))) throw new Error("invalid-habits");
-  for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
-    if (payload[key] !== undefined && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
-  }
-  if (payload.focusSessions !== undefined && !Array.isArray(payload.focusSessions)) throw new Error("invalid-focusSessions");
-  if (payload.longTermGoals !== undefined && !Array.isArray(payload.longTermGoals)) throw new Error("invalid-longTermGoals");
-  if (payload.focusSettings !== undefined && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
-  const scope = modern ? raw.scope : payload.exportMeta?.scope || "all";
-  return {
-    modern,
-    scope: ["all", "month", "week", "day"].includes(scope) ? scope : "all",
-    exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
-    preferences: modern ? importedBackupPreferences(raw) : null,
-    data: {
-      ...cloneData(seed),
-      habits: cloneData(payload.habits),
-      logs: cloneData(payload.logs),
-      reviews: cloneData(payload.reviews || {}),
-      dailyGoals: cloneData(payload.dailyGoals || {}),
-      weeklyGoals: cloneData(payload.weeklyGoals || {}),
-      longTermGoals: cloneData(payload.longTermGoals || []),
-      weeklyOutputs: cloneData(payload.weeklyOutputs || {}),
-      weeklyReviews: cloneData(payload.weeklyReviews || {}),
-      focusSessions: cloneData(payload.focusSessions || []),
-      focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
-      ...(isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {}),
-      ...(isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {}),
-      ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {}),
-      ...(isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}),
-    },
-  };
-}
 function importStats(candidate) {
-  const dayKeys = new Set([
-    ...Object.keys(candidate.data.logs || {}),
-    ...Object.keys(candidate.data.dailyGoals || {}),
-  ]);
   const date = candidate.exportedAt && !Number.isNaN(Date.parse(candidate.exportedAt))
     ? new Intl.DateTimeFormat(i18n[currentLang].locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(candidate.exportedAt))
     : tr("backup.legacy");
   return tr("backup.summary", {
     scope: candidate.scope === "all" ? tr("backup.scopeAll") : tr("backup.scopePartial"),
     habits: candidate.data.habits.length,
-    days: dayKeys.size,
+    days: backupCore.importDayCount(candidate),
     date,
   });
 }
@@ -505,7 +305,7 @@ async function previewAndroidImport() {
     const jsonSource = await androidReadSource(picked.uri);
     let contents;
     try {
-      contents = await readAndroidTextBackup(jsonSource);
+      contents = await backupCore.readTextSource(jsonSource);
     } finally {
       await jsonSource.close().catch(() => {});
     }
@@ -525,39 +325,6 @@ async function previewAndroidImport() {
       : tr("backup.invalid");
     $("#importError").hidden = false;
   }
-}
-function mergeBackupData(current, incoming) {
-  const habits = new Map((current.habits || []).map(habit => [habit.id, cloneData(habit)]));
-  (incoming.habits || []).forEach(habit => {
-    const existing = habits.get(habit.id);
-    if (!existing) {
-      habits.set(habit.id, cloneData(habit));
-      return;
-    }
-    const versions = new Map((habit.versions || []).map(version => [version.effectiveDate || JSON.stringify(version), cloneData(version)]));
-    (existing.versions || []).forEach(version => versions.set(version.effectiveDate || JSON.stringify(version), cloneData(version)));
-    habits.set(habit.id, { ...cloneData(habit), ...cloneData(existing), versions: [...versions.values()].sort((a, b) => String(a.effectiveDate).localeCompare(String(b.effectiveDate))) });
-  });
-  const focusSessions = new Map((current.focusSessions || []).map(session => [session.id, cloneData(session)]));
-  (incoming.focusSessions || []).forEach(session => focusSessions.set(session.id, cloneData(session)));
-  const ledger = window.LifeLedgerLedger?.mergeLedgerForBackup
-    ? window.LifeLedgerLedger.mergeLedgerForBackup(current.ledger, incoming.ledger, { lang: currentLang })
-    : (incoming.ledger ? cloneData(incoming.ledger) : current.ledger ? cloneData(current.ledger) : undefined);
-  return {
-    ...cloneData(current),
-    habits: [...habits.values()],
-    logs: { ...(current.logs || {}), ...(incoming.logs || {}) },
-    reviews: { ...(current.reviews || {}), ...(incoming.reviews || {}) },
-    dailyGoals: { ...(current.dailyGoals || {}), ...(incoming.dailyGoals || {}) },
-    weeklyGoals: { ...(current.weeklyGoals || {}), ...(incoming.weeklyGoals || {}) },
-    longTermGoals: [...new Map([...(current.longTermGoals || []), ...(incoming.longTermGoals || [])].map(goal => [goal.id, cloneData(goal)])).values()],
-    weeklyOutputs: { ...(current.weeklyOutputs || {}), ...(incoming.weeklyOutputs || {}) },
-    weeklyReviews: { ...(current.weeklyReviews || {}), ...(incoming.weeklyReviews || {}) },
-    focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
-    focusSettings: { ...(current.focusSettings || seed.focusSettings) },
-    ...(ledger ? { ledger } : {}),
-    ...(current.insights || incoming.insights ? { insights: window.LifeLedgerInsights?.merge(current.insights, incoming.insights) || cloneData(current.insights || incoming.insights) } : {}),
-  };
 }
 function syncBackupPreferencesToRuntime() {
   const storedLang = localStorage.getItem(LANGUAGE_KEY);

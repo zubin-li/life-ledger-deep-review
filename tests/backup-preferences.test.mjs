@@ -16,7 +16,7 @@ const END = "/* life-ledger-backup-preferences-end */";
 function extractFunctionSource(source, signature) {
   const start = source.indexOf(signature);
   assert.ok(start >= 0, `missing ${signature} in app.js`);
-  const bodyStart = source.indexOf("{", start);
+  const bodyStart = source.indexOf("{", start + signature.length - 1); // after the parameters (defaults may hold braces)
   let depth = 0;
   for (let i = bodyStart; i < source.length; i++) {
     if (source[i] === "{") depth++;
@@ -51,7 +51,7 @@ function loadApp() {
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
     block,
-    extractFunctionSource(app, "function createBackup(scope)"),
+    extractFunctionSource(app, "function createBackup(scope, options = {})"),
     extractFunctionSource(app, "function importedPayload(raw)"),
     "const seed = { focusSettings: {} };",
     "const cloneData = value => JSON.parse(JSON.stringify(value));",
@@ -172,7 +172,8 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.match(app, /const REMINDER_KEY = "life-ledger-reminder";/);
   assert.match(app, /var PROFILE_KEY = "life-ledger-device-profile"/);
   assert.match(app, /const NAV_ORDER_KEY = "life-ledger-nav-order";/);
-  assert.match(app, /const weekCollapseKey = "life-ledger-week-collapsed";/);
+  assert.match(app, /const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";/);
+  assert.match(app, /function syncWeekCollapseState\(\) \{/, "restoring preferences re-applies collapsed Week modules");
   assert.match(cardsSource, /const KEY = "life-ledger-web-today-cards-v4" \+ NS/);
   for (const key of ["life-ledger-weather-city", "life-ledger-heatmap-palette", "life-ledger-freq-habit", "life-ledger-wall-prefs"]) {
     assert.ok(widgetsSource.includes(`"${key}"`), key);
@@ -603,7 +604,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     block,
     extractFunctionSource(app, "function keepCloudWallMedia(wallMedia)"),
     extractFunctionSource(app, "function importedPayload(raw)"),
-    extractFunctionSource(app, "function mergeBackupData(current, incoming)"),
+    extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function loadReminderSettings()"),
     extractFunctionSource(app, "function reminderPermission()"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),

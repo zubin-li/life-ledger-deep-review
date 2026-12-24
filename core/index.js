@@ -9,3 +9,4 @@ export * as cloud from "./cloud.js";
 export * as parts from "./parts.js";
 export * as i18n from "./i18n.js";
 export * as navigation from "./navigation.js";
+export * as backup from "./backup.js";

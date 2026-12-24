@@ -1,3 +1,19 @@
+const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";
+function readWeekCollapsed() {
+  try { const ids = JSON.parse(localStorage.getItem(WEEK_COLLAPSE_KEY) || "[]"); return Array.isArray(ids) ? ids : []; } catch { return []; }
+}
+function applyWeekCollapse(card, collapsed) {
+  card.classList.toggle("is-collapsed", collapsed);
+  const toggle = card.querySelector(".module-collapse-toggle"), body = card.querySelector(".module-body");
+  toggle?.setAttribute("aria-expanded", String(!collapsed));
+  toggle?.setAttribute("aria-label", collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
+  if (body) body.hidden = collapsed;
+}
+// Applies the remembered collapsed Week modules (start-up, and after a restore brought other preferences).
+function syncWeekCollapseState() {
+  const ids = readWeekCollapsed();
+  $$("#weekView .module-card[data-module]").forEach(card => applyWeekCollapse(card, ids.includes(card.dataset.module)));
+}
 
 function bindEvents() {
   $('#journalMonthFilter').addEventListener('change',()=>{journalVisibleCount=24;pulseJournalFeedFilter();void renderTimeline();});
@@ -16,17 +32,7 @@ function bindEvents() {
     renderReview();
   }));
   // Week module collapse (from 858ede8 modules.js): body hides, chevron turns, choice is remembered.
-  const weekCollapseKey = "life-ledger-week-collapsed";
-  const applyWeekCollapse = (card, collapsed) => {
-    card.classList.toggle("is-collapsed", collapsed);
-    const toggle = card.querySelector(".module-collapse-toggle"), body = card.querySelector(".module-body");
-    toggle?.setAttribute("aria-expanded", String(!collapsed));
-    toggle?.setAttribute("aria-label", collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
-    if (body) body.hidden = collapsed;
-  };
-  let weekCollapsed = [];
-  try { weekCollapsed = JSON.parse(localStorage.getItem(weekCollapseKey) || "[]"); } catch {}
-  $$("#weekView .module-card[data-module]").forEach(card => applyWeekCollapse(card, weekCollapsed.includes(card.dataset.module)));
+  syncWeekCollapseState();
   $("#weekView")?.addEventListener("click", event => {
     const toggle = event.target.closest(".module-collapse-toggle"), card = toggle?.closest(".module-card[data-module]");
     if (!card) return;
@@ -34,8 +40,8 @@ function bindEvents() {
     const collapsed = !card.classList.contains("is-collapsed");
     applyWeekCollapse(card, collapsed);
     if (!collapsed) { const body = card.querySelector(".module-body"); window.LifeLedgerInteraction.restartClass(body, "module-open"); }
-    weekCollapsed = collapsed ? [...new Set([...weekCollapsed, card.dataset.module])] : weekCollapsed.filter(id => id !== card.dataset.module);
-    try { localStorage.setItem(weekCollapseKey, JSON.stringify(weekCollapsed)); } catch {}
+    const ids = readWeekCollapsed();
+    try { localStorage.setItem(WEEK_COLLAPSE_KEY, JSON.stringify(collapsed ? [...new Set([...ids, card.dataset.module])] : ids.filter(id => id !== card.dataset.module))); } catch {}
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
@@ -280,7 +286,7 @@ function bindEvents() {
     }
     try {
       const payload = await desktopBridge.openBackupFile();
-      const { file } = decodeNativeOpenBackupPayload(payload);
+      const { file } = backupCore.decodeNativeOpenBackupPayload(payload);
       await previewImportFile(file);
     } catch (error) {
       if (String(error?.message || error || "").includes("backup-cancelled")) return;

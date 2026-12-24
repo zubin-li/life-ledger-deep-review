@@ -2,7 +2,7 @@ import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { decodeNativeOpenBackupPayload } from "../core/backup.js";
 
 const appJs = appSource();
 const libRs = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
@@ -17,17 +17,9 @@ test("desktop backup bridge is progressive enhancement", () => {
 });
 
 test("native open payload framing round-trips filename and bytes", () => {
-  const decodeSource = appJs.slice(
-    appJs.indexOf("function decodeNativeOpenBackupPayload"),
-    appJs.indexOf("async function saveBackupBlob"),
-  );
-  const context = { TextDecoder, File, payload: null, decoded: null };
-  vm.createContext(context);
-  vm.runInContext(`${decodeSource}\nthis.decode = decodeNativeOpenBackupPayload;`, context);
   const name = "life-ledger-media-2026-10.llmedia";
   const payload = new Uint8Array([1, name.length & 255, name.length >> 8, ...new TextEncoder().encode(name), 0x4c, 0x46]);
-  context.payload = payload.buffer;
-  const decoded = vm.runInContext("decode(payload)", context);
+  const decoded = decodeNativeOpenBackupPayload(payload.buffer);
   assert.equal(decoded.name, name);
   assert.equal(decoded.file.name, name);
   assert.equal(decoded.file.type, "application/x-life-ledger-media");
