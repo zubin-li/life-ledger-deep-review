@@ -3,18 +3,19 @@
 // result over (timelineListModel / journalLibraryPhotos / timelineCalendarEmpty) and asks for repaints:
 // LifeLedgerViews.render("timelineList" | "timelineDetail" | "journalLibrary" | "timelineSelect").
 /* global selectedTimelineDate:writable, timelineListEntering:writable, timelineListModel, journalLibraryPhotos,
-   timelineCalendarEmpty, timelineCursor, calendarPhotosByDate, tr, languageText, moodLabel, moodCalendarIcon,
-   moodCalendarIcons, moodCalendarClass, getLog, dailyHabits, isFutureDate, isoDate, parseDate, calendarEventsForDate,
-   habitStyle, iconKey, displayHabitName, timelineDateLabel, formatLocalizedDate,
-   timelineEntriesForMonth, applyTimelineFilter, renderJournalCalendar, renderJournalComposer, renderToday,
-   openDrawer, showToast, goTodayJournal, journalMode, timelineFilter:writable, setJournalMode, renderTimeline,
-   journalSaveTimer:writable */
+ timelineCalendarEmpty, timelineCursor, calendarPhotosByDate, tr, languageText, moodLabel, moodCalendarIcon,
+ moodCalendarIcons, moodCalendarClass, getLog, dailyHabits, isoDate, parseDate, calendarEventsForDate,
+ habitStyle, iconKey, displayHabitName, timelineDateLabel, formatLocalizedDate,
+ timelineEntriesForMonth, applyTimelineFilter, renderJournalCalendar, renderJournalComposer, 
+ openDrawer, showToast, goTodayJournal, journalMode, timelineFilter:writable, setJournalMode, renderTimeline,
+ journalSaveTimer:writable */
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cssVars, dataReady, updateData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { L, useLang } from "../kit/T.jsx";
 import { Icon } from "../kit/Icon.jsx";
 import { runSubmitButton } from "../kit/submit.js";
+import { renderToday, isFutureDate } from "../today-actions.js";
 
 const live = tick => tick > 0 && dataReady();
 // Interface text in the current language; `fallback` is the static markup text (server renders, before boot).

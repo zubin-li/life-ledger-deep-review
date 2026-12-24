@@ -3,14 +3,15 @@
 // version from the effective date on. Old callers: openHabitDialog(id), populateHabitInspectorForm(id),
 // renderHabitSettings(); deleting stays in ui/legacy/10-toast-undo.js (undo snapshot).
 /* global tr, languageText, currentLang, colors, iconCatalog, iconLabels, versionFor, iconKey, displayHabitName,
-   trackingModeFor, periodTargetFor, countsTowardDaily, habitMetaLabel, getLog, habitStreak, parseDate, isoDate,
-   createId, renderAll, showToast, toggleHabit, deleteHabit, deleteHabitFromInspector,
-   editingHabitId:writable, selectedHabitSettingsId:writable */
+ trackingModeFor, periodTargetFor, countsTowardDaily, habitMetaLabel, getLog, habitStreak, parseDate, isoDate,
+ createId, renderAll, showToast, deleteHabit, deleteHabitFromInspector,
+ editingHabitId:writable, selectedHabitSettingsId:writable */
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dataReady, notifyData, readData, updateData, useData } from "../data-store.js";
 import { Icon } from "../kit/Icon.jsx";
 import { T, useLang } from "../kit/T.jsx";
 import { runSubmitButton } from "../kit/submit.js";
+import { toggleHabit } from "../today-actions.js";
 
 const today = () => isoDate(new Date());
 const L = (zh, en, de) => languageText(zh, en, de);

@@ -1,0 +1,304 @@
+// Today-page actions: tick a habit, pick a mood, move the planning day, voice into a writing field, and the
+// voice-reflection / photo-memory services the Today cards use. Data writes go through updateData().
+/* global selectedPlanningDate:writable, dayPlanRoutinesExpanded:writable, cursor:writable, voiceReflection:writable,
+   photoMemories:writable, dayPlanPrototype, currentLang, cloudMode, hostedCloudMode, photosEnabled, coreCloud,
+   calendarPhotosByDate, calendarPhotoLoadedMonths, calendarPhotoLoadingMonths, selectedDate, journalMode,
+   isoDate, parseDate, monthKey, isoWeekKey, languageText, tr, getLog, activeHabits, countsTowardDaily,
+   displayHabitName, setDailyToolPage, renderAll, renderDrawer, renderDrawerMemory, renderCalendar, renderTimeline,
+   renderJournalCalendar, setJournalCalendarPaintLoading, loadGoogleCalendarMonth, pullCloudState, pushCloudState,
+   showToast, showCelebration, openMoodReasonDialog, autoGrowTextarea, LifeLedgerInteraction */
+import { readData, renderView, updateData } from "./data-store.js";
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const drawerOpen = () => document.querySelector("#dayDrawer")?.classList.contains("open");
+
+export function renderToday() {
+  renderView("today");
+  globalThis.LifeLedgerUI?.notify();
+  renderDailyGoals();
+}
+export function renderDailyGoals() {
+  renderView("dayPlan");
+  renderHomeJournal();
+}
+export function renderDaySchedule() { renderView("dayPlan"); }
+export function renderDayPlanDialog() { renderView("dayPlanDialog"); }
+export function openDayPlanDialog() {
+  renderDayPlanDialog();
+  document.querySelector("#dayPlanDialog").showModal();
+}
+
+// Sample calendar for the day-plan prototype (no calendar connected).
+export function calendarPreviewEvents(date) {
+  if (!dayPlanPrototype) return [];
+  const selected = parseDate(date);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const offset = Math.round((selected - today) / 86400000);
+  const routines = [
+    { id: "routine-morning", start: "06:30", end: "07:30", routine: true, title: languageText("早起与健身", "Morning routine & gym", "Morgenroutine & Training") },
+    { id: "routine-reading", start: "08:00", end: "08:30", routine: true, title: languageText("晨间阅读", "Morning reading", "Morgenlektüre") },
+    { id: "routine-plan", start: "09:15", end: "09:35", routine: true, title: languageText("整理今日计划", "Review today's plan", "Tagesplan prüfen") },
+    { id: "routine-cat", start: "21:30", end: "21:40", routine: true, title: languageText("给猫零食", "Cat treat", "Katzensnack") },
+    { id: "routine-tidy", start: "22:00", end: "22:20", routine: true, title: languageText("每日整理", "Daily tidy", "Tägliches Aufräumen") },
+  ];
+  const oneOffByOffset = {
+    "-1": [{ id: "writing-time", start: "16:00", end: "17:30", title: languageText("个人写作时间", "Personal writing time", "Persönliche Schreibzeit") }],
+    0: [
+      { id: "weekly-plan", start: "09:00", end: "09:45", title: languageText("整理本周计划", "Review the week plan", "Wochenplan ordnen") },
+      { id: "reading-notes", start: "14:30", end: "15:15", title: languageText("整理阅读笔记", "Organise reading notes", "Lesenotizen ordnen") },
+      { id: "evening-walk", start: "18:00", end: "19:00", title: languageText("傍晚散步", "Evening walk", "Abendspaziergang") },
+    ],
+    2: [{ id: "dentist", start: "08:00", end: "10:00", title: languageText("牙医检查", "Dentist appointment", "Zahnarzttermin") }],
+    4: [{ id: "book-evening", allDay: true, title: languageText("朋友读书会", "Book evening with friends", "Bücherabend mit Freunden") }],
+  };
+  return [...(oneOffByOffset[offset] || []), ...routines].map(event => ({ ...event, date }));
+}
+
+export function selectPlanningDate(date, options = {}) {
+  selectedPlanningDate = date;
+  dayPlanRoutinesExpanded = false;
+  const selected = parseDate(date);
+  cursor = new Date(selected);
+  setDailyToolPage("journal", { smooth: false });
+  renderAll();
+  void loadGoogleCalendarMonth(selected);
+  if (options.scroll) document.querySelector(".daily-planning-grid")?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+export function shiftPlanningDay(amount) {
+  const date = parseDate(selectedPlanningDate);
+  date.setDate(date.getDate() + amount);
+  selectPlanningDate(isoDate(date));
+}
+export function isFutureDate(date) {
+  return date > isoDate(new Date());
+}
+
+// Words the speech-to-text service should expect: habit names, focus topics, this week's and long-term goals.
+export function voiceContextTerms(date) {
+  const data = readData();
+  const terms = [];
+  const add = value => {
+    const term = String(value || "").replace(/\s+/g, " ").trim();
+    if (!term || terms.some(existing => existing.toLocaleLowerCase() === term.toLocaleLowerCase())) return;
+    if (terms.length < 16) terms.push(term.slice(0, 64));
+  };
+  activeHabits(date).forEach(habit => add(displayHabitName(habit)));
+  add(data.focusSettings?.defaultTopic);
+  [...(data.focusSessions || [])].reverse().slice(0, 12).forEach(session => add(session.label));
+  (data.weeklyGoals[isoWeekKey(parseDate(date))] || []).forEach(goal => add(goal.text));
+  (data.longTermGoals || []).filter(goal => (goal.status || "active") === "active").forEach(goal => add(goal.name));
+  return terms;
+}
+
+const voiceContext = () => ({
+  date: selectedPlanningDate,
+  isToday: selectedPlanningDate === isoDate(new Date()),
+  disabled: isFutureDate(selectedPlanningDate),
+  terms: voiceContextTerms(selectedPlanningDate),
+});
+
+// The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
+export function renderHomeJournal() {
+  renderView("homeJournal");
+  voiceReflection?.setContext(voiceContext());
+}
+
+// Voice into any writing field (user 10/22: weekly review gets voice too). Hosted: the existing voice
+// reflection dialog (transcribe + refine) writes into the field; local/offline: the browser's own dictation.
+let voiceTarget = null;
+function appendToField(field, text) {
+  const value = field.value.trimEnd();
+  field.value = value ? `${value}\n${text.trim()}` : text.trim();
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  autoGrowTextarea?.(field);
+}
+export function attachVoiceInput(field, existingButton) {
+  if (!field || field.dataset.voice) return;
+  field.dataset.voice = "1";
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const button = existingButton || document.createElement("button");
+  button.type = "button";
+  button.className = "field-voice-button";
+  if (!existingButton) button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span></span>';
+  const label = () => { button.querySelector("span").textContent = button.classList.contains("is-listening") ? languageText("正在听…点按结束", "Listening… tap to stop", "Hört zu … tippen zum Beenden") : languageText("语音输入", "Dictate", "Diktieren"); button.setAttribute("aria-label", button.querySelector("span").textContent); };
+  label();
+  let recognition = null;
+  button.addEventListener("click", () => {
+    if (voiceReflection) { voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+    if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
+    if (recognition) { recognition.stop(); return; }
+    recognition = new Speech();
+    recognition.lang = { zh: "zh-CN", de: "de-DE" }[currentLang] || "en-US";
+    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+    recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
+    recognition.onend = () => { recognition = null; button.classList.remove("is-listening"); label(); };
+    recognition.start();
+    button.classList.add("is-listening"); label();
+  });
+  if (!existingButton) field.after(button);
+}
+
+async function saveVoiceReflection({ date, text }) {
+  if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
+  if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
+  let pullResult = null;
+  if (cloudMode && !coreCloud.authExpired) pullResult = await pullCloudState();
+  if (cloudMode && (!coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
+  const note = window.LifeLedgerVoiceCheckin.appendReflection(getLog(date).note || "", text);
+  updateData(data => { data.logs[date] = { ...getLog(date), note }; }, { skipCloud: true, bumpUpdatedAt: true });
+  renderHomeJournal();
+  if (cloudMode) await pushCloudState({ force: true });
+}
+
+export function initVoiceReflection() {
+  const button = document.querySelector("#voiceReflectionButton");
+  const dialog = document.querySelector("#voiceReflectionDialog");
+  if (!button) return;
+  button.hidden = !hostedCloudMode;
+  button.addEventListener("click", () => { voiceTarget = null; }, true); // Today's own voice button always writes the day note
+  if (!hostedCloudMode) return;
+  if (!window.LifeLedgerVoiceCheckin || !dialog) {
+    button.disabled = true;
+    button.querySelector("span").textContent = languageText("语音服务正在载入", "Voice service loading", "Sprachdienst wird geladen");
+    console.warn("Voice reflection UI could not initialize");
+    return;
+  }
+  try {
+    voiceReflection = window.LifeLedgerVoiceCheckin.create({
+      button, dialog, enabled: true, language: currentLang,
+      context: voiceContext(),
+      onSave: saveVoiceReflection,
+      onToast: showToast,
+    });
+  } catch (error) {
+    button.hidden = false;
+    button.disabled = true;
+    console.warn("Voice reflection UI could not initialize", error);
+  }
+}
+
+export function initPhotoMemories() {
+  if (!window.LifeLedgerPhotoMemories) return;
+  photoMemories = window.LifeLedgerPhotoMemories.create({
+    section: document.querySelector("#moodPhotoSection"),
+    enabled: photosEnabled,
+    storage: hostedCloudMode ? "cloud" : "local",
+    language: currentLang,
+    onToast: showToast,
+    onChange: ({ date, photos }) => {
+      calendarPhotosByDate.set(date, photos);
+      calendarPhotoLoadedMonths.delete(date.slice(0, 7));
+      renderCalendar();
+      if (drawerOpen() && selectedDate === date) renderDrawerMemory(date);
+      if (document.querySelector("#timelineView")?.classList.contains("active")) void renderTimeline();
+    },
+  });
+}
+
+// Photo markers for one calendar month, loaded once per month.
+export async function loadCalendarPhotoMonth(date) {
+  if (!photoMemories || !photosEnabled) return;
+  const key = monthKey(date);
+  if (calendarPhotoLoadedMonths.has(key) || calendarPhotoLoadingMonths.has(key)) return;
+  calendarPhotoLoadingMonths.add(key);
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const from = isoDate(new Date(year, month, 1, 12));
+  const to = isoDate(new Date(year, month + 1, 0, 12));
+  try {
+    const photos = await photoMemories.listRange(from, to);
+    [...calendarPhotosByDate.keys()].filter(day => day >= from && day <= to).forEach(day => calendarPhotosByDate.delete(day));
+    photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
+    calendarPhotoLoadedMonths.add(key);
+    if (monthKey(cursor) === key) renderCalendar();
+    if (document.querySelector("#timelineView")?.classList.contains("active") && !["weeks", "months", "timeline"].includes(journalMode)) {
+      renderJournalCalendar();
+      setJournalCalendarPaintLoading(false);
+    }
+    if (drawerOpen() && selectedDate.slice(0, 7) === key) renderDrawerMemory(selectedDate);
+  } catch {
+    // Calendar memory markers are optional; the photo editor keeps its own actionable status.
+  } finally {
+    calendarPhotoLoadingMonths.delete(key);
+  }
+}
+
+export function applyHabitCardPulse(card, nowDone) {
+  if (!card || card.classList.contains("future-locked")) return;
+  card.classList.toggle("completed", nowDone);
+  card.setAttribute("aria-pressed", nowDone ? "true" : "false");
+  card.classList.remove(nowDone ? "just-unchecked" : "just-checked");
+  window.LifeLedgerInteraction.restartClass(card, nowDone ? "just-checked" : "just-unchecked");
+}
+export function pulseProgressOrbit() {
+  const orbit = document.querySelector("#progressOrbit");
+  if (!orbit || reducedMotion()) return;
+  window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump", 560);
+}
+
+export function toggleHabit(date, id) {
+  if (isFutureDate(date)) return;
+  if (document.querySelector(`#todayHabits .habit-card:is(.just-checked, .just-unchecked)[data-id="${CSS.escape(id)}"]`)) return; // pop in flight
+  const log = { ...getLog(date), completed: [...getLog(date).completed] };
+  const scored = activeHabits(date).filter(habit => countsTowardDaily(habit, date));
+  const wasComplete = scored.length > 0 && scored.every(habit => log.completed.includes(habit.id));
+  const i = log.completed.indexOf(id);
+  if (i >= 0) log.completed.splice(i, 1); else log.completed.push(id);
+  const nowDone = log.completed.includes(id);
+  // Apply only this habit's change to the latest log at commit time: a second tap, a mood pick or a
+  // sync landing during the 420 ms pop must never be overwritten by a stale copy.
+  const commit = () => {
+    const latest = { ...getLog(date), completed: getLog(date).completed.filter(x => x !== id) };
+    if (nowDone) latest.completed.push(id);
+    updateData(data => { data.logs[date] = latest; });
+    renderAll();
+    if (drawerOpen()) renderDrawer();
+  };
+  const card = document.querySelector(`#todayHabits .habit-card[data-id="${CSS.escape(id)}"]`);
+  // Checking: the card pops in place, then moves to the end. Unchecking moves at once (as before
+  // S2), so a quick re-click is never swallowed by the "pop in flight" guard.
+  if (card && nowDone && !reducedMotion()) {
+    applyHabitCardPulse(card, true);
+    pulseProgressOrbit();
+    setTimeout(() => {
+      card.classList.remove("just-checked", "just-unchecked");
+      commit();
+    }, 420);
+  } else commit();
+  const isComplete = scored.length > 0 && scored.every(habit => log.completed.includes(habit.id));
+  if (!wasComplete && isComplete) showCelebration();
+  showToast(i >= 0 ? tr("toast.habitOff") : tr("toast.habitOn"));
+}
+
+export function renderMoodReasonSummary(selector, log) {
+  const button = document.querySelector(selector);
+  if (!button) return;
+  const reason = String(log?.moodReason || "").replace(/\s+/g, " ").trim();
+  button.hidden = !reason;
+  button.textContent = reason ? tr("moodReason.summary", { reason }) : "";
+  button.title = reason;
+}
+export function pulseMoodButton(button) {
+  if (!button || reducedMotion()) return;
+  LifeLedgerInteraction?.retarget?.(button);
+  window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
+}
+export function setMood(date, mood, promptReason = true, sourceButton = null) {
+  if (isFutureDate(date)) return;
+  const current = getLog(date);
+  updateData(data => { data.logs[date] = { ...current, mood, moodReason: current.mood === mood ? current.moodReason || "" : "" }; });
+  pulseMoodButton(sourceButton);
+  renderAll();
+  if (drawerOpen()) renderDrawer();
+  showToast(tr("toast.mood"));
+  if (promptReason) openMoodReasonDialog(date, mood);
+}
+
+Object.assign(globalThis, {
+  renderToday, renderDailyGoals, renderDaySchedule, renderDayPlanDialog, openDayPlanDialog, calendarPreviewEvents,
+  selectPlanningDate, shiftPlanningDay, isFutureDate, voiceContextTerms, renderHomeJournal, attachVoiceInput,
+  initVoiceReflection, initPhotoMemories, loadCalendarPhotoMonth, applyHabitCardPulse, pulseProgressOrbit, toggleHabit,
+  renderMoodReasonSummary, pulseMoodButton, setMood,
+});

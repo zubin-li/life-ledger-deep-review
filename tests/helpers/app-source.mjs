@@ -11,8 +11,9 @@ export function coreSource() {
     .map(name => read(new URL(name, coreDir)).replace(/^import [\s\S]*?;\n/gm, "").replace(/^export (?!\*)/gm, ""))
     .join("\n");
 }
+// Includes the new UI modules too: code that moved out of the old page scripts is still "the app".
 export function appSource() {
-  return `${read(new URL("../../public/app.js", import.meta.url))}\n${coreSource()}`;
+  return `${read(new URL("../../public/app.js", import.meta.url))}\n${coreSource()}\n${uiSource()}`;
 }
 
 // The new UI code (ui/**/*.jsx and ui/**/*.js outside ui/legacy), for source checks on code that moved out of

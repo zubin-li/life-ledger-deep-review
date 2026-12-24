@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import "./shell-store.js";
 import "./data-store.js";
+import "./today-actions.js";
 import { Sidebar } from "./shell/Sidebar.jsx";
 import { Topbar } from "./shell/Topbar.jsx";
 import { Overlays } from "./shell/Overlays.jsx";

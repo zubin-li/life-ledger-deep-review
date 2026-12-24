@@ -1062,6 +1062,7 @@ var LifeLedgerCore = (() => {
     setAuthExpired: () => setAuthExpired,
     storageBlockPaused: () => storageBlockPaused,
     syncConflictRecordOptions: () => syncConflictRecordOptions,
+    syncReady: () => syncReady,
     writeSyncBase: () => writeSyncBase
   });
 
@@ -1199,6 +1200,7 @@ var LifeLedgerCore = (() => {
       void push();
     }
   });
+  var syncReady = () => runtime.state.syncReady;
   connectSyncGate(runtime);
   var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
   var syncBaseText;

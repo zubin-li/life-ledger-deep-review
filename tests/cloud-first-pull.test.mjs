@@ -318,8 +318,8 @@ test("production wiring uses runtime guards for push, pull, reconnect, and voice
   assert.match(app, /runtime\.canPush\(options\)/);
   assert.match(app, /runtime\.pullLifecycle\(/);
   assert.match(app, /runtime\.shouldReconnectPush\(result\.outcome\)/);
-  assert.match(app, /saveState\(\{ skipCloud: true, bumpUpdatedAt: true \}\)/);
-  assert.match(app, /if \(cloudMode && \(!coreCloud\.runtime\.state\.syncReady \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) return;/);
+  assert.match(app, /\{ skipCloud: true, bumpUpdatedAt: true \}\)/);
+  assert.match(app, /if \(cloudMode && \(!coreCloud\.syncReady\(\) \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) return;/);
   assert.match(app, /push\(\{ force: true, allowDuringPull: true \}\)/);
   assert.match(app, /allowDuringPull/);
   assert.doesNotMatch(app, /ensureMissingRemoteInit/);

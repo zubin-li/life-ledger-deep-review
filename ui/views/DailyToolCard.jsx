@@ -2,12 +2,13 @@
 // keys or a horizontal swipe), the larger writing window for the day note, and the mood-note dialog.
 // The focus page is ./Focus.jsx. Old code switches pages through setDailyToolPage(page) and opens the mood note through
 // openMoodReasonDialog(date, mood); renderHomeJournal repaints "homeJournal".
-/* global selectedPlanningDate, getLog, isFutureDate, isoDate, parseDate, formatDateChip, tr, languageText,
-   moodLabel, moodCalendarIcon, dictateInto, photoMemories, renderAll, renderDrawer, showToast, hostedCloudMode */
+/* global selectedPlanningDate, getLog, isoDate, parseDate, formatDateChip, tr, languageText,
+ moodLabel, moodCalendarIcon, dictateInto, photoMemories, renderAll, renderDrawer, showToast, hostedCloudMode */
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, updateData, useViewTick } from "../data-store.js";
 import { L, T, useLang } from "../kit/T.jsx";
 import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
+import { isFutureDate } from "../today-actions.js";
 
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -2,6 +2,7 @@ import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { gzipSync } from "node:zlib";
 import vm from "node:vm";
@@ -28,7 +29,7 @@ test("external store caches immutable projections, deduplicates save/render and 
   assert.equal(calls, 1);
 });
 
-test("real legacy toggle publishes completion order, undo, inactive IDs and future locking", () => {
+test("habit toggle publishes completion order, undo, inactive IDs and future locking", () => {
   const habits = ["read", "walk", "write", "sleep", "move"].map(id => ({ id }));
   const state = { logs: { today: { completed: [] } } };
   const store = createStore(() => ({ completed: [...state.logs.today.completed] }), (a, b) => shallowEqual(a.completed, b.completed));
@@ -37,13 +38,14 @@ test("real legacy toggle publishes completion order, undo, inactive IDs and futu
   const context = {
     state, isFutureDate: date => date === "future", getLog: date => state.logs[date],
     activeHabits: () => habits, countsTowardDaily: () => true,
-    saveState: store.notify, renderAll: store.notify,
-    document: { querySelector: () => null }, CSS: { escape: id => id },
+    updateData: change => { change(state); store.notify(); }, renderAll: store.notify,
+    document: { querySelector: () => null }, CSS: { escape: id => id }, matchMedia: () => ({ matches: true }),
     $: () => ({ classList: { contains: () => false } }),
     showCelebration() {}, showToast() {}, tr: key => key,
   };
   vm.createContext(context);
-  vm.runInContext(app.slice(app.indexOf("function toggleHabit("), app.indexOf("function renderMoodReasonSummary(")), context);
+  const actions = readFileSync(new URL("../ui/today-actions.js", import.meta.url), "utf8").replace(/^export /gm, "");
+  vm.runInContext(`const reducedMotion = () => true, drawerOpen = () => false;\n${actions.slice(actions.indexOf("function toggleHabit("), actions.indexOf("function renderMoodReasonSummary("))}`, context);
   const order = () => orderedTodayHabits(habits, store.getSnapshot().completed).map(h => h.id);
   context.toggleHabit("today", "read");
   assert.deepEqual(order(), ["walk", "write", "sleep", "move", "read"]);

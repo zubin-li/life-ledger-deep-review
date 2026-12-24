@@ -48,6 +48,7 @@ export const runtime = createCloudSyncRuntime({
   getAuthExpired: () => authExpired,
   onDeferredPush: () => { void push(); },
 });
+export const syncReady = () => runtime.state.syncReady;
 connectSyncGate(runtime);
 
 // The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).

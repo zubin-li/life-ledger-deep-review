@@ -4,13 +4,14 @@
 // render("dayPlanDialog"). Classes that motion code adds at runtime (just-picked, is-progress-bump, pointer
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
 /* global selectedPlanningDate, dayPlanRoutinesExpanded:writable, currentLang, tr, languageText, isoDate, parseDate,
-   getLog, dailyHabits, isFutureDate, formatDateChip, moodLabel, moodCalendarIcon, quoteFor, weekdayName,
-   weekdayShortName, calendarEventsForDate, setMood, openDrawer, switchToView, openMoodReasonDialog,
-   selectPlanningDate, shiftPlanningDay, openDayPlanDialog, selectedDate */
+ getLog, dailyHabits, formatDateChip, moodLabel, moodCalendarIcon, quoteFor, weekdayName,
+ weekdayShortName, calendarEventsForDate, openDrawer, switchToView, openMoodReasonDialog,
+ selectedDate */
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { Roll } from "../kit/Roll.jsx";
 import { T, useLang } from "../kit/T.jsx";
+import { openDayPlanDialog, selectPlanningDate, shiftPlanningDay, isFutureDate, setMood } from "../today-actions.js";
 
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);

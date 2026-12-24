@@ -3,12 +3,13 @@
 // The old renderers (renderCalendar / renderJournalCalendar) now only ask for a repaint; the grid is remounted per
 // repaint like the old innerHTML swap, so entrance motion keyed to fresh cells still runs.
 /* global cursor, timelineCursor, selectedTimelineDate:writable, calendarViewMode, calendarPhotosByDate, tr, i18n,
-   currentLang, monthName, isoDate, isoWeekKey, getLog, dailyHabits, calendarEventsForDate, moodLabel,
-   moodCalendarIcon, moodCalendarClass, calendarHeatLevel, formatDateChip, isFutureDate, selectPlanningDate,
-   openDrawer, renderTimeline, setCalendarViewMode, loadCalendarPhotoMonth, renderAll, loadGoogleCalendarMonth */
+ currentLang, monthName, isoDate, isoWeekKey, getLog, dailyHabits, calendarEventsForDate, moodLabel,
+ moodCalendarIcon, moodCalendarClass, calendarHeatLevel, formatDateChip, 
+ openDrawer, renderTimeline, setCalendarViewMode, renderAll, loadGoogleCalendarMonth */
 import React, { useEffect } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { T, useLang } from "../kit/T.jsx";
+import { selectPlanningDate, isFutureDate, loadCalendarPhotoMonth } from "../today-actions.js";
 
 const ZH_WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 const MOOD_KIND = { 很好: "good", 平静: "calm", 低落: "low" };
