@@ -1,10 +1,10 @@
-import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, styleSource, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = renderedIndex();
-const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+const css = styleSource();
 const app = appSource();
 
 test("mobile hero keeps its progress ring in the lower-right without overlay", () => {

@@ -85,8 +85,7 @@ html[data-theme="dark"] #insightsView, :root.dark #insightsView { --ins-blue: #8
 .ins-seg button[aria-pressed="true"] { color: var(--ink); }
 .ins-seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 8px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.04); transition: transform .32s var(--ins-ease); }
 .ins-seg-thumb[data-pos="1"] { transform: translateX(100%); }
-.ins-search { height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font: 500 13px var(--font-body); }
-.ins-search { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 180px; max-width: 280px; color: var(--muted); transition: border-color .2s, box-shadow .2s; }
+.ins-search { height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font: 500 13px var(--font-body); display: inline-flex; align-items: center; gap: 6px; flex: 1 1 180px; max-width: 280px; color: var(--muted); transition: border-color .2s, box-shadow .2s; }
 .ins-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 .ins-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font: inherit; }
 .ins-import { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px var(--font-body); cursor: pointer; transition: transform .22s var(--ins-ease), box-shadow .22s; }
@@ -160,9 +159,8 @@ html[data-theme="dark"] #insightsView, :root.dark #insightsView { --ins-blue: #8
 .insight-review { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--paper-deep); font-size: 13.5px; line-height: 1.6; }
 .insight-review p { margin: 4px 0; } .insight-review b { color: var(--ink); font-weight: 600; }
 .insight-review-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-.insight-verdict { border: 0; cursor: pointer; font-family: var(--font-body); transition: transform .2s var(--ins-ease), background .2s; }
 .insight-verdict:hover { transform: scale(1.06); background: color-mix(in srgb, var(--tone) 24%, transparent); }
-.insight-verdict { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.insight-verdict { border: 0; cursor: pointer; font-family: var(--font-body); transition: transform .2s var(--ins-ease), background .2s; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
 .insight-flaw { font-size: 12px; font-weight: 500; border-radius: 999px; padding: 1px 8px; border: 1px dashed color-mix(in srgb, var(--ins-coral) 50%, transparent); color: var(--ins-coral); }
 .insight-fact { margin: 0 0 8px; font-size: 13px; color: var(--muted); line-height: 1.55; }
 .insight-fact a { color: var(--accent); }

@@ -1,14 +1,4 @@
 @layer legacy {
-/* Owner pass — shared enter tokens (r7) */
-:root {
-  --ll-anim-enter-38: pageCardIn 0.38s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-anim-enter-40: pageCardIn 0.4s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-anim-enter-42: pageCardIn 0.42s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-anim-enter-44: pageCardIn 0.44s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-anim-enter-46: pageCardIn 0.46s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-anim-enter-50: pageCardIn 0.5s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
-  --ll-surface-float: #ffffff;
-}
 
 html[data-theme="dark"] {
   --ll-surface-float: #1e2630;
@@ -49,8 +39,17 @@ dialog.tc-dialog {
 html[data-theme="dark"] dialog.tc-dialog {
   background: var(--ll-surface-float, #1e2630);
 }
+/* card settings: inputs match the pill buttons, "remove" reads as an action */
 
 .tc-dialog .tc-extra input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
   background: color-mix(in srgb, var(--ll-surface-float, #fff) 94%, var(--hairline, #ccc));
 }
 
@@ -498,16 +497,6 @@ html[data-theme="dark"] .review-ledger-stats .review-ledger-spend-hint {
 /* ========== merged from v211-polish.css ========== */
 /* Overnight 2.1 polish — load last */
 
-@media (max-width: 640px) {
-  .ledger-view .ledger-page,
-  #ledgerView .ledger-page {
-    padding-bottom: max(
-      calc(240px + var(--mobile-nav-safe-bottom, 0px)),
-      calc(92px + var(--mobile-nav-safe-bottom, 0px))
-    );
-  }
-}
-
 .ledger-quick-label {
   display: block;
 }
@@ -671,11 +660,6 @@ html[data-theme="dark"] .ledger-empty {
 html[data-theme="dark"] .ledger-recurring-form select {
   background: #151b24;
   color: inherit;
-}
-
-.ledger-recurring-apply {
-  grid-column: auto;
-  grid-row: auto;
 }
 
 #reviewView .rv-habit-spark {
@@ -943,6 +927,8 @@ html[data-theme="dark"] .ledger-recurring {
 }
 
 .ledger-recurring-apply {
+  grid-column: auto;
+  grid-row: auto;
   flex-shrink: 0;
 }
 
@@ -1173,6 +1159,10 @@ html[data-theme="dark"] .ledger-onboarding {
 @media (max-width: 640px) {
   .ledger-view .ledger-page,
   #ledgerView .ledger-page {
+    padding-bottom: max(
+      calc(240px + var(--mobile-nav-safe-bottom, 0px)),
+      calc(92px + var(--mobile-nav-safe-bottom, 0px))
+    );
     padding-bottom: max(
       calc(24px + env(safe-area-inset-bottom, 0px) + var(--mobile-nav-safe-bottom, 0px)),
       calc(120px + var(--mobile-nav-safe-bottom, 0px))
@@ -2457,6 +2447,25 @@ html.motion-reduced .ledger-quick .primary-button:active:not(:disabled) {
 /* habits enter stagger: see Batch 5 round 4 (#habitsView.view.is-entering) */
 
 #habitLibraryFilters button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--desk-muted);
+  font-style: inherit;
+  font-variant: inherit;
+  font-weight: inherit;
+  font-stretch: inherit;
+  line-height: inherit;
+  font-family: inherit;
+  font-optical-sizing: inherit;
+  font-size-adjust: inherit;
+  font-kerning: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  font-language-override: inherit;
+  font-size: 12px;
   transition:
     transform 120ms ease,
     background-color 160ms ease,
@@ -3317,6 +3326,7 @@ html.motion-reduced .tw-card.tw-spending .tw-spend-top-cat {
 
 /* Batch 8 round 4 — week insights spending tile */
 #weekView .week-insights-grid {
+  gap: 14px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
 }
 
@@ -3419,12 +3429,6 @@ html[data-theme="dark"] .tw-card.tw-spending .tw-spend-compare {
   margin-inline: auto;
 }
 
-/* Batch 9 r6 — journal filter stale feed + habit / review habit empty */
-#journalFeed.ll-paint-host--stale {
-  opacity: 0.82;
-  transition: opacity 180ms ease;
-}
-
 html.motion-reduced #journalFeed.ll-paint-host--stale {
   opacity: 0.92;
   transition: none;
@@ -3451,7 +3455,11 @@ html.motion-reduced #weekView .week-insight-value.roll-host {
 }
 
 /* Batch 9 r7 — journal stale shimmer veil + Today habit × spend hint */
+
+/* Batch 9 r6 — journal filter stale feed + habit / review habit empty */
 #journalFeed.ll-paint-host--stale {
+  opacity: 0.82;
+  transition: opacity 180ms ease;
   position: relative;
 }
 
@@ -3518,11 +3526,6 @@ html.motion-reduced #weekView .week-insight-value.roll-host {
   max-width: 36rem;
   color: var(--secondaryLabel, var(--muted));
   line-height: 1.55;
-}
-
-#longrangeView .horizon-phase-card--intro {
-  border-style: dashed;
-  background: color-mix(in srgb, var(--surface-1, #fff) 72%, transparent);
 }
 
 #longrangeView .horizon-quiet-empty.ll-polished {
@@ -4031,6 +4034,12 @@ html.tc-on body:not(:has(#todayView.active)) .tc-onboard-hint {
   display: none !important;
 }
 
+#reviewView .review-scatter-empty.ll-polished > p {
+  margin: 0;
+  max-width: 24rem;
+  color: var(--secondaryLabel, var(--muted));
+}
+
 #reviewView .review-scatter-empty.ll-polished {
   display: grid;
   justify-items: center;
@@ -4040,15 +4049,6 @@ html.tc-on body:not(:has(#todayView.active)) .tc-onboard-hint {
   padding: 18px 16px 20px;
   border: 1px dashed color-mix(in srgb, var(--line) 88%, transparent);
   border-radius: 20px;
-}
-
-#reviewView .review-scatter-empty.ll-polished > p {
-  margin: 0;
-  max-width: 24rem;
-  color: var(--secondaryLabel, var(--muted));
-}
-
-#reviewView .review-scatter-empty.ll-polished {
   animation: llEmptyReveal 520ms var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
@@ -4198,16 +4198,13 @@ html.motion-reduced :is(.timeline-list-empty, .journal-calendar-empty).ll-polish
   }
 }
 
-html.motion-reduced #reviewView .review-scatter-empty-step {
-  transition: none;
-}
-
 #reviewView .review-scatter-empty-cta {
   margin-top: 4px;
   min-width: 9.5rem;
 }
 
 html.motion-reduced #reviewView .review-scatter-empty-step {
+  transition: none;
   animation: none;
 }
 
@@ -4235,18 +4232,15 @@ html.motion-reduced .habit-streak-grid i.done {
 
 /* Batch 11 r8 — journal timeline streak + mood×spend insight chips */
 
-.journal-feed-streak{
+
+
+
+.journal-feed-streak {
   margin-top: 0.65rem;
   max-width: 36rem;
   font-size: 0.92rem;
   line-height: 1.45;
   color: color-mix(in srgb, var(--ink) 78%, transparent);
-}
-
-
-
-
-.journal-feed-streak {
   animation: llEmptyReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -5697,13 +5691,11 @@ html.tc-on .tc-edit-toggle.tc-edit-saved-flash {
 .tw-spending .tw-spend-main { display: flex; flex-direction: column; gap: 10px; height: 100%; align-content: initial; justify-content: space-between; }
 .tw-spend-total { display: flex; align-items: baseline; gap: 8px; }
 .tw-spend-amount { font: 500 26px/1.1 "Noto Serif SC", serif; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.tw-spend-count { color: var(--muted); font-size: 11px; }
 .tw-spend-week-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; min-height: 56px; }
 .tw-spend-week-bars li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
 .tw-spend-week-bars i { display: block; width: 100%; max-width: 22px; height: max(4px, calc(var(--h, 8) * 0.38px)); max-height: 40px; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--w-solid, var(--coral)) 22%, transparent); transition: background-color 160ms ease; }
 .tw-spend-week-bars li.is-today i { background: var(--w-solid, var(--accent, var(--coral))); }
 .tw-spend-empty { margin: 0; font-size: 11px; }
-.tw-spending .tw-spend-open { font-size: 11px; color: var(--muted); padding: 0; }
 .tw-spending .tw-spend-open:hover { color: var(--w-solid); }
 .tc-grid > .tc-card[data-size="S"] .tw-spend-amount { font-size: 22px; }
 html.motion-reduced .tw-spend-week-bars i { transition: none; }
@@ -5711,11 +5703,11 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
 /* Spending card: header link stays one line. The card itself opens the today sheet. */
 .tw-spending .daily-goals-heading { align-items: center; }
 .tw-spending .daily-goals-heading h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tw-spending .tw-spend-open { white-space: nowrap; flex: none; }
+.tw-spending .tw-spend-open { font-size: 11px; color: var(--muted); padding: 0; white-space: nowrap; flex: none; }
 .tc-grid > .tc-card[data-size="S"] .tw-spending .tw-spend-open { display: none; }
 /* S card: long titles (DE "Ausgaben heute") wrap to two lines instead of collapsing to an ellipsis. */
 .tc-grid > .tc-card[data-size="S"] .tw-spending .daily-goals-heading h3 { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.tw-spend-count { white-space: nowrap; }
+.tw-spend-count { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
 /* Redesign 2026-11-15 — page hairline art, scroll reveal, timeline / long-range polish */
 .page-art { flex: none; display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -5726,7 +5718,6 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
 .page-art--hero .ll-art { width: 110px; color: rgba(255, 255, 255, 0.5); }
 @media (max-width: 900px) { .page-art--hero { display: none; } }
 #weekView .week-page-header { position: relative; }
-#weekView .week-page-header .page-art { right: 0; top: 0; }
 .horizon-heading { position: relative; flex-wrap: wrap; }
 .journal-feed-heading { align-items: flex-start; }
 .journal-feed-heading .page-art { flex: none; width: 88px; }
@@ -5801,11 +5792,6 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
     hyphens: auto;
   }
 
-  html:not([data-desktop]) .main-nav {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important;
-    gap: 0 !important;
-  }
-
   html:not([data-desktop]) .nav-item[hidden] {
     display: none !important;
   }
@@ -5857,8 +5843,11 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
 /* ========== 2026-12-05 daily polish ========== */
 /* Semantic label tokens existed only under html[data-workspace] (wide screens): on phones every
    var(--label, inherit) fell back to the parent colour — white headline on a white card in 长期. */
-:root { --label: var(--ink); --secondaryLabel: var(--muted); }
-#longrangeView .horizon-phase-card--intro { color: var(--ink); }
+/* Owner pass — shared enter tokens (r7) */
+
+/* ---- new cards (today-widgets.js) ---- */
+:root { --tw-surface: #fff; --tw-heat-empty: rgba(16, 35, 29, .06); --ll-anim-enter-38: pageCardIn 0.38s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-40: pageCardIn 0.4s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-42: pageCardIn 0.42s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-44: pageCardIn 0.44s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-46: pageCardIn 0.46s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-50: pageCardIn 0.5s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-surface-float: #ffffff; --label: var(--ink); --secondaryLabel: var(--muted); }
+#longrangeView .horizon-phase-card--intro { border-style: dashed; background: color-mix(in srgb, var(--surface-1, #fff) 72%, transparent); color: var(--ink); }
 /* Desktop sidebar marks (active bar, group divider) leaked into the phone bottom bar. */
 @media (max-width: 760px) {
   .nav-item::before, .main-nav .nav-item::after { display: none; }
@@ -5896,7 +5885,7 @@ html[data-theme="dark"] .ins-import { color: #06213f; }
    the desktop sidebar keeps every page and never shows the More button. */
 .main-nav > .nav-more, .nav-more-sheet { display: none !important; }
 @media (max-width: 760px) {
-  html:not([data-desktop]) .main-nav { position: relative; overflow: visible; }
+  html:not([data-desktop]) .main-nav { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important; gap: 0 !important; position: relative; overflow: visible; }
   html:not([data-desktop]) .main-nav > .nav-item[data-nav-more] { display: none !important; }
   html:not([data-desktop]) .main-nav > .nav-more { display: grid !important; }
   /* sheet must sit above the fixed Today edit button (z 55) */
@@ -5928,7 +5917,7 @@ html.motion-reduced .nav-more-sheet { animation: none; }
 @media (max-width: 760px) {
   :is(#weekView, #reviewView, #longrangeView, #ledgerView, #timelineView, #habitsView, #insightsView) :is(.page-art, .habits-page-art) { display: none !important; }
 }
-#weekView .week-page-header .page-art { position: static; margin-left: auto; }
+#weekView .week-page-header .page-art { right: 0; top: 0; position: static; margin-left: auto; }
 .horizon-heading .page-art { order: 1; margin-left: auto; align-self: center; }
 .horizon-heading > .primary-button { order: 2; }
 
