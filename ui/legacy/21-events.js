@@ -45,42 +45,6 @@ function bindEvents() {
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
-  $("#habitInspectorForm")?.addEventListener("submit", saveHabitFromInspector);
-  $("#habitInspectorForm")?.elements.frequency?.addEventListener("change", updateHabitInspectorRules);
-  $$('#habitInspectorForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitInspectorRules));
-  $("#inspectorIconPickerTrigger")?.addEventListener("click", () => {
-    const popover = $("#inspectorIconPickerPopover");
-    const trigger = $("#inspectorIconPickerTrigger");
-    if (!popover || !trigger) return;
-    const opening = popover.hidden;
-    popover.hidden = !opening;
-    trigger.setAttribute("aria-expanded", String(opening));
-  });
-  $("#inspectorDeleteHabitButton")?.addEventListener("click", deleteHabitFromInspector);
-  $$("#habitContextMenu [data-habit-context]").forEach(button => button.addEventListener("click", () => handleHabitContextAction(button.dataset.habitContext)));
-  document.addEventListener("click", event => {
-    if (!event.target.closest("#habitContextMenu")) closeHabitContextMenu();
-  });
-  document.addEventListener("keydown", event => {
-    if (!habitContextMenu.open) return;
-    const menu = $("#habitContextMenu");
-    const items = [...$$("#habitContextMenu [role='menuitem']")];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeHabitContextMenu();
-      return;
-    }
-    if (event.key === "ArrowDown" && items.length) {
-      event.preventDefault();
-      items[(index + 1 + items.length) % items.length]?.focus();
-    }
-    if (event.key === "ArrowUp" && items.length) {
-      event.preventDefault();
-      items[(index - 1 + items.length) % items.length]?.focus();
-    }
-  });
-
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
@@ -111,23 +75,6 @@ function bindEvents() {
     bindEvents.saveTimer = setTimeout(() => $("#saveState").textContent = tr("drawer.saveIdle"), 1300);
   });
   $("#completeDay").addEventListener("click", () => { closeDrawer(); renderAll(); showToast(tr("drawer.completeToast")); });
-  $("#addHabitButton").addEventListener("click", () => openHabitDialog());
-  $$(".close-habit-dialog").forEach(button => button.addEventListener("click", closeHabitDialog));
-  $("#deleteHabitButton").addEventListener("click", deleteHabit);
-  $("#habitDialog").addEventListener("cancel", event => {
-    event.preventDefault();
-    closeHabitDialog();
-  });
-  $("#habitForm").elements.frequency.addEventListener("change", updateHabitFormRules);
-  $$('#habitForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitFormRules));
-  $("#habitForm").addEventListener("input", updateHabitFormPreview);
-  $("#iconPickerTrigger").addEventListener("click", () => {
-    toggleHabitPicker("icon");
-  });
-  $("#colorPickerTrigger").addEventListener("click", () => {
-    toggleHabitPicker("color");
-  });
-  $("#habitForm").addEventListener("submit", saveHabitFromForm);
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
@@ -240,23 +187,8 @@ function bindEvents() {
     autoGrowTextarea($("#weeklyOutputText"));
     setDailyToolPage(LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
-  document.addEventListener("pointerdown", event => {
-    if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;
-    closeHabitPickers();
-  });
-  document.addEventListener("focusin", event => {
-    if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;
-    closeHabitPickers();
-  });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    const pickerOpen = [$("#iconPickerPopover"), $("#colorPickerPopover")].some(panel => panel && !panel.hidden);
-    if (pickerOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeHabitPickers("", true);
-      return;
-    }
     closeDrawer();
   }, true);
   bindGlobalKeyboardShortcuts();

@@ -362,7 +362,6 @@ test("deleteHabitFromInspector (inspector entry point) updates selection/focus a
   assert.equal(h.events.dialogCloses, 0);
   assert.deepEqual(h.context.state.habits.map(item => item.id), ["h2", "h3"]);
   assert.equal(h.context.selectedHabitSettingsId, "h2");
-  assert.equal(h.inspectorForm.dataset.dirty, undefined);
   assert.equal(h.events.populatedIds.at(-1), "h2");
   assert.equal(h.getFocusedElement()?.dataset?.id, "h2");
   assert.deepEqual(Array.from(h.context.state.logs["2026-10-01"].completed), ["h2", "h3"]);
@@ -408,8 +407,7 @@ test("deleting the only remaining habit clears selection, resets inspector, and 
   assert.equal(h.context.state.habits.length, 0);
   assert.equal(h.context.selectedHabitSettingsId, "");
   assert.equal(h.inspectorForm.hidden, true);
-  assert.equal(h.events.inspectorResets, 1);
-  assert.equal(h.events.streakIds.at(-1), "");
+  assert.equal(h.events.populatedIds.at(-1), ""); // the React inspector drops its draft and shows the empty state
   assert.equal(h.getFocusedElement(), h.openHabitDialogButton);
 
   h.toastAction.click();

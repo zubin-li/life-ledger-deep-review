@@ -4,6 +4,7 @@ import { BackupDialog } from "./BackupDialog.jsx";
 import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx";
 import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
+import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
 import { T, L } from "../kit/T.jsx";
 import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
@@ -183,139 +184,6 @@ function CalendarSettingsDialog() {
   );
 }
 
-function HabitDialog() {
-  return (
-    <dialog id="habitDialog">
-      <form method="dialog" id="habitForm">
-        <header>
-          <div>
-            <span className="kicker">{"HABIT VERSION"}</span>
-            <h2 id="habitDialogTitle">{"新增习惯"}</h2>
-          </div>
-          <button className="icon-button close-habit-dialog" type="button" aria-label="取消并关闭">{"×"}</button>
-        </header>
-        <div className="form-grid">
-          <label className="full">
-            <span id="habitNameLabel"><T k="dialog.name">{"习惯名称"}</T></span>
-            <input name="name" required placeholder="例如：阅读" />
-          </label>
-          {" "}
-          <label className="full">
-            <span id="habitNoteLabel"><T k="dialog.note">{"备注（可选）"}</T></span>
-            <textarea name="note" maxLength="500" rows="3" placeholder="这项习惯具体意味着什么？" />
-          </label>
-          {" "}
-          <div role="group" aria-labelledby="habitIconLabel" className="icon-picker-field">
-            <span id="habitIconLabel"><T k="dialog.icon">{"图标"}</T></span>
-            <input name="icon" type="hidden" required defaultValue="target" />
-            <button className="icon-picker-trigger" id="iconPickerTrigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="iconPickerPopover">
-              <span id="iconPickerPreview"></span>
-              <span id="iconPickerName">{"目标"}</span>
-              <b>{"⌄"}</b>
-            </button>
-            <div className="icon-picker-popover" id="iconPickerPopover" role="dialog" aria-label="选择图标" hidden></div>
-          </div>
-          <div role="group" aria-labelledby="habitColorLabel" className="color-picker-field">
-            <span id="habitColorLabel"><T k="dialog.color">{"强调色"}</T></span>
-            <input name="color" type="hidden" defaultValue="sage" />
-            <button className="color-picker-trigger" id="colorPickerTrigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="colorPickerPopover">
-              <i id="colorPickerPreview" aria-hidden="true"></i>
-              <span id="colorPickerName">{"鼠尾草绿"}</span>
-              <b>{"⌄"}</b>
-            </button>
-            <div className="color-picker-popover" id="colorPickerPopover" role="dialog" aria-label="选择强调色" hidden></div>
-          </div>
-          <fieldset className="full tracking-mode-choice">
-            <legend id="habitTrackingModeLabel"><T k="dialog.trackingMode">{"打卡方式"}</T></legend>
-            {" "}
-            <label>
-              <input name="trackingMode" type="radio" defaultValue="check" defaultChecked />
-              <span>
-                <strong id="habitTrackingCheckLabel"><T k="dialog.trackingCheck">{"简单打卡"}</T></strong>
-                <small id="habitTrackingCheckHelp"><T k="dialog.trackingCheckHelp">{"完成或未完成，不需要数值。"}</T></small>
-              </span>
-            </label>
-            {" "}
-            <label>
-              <input name="trackingMode" type="radio" defaultValue="measured" />
-              <span>
-                <strong id="habitTrackingMeasuredLabel"><T k="dialog.trackingMeasured">{"带目标值"}</T></strong>
-                <small id="habitTrackingMeasuredHelp"><T k="dialog.trackingMeasuredHelp">{"显示目标数值与单位。"}</T></small>
-              </span>
-            </label>
-          </fieldset>
-          {" "}
-          <label id="habitTargetField">
-            <span id="habitTargetLabel"><T k="dialog.target">{"目标值"}</T></span>
-            <input name="target" type="number" min="1" defaultValue="30" />
-          </label>
-          {" "}
-          <label id="habitUnitField">
-            <span id="habitUnitLabel"><T k="dialog.unit">{"单位"}</T></span>
-            <input name="unit" defaultValue="分钟" />
-          </label>
-          {" "}
-          <label>
-            <span id="habitFrequencyLabel"><T k="dialog.frequency">{"统计周期"}</T></span>
-            <select name="frequency">
-              <option value="daily">{"每日"}</option>
-              <option value="weekly">{"每周"}</option>
-              <option value="monthly">{"每月"}</option>
-            </select>
-          </label>
-          {" "}
-          <label id="habitScheduleField">
-            <span id="habitScheduleLabel"><T k="dialog.schedule">{"具体时间（可选）"}</T></span>
-            <input name="scheduleTime" type="time" />
-          </label>
-          {" "}
-          <label id="periodTargetField">
-            <span id="habitPeriodTargetLabel"><T k="dialog.periodTarget">{"周期内目标次数"}</T></span>
-            <input name="periodTarget" type="number" min="1" max="31" defaultValue="3" />
-          </label>
-          {" "}
-          <label className="full daily-score-choice">
-            <input name="countsTowardDaily" type="checkbox" />
-            {" "}
-            <span>
-              <strong>{"计入当天完成度"}</strong>
-              <small>{"关闭后仍可每天打卡，但只影响每周或每月的周期达标。"}</small>
-            </span>
-          </label>
-          {" "}
-          <div className="habit-live-preview full" id="habitLivePreview" style={{ "--habit-color": "#6f8f7d", "--habit-soft": "#dbe6dc" }}>
-            <span className="habit-icon" id="habitPreviewIcon"></span>
-            {" "}
-            <div>
-              <small id="habitPreviewKicker"><T k="dialog.preview">{"即时预览"}</T></small>
-              <strong id="habitPreviewName">{"新习惯"}</strong>
-              <span id="habitPreviewMeta">{"每日"}</span>
-              <p id="habitPreviewNote" hidden></p>
-            </div>
-            {" "}
-            <i aria-hidden="true">{"✓"}</i>
-          </div>
-          {" "}
-          <label className="full">
-            <span id="habitEffectiveDateLabel"><T k="dialog.effectiveDate">{"生效日期"}</T></span>
-            <input name="effectiveDate" required type="date" />
-          </label>
-        </div>
-        <p className="form-hint">{"已有习惯的修改会创建新版本，之前的打卡标准保持不变。"}</p>
-        <footer>
-          <button className="danger-button" id="deleteHabitButton" type="button">{"删除习惯"}</button>
-          {" "}
-          <span className="dialog-footer-spacer"></span>
-          {" "}
-          <button className="secondary-button close-habit-dialog" type="button">{"取消"}</button>
-          {" "}
-          <button className="primary-button" type="submit" id="saveHabit"><T k="dialog.save">{"保存版本"}</T></button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
-
 function VoiceReflectionDialog() {
   return (
     <dialog id="voiceReflectionDialog" className="voice-reflection-dialog" aria-labelledby="voiceTitle">
@@ -488,20 +356,6 @@ function Toast() {
       <span>{"✓"}</span>
       <p>{"已保存"}</p>
       <button className="toast-action" id="toastAction" type="button" hidden></button>
-    </div>
-  );
-}
-
-function HabitContextMenu() {
-  return (
-    <div className="habit-context-menu" id="habitContextMenu" role="menu" hidden>
-      <button type="button" role="menuitem" data-habit-context="toggle" id="habitContextToggle">{"Mark done"}</button>
-      {" "}
-      <button type="button" role="menuitem" data-habit-context="edit" id="habitContextEdit">{"Edit"}</button>
-      {" "}
-      <button type="button" role="menuitem" data-habit-context="disable" id="habitContextDisable">{"Disable"}</button>
-      {" "}
-      <button type="button" role="menuitem" data-habit-context="delete" id="habitContextDelete"><T k="dialog.delete">{"Delete"}</T></button>
     </div>
   );
 }

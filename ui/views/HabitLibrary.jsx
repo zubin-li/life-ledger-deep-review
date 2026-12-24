@@ -83,6 +83,13 @@ export function HabitTools() {
   );
 }
 
+// pages-art.js copies the habit colour into --w-solid/--w-soft/--accent only once per row element; React keeps
+// the element when the colour changes, so the row sets all five itself.
+function rowStyle(habit) {
+  const vars = cssVars(habitStyle(habit));
+  return { ...vars, "--w-solid": vars["--habit-color"], "--w-soft": vars["--habit-soft"], "--accent": vars["--habit-color"] };
+}
+
 function HabitRow({ habit, selected, dragging, onHandleDown }) {
   const v = currentVersion(habit);
   const measured = trackingModeFor(v) === "measured";
@@ -102,7 +109,7 @@ function HabitRow({ habit, selected, dragging, onHandleDown }) {
     renderHabitSettings();
   };
   return (
-    <article className={className} data-id={habit.id} style={cssVars(habitStyle(habit))}
+    <article className={className} data-id={habit.id} style={rowStyle(habit)}
       onContextMenu={event => openHabitContextMenu(event.nativeEvent, habit.id, selectedPlanningDate)}>
       <button className="habit-drag-handle" type="button" data-id={habit.id} aria-label={tr("habits.reorder", { habit: name })}
         onPointerDown={event => onHandleDown(event, habit.id)}

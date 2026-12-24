@@ -1,7 +1,8 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
-import { T, L } from "../kit/T.jsx";
+import { T } from "../kit/T.jsx";
 import { HabitHeaderCopy, HabitList, HabitOverview, HabitTools } from "./HabitLibrary.jsx";
+import { HabitInspector, openHabitDialog } from "./HabitEditor.jsx";
 
 export function HabitsView() {
   return (
@@ -18,7 +19,7 @@ export function HabitsView() {
         {" "}
         <img className="habits-page-art" src="./assets/hairline/habits-library-quiet.svg" alt="" aria-hidden="true" />
         {" "}
-        <button className="primary-button" id="addHabitButton">{"＋ Add habit"}</button>
+        <button className="primary-button" id="addHabitButton" onClick={() => openHabitDialog()}><T k="habits.add">{"＋ Add habit"}</T></button>
       </header>
       {" "}
       <button className="habit-reminder-card" id="habitReminderCard" type="button">
@@ -62,112 +63,7 @@ export function HabitsView() {
         </div>
         <HabitList />
       </div>
-      <form className="habit-inspector-form habit-management-editor" id="habitInspectorForm">
-        <header className="habit-editor-heading">
-          <span className="kicker" id="habitEditorKicker">{"EDIT HABIT"}</span>
-          <h3 id="habitEditorTitle"></h3>
-          <p id="habitEditorHelp"></p>
-        </header>
-        <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorBasicsLegend"><L zh="基础" en="Basics" de="Grundlagen">{"Basics"}</L></legend>
-          {" "}
-          <label className="habit-form-row">
-            <span id="habitInspectorNameLabel">{"Name"}</span>
-            <input name="name" required placeholder="e.g. Reading" />
-          </label>
-          {" "}
-          <label className="habit-form-row">
-            <span id="habitInspectorNoteLabel">{"Note"}</span>
-            <textarea name="note" maxLength="500" rows="2" />
-          </label>
-          {" "}
-          <div role="group" aria-labelledby="habitInspectorIconLabel" className="habit-form-row icon-picker-field">
-            <span id="habitInspectorIconLabel">{"Icon"}</span>
-            <input name="icon" type="hidden" defaultValue="target" />
-            <button className="icon-picker-trigger" id="inspectorIconPickerTrigger" type="button">
-              <span id="inspectorIconPickerPreview"></span>
-              <span id="inspectorIconPickerName">{"Target"}</span>
-            </button>
-            <div className="icon-picker-popover" id="inspectorIconPickerPopover" hidden></div>
-          </div>
-          <div role="group" aria-labelledby="habitInspectorColorLabel" className="habit-form-row color-picker-field">
-            <span id="habitInspectorColorLabel">{"Color"}</span>
-            <input name="color" type="hidden" defaultValue="sage" />
-            <div className="color-swatch-row" id="inspectorColorSwatches"></div>
-          </div>
-        </fieldset>
-        <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorTrackingLegend"><L zh="追踪" en="Tracking" de="Tracking">{"Tracking"}</L></legend>
-          <div className="habit-form-row tracking-mode-segmented" role="group" aria-labelledby="habitInspectorTrackingModeLabel">
-            <span id="habitInspectorTrackingModeLabel">{"Mode"}</span>
-            {" "}
-            <div className="segmented-control">
-              <label>
-                <input name="trackingMode" type="radio" defaultValue="check" defaultChecked />
-                <span id="habitInspectorTrackingCheckLabel">{"Check"}</span>
-              </label>
-              {" "}
-              <label>
-                <input name="trackingMode" type="radio" defaultValue="measured" />
-                <span id="habitInspectorTrackingMeasuredLabel">{"Measured"}</span>
-              </label>
-            </div>
-          </div>
-          {" "}
-          <label className="habit-form-row habit-target-row" id="habitInspectorTargetField">
-            <span id="habitInspectorTargetLabel">{"Target"}</span>
-            <span className="habit-target-inputs">
-              <input name="target" type="number" min="1" defaultValue="30" />
-              <input name="unit" defaultValue="min" aria-labelledby="habitInspectorUnitLabel" />
-              <span className="sr-only" id="habitInspectorUnitLabel">{"Unit"}</span>
-            </span>
-          </label>
-        </fieldset>
-        <fieldset className="habit-inspector-group">
-          <legend className="inspector-heading" id="habitInspectorScheduleLegend"><L zh="计划" en="Schedule" de="Rhythmus">{"Schedule"}</L></legend>
-          {" "}
-          <label className="habit-form-row">
-            <span id="habitInspectorFrequencyLabel">{"Frequency"}</span>
-            <select name="frequency">
-              <option value="daily">{"Daily"}</option>
-              <option value="weekly">{"Weekly"}</option>
-              <option value="monthly">{"Monthly"}</option>
-            </select>
-          </label>
-          {" "}
-          <label className="habit-form-row" id="habitInspectorScheduleField">
-            <span id="habitInspectorScheduleLabel">{"Time"}</span>
-            <input name="scheduleTime" type="time" />
-          </label>
-          {" "}
-          <label className="habit-form-row" id="habitInspectorPeriodTargetField">
-            <span id="habitInspectorPeriodTargetLabel">{"Period target"}</span>
-            <input name="periodTarget" type="number" min="1" max="31" defaultValue="3" />
-            <div id="habitInspectorPeriodStepper"></div>
-          </label>
-          {" "}
-          <label className="habit-form-row">
-            <span id="habitInspectorEffectiveDateLabel"><T k="dialog.effectiveDate">{"Effective date"}</T></span>
-            <input name="effectiveDate" required type="date" />
-          </label>
-          {" "}
-          <label className="habit-form-row habit-switch-row">
-            <span id="habitInspectorCountsLabel"><L zh="计入分数" en="Counts toward score" de="Zählt zur Wertung">{"Counts toward score"}</L></span>
-            <input className="desktop-switch" name="countsTowardDaily" type="checkbox" role="switch" />
-          </label>
-          {" "}
-          <label className="habit-form-row habit-switch-row">
-            <span id="habitInspectorActiveLabel"><T k="habits.active">{"Active"}</T></span>
-            <input className="desktop-switch" name="active" type="checkbox" role="switch" defaultChecked />
-          </label>
-        </fieldset>
-        <div className="habit-streak-calendar" id="habitStreakCalendar" aria-label="Habit streak"></div>
-        <div className="habit-inspector-actions">
-          <button className="danger-button text-destructive" id="inspectorDeleteHabitButton" type="button">{"Delete"}</button>
-          {" "}
-          <button className="primary-button" id="inspectorSaveHabitButton" type="submit">{"Save"}</button>
-        </div>
-      </form>
+      <HabitInspector />
       {" "}
       <span id="inspectorHabitHeading" hidden></span>
     </section>

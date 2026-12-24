@@ -105,8 +105,6 @@ function applyLanguage() {
   setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
   
   setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
-  setText("#addHabitButton", tr("habits.add"));
-  applyDialogLanguage();
   setText("#saveState", tr("drawer.saveIdle"));
   setText("#completeDay", tr("drawer.complete"));
   setAria("#closeDrawer", tr("drawer.close"));
@@ -123,7 +121,6 @@ function applyLanguage() {
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
-  renderIconPicker();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {
     const api = demoWorkspaceApi();
@@ -148,15 +145,12 @@ function applyStaticLanguage() {
   setAria("#weeklyGoalInput", L("添加本周目标", "Add weekly goal", "Wochenziel hinzufügen"));
   setAria("#habitLibraryOverview", L("习惯概览", "Habit overview", "Gewohnheiten im Überblick"));
   setAria(".habit-settings-table", L("习惯列表", "Habits", "Gewohnheiten"));
-  setAria("#habitStreakCalendar", L("连续记录", "Habit streak", "Serie"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
     // timeline calendar repeats the Today calendar controls
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
-  // habit inspector form: its values were filled once in the old language
-  if (selectedHabitSettingsId && $("#habitInspectorForm") && !$("#habitInspectorForm").dataset.dirty) populateHabitInspectorForm(selectedHabitSettingsId);
 }
 function applyCloudBaseLanguage() {
   setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
@@ -164,26 +158,4 @@ function applyCloudBaseLanguage() {
   setText("#cloudbaseAuthConfirm", tr("cloudbase.confirm"));
   setText("#cloudbaseSignOut", tr("cloudbase.signOut"));
   setAria(".close-cloudbase-auth", tr("cloudbase.close"));
-}
-function applyDialogLanguage() {
-  setText("#habitForm header .kicker", tr("dialog.kicker"));
-  setAria(".close-habit-dialog", tr("dialog.close"));
-  setPlaceholder('#habitForm textarea[name="note"]', tr("dialog.notePlaceholder"));
-  setAria("#iconPickerPopover", tr("dialog.icon"));
-  setAria("#colorPickerPopover", tr("dialog.color"));
-  setPlaceholder('#habitForm input[name="name"]', tr("dialog.namePlaceholder"));
-  $$('select[name="frequency"]').forEach(frequency => {
-    frequency.options[0].textContent = tr("habits.daily");
-    frequency.options[1].textContent = languageText("每周", "Weekly", "Wöchentlich");
-    frequency.options[2].textContent = languageText("每月", "Monthly", "Monatlich");
-  });
-  setText(".daily-score-choice strong", tr("dialog.dailyScore"));
-  setText(".daily-score-choice small", tr("dialog.dailyScoreHelp"));
-  setText(".form-hint", tr("dialog.hint"));
-  setText("#deleteHabitButton", tr("dialog.delete"));
-  setText("#habitForm .secondary-button", tr("dialog.cancel"));
-  const habit = state?.habits?.find(h => h.id === editingHabitId);
-  setText("#habitDialogTitle", habit ? tr("dialog.editTitle", { habit: displayHabitName(habit) }) : tr("dialog.addTitle"));
-  renderColorPicker();
-  updateHabitFormPreview();
 }

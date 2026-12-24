@@ -51,7 +51,6 @@ setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Ziel
 setText("#inspectorWeekHeading", languageText("周复盘", "Weekly reflection", "Wochenreflexion"));
 setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
 
-setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
 }
 

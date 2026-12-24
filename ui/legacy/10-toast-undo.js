@@ -135,11 +135,7 @@ function restoreHabitDeletion(snapshot, options = {}) {
     }
   }
   selectedHabitSettingsId = restoredHabit.id;
-  const inspectorForm = $("#habitInspectorForm");
-  if (inspectorForm) {
-    if (inspectorForm.dataset) delete inspectorForm.dataset.dirty;
-    populateHabitInspectorForm(restoredHabit.id);
-  }
+  populateHabitInspectorForm(restoredHabit.id);
   saveState();
   renderAll();
   restoreFocusAfterHabitChange(restoredHabit.id, options.source);
@@ -165,15 +161,7 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
   if (wasSelected || !selectedHabitSettingsId || !state.habits.some(item => item.id === selectedHabitSettingsId)) {
     selectedHabitSettingsId = state.habits[index]?.id || state.habits[index - 1]?.id || state.habits[0]?.id || "";
   }
-  const inspectorForm = $("#habitInspectorForm");
-  if (inspectorForm) {
-    if (inspectorForm.dataset) delete inspectorForm.dataset.dirty;
-    if (selectedHabitSettingsId) populateHabitInspectorForm(selectedHabitSettingsId);
-    else {
-      inspectorForm.reset?.();
-      renderHabitStreakCalendar("");
-    }
-  }
+  populateHabitInspectorForm(selectedHabitSettingsId);
   saveState();
   if (options.closeDialog) closeHabitDialog();
   renderAll();
@@ -187,6 +175,12 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
   return true;
 }
 /* life-ledger-habit-delete-undo-end */
+async function deleteHabit() {
+  return confirmAndDeleteHabit(editingHabitId, { source: "dialog", closeDialog: true });
+}
+async function deleteHabitFromInspector() {
+  return confirmAndDeleteHabit(selectedHabitSettingsId, { source: "inspector", closeDialog: false });
+}
 
 function jumpToMonth(year, month) {
   cursor.setFullYear(year, month);

@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, uiSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -20,9 +20,9 @@ test("stable page layout stays fixed while habits expose a dedicated drag handle
 test("habit versions support checklist tracking and optional notes", () => {
   assert.match(index, /name="trackingMode"[^>]+value="check"/);
   assert.match(index, /name="trackingMode"[^>]+value="measured"/);
-  assert.match(index, /textarea name="note"/);
+  assert.match(index, /<textarea[^>]*name="note"/);
   assert.match(app, /function trackingModeFor\(/);
-  assert.match(app, /trackingMode: measured \? "measured" : "check"/);
+  assert.match(uiSource(), /trackingMode: measured \? "measured" : "check"/);
 });
 
 test("new local workspaces start with eight multilingual wellbeing habits", () => {

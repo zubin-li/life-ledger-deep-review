@@ -65,9 +65,6 @@ function triggerFileDownload(blob, filename) {
   // WebKit may cancel a download when a Blob URL is revoked immediately.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-function inspectorSolidColor(value) {
-  return /^#[0-9a-fA-F]{6}$/.test(value) ? value : colors.sage.solid;
-}
 async function exportAndroidJsonBackup(backup, filename) {
   const picked = await window.LifeLedgerAndroidBackup.pickExport(filename, "application/json");
   if (picked?.cancelled || !picked?.uri) return;

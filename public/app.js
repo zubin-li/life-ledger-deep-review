@@ -267,8 +267,6 @@ function applyLanguage() {
   setText(".monthly-reflection-panel .autosave", tr("week.autosave"));
   
   setText(".settings-intro .kicker", languageText("习惯", "HABITS", "GEWOHNHEITEN"));
-  setText("#addHabitButton", tr("habits.add"));
-  applyDialogLanguage();
   setText("#saveState", tr("drawer.saveIdle"));
   setText("#completeDay", tr("drawer.complete"));
   setAria("#closeDrawer", tr("drawer.close"));
@@ -285,7 +283,6 @@ function applyLanguage() {
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();
-  renderIconPicker();
   setSaveMode(cloudMode ? "cloud" : "", cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   if (isDemoWorkspaceActive() && demoLanguageSynced !== currentLang) {
     const api = demoWorkspaceApi();
@@ -310,15 +307,12 @@ function applyStaticLanguage() {
   setAria("#weeklyGoalInput", L("添加本周目标", "Add weekly goal", "Wochenziel hinzufügen"));
   setAria("#habitLibraryOverview", L("习惯概览", "Habit overview", "Gewohnheiten im Überblick"));
   setAria(".habit-settings-table", L("习惯列表", "Habits", "Gewohnheiten"));
-  setAria("#habitStreakCalendar", L("连续记录", "Habit streak", "Serie"));
   setAria("#journalFeedPane", L("时间轴", "Timeline", "Zeitleiste"));
     // timeline calendar repeats the Today calendar controls
   setAria("#journalPrevMonth", tr("calendar.prev")); setAria("#journalNextMonth", tr("calendar.next"));
   // dictation buttons + week module collapse
   each(".field-voice-button:not(.is-listening)", b => { b.querySelector("span").textContent = L("语音输入", "Dictate", "Diktieren"); b.setAttribute("aria-label", L("语音输入", "Dictate", "Diktieren")); });
   each("#weekView .module-card[data-module] .module-collapse-toggle", t => t.setAttribute("aria-label", t.closest(".module-card").classList.contains("is-collapsed") ? L("展开", "Expand", "Ausklappen") : L("收起", "Collapse", "Einklappen")));
-  // habit inspector form: its values were filled once in the old language
-  if (selectedHabitSettingsId && $("#habitInspectorForm") && !$("#habitInspectorForm").dataset.dirty) populateHabitInspectorForm(selectedHabitSettingsId);
 }
 function applyCloudBaseLanguage() {
   setPlaceholder("#cloudbaseCode", tr("cloudbase.codePlaceholder"));
@@ -326,28 +320,6 @@ function applyCloudBaseLanguage() {
   setText("#cloudbaseAuthConfirm", tr("cloudbase.confirm"));
   setText("#cloudbaseSignOut", tr("cloudbase.signOut"));
   setAria(".close-cloudbase-auth", tr("cloudbase.close"));
-}
-function applyDialogLanguage() {
-  setText("#habitForm header .kicker", tr("dialog.kicker"));
-  setAria(".close-habit-dialog", tr("dialog.close"));
-  setPlaceholder('#habitForm textarea[name="note"]', tr("dialog.notePlaceholder"));
-  setAria("#iconPickerPopover", tr("dialog.icon"));
-  setAria("#colorPickerPopover", tr("dialog.color"));
-  setPlaceholder('#habitForm input[name="name"]', tr("dialog.namePlaceholder"));
-  $$('select[name="frequency"]').forEach(frequency => {
-    frequency.options[0].textContent = tr("habits.daily");
-    frequency.options[1].textContent = languageText("每周", "Weekly", "Wöchentlich");
-    frequency.options[2].textContent = languageText("每月", "Monthly", "Monatlich");
-  });
-  setText(".daily-score-choice strong", tr("dialog.dailyScore"));
-  setText(".daily-score-choice small", tr("dialog.dailyScoreHelp"));
-  setText(".form-hint", tr("dialog.hint"));
-  setText("#deleteHabitButton", tr("dialog.delete"));
-  setText("#habitForm .secondary-button", tr("dialog.cancel"));
-  const habit = state?.habits?.find(h => h.id === editingHabitId);
-  setText("#habitDialogTitle", habit ? tr("dialog.editTitle", { habit: displayHabitName(habit) }) : tr("dialog.addTitle"));
-  renderColorPicker();
-  updateHabitFormPreview();
 }
 
 function demoWorkspaceApi() {
@@ -1122,11 +1094,7 @@ function restoreHabitDeletion(snapshot, options = {}) {
     }
   }
   selectedHabitSettingsId = restoredHabit.id;
-  const inspectorForm = $("#habitInspectorForm");
-  if (inspectorForm) {
-    if (inspectorForm.dataset) delete inspectorForm.dataset.dirty;
-    populateHabitInspectorForm(restoredHabit.id);
-  }
+  populateHabitInspectorForm(restoredHabit.id);
   saveState();
   renderAll();
   restoreFocusAfterHabitChange(restoredHabit.id, options.source);
@@ -1152,15 +1120,7 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
   if (wasSelected || !selectedHabitSettingsId || !state.habits.some(item => item.id === selectedHabitSettingsId)) {
     selectedHabitSettingsId = state.habits[index]?.id || state.habits[index - 1]?.id || state.habits[0]?.id || "";
   }
-  const inspectorForm = $("#habitInspectorForm");
-  if (inspectorForm) {
-    if (inspectorForm.dataset) delete inspectorForm.dataset.dirty;
-    if (selectedHabitSettingsId) populateHabitInspectorForm(selectedHabitSettingsId);
-    else {
-      inspectorForm.reset?.();
-      renderHabitStreakCalendar("");
-    }
-  }
+  populateHabitInspectorForm(selectedHabitSettingsId);
   saveState();
   if (options.closeDialog) closeHabitDialog();
   renderAll();
@@ -1174,6 +1134,12 @@ async function confirmAndDeleteHabit(habitId, options = {}) {
   return true;
 }
 /* life-ledger-habit-delete-undo-end */
+async function deleteHabit() {
+  return confirmAndDeleteHabit(editingHabitId, { source: "dialog", closeDialog: true });
+}
+async function deleteHabitFromInspector() {
+  return confirmAndDeleteHabit(selectedHabitSettingsId, { source: "inspector", closeDialog: false });
+}
 
 function jumpToMonth(year, month) {
   cursor.setFullYear(year, month);
@@ -1923,25 +1889,7 @@ function formatWeekRangeFull(key) {
   return formatCompactDateSpan(monday, sunday);
 }
 
-// The habit library itself is ui/views/HabitLibrary.jsx; this keeps the inspector form beside it in step.
-function renderHabitSettings() {
-  $('#habitInspectorForm').hidden = !state.habits.length;
-  $("#habitsView")?.classList.toggle("habits-view--empty", !state.habits.length);
-  if (!state.habits.some(h=>h.id===selectedHabitSettingsId)) selectedHabitSettingsId=null;
-  $('#habitEditorKicker').textContent=languageText('习惯设置','HABIT SETTINGS','GEWOHNHEIT EINSTELLEN');
-  $('#habitEditorHelp').textContent=languageText('频率、目标与备注按生效日期保存；名称、图标和启用状态全局更新。','Frequency, targets and notes use the effective date. Name, icon and enabled state change globally.','Häufigkeit, Ziele und Notizen gelten ab dem gewählten Datum. Name, Symbol und Aktivierung ändern sich global.');
-  const fields={habitInspectorBasicsLegend:languageText('基础','Basics','Grundlagen'),habitInspectorTrackingLegend:languageText('记录方式','Tracking','Erfassung'),habitInspectorScheduleLegend:languageText('安排','Schedule','Zeitplan'),habitInspectorNameLabel:tr('dialog.name'),habitInspectorNoteLabel:tr('dialog.note'),habitInspectorIconLabel:tr('dialog.icon'),habitInspectorColorLabel:tr('dialog.color'),habitInspectorTrackingModeLabel:tr('dialog.trackingMode'),habitInspectorTrackingCheckLabel:tr('dialog.trackingCheck'),habitInspectorTrackingMeasuredLabel:tr('dialog.trackingMeasured'),habitInspectorTargetLabel:tr('dialog.target'),habitInspectorUnitLabel:tr('dialog.unit'),habitInspectorFrequencyLabel:tr('dialog.frequency'),habitInspectorScheduleLabel:tr('dialog.schedule'),habitInspectorPeriodTargetLabel:tr('dialog.periodTarget'),habitInspectorEffectiveDateLabel:tr('dialog.effectiveDate'),habitInspectorCountsLabel:tr('dialog.dailyScore'),habitInspectorActiveLabel:tr('habits.active'),inspectorDeleteHabitButton:tr('dialog.delete'),inspectorSaveHabitButton:tr('dialog.save')};
-  Object.entries(fields).forEach(([id,label])=>setText('#'+id,label));
-  $('#habitInspectorForm [name="frequency"]').querySelectorAll('option').forEach(option=>{option.textContent=option.value==='daily'?tr('habits.daily'):option.value==='weekly'?languageText('每周','Weekly','Wöchentlich'):languageText('每月','Monthly','Monatlich');});
-  if (!selectedHabitSettingsId && state.habits[0]) {
-    selectedHabitSettingsId = state.habits[0].id;
-    populateHabitInspectorForm(selectedHabitSettingsId);
-  }
-  const selected=state.habits.find(h=>h.id===selectedHabitSettingsId);
-  $('#habitEditorTitle').textContent=selected?displayHabitName(selected):languageText('选择一个习惯','Choose a habit','Gewohnheit wählen');
-  window.LifeLedgerViews?.notify();
-}
-
+// The habit list is ui/views/HabitLibrary.jsx and its editors ui/views/HabitEditor.jsx.
 function moveHabit(id, direction) {
   const index = state.habits.findIndex(habit => habit.id === id);
   const nextIndex = index + direction;
@@ -1953,94 +1901,6 @@ function moveHabit(id, direction) {
   showToast(tr("habits.moved"));
   const nextButton = $(`.habit-drag-handle[data-id="${CSS.escape(id)}"]`);
   nextButton?.focus({ preventScroll: true });
-}
-
-function renderIconPicker() {
-  const input = $('#habitForm input[name="icon"]');
-  const popover = $("#iconPickerPopover");
-  if (!input || !popover) return;
-  const selected = iconCatalog[input.value] ? input.value : "target";
-  $("#iconPickerPreview").innerHTML = renderIcon(selected);
-  $("#iconPickerName").textContent = iconLabels[currentLang][selected];
-  popover.innerHTML = Object.keys(iconCatalog).map(key => `<button type="button" class="icon-choice ${key === selected ? "selected" : ""}" data-icon="${key}" title="${escapeHtml(iconLabels[currentLang][key])}">${renderIcon(key)}<span>${escapeHtml(iconLabels[currentLang][key])}</span></button>`).join("");
-  $$(".icon-choice", popover).forEach(button => button.addEventListener("click", () => {
-    input.value = button.dataset.icon;
-    popover.hidden = true;
-    $("#iconPickerTrigger").setAttribute("aria-expanded", "false");
-    renderIconPicker();
-  }));
-}
-
-function closeHabitPickers(except = "", restoreFocus = false) {
-  const pickers = [
-    { key: "icon", panel: $("#iconPickerPopover"), trigger: $("#iconPickerTrigger") },
-    { key: "color", panel: $("#colorPickerPopover"), trigger: $("#colorPickerTrigger") },
-  ];
-  pickers.forEach(({ key, panel, trigger }) => {
-    if (!panel || !trigger || key === except || panel.hidden) return;
-    panel.hidden = true;
-    trigger.setAttribute("aria-expanded", "false");
-    if (restoreFocus) trigger.focus({ preventScroll: true });
-  });
-}
-
-function toggleHabitPicker(key) {
-  const panel = $(`#${key}PickerPopover`);
-  const trigger = $(`#${key}PickerTrigger`);
-  if (!panel || !trigger) return;
-  const opening = panel.hidden;
-  closeHabitPickers(opening ? key : "");
-  panel.hidden = !opening;
-  trigger.setAttribute("aria-expanded", String(opening));
-}
-
-function renderColorPicker() {
-  const input = $('#habitForm input[name="color"]');
-  const popover = $("#colorPickerPopover");
-  if (!input || !popover) return;
-  const selected = colors[input.value] ? input.value : "sage";
-  const selectedColor = colors[selected];
-  $("#colorPickerPreview").style.background = selectedColor.solid;
-  $("#colorPickerName").textContent = tr(`dialog.colors.${selected}`);
-  popover.innerHTML = Object.entries(colors).map(([key, value]) => `
-    <button type="button" class="color-choice ${key === selected ? "selected" : ""}" data-color="${key}">
-      <i style="--choice-color:${value.solid};--choice-soft:${value.soft}" aria-hidden="true"></i>
-      <span>${escapeHtml(tr(`dialog.colors.${key}`))}</span>
-      <b aria-hidden="true">${key === selected ? "✓" : ""}</b>
-    </button>`).join("");
-  $$(".color-choice", popover).forEach(button => button.addEventListener("click", () => {
-    input.value = button.dataset.color;
-    popover.hidden = true;
-    $("#colorPickerTrigger").setAttribute("aria-expanded", "false");
-    renderColorPicker();
-    updateHabitFormPreview();
-  }));
-}
-
-function updateHabitFormPreview() {
-  const form = $("#habitForm");
-  if (!form) return;
-  const colorKey = colors[form.elements.color.value] ? form.elements.color.value : "sage";
-  const color = colors[colorKey];
-  const icon = iconCatalog[form.elements.icon.value] ? form.elements.icon.value : "target";
-  const version = {
-    trackingMode: form.elements.trackingMode.value,
-    note: form.elements.note.value.trim(),
-    target: Math.max(1, Number(form.elements.target.value) || 1),
-    unit: form.elements.unit.value.trim(),
-    frequency: form.elements.frequency.value,
-    periodTarget: Number(form.elements.periodTarget.value) || 1,
-    scheduleTime: form.elements.scheduleTime.value,
-  };
-  const preview = $("#habitLivePreview");
-  preview.style.setProperty("--habit-color", color.solid);
-  preview.style.setProperty("--habit-soft", color.soft);
-  $("#habitPreviewIcon").innerHTML = renderIcon(icon);
-  $("#habitPreviewName").textContent = form.elements.name.value.trim() || tr("dialog.previewName");
-  $("#habitPreviewMeta").textContent = habitMetaLabel(version);
-  const previewNote = $("#habitPreviewNote");
-  previewNote.textContent = version.note;
-  previewNote.hidden = !version.note;
 }
 
 function pulseAllCompleteOrbit() {
@@ -2164,83 +2024,6 @@ function renderDrawer() {
   $("#dayNote").disabled = future;
   $("#completeDay").disabled = future;
 }
-
-function openHabitDialog(id = null) {
-  closeHabitPickers();
-  editingHabitId = id;
-  const form = $("#habitForm"), habit = state.habits.find(h => h.id === id);
-  const v = habit ? versionFor(habit, isoDate(new Date())) || habit.versions[habit.versions.length - 1] : null;
-  $("#habitDialogTitle").textContent = habit ? tr("dialog.editTitle", { habit: displayHabitName(habit) }) : tr("dialog.addTitle");
-  form.elements.name.value = habit?.name || "";
-  form.elements.note.value = v?.note || "";
-  form.elements.icon.value = habit ? iconKey(habit) : "target";
-  form.elements.color.value = habit?.color || "sage";
-  form.elements.target.value = v?.target || 30;
-  form.elements.unit.value = v?.unit || "分钟";
-  form.elements.trackingMode.value = v ? trackingModeFor(v) : "check";
-  form.elements.frequency.value = v?.frequency || "daily";
-  form.elements.scheduleTime.value = v?.scheduleTime || String(v?.unit || "").match(/^(\d{1,2}:\d{2})/)?.[1] || "";
-  form.elements.periodTarget.value = v ? periodTargetFor(v) : 3;
-  form.elements.countsTowardDaily.checked = v ? countsTowardDaily(habit, isoDate(new Date())) : true;
-  form.elements.effectiveDate.value = isoDate(new Date());
-  $("#deleteHabitButton").hidden = !habit;
-  applyDialogLanguage();
-  renderIconPicker();
-  renderColorPicker();
-  updateHabitFormRules();
-  updateHabitFormPreview();
-  $("#habitDialog").showModal();
-}
-function closeHabitDialog() {
-  closeHabitPickers();
-  $("#habitDialog").close();
-  $("#habitForm").reset();
-  editingHabitId = null;
-}
-function updateHabitFormRules() {
-  const form = $("#habitForm");
-  const frequency = form.elements.frequency.value;
-  const measured = form.elements.trackingMode.value === "measured";
-  const periodField = $("#periodTargetField");
-  $("#habitTargetField").hidden = !measured;
-  $("#habitUnitField").hidden = !measured;
-  form.elements.target.required = measured;
-  form.elements.unit.required = measured;
-  periodField.style.display = frequency === "daily" ? "none" : "";
-  form.elements.periodTarget.required = frequency !== "daily";
-  form.elements.periodTarget.max = frequency === "weekly" ? 7 : 31;
-  updateHabitFormPreview();
-}
-function saveHabitFromForm(event) {
-  event.preventDefault();
-  const isEditing = Boolean(editingHabitId);
-  const form = new FormData(event.currentTarget);
-  const measured = form.get("trackingMode") === "measured";
-  const version = {
-    trackingMode: measured ? "measured" : "check",
-    note: String(form.get("note") || "").trim(),
-    target: measured ? +form.get("target") : 1,
-    unit: measured ? String(form.get("unit") || "").trim() : "",
-    frequency: form.get("frequency"),
-    scheduleTime: form.get("scheduleTime") || "",
-    periodTarget: form.get("frequency") === "daily" ? null : +form.get("periodTarget"),
-    weeklyTarget: form.get("frequency") === "weekly" ? +form.get("periodTarget") : null,
-    countsTowardDaily: form.get("countsTowardDaily") === "on",
-    effectiveDate: form.get("effectiveDate"),
-  };
-  if (editingHabitId) {
-    const h = state.habits.find(x => x.id === editingHabitId);
-    h.name = form.get("name"); h.icon = form.get("icon"); h.color = form.get("color");
-    h.versions = h.versions.filter(v => v.effectiveDate !== version.effectiveDate);
-    h.versions.push(version);
-  } else {
-    state.habits.push({ id: createId(), name: form.get("name"), icon: form.get("icon"), color: form.get("color"), active: true, versions: [version] });
-  }
-  saveState(); closeHabitDialog(); renderAll(); showToast(isEditing ? tr("habits.updated") : tr("habits.added"));
-}
-async function deleteHabit() {
-  return confirmAndDeleteHabit(editingHabitId, { source: "dialog", closeDialog: true });
-}
 function refreshConflictRecoveryVisibility() {
   window.LifeLedgerViews.render("backupDialog");
 }
@@ -2307,9 +2090,6 @@ function triggerFileDownload(blob, filename) {
   link.remove();
   // WebKit may cancel a download when a Blob URL is revoked immediately.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-function inspectorSolidColor(value) {
-  return /^#[0-9a-fA-F]{6}$/.test(value) ? value : colors.sage.solid;
 }
 async function exportAndroidJsonBackup(backup, filename) {
   const picked = await window.LifeLedgerAndroidBackup.pickExport(filename, "application/json");
@@ -2791,42 +2571,6 @@ function bindEvents() {
   });
   $('#weekCalendarConnect').addEventListener('click',openGoogleCalendarSettings);
 
-  $("#habitInspectorForm")?.addEventListener("submit", saveHabitFromInspector);
-  $("#habitInspectorForm")?.elements.frequency?.addEventListener("change", updateHabitInspectorRules);
-  $$('#habitInspectorForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitInspectorRules));
-  $("#inspectorIconPickerTrigger")?.addEventListener("click", () => {
-    const popover = $("#inspectorIconPickerPopover");
-    const trigger = $("#inspectorIconPickerTrigger");
-    if (!popover || !trigger) return;
-    const opening = popover.hidden;
-    popover.hidden = !opening;
-    trigger.setAttribute("aria-expanded", String(opening));
-  });
-  $("#inspectorDeleteHabitButton")?.addEventListener("click", deleteHabitFromInspector);
-  $$("#habitContextMenu [data-habit-context]").forEach(button => button.addEventListener("click", () => handleHabitContextAction(button.dataset.habitContext)));
-  document.addEventListener("click", event => {
-    if (!event.target.closest("#habitContextMenu")) closeHabitContextMenu();
-  });
-  document.addEventListener("keydown", event => {
-    if (!habitContextMenu.open) return;
-    const menu = $("#habitContextMenu");
-    const items = [...$$("#habitContextMenu [role='menuitem']")];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeHabitContextMenu();
-      return;
-    }
-    if (event.key === "ArrowDown" && items.length) {
-      event.preventDefault();
-      items[(index + 1 + items.length) % items.length]?.focus();
-    }
-    if (event.key === "ArrowUp" && items.length) {
-      event.preventDefault();
-      items[(index - 1 + items.length) % items.length]?.focus();
-    }
-  });
-
   systemTheme.addEventListener("change", () => { if (themeChoice === "system") applyTheme(); });
   $("#timelinePreviousMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() - 1); void renderTimeline(); });
   $("#timelineNextMonth").addEventListener("click", () => { timelineCursor.setMonth(timelineCursor.getMonth() + 1); void renderTimeline(); });
@@ -2857,23 +2601,6 @@ function bindEvents() {
     bindEvents.saveTimer = setTimeout(() => $("#saveState").textContent = tr("drawer.saveIdle"), 1300);
   });
   $("#completeDay").addEventListener("click", () => { closeDrawer(); renderAll(); showToast(tr("drawer.completeToast")); });
-  $("#addHabitButton").addEventListener("click", () => openHabitDialog());
-  $$(".close-habit-dialog").forEach(button => button.addEventListener("click", closeHabitDialog));
-  $("#deleteHabitButton").addEventListener("click", deleteHabit);
-  $("#habitDialog").addEventListener("cancel", event => {
-    event.preventDefault();
-    closeHabitDialog();
-  });
-  $("#habitForm").elements.frequency.addEventListener("change", updateHabitFormRules);
-  $$('#habitForm input[name="trackingMode"]').forEach(input => input.addEventListener("change", updateHabitFormRules));
-  $("#habitForm").addEventListener("input", updateHabitFormPreview);
-  $("#iconPickerTrigger").addEventListener("click", () => {
-    toggleHabitPicker("icon");
-  });
-  $("#colorPickerTrigger").addEventListener("click", () => {
-    toggleHabitPicker("color");
-  });
-  $("#habitForm").addEventListener("submit", saveHabitFromForm);
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
@@ -2986,23 +2713,8 @@ function bindEvents() {
     autoGrowTextarea($("#weeklyOutputText"));
     setDailyToolPage(LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
-  document.addEventListener("pointerdown", event => {
-    if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;
-    closeHabitPickers();
-  });
-  document.addEventListener("focusin", event => {
-    if (!$("#habitDialog").open || event.target.closest(".icon-picker-field, .color-picker-field")) return;
-    closeHabitPickers();
-  });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    const pickerOpen = [$("#iconPickerPopover"), $("#colorPickerPopover")].some(panel => panel && !panel.hidden);
-    if (pickerOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeHabitPickers("", true);
-      return;
-    }
     closeDrawer();
   }, true);
   bindGlobalKeyboardShortcuts();
@@ -3063,7 +2775,6 @@ function finishJournalFeedFilterMotion() {
 }
 let analyticsWindow = 30;
 let selectedHabitSettingsId = "";
-let habitContextMenu = { open: false, habitId: "", anchor: null, date: "" };
 let journalSaveTimer = 0;
 let selectedArchiveWeek = '';
 
@@ -3779,286 +3490,6 @@ function playFlipFromMap(previous, selector, key = node => node.dataset.id || no
   });
 }
 
-function populateHabitInspectorForm(id) {
-  const form = $("#habitInspectorForm");
-  if (!form) return;
-  delete form.dataset.dirty;
-  if (!form.dataset.dirtyWatch) { form.dataset.dirtyWatch = "1"; form.addEventListener("input", () => { form.dataset.dirty = "1"; }); form.addEventListener("submit", () => { delete form.dataset.dirty; }); }
-  const habit = state.habits.find(item => item.id === id);
-  if (!habit) return;
-  const v = versionFor(habit, isoDate(new Date())) || habit.versions[habit.versions.length - 1];
-  form.elements.name.value = displayHabitName(habit);
-  form.elements.note.value = v?.note || "";
-  form.elements.icon.value = iconKey(habit);
-  form.elements.color.value = habit.color || "sage";
-  form.elements.target.value = v?.target || 30;
-  form.elements.unit.value = v?.unit || "min";
-  form.elements.trackingMode.value = trackingModeFor(v);
-  form.elements.frequency.value = v?.frequency || "daily";
-  form.elements.scheduleTime.value = v?.scheduleTime || "";
-  form.elements.periodTarget.value = periodTargetFor(v);
-  form.elements.countsTowardDaily.checked = countsTowardDaily(habit, isoDate(new Date()));
-  if (form.elements.active) form.elements.active.checked = habit.active;
-  form.elements.effectiveDate.value = isoDate(new Date());
-  updateHabitInspectorRules();
-  renderInspectorColorSwatches();
-  renderInspectorIconPicker();
-  renderHabitStreakCalendar(id);
-}
-
-function updateHabitInspectorRules() {
-  const form = $("#habitInspectorForm");
-  if (!form) return;
-  const measured = form.elements.trackingMode.value === "measured";
-  const frequency = form.elements.frequency.value;
-  $("#habitInspectorTargetField").hidden = !measured;
-  $("#habitInspectorPeriodTargetField").style.display = frequency === "daily" ? "none" : "";
-  syncHabitPeriodStepper();
-}
-
-function syncHabitPeriodStepper() {
-  const form = $("#habitInspectorForm");
-  const host = $("#habitInspectorPeriodStepper");
-  const input = form?.elements.periodTarget;
-  if (!form || !host || !input || form.elements.frequency.value === "daily") {
-    if (host) host.innerHTML = "";
-    return;
-  }
-  mountNumericStepper(host, {
-    min: 1,
-    max: 7,
-    step: 1,
-    ariaLabel: tr("dialog.periodTarget"),
-    getValue: () => Number(input.value) || 1,
-    onChange: value => {
-      input.value = String(value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-  });
-}
-
-function mountNumericStepper(host, { min, max, step, getValue, onChange, suffix = "", ariaLabel = "" }) {
-  if (!host || !window.LifeLedgerInteraction) return;
-  const paint = () => {
-    const value = getValue();
-    host.innerHTML = `<div class="stepper-chip" role="group" aria-label="${escapeHtml(ariaLabel)}">
-      <button type="button" class="stepper-minus" aria-label="-"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-      <span class="stepper-value" data-stepper-value>${value}</span>
-      <button type="button" class="stepper-plus" aria-label="+"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-      ${suffix ? `<span class="stepper-suffix">${escapeHtml(suffix)}</span>` : ""}
-    </div>`;
-    const valueEl = host.querySelector("[data-stepper-value]");
-    host.querySelector(".stepper-minus")?.addEventListener("click", () => {
-      const previous = valueEl.textContent;
-      onChange(LifeLedgerInteraction.clampStepper(getValue() - step, min, max, step));
-      if (valueEl.isConnected) LifeLedgerInteraction.rollText(valueEl, String(getValue()), previous);
-    });
-    host.querySelector(".stepper-plus")?.addEventListener("click", () => {
-      const previous = valueEl.textContent;
-      onChange(LifeLedgerInteraction.clampStepper(getValue() + step, min, max, step));
-      if (valueEl.isConnected) LifeLedgerInteraction.rollText(valueEl, String(getValue()), previous);
-    });
-  };
-  paint();
-}
-
-function renderInspectorColorSwatches() {
-  const row = $("#inspectorColorSwatches");
-  const input = $('#habitInspectorForm input[name="color"]');
-  if (!row || !input) return;
-  const selected = colors[input.value] ? input.value : "sage";
-  row.innerHTML = Object.keys(colors).map(key => {
-    const background = inspectorSolidColor(colors[key].solid);
-    return `<button type="button" class="color-swatch ${key === selected ? "selected" : ""}" data-color="${key}" style="background-color:${background} !important" aria-label="${escapeHtml(tr(`dialog.colors.${key}`))}"></button>`;
-  }).join("");
-  $$(".color-swatch", row).forEach(button => button.addEventListener("click", () => {
-    input.value = button.dataset.color;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    renderInspectorColorSwatches();
-  }));
-}
-
-function renderInspectorIconPicker() {
-  const input = $('#habitInspectorForm input[name="icon"]');
-  const popover = $("#inspectorIconPickerPopover");
-  const trigger = $("#inspectorIconPickerTrigger");
-  if (!input || !popover || !trigger) return;
-  const selected = iconCatalog[input.value] ? input.value : "target";
-  $("#inspectorIconPickerPreview").innerHTML = renderIcon(selected);
-  $("#inspectorIconPickerName").textContent = iconLabels[currentLang][selected];
-  popover.innerHTML = Object.keys(iconCatalog).map(key => `<button type="button" class="icon-choice ${key === selected ? "selected" : ""}" data-icon="${key}" title="${escapeHtml(iconLabels[currentLang][key])}">${renderIcon(key)}</button>`).join("");
-  $$(".icon-choice", popover).forEach(button => button.addEventListener("click", () => {
-    input.value = button.dataset.icon;
-    popover.hidden = true;
-    trigger.setAttribute("aria-expanded", "false");
-    renderInspectorIconPicker();
-  }));
-}
-
-function renderHabitStreakCalendar(habitId) {
-  const host = $("#habitStreakCalendar");
-  if (!host) return;
-  if (!habitId) {
-    host.innerHTML = "";
-    return;
-  }
-  const today = isoDate(new Date());
-  const start = parseDate(today);
-  start.setDate(start.getDate() - 27);
-  const cells = Array.from({ length: 28 }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    const key = isoDate(date);
-    const done = getLog(key).completed.includes(habitId);
-    return `<i class="${done ? "done" : ""}" style="--cell-i:${index}" title="${key}"></i>`;
-  }).join("");
-  const streak = habitStreak(habitId, today);
-  host.innerHTML = `<p>${escapeHtml(languageText(`${streak} 天连续`, `${streak}-day streak`, `${streak} Tage in Folge`))}</p><div class="habit-streak-grid" aria-hidden="true">${cells}</div>`;
-}
-
-function openHabitContextMenu(event, habitId, date = selectedPlanningDate) {
-  event.preventDefault();
-  const menu = $("#habitContextMenu");
-  if (!menu) return;
-  habitContextMenu = { open: true, habitId, anchor: { x: event.clientX, y: event.clientY }, date };
-  const habit = state.habits.find(item => item.id === habitId);
-  const done = getLog(date).completed.includes(habitId);
-  setText("#habitContextToggle", done ? tr("drawer.undoComplete") : tr("drawer.markComplete"));
-  setText("#habitContextEdit", tr("habits.editLabel", { habit: displayHabitName(habit || { name: "" }) }));
-  setText("#habitContextDisable", habit?.active ? tr("habits.inactive") : tr("habits.active"));
-  menu.hidden = false;
-  menu.style.left = `${event.clientX}px`;
-  menu.style.top = `${event.clientY}px`;
-  menu.querySelector("[data-habit-context]")?.focus();
-}
-
-function saveHabitFromInspector(event) {
-  event.preventDefault();
-  if (!selectedHabitSettingsId) return openHabitDialog();
-  const form = event.currentTarget;
-  runSubmitButton($("#inspectorSaveHabitButton"), () => {
-  editingHabitId = selectedHabitSettingsId;
-  const measured = form.elements.trackingMode.value === "measured";
-  const version = {
-    trackingMode: measured ? "measured" : "check",
-    note: String(form.elements.note.value || "").trim(),
-    target: measured ? +form.elements.target.value : 1,
-    unit: measured ? String(form.elements.unit.value || "").trim() : "",
-    frequency: form.elements.frequency.value,
-    scheduleTime: form.elements.scheduleTime.value || "",
-    periodTarget: form.elements.frequency.value === "daily" ? null : +form.elements.periodTarget.value,
-    weeklyTarget: form.elements.frequency.value === "weekly" ? +form.elements.periodTarget.value : null,
-    countsTowardDaily: form.elements.countsTowardDaily.checked,
-    effectiveDate: form.elements.effectiveDate.value,
-  };
-  const habit = state.habits.find(item => item.id === selectedHabitSettingsId);
-  if (!habit) return;
-  habit.name = form.elements.name.value.trim();
-  habit.icon = form.elements.icon.value;
-  habit.color = form.elements.color.value;
-  habit.active = form.elements.active?.checked ?? habit.active;
-  habit.versions = habit.versions.filter(item => item.effectiveDate !== version.effectiveDate);
-  habit.versions.push(version);
-  saveState();
-  renderAll();
-  showToast(tr("habits.updated"));
-  });
-}
-
-function runSubmitButton(button, task, labels = {}) {
-  const api = window.LifeLedgerInteraction;
-  if (!button || !api) return Promise.resolve(task?.());
-  let state = "idle";
-  const idleLabel = labels.idle ?? button.dataset.submitIdle ?? button.textContent;
-  const busyLabel = labels.busy ?? tr("submit.saving");
-  const doneLabel = labels.done ?? tr("submit.saved");
-  const errorLabel = labels.error ?? tr("submit.error");
-  button.dataset.submitIdle = idleLabel;
-  button.style.setProperty("--submit-min-width", `${Math.max(button.offsetWidth, button.scrollWidth)}px`);
-  button.classList.add("submit-state-button");
-  const setState = next => {
-    state = api.submitStateStep(state, next);
-    button.dataset.submitState = state;
-    button.disabled = state === "busy";
-    if (state === "busy") button.textContent = busyLabel;
-    if (state === "done") {
-      button.textContent = doneLabel;
-      announceSubmit(doneLabel);
-    }
-    if (state === "idle") button.textContent = idleLabel;
-    if (state === "error") button.textContent = idleLabel;
-  };
-  setState("start");
-  return Promise.resolve()
-    .then(() => task?.())
-    .then(() => {
-      setState("success");
-      window.clearTimeout(button._submitResetTimer);
-      button._submitResetTimer = window.setTimeout(() => setState("reset"), 1200);
-    })
-    .catch(() => {
-      setState("fail");
-      const error = button.parentElement?.querySelector(".submit-state-error") || (() => {
-        const note = document.createElement("p");
-        note.className = "submit-state-error";
-        button.insertAdjacentElement("afterend", note);
-        return note;
-      })();
-      error.textContent = errorLabel;
-      announceSubmit(errorLabel);
-    });
-}
-
-function announceSubmit(message) {
-  const region = $("#submitLiveRegion");
-  if (!region) return;
-  region.textContent = "";
-  requestAnimationFrame(() => {
-    region.textContent = message;
-  });
-}
-
-async function deleteHabitFromInspector() {
-  return confirmAndDeleteHabit(selectedHabitSettingsId, { source: "inspector", closeDialog: false });
-}
-
-function handleHabitContextAction(action) {
-  const { habitId, date } = habitContextMenu;
-  const habit = state.habits.find(item => item.id === habitId);
-  closeHabitContextMenu();
-  if (!habit) return;
-  if (action === "toggle") {
-    toggleHabit(date, habitId);
-    return;
-  }
-  if (action === "edit") {
-    if (document.body.dataset.activeView === "habits") {
-      selectedHabitSettingsId = habitId;
-      populateHabitInspectorForm(habitId);
-      renderHabitSettings();
-    } else openHabitDialog(habitId);
-    return;
-  }
-  if (action === "disable") {
-    habit.active = !habit.active;
-    saveState();
-    renderAll();
-    return;
-  }
-  if (action === "delete") {
-    selectedHabitSettingsId = habitId;
-    deleteHabitFromInspector();
-  }
-}
-
-function closeHabitContextMenu() {
-  const menu = $("#habitContextMenu");
-  if (!menu) return;
-  menu.hidden = true;
-  habitContextMenu = { open: false, habitId: "", anchor: null, date: "" };
-}
-
 function renderJournalCalendar() {
   window.LifeLedgerViews.render("journalCalendar");
 }
@@ -4115,7 +3546,6 @@ setAria("#goalHorizonSwitch", languageText("目标周期", "Goal horizon", "Ziel
 setText("#inspectorWeekHeading", languageText("周复盘", "Weekly reflection", "Wochenreflexion"));
 setPlaceholder("#weeklyOutputText", tr("week.outputPlaceholder"));
 
-setText("#addHabitButton", tr("habits.add"));
 setText("#weekCompletedTitle", languageText('周日历', 'Week calendar', 'Wochenkalender'));
 }
 

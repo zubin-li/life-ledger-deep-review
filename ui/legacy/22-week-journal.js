@@ -27,7 +27,6 @@ function finishJournalFeedFilterMotion() {
 }
 let analyticsWindow = 30;
 let selectedHabitSettingsId = "";
-let habitContextMenu = { open: false, habitId: "", anchor: null, date: "" };
 let journalSaveTimer = 0;
 let selectedArchiveWeek = '';
 
