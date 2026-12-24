@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 test("habit library overview rolls stats on re-render", () => {
-  const app = appSource();
+  const app = `${appSource()}\n${uiSource()}`;
   assert.match(app, /function rollHabitLibraryOverview\(/);
   assert.match(app, /rollHabitLibraryOverview\(\)/);
   assert.match(app, /habit-overview-stat/);
@@ -39,7 +39,7 @@ test("v210 journal feed empty polish styles", () => {
 });
 
 test("journal feed empty markup wires CTAs", () => {
-  const app = appSource();
+  const app = `${appSource()}\n${uiSource()}`;
   assert.match(uiSource(), /function FeedEmpty\(/);
   assert.match(uiSource(), /journal-feed-filter-quiet ll-polished/);
   assert.match(uiSource(), /id="journalEmptyWriteToday" onClick=\{goTodayJournal\}/);
@@ -48,7 +48,7 @@ test("journal feed empty markup wires CTAs", () => {
 });
 
 test("week and review empty states wire polished CTAs", () => {
-  const app = appSource();
+  const app = `${appSource()}\n${uiSource()}`;
   assert.match(app, /function wirePolishedEmptyCtas\(/);
   const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
   assert.match(week, /id="weekEmptyAddFirstGoal"/);
@@ -72,7 +72,7 @@ test("today cards onboarding and review scatter empty polish", () => {
   assert.match(cards, /data-tc-onboard-library/);
   assert.match(cards, /restartClass\(bar, "is-saved", 720\)/);
   assert.match(cards, /tc-edit-saved-flash/);
-  const app = appSource();
+  const app = `${appSource()}\n${uiSource()}`;
   assert.match(uiSource(), /reviewScatterEmptyHint/);
   assert.match(uiSource(), /hasSpending: summary\.expenseMinor < 0/);
   assert.match(uiSource(), /id="reviewScatterEmptyToday"/);

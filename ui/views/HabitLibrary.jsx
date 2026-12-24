@@ -2,14 +2,15 @@
 // drag-to-reorder. Data goes through the data API (readData/updateData); labels and the inspector beside
 // the list still come from the old page scripts until the habit model moves to core/.
 /* global tr, languageText, versionFor, isoDate, trackingModeFor, displayUnit, habitMetaLabel, frequencyLabel,
-   scheduleLabel, displayHabitName, habitStyle, renderIcon, iconKey,
-   rollHabitLibraryOverview, openHabitDialog, populateHabitInspectorForm, renderHabitSettings, openHabitContextMenu,
-   selectedPlanningDate, showToast, moveHabit, renderAll, selectedHabitSettingsId */
+ scheduleLabel, displayHabitName, habitStyle, renderIcon, iconKey,
+ selectedPlanningDate, showToast, moveHabit, renderAll, selectedHabitSettingsId */
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cssVars, dataReady, readData, updateData, useData } from "../data-store.js";
 
 const habitList = () => readData().habits;
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
+import { rollHabitLibraryOverview } from "../review-helpers.js";
+import { openHabitContextMenu, openHabitDialog, populateHabitInspectorForm, renderHabitSettings } from "./HabitEditor.jsx";
 
 const today = () => isoDate(new Date());
 const currentVersion = habit => versionFor(habit, today()) || habit.versions[habit.versions.length - 1];

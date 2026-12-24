@@ -4,13 +4,14 @@
 // Each block's content is keyed per render (fresh DOM, as the old innerHTML rebuild gave) inside a stable host
 // that remembers the previous values for the roll animations.
 /* global cursor, currentLang, i18n, tr, languageText, formatLocalizedDate, parseDate, isoDate, monthKey, isoWeekKey,
-   weekDatesFromKey, reviewMonthDates, insightDailyModel, reportRangeSentence, focusSessionsBetween, focusSessionMinutes,
-   getLog, activeHabits, versionFor, countsTowardDaily, frequencyLabel, periodTargetFor, habitStyle, renderIcon, iconKey,
-   displayHabitName, moodCalendarIcon, moodLabel, rollInsightMetricValues, renderAll */
+ weekDatesFromKey, focusSessionsBetween, focusSessionMinutes,
+ getLog, activeHabits, versionFor, countsTowardDaily, frequencyLabel, periodTargetFor, habitStyle, renderIcon, iconKey,
+ displayHabitName, moodCalendarIcon, moodLabel, renderAll */
 import React, { useLayoutEffect, useRef } from "react";
 import { cssVars, dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { useLang } from "../kit/T.jsx";
+import { rollInsightMetricValues, reviewMonthDates, reportRangeSentence, insightDailyModel } from "../review-helpers.js";
 
 const t = (...args) => languageText(...args);
 const monthLabel = date => formatLocalizedDate(date, { year: "numeric", month: "long" });

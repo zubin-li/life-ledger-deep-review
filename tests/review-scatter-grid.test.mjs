@@ -1,10 +1,10 @@
-import { appSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 test("review money panel uses scatter grid and insight stack markup", () => {
-  const app = appSource();
+  const app = `${appSource()}\n${uiSource()}`;
   const panel = readFileSync(new URL("../ui/views/ReviewLedgerSummary.jsx", import.meta.url), "utf8");
   // Scatter charts hydrate chart by chart into the pending grid; insight lines render when the browser is idle.
   assert.match(panel, /review-scatter-grid is-retargeting\$\{done \? "" : " is-scatter-pending"\}/);

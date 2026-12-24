@@ -15,10 +15,11 @@ export function appSource() {
   return `${read(new URL("../../public/app.js", import.meta.url))}\n${coreSource()}`;
 }
 
-// The React page components (ui/**/*.jsx), for source checks on code that moved out of the old page scripts.
+// The new UI code (ui/**/*.jsx and ui/**/*.js outside ui/legacy), for source checks on code that moved out of
+// the old page scripts.
 export function uiSource() {
   const dir = new URL("../../ui/", import.meta.url);
-  return readdirSync(dir, { recursive: true }).filter(name => name.endsWith(".jsx")).sort()
+  return readdirSync(dir, { recursive: true }).filter(name => /\.jsx?$/.test(name) && !name.startsWith("legacy")).sort()
     .map(name => read(new URL(name, dir))).join("\n");
 }
 
