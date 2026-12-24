@@ -1,5 +1,6 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
+import { BackupDialog } from "./BackupDialog.jsx";
 import { T, L } from "../kit/T.jsx";
 import { DayPlanDialogDate, DayPlanTimeline, DrawerScheduleCount, DrawerScheduleList } from "../views/TodayTop.jsx";
 function DrawerBackdrop() {
@@ -727,147 +728,6 @@ function SettingsDialog() {
   );
 }
 
-function ExportDialog() {
-  return (
-    <dialog id="exportDialog" className="export-dialog">
-      <form method="dialog" id="exportForm">
-        <header>
-          <div>
-            <span className="kicker" id="backupKicker"><T k="backup.kicker">{"YOUR DATA"}</T></span>
-            <h2 id="exportDialogTitle"><T k="export.title">{"导入与导出"}</T></h2>
-          </div>
-          <button className="icon-button close-export-dialog" type="button" aria-label="关闭">{"×"}</button>
-        </header>
-        <div className="backup-intro">
-          <span className="backup-intro-icon" aria-hidden="true">{"✓"}</span>
-          {" "}
-          <div>
-            <strong id="backupIntroTitle"><T k="backup.introTitle">{"记录保存在这台设备"}</T></strong>
-            <small id="backupIntroHelp"><T k="backup.introHelp">{"定期导出完整备份，即可在换设备或换浏览器后恢复。"}</T></small>
-          </div>
-        </div>
-        <div className="backup-tabs" role="tablist" aria-label="选择数据操作">
-          <button id="backupExportTab" className="active" type="button" role="tab" aria-selected="true" aria-controls="backupExportPanel" data-backup-tab="export"><T k="backup.tabExport">{"导出"}</T></button>
-          {" "}
-          <button id="backupImportTab" type="button" role="tab" aria-selected="false" aria-controls="backupImportPanel" data-backup-tab="import"><T k="backup.tabImport">{"导入"}</T></button>
-        </div>
-        <section className="backup-section" id="backupExportPanel" role="tabpanel" aria-labelledby="backupExportTab" data-backup-panel="export">
-          <div className="backup-section-heading">
-            <div>
-              <span className="kicker">{"EXPORT"}</span>
-              <h3 id="exportSectionTitle"><T k="backup.exportTitle">{"导出备份"}</T></h3>
-            </div>
-            <small id="exportSectionHelp"><T k="backup.exportHelp">{"JSON 文件只在你选择的位置保存。"}</T></small>
-          </div>
-          <div className="export-options">
-            <label>
-              <input type="radio" name="exportScope" defaultValue="all" defaultChecked />
-              <span>
-                <strong id="exportAllTitle"><T k="export.all">{"全部历史"}</T></strong>
-                <small id="exportAllHelp"><T k="export.allHelp">{"所有习惯、心情、记录、目标和复盘"}</T></small>
-              </span>
-            </label>
-            {" "}
-            <label>
-              <input type="radio" name="exportScope" defaultValue="month" />
-              <span>
-                <strong id="exportMonthTitle"><T k="export.month">{"指定月份"}</T></strong>
-                <small id="exportMonthHelp"><T k="export.monthHelp">{"选择一个月份"}</T></small>
-              </span>
-            </label>
-            {" "}
-            <label>
-              <input type="radio" name="exportScope" defaultValue="week" />
-              <span>
-                <strong id="exportWeekTitle"><T k="export.week">{"指定一周"}</T></strong>
-                <small id="exportWeekHelp"><T k="export.weekHelp">{"输入该周中的任意日期"}</T></small>
-              </span>
-            </label>
-            {" "}
-            <label>
-              <input type="radio" name="exportScope" defaultValue="day" />
-              <span>
-                <strong id="exportDayTitle"><T k="export.day">{"指定一天"}</T></strong>
-                <small id="exportDayHelp"><T k="export.dayHelp">{"仅导出当天内容"}</T></small>
-              </span>
-            </label>
-            {" "}
-            <div className="export-date-fields">
-              <input id="exportMonth" type="month" />
-              <input id="exportDate" type="date" />
-            </div>
-          </div>
-          {" "}
-          <label className="media-backup-option" id="mediaBackupOption" hidden>
-            <input id="includePhotos" type="checkbox" />
-            <span>
-              <strong id="mediaBackupTitle"><T k="backup.mediaTitle">{"包含照片"}</T></strong>
-              <small id="mediaBackupHelp"><T k="backup.mediaHelp">{"照片备份按月份生成独立的便携文件。"}</T></small>
-            </span>
-          </label>
-        </section>
-        <section className="backup-section restore-section" id="backupImportPanel" role="tabpanel" aria-labelledby="backupImportTab" data-backup-panel="import" hidden>
-          <div className="backup-section-heading">
-            <div>
-              <span className="kicker">{"RESTORE"}</span>
-              <h3 id="restoreSectionTitle"><T k="backup.restoreTitle">{"从备份恢复"}</T></h3>
-            </div>
-            <small id="restoreSectionHelp"><T k="backup.restoreHelp">{"支持新版备份和早期导出的 JSON。"}</T></small>
-          </div>
-          <div className="conflict-recovery-card" id="conflictRecoveryRow" hidden>
-            <div className="conflict-recovery-copy">
-              <strong id="conflictRecoveryTitle"><T k="backup.conflictTitle">{"同步冲突后已保留本机副本"}</T></strong>
-              {" "}
-              <small id="conflictRecoveryHelp"><T k="backup.conflictHelp">{"同步冲突后保留了这台设备的副本；决定是否恢复前请先下载。"}</T></small>
-              {" "}
-              <div className="conflict-ledger-preview" id="conflictLedgerPreview" hidden></div>
-            </div>
-            <div className="conflict-recovery-actions">
-              <button className="secondary-button" id="downloadConflictRecovery" type="button">{"下载保留副本"}</button>
-              {" "}
-              <button className="text-button" id="dismissConflictRecovery" type="button">{"移除保留副本"}</button>
-            </div>
-          </div>
-          {" "}
-          <input id="importFile" type="file" accept="application/json,.json,application/x-life-ledger-media,.llmedia" hidden />
-          {" "}
-          <button className="restore-file-button" id="chooseImportFile" type="button">
-            <span className="restore-file-icon" aria-hidden="true">{"＋"}</span>
-            {" "}
-            <span>
-              <strong id="chooseImportTitle"><T k="backup.chooseTitle">{"选择备份文件"}</T></strong>
-              <small id="chooseImportHelp"><T k="backup.chooseHelp">{"文件会先在本机检查，不会上传。"}</T></small>
-            </span>
-          </button>
-          {" "}
-          <p className="import-error" id="importError" role="alert" hidden></p>
-          <div className="import-preview" id="importPreview" hidden>
-            <div className="import-preview-copy">
-              <span className="import-file-badge">{"JSON"}</span>
-              <div>
-                <strong id="importFileName"></strong>
-                <small id="importSummary"></small>
-              </div>
-            </div>
-            <div className="import-preview-actions">
-              <button className="secondary-button" id="clearImportFile" type="button">{"重新选择"}</button>
-              {" "}
-              <button className="primary-button" id="restoreImport" type="button">{"恢复此备份"}</button>
-            </div>
-            <p id="importSafetyNote"><T k="backup.safety">{"恢复前会在本机保留一份安全副本。完整备份将替换当前记录，部分备份将合并到现有记录。"}</T></p>
-          </div>
-          {" "}
-          <button className="text-button undo-restore-button" id="undoRestore" type="button" hidden>{"撤销上一次恢复"}</button>
-        </section>
-        <footer>
-          <button className="secondary-button close-export-dialog" type="button" id="exportCancel"><T k="export.cancel">{"完成"}</T></button>
-          <button className="primary-button" type="submit" id="exportConfirm">{"导出备份"}</button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
-
 function ReminderDialog() {
   return (
     <dialog id="reminderDialog" className="reminder-dialog">
@@ -1011,7 +871,7 @@ export function Overlays() {
       <ProfileDialog />
       <JournalPopout />
       <SettingsDialog />
-      <ExportDialog />
+      <BackupDialog />
       <ReminderDialog />
       <CloudbaseAuthDialog />
       <Celebration />

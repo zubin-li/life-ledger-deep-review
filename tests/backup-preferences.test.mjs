@@ -533,7 +533,7 @@ test("importedPayload discards unknown application data keys and keeps the known
 
 // A VM holding the real restore/undo functions from app.js with mocked DOM, storage and runtime state.
 const RESTORE_STUBS = `
-var state, pendingImport = null, pendingMediaImport = null, selectedAnalyticsHabitIds = ["stale"];
+var state, pendingImport = null, pendingMediaImport = null, backupImportView = null, backupRestoring = "", selectedAnalyticsHabitIds = ["stale"];
 var cloudMode = false, currentLang = "en", themeChoice = "system", sidebarCollapsed = false, calendarViewMode = "mood";
 var reminderSettings = null, deviceProfileCache = null, voiceReflection = null, photoMemories = null;
 const supportedLanguages = ["en", "de", "zh"];
@@ -567,17 +567,15 @@ function clearImportSelection() { pendingImport = null; pendingMediaImport = nul
 `;
 function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix = "" } = {}) {
   const storage = makeWritableStorage(stored);
-  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0 };
+  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0, views: [] };
   const elements = {
-    "#undoRestore": { hidden: true },
-    "#restoreImport": { textContent: "Restore", disabled: false },
     "#exportDialog": { closed: false, close() { this.closed = true; } },
     "#reminderEnabled": { checked: false },
     "#reminderTime": { value: "" },
   };
   const notification = { permission };
   const context = {
-    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } } },
+    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
     Notification: notification,
     localStorage: storage,
     stateStorage: storage,
@@ -668,10 +666,9 @@ test("restorePendingImport applies state and valid preferences from a full v3 ba
   assert.deepEqual(JSON.parse(calls.saved[0]).habits.map(habit => habit.id), ["new"]);
   assert.deepEqual(calls.toasts, ["toast.restored"]);
   assert.equal(calls.renders, 1);
-  assert.equal(elements["#undoRestore"].hidden, false);
+  assert.notEqual(storage.getItem(SAFETY_KEY), null);
   assert.equal(elements["#exportDialog"].closed, true);
-  assert.equal(elements["#restoreImport"].disabled, false);
-  assert.equal(elements["#restoreImport"].textContent, "Restore");
+  assert.equal(context.backupRestoring, "", "the restore button is back to its idle label");
   assert.equal(context.pendingImport, null);
 });
 
@@ -705,7 +702,7 @@ test("restorePendingImport keeps preferences when a partial v3 backup is merged 
   assert.equal(context.themeChoice, "system");
   assert.deepEqual(calls.toasts, ["toast.restored"]);
   assert.equal(calls.saved.length, 1);
-  assert.equal(elements["#undoRestore"].hidden, false);
+  assert.notEqual(storage.getItem(SAFETY_KEY), null);
   assert.deepEqual(JSON.parse(storage.getItem(SAFETY_KEY)).preferences, { version: 1, values: { theme: "light", font: "rounded" } });
 });
 
@@ -723,7 +720,7 @@ test("restorePendingImport keeps preferences for v1, v2 and legacy backups even 
     assert.deepEqual(harness.calls.themes, [], `${label}: runtime not re-synced`);
     assert.equal(harness.context.currentLang, "en", label);
     assert.deepEqual(harness.calls.toasts, ["toast.restored"], label);
-    assert.equal(harness.elements["#undoRestore"].hidden, false, label);
+    assert.notEqual(harness.storage.getItem(SAFETY_KEY), null, label);
   }
 });
 
@@ -742,7 +739,6 @@ test("undoLastRestore restores state and preferences from a wrapper snapshot and
     state: NEW_DATA,
   });
   const { context, storage, calls, elements } = harness;
-  elements["#undoRestore"].hidden = false;
   context.undoLastRestore();
 
   assert.deepEqual(habitIds(context.state), ["old"]);
@@ -754,7 +750,7 @@ test("undoLastRestore restores state and preferences from a wrapper snapshot and
     "life-ledger-cloud-token": "SECRET-token",
   });
   assert.equal(storage.getItem(SAFETY_KEY), null);
-  assert.equal(elements["#undoRestore"].hidden, true);
+  assert.equal(storage.getItem(SAFETY_KEY), null);
   assert.equal(context.themeChoice, "light");
   assert.equal(context.currentLang, "en", "language keys were absent in the snapshot, so the app falls back");
   assert.deepEqual(calls.themes, ["light"]);
@@ -775,7 +771,7 @@ test("a full restore followed by undo returns both state and preferences to wher
   context.undoLastRestore();
   assert.deepEqual(habitIds(context.state), ["old"]);
   assert.deepEqual(storage.snapshot(), CURRENT_STORED, "preferences are back and the safety key is gone");
-  assert.equal(elements["#undoRestore"].hidden, true);
+  assert.equal(storage.getItem(SAFETY_KEY), null);
   assert.equal(context.themeChoice, "light");
   assert.equal(context.currentLang, "en");
   assert.deepEqual(calls.toasts, ["toast.restored", "toast.restoreUndone"]);
@@ -791,13 +787,12 @@ test("undoLastRestore restores a legacy raw-state snapshot, keeps current prefer
   for (const [label, legacy] of Object.entries(variants)) {
     const harness = loadRestoreHarness({ stored: { ...current, [SAFETY_KEY]: JSON.stringify(legacy) }, state: NEW_DATA });
     const { context, storage, calls, elements } = harness;
-    elements["#undoRestore"].hidden = false;
     context.undoLastRestore();
 
     assert.deepEqual(habitIds(context.state), ["old"], label);
     assert.deepEqual(plain(context.state.logs), OLD_STATE.logs, label);
     assert.deepEqual(storage.snapshot(), current, `${label}: current preferences preserved, safety key deleted`);
-    assert.equal(elements["#undoRestore"].hidden, true, label);
+    assert.equal(storage.getItem(SAFETY_KEY), null, label);
     assert.deepEqual(calls.themes, [], `${label}: runtime not re-synced`);
     assert.equal(context.themeChoice, "system", label);
     assert.equal(calls.saved.length, 1, label);
@@ -823,11 +818,10 @@ test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves
     const stored = rawSnapshot === undefined ? { ...prefs } : { ...prefs, [SAFETY_KEY]: rawSnapshot };
     const harness = loadRestoreHarness({ stored, state: current });
     const { context, storage, calls, elements } = harness;
-    elements["#undoRestore"].hidden = false;
     context.undoLastRestore();
 
     assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: safety key deleted`);
-    assert.equal(elements["#undoRestore"].hidden, true, `${label}: undo hidden`);
+    assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: undo hidden`);
     assert.deepEqual(storage.snapshot(), prefs, `${label}: preferences untouched`);
     assert.deepEqual(plain(context.state), current, `${label}: state untouched`);
     assert.deepEqual(calls.saved, [], label);

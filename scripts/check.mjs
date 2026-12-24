@@ -65,7 +65,7 @@ for (const name of ["app-icon-192.png", "app-icon-512.png", "apple-touch-icon.pn
 }
 
 // The page markup is rendered by React from ui/shell and ui/views.
-const markupFiles = ["ui/shell/Sidebar.jsx", "ui/shell/Topbar.jsx", "ui/shell/Overlays.jsx",
+const markupFiles = [...(await readdir(new URL("ui/shell/", root))).map(name => `ui/shell/${name}`),
   ...(await readdir(new URL("ui/views/", root))).map(name => `ui/views/${name}`)];
 const index = await readFile(new URL("public/index.html", root), "utf8")
   + (await Promise.all(markupFiles.map(name => readFile(new URL(name, root), "utf8")))).join("\n");

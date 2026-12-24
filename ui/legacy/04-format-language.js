@@ -152,13 +152,6 @@ function applyLanguage() {
       fontOptions[2].textContent = languageText("宋体 / New York", "New York", "New York");
     }
   }
-  setAria(".backup-tabs", tr("backup.tabsAria"));
-  setText("#clearImportFile", tr("backup.reselect"));
-  setText("#restoreImport", tr("backup.restore"));
-  setText("#undoRestore", tr("backup.undo"));
-  setText("#downloadConflictRecovery", tr("backup.conflictDownload"));
-  setText("#dismissConflictRecovery", tr("backup.conflictDismiss"));
-  setText("#exportConfirm", tr("export.confirm"));
   applyCloudBaseLanguage();
   applyReminderLanguage();
   applyTheme();

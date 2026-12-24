@@ -12,7 +12,7 @@ test("desktop backup bridge is progressive enhancement", () => {
   assert.match(appJs, /filename\.endsWith\("\.llmedia"\)/);
   assert.match(appJs, /desktopBridge\.saveBackupBinary/);
   assert.match(appJs, /desktopBridge\.openBackupFile/);
-  assert.match(appJs, /if \(!desktopNativeBackup\) \{\s*\$\("#importFile"\)\.click\(\);/);
+  assert.match(appJs, /if \(!desktopNativeBackup\) \{\s*input\.click\(\);/);
   assert.match(appJs, /backup-cancelled/);
 });
 

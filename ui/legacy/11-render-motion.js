@@ -114,8 +114,6 @@ function pulseModalDialog(dialog) {
   window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter", 520);
 }
 
-let lastBackupTab = "";
-
 function pulseBackupTabSwitch(selected) {
   const panel = $(`[data-backup-panel="${selected}"]`);
   window.LifeLedgerInteraction?.retarget?.(panel);

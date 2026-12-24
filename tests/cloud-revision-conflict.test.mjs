@@ -1,4 +1,4 @@
-import { appSource, renderedIndex } from "./helpers/app-source.mjs";
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -294,9 +294,9 @@ test("storage block pauses Cloudflare sync wiring without mutating remote state"
   assert.match(app, /outcome: "storage_blocked"/);
   assert.match(app, /async function reconnect\(\)/);
   assert.match(app, /if \(storageBlockPaused\(\)\) return;/);
-  assert.match(app, /conflictRecoveryStorageFallbackActive\(/);
+  assert.match(uiSource(), /conflictRecoveryStorageFallbackActive\(/);
   assert.match(app, /clearSyncConflictStorageBlock\(localStorage, sessionStorage\)/);
-  assert.match(app, /dismiss\.hidden = fallback \|\| !record/);
+  assert.match(uiSource(), /id="dismissConflictRecovery"[^>]*hidden=\{live && \(fallback \|\| !record\)/, "a storage-block fallback copy cannot be dismissed");
 });
 
 test("sync conflict storage block persists, survives reload, and clears only explicitly", () => {

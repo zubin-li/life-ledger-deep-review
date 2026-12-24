@@ -200,7 +200,6 @@ function bindEvents() {
   $("#habitForm").addEventListener("submit", saveHabitFromForm);
   // "Longer term" opens the long-range page; "This week" is the pane already shown.
   $('[data-goal-horizon="long"]').addEventListener("click", openLongTermWorkspace);
-  $$('[data-backup-tab]').forEach(button => button.addEventListener("click", () => setBackupTab(button.dataset.backupTab)));
   $("#cloudAccountButton").addEventListener("click", openCloudBaseAuth);
   $$(".close-cloudbase-auth").forEach(button => button.addEventListener("click", () => $("#cloudbaseAuthDialog").close()));
   $("#cloudbaseSendCode").addEventListener("click", async () => {
@@ -273,44 +272,6 @@ function bindEvents() {
     if (!enabled || permission === "granted") $("#reminderDialog").close();
   });
   $$('[data-install-app]').forEach(button => button.addEventListener("click", installApp));
-  $$('#exportForm input[name="exportScope"]').forEach(input => input.addEventListener("change", updateExportFields));
-  $("#exportForm").addEventListener("submit", downloadExport);
-  $("#chooseImportFile").addEventListener("click", async () => {
-    if (androidNativeBackup) {
-      await previewAndroidImport();
-      return;
-    }
-    if (!desktopNativeBackup) {
-      $("#importFile").click();
-      return;
-    }
-    try {
-      const payload = await desktopBridge.openBackupFile();
-      const { file } = backupCore.decodeNativeOpenBackupPayload(payload);
-      await previewImportFile(file);
-    } catch (error) {
-      if (String(error?.message || error || "").includes("backup-cancelled")) return;
-      console.warn("Native backup import failed", error);
-      clearImportSelection();
-      $("#importError").textContent = String(error?.message || "").includes("file-too-large")
-        ? tr("backup.tooLarge")
-        : tr("backup.invalid");
-      $("#importError").hidden = false;
-    }
-  });
-  $("#clearImportFile").addEventListener("click", () => {
-    clearImportSelection();
-    if (!desktopNativeBackup && !androidNativeBackup) $("#importFile").click();
-  });
-  $("#importFile").addEventListener("change", event => previewImportFile(event.target.files?.[0]));
-  $("#restoreImport").addEventListener("click", restorePendingImport);
-  $("#undoRestore").addEventListener("click", undoLastRestore);
-  $("#downloadConflictRecovery")?.addEventListener("click", downloadStoredConflictRecovery);
-  $("#dismissConflictRecovery")?.addEventListener("click", () => { void dismissStoredConflictRecovery(); });
-  $$(".close-export-dialog").forEach(button => button.addEventListener("click", () => {
-    clearImportSelection();
-    $("#exportDialog").close();
-  }));
   // A sign-in problem is checked again on every return and reconnect, so sync resumes by itself once it
   // clears instead of waiting for an app restart (CloudBase keeps its own sign-in dialog).
   const syncRecheckAllowed = () => cloudMode && !(coreCloud.authExpired && cloudProvider === "cloudbase");
