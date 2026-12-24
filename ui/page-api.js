@@ -17,6 +17,7 @@ import { setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { renderReview, setCalendarViewMode } from "./calendar-review.js";
 import { changeLanguage } from "./page-events.js";
 import { showToast } from "./toast-store.js";
+import { triggerFileDownload } from "./backup.js";
 
 export function publishPageApi() {
   globalThis.LifeLedgerPage = {
@@ -24,6 +25,6 @@ export function publishPageApi() {
     dailyHabits, focusTodayStats, escapeHtml, renderAll, renderWeeklyWorkspace, weekdayShortName, renderIcon,
     displayHabitName, switchToView, mergeDemoTimelinePhotos, wirePolishedEmptyCtas, openDrawer, isFutureDate,
     selectPlanningDate, renderToday, handleFocusQuickPrimary, setDailyToolPage, renderReview, setCalendarViewMode,
-    changeLanguage, showToast,
+    changeLanguage, showToast, triggerFileDownload,
   };
 }

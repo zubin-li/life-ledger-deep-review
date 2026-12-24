@@ -5,12 +5,12 @@ import { shell, shellActions } from "../shell-store.js";
 import { changeLanguage, goToToday, saveModeClicked } from "../page-events.js";
 import { jumpToMonth } from "../today-actions.js";
 import { openSettingsDialog } from "../profile-settings.js";
+import { resetPreviewDemoWorkspace, clearDemoWorkspace } from "../demo.js";
 
 const FLAGS = { zh: "🇨🇳", de: "🇩🇪", en: "🇬🇧" };
 const YEARS = Array.from({ length: 10 }, (_, i) => 2026 + i);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
-const legacy = name => (...args) => globalThis[name]?.(...args);
 
 function useMedia(query) {
   const [matches, setMatches] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
@@ -95,9 +95,9 @@ export function Topbar() {
         <p id="demoWorkspaceNoticeText">{s.demo ? s.demoMessage : ""}</p>
         <div className="demo-workspace-actions">
           <button className="secondary-button" id="demoPreviewReset" type="button" hidden={!s.demoPreview}
-            aria-label={s.demoReset || undefined} onClick={legacy("resetPreviewDemoWorkspace")}>{s.demoReset}</button>
+            aria-label={s.demoReset || undefined} onClick={() => resetPreviewDemoWorkspace()}>{s.demoReset}</button>
           <button className="secondary-button" id="clearDemoWorkspace" type="button" aria-label={s.demoClear || undefined}
-            onClick={legacy("clearDemoWorkspace")}>{s.demoClear}</button>
+            onClick={() => clearDemoWorkspace()}>{s.demoClear}</button>
         </div>
       </aside>
     </>

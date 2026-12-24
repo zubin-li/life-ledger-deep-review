@@ -26,7 +26,7 @@ test("Day panel: open, tick a habit, write the note, close; saved data and langu
       localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => typeof openDrawer === "function" && globalThis.LifeLedgerData?.read);
+    await page.waitForFunction(() => typeof globalThis.LifeLedgerPage?.openDrawer === "function" && globalThis.LifeLedgerData?.read);
     const day = "2026-11-24";
     await page.evaluate(date => LifeLedgerPage.openDrawer(date), day);
     await page.waitForSelector("#dayDrawer.open[aria-hidden=false]");

@@ -7,11 +7,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { shell, shellActions } from "../shell-store.js";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { L, T } from "../kit/T.jsx";
-import { installApp } from "../backup.js";
+import { installApp, openBackupDialog } from "../backup.js";
+import { cancelProfileUpload, checkForUpdates, chooseProfilePhoto, clearLocalRecords, getDeviceProfile, loadSampleWorkspace, moveNavPage, openEdition, openModeSwitch, restoreLocalRecords, saveDeviceProfile, saveQuoteSettings, setFontChoice, setThemeChoice } from "../profile-settings.js";
+import { showToast } from "../toast-store.js";
 
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
 const useShell = () => useSyncExternalStore(shell.subscribe, shell.getSnapshot, shell.getSnapshot);
-const call = (name, ...args) => globalThis[name]?.(...args);
 const BOOK = <svg viewBox="0 0 24 24"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2v-13Z" /><path d="M8 4.5v15M11 9h5m-5 4h5" /></svg>;
 const clampFrame = f => globalThis.LifeLedgerCore?.preferences.profileFrame(f) ?? f;
 
@@ -24,7 +25,7 @@ function NavOrder({ s }) {
   const order = s.order.split(",").filter(Boolean);
   const up = pick(s.lang, "上移", "Move up", "Nach oben"), down = pick(s.lang, "下移", "Move down", "Nach unten");
   const move = (id, step) => {
-    call("moveNavPage", id, step);
+    moveNavPage(id, step);
     requestAnimationFrame(() => list.current?.querySelector(`li[data-id="${id}"] [data-move="${step}"]:not(:disabled)`)?.focus());
   };
   return (
@@ -59,7 +60,7 @@ function Quotes({ s }) {
     setMode(q.mode === "custom" ? "custom" : "auto");
     setText(quotesText(q));
   }, [opened]);
-  const store = (nextMode, nextText) => { clearTimeout(timer.current); call("saveQuoteSettings", nextMode, nextText); };
+  const store = (nextMode, nextText) => { clearTimeout(timer.current); saveQuoteSettings(nextMode, nextText); };
   return (
     <>
       <div className="settings-row">
@@ -115,7 +116,7 @@ export function SettingsDialog() {
             <label className="settings-select" id="themeControl" htmlFor="themeSelect" aria-label={s.live ? t("theme.label") : undefined}>
               <span className="theme-current-icon" id="themeCurrentIcon" hidden aria-hidden="true">{{ system: "◐", light: "☀", dark: "☾" }[s.theme] || "◐"}</span>
               {" "}
-              <select id="themeSelect" aria-label={t("theme.label", "外观")} value={s.theme || "system"} onChange={event => call("setThemeChoice", event.target.value)}>
+              <select id="themeSelect" aria-label={t("theme.label", "外观")} value={s.theme || "system"} onChange={event => setThemeChoice(event.target.value)}>
                 <option value="system">{t("theme.system", "跟随系统")}</option>
                 <option value="light">{t("theme.light", "浅色模式")}</option>
                 <option value="dark">{t("theme.dark", "深色模式")}</option>
@@ -126,7 +127,7 @@ export function SettingsDialog() {
             <span id="settingsFontLabel"><L zh="字体" en="Font" de="Schrift">{"字体"}</L></span>
             {" "}
             <label className="settings-select" id="fontControl" htmlFor="fontSelect">
-              <select id="fontSelect" aria-label={s.live ? pick(s.lang, "字体", "Font", "Schrift") : "字体"} value={s.font || "system"} onChange={event => call("setFontChoice", event.target.value)}>
+              <select id="fontSelect" aria-label={s.live ? pick(s.lang, "字体", "Font", "Schrift") : "字体"} value={s.font || "system"} onChange={event => setFontChoice(event.target.value)}>
                 <option value="system">{s.live ? pick(s.lang, "苹方 / SF", "SF Pro", "SF Pro") : "苹方 / SF"}</option>
                 <option value="rounded">{s.live ? pick(s.lang, "圆体", "SF Rounded", "SF Rounded") : "圆体"}</option>
                 <option value="serif">{s.live ? pick(s.lang, "宋体 / New York", "New York", "New York") : "宋体 / New York"}</option>
@@ -146,20 +147,20 @@ export function SettingsDialog() {
         <section className="settings-group">
           <h3 id="settingsDataTitle"><L zh="数据" en="Data" de="Daten">{"数据"}</L></h3>
           {" "}
-          <button type="button" className="settings-action" id="settingsBackup" onClick={() => { close(); call("openBackupDialog"); }}>
+          <button type="button" className="settings-action" id="settingsBackup" onClick={() => { close(); openBackupDialog(); }}>
             <span id="settingsBackupLabel"><L zh="导入与导出" en="Import & export" de="Import & Export">{"导入与导出"}</L></span>
             <small id="settingsBackupHelp"><L zh="备份到文件，或从备份恢复" en="Back up to a file or restore one" de="In Datei sichern oder wiederherstellen">{"备份到文件，或从备份恢复"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsHealthImport" onClick={() => {
             close();
-            globalThis.LifeLedgerHealth?.pickAndImport(text => { if (text) call("showToast", text); });
+            globalThis.LifeLedgerHealth?.pickAndImport(text => { if (text) showToast(text); });
           }}>
             <span id="settingsHealthLabel"><L zh="导入 Apple 健康睡眠" en="Import Apple Health sleep" de="Apple-Health-Schlaf importieren">{"导入 Apple 健康睡眠"}</L></span>
             <small id="settingsHealthHelp"><L zh="选 iPhone“健康”导出的 export.zip，只读取睡眠" en="Pick the export.zip from iPhone Health; only sleep is read" de="export.zip aus iPhone Health wählen; nur Schlaf wird gelesen">{"选 iPhone“健康”导出的 export.zip，只读取睡眠"}</L></small>
           </button>
           {" "}
-          <button type="button" className="settings-action" id="settingsSwitchMode" onClick={() => call("openModeSwitch")}>
+          <button type="button" className="settings-action" id="settingsSwitchMode" onClick={() => openModeSwitch()}>
             <span id="settingsSwitchLabel">{toCloud ? pick(s.lang, "切换到同步模式", "Switch to sync mode", "Zum Sync-Modus wechseln") : pick(s.lang, "切换到本机模式", "Switch to local mode", "Zum lokalen Modus wechseln")}</span>
             <small id="settingsSwitchHelp">{s.mac ? pick(s.lang, "回到启动窗口，选择本机或你自己的云端", "Back to the start window: this Mac or your own cloud", "Zurück zum Startfenster: dieser Mac oder deine eigene Cloud")
               : toCloud ? pick(s.lang, "连接你自己部署的云端，所有设备同步", "Connect your own deployment and sync every device", "Mit deiner eigenen Bereitstellung verbinden, alle Geräte synchron")
@@ -172,17 +173,17 @@ export function SettingsDialog() {
           </button>
           {" "}
           {/* sample entry parked (user 12/01); loadMacSample + showcase URL kept for a future "try it" button */}
-          <button type="button" className="settings-action" id="settingsLoadDemo" hidden onClick={() => call("loadSampleWorkspace")}>
+          <button type="button" className="settings-action" id="settingsLoadDemo" hidden onClick={() => loadSampleWorkspace()}>
             <span id="settingsLoadDemoLabel"><L zh="载入示例数据" en="Load sample data" de="Beispieldaten laden">{"载入示例数据"}</L></span>
             <small id="settingsLoadDemoHelp"><L zh="看看用了三个月之后的样子" en="See what three months of use look like" de="So sieht es nach drei Monaten aus">{"看看用了三个月后的样子"}</L></small>
           </button>
           {" "}
-          <button type="button" className="settings-action" id="settingsRestoreLocal" hidden={!s.canClear || !s.localBackup} onClick={() => call("restoreLocalRecords")}>
+          <button type="button" className="settings-action" id="settingsRestoreLocal" hidden={!s.canClear || !s.localBackup} onClick={() => restoreLocalRecords()}>
             <span id="settingsRestoreLabel"><L zh="恢复之前的本机记录" en="Restore earlier records" de="Frühere Einträge wiederherstellen">{"恢复之前的本机记录"}</L></span>
             <small id="settingsRestoreHelp"><L zh="换回示例数据出现之前你在这台设备上的记录" en="Bring back what you recorded on this device before the sample" de="Holt zurück, was du vor den Beispieldaten auf diesem Gerät erfasst hast">{"换回示例数据出现之前你在这台设备上的记录"}</L></small>
           </button>
           {" "}
-          <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => call("clearLocalRecords")}>
+          <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => clearLocalRecords()}>
             <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
             <small id="settingsClearHelp"><L zh="删除这台设备上的记录、照片和示例数据；外观设置保留" en="Removes records, photos and sample data on this device; appearance stays" de="Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt">{"删除这台设备上的所有记录、照片和示例数据"}</L></small>
           </button>
@@ -190,7 +191,7 @@ export function SettingsDialog() {
         <p className="settings-version" id="settingsVersion">{s.version || ""}</p>
         <p className="settings-version">
           <button type="button" className="text-button" id="settingsCheckUpdates" hidden={!s.canUpdate}
-            onClick={() => call("checkForUpdates")}>
+            onClick={() => checkForUpdates()}>
             {s.canUpdate ? pick(s.lang, "检查更新", "Check for updates", "Nach Updates suchen") : "检查更新"}
           </button>
         </p>
@@ -206,14 +207,14 @@ function ProfileStage({ s, onPreview }) {
   const [preview, setPreview] = useState(null);
   const frame = preview || { x: s.fx, y: s.fy, zoom: s.fz };
   const show = next => { setPreview(next); onPreview(next); };
-  const save = next => call("saveDeviceProfile", { ...call("getDeviceProfile"), frame: next });
+  const save = next => saveDeviceProfile({ ...getDeviceProfile(), frame: next });
   useEffect(() => {
     const node = stage.current;
     const wheel = event => {
-      const p = call("getDeviceProfile");
+      const p = getDeviceProfile();
       if (!p?.avatar) return;
       event.preventDefault();
-      call("saveDeviceProfile", { ...p, frame: { ...p.frame, zoom: p.frame.zoom - event.deltaY * 0.004 } });
+      saveDeviceProfile({ ...p, frame: { ...p.frame, zoom: p.frame.zoom - event.deltaY * 0.004 } });
     };
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
@@ -227,7 +228,7 @@ function ProfileStage({ s, onPreview }) {
   return (
     <span className={s.avatar ? "avatar profile-dialog-avatar has-photo" : "avatar profile-dialog-avatar"} id="profileDialogAvatar" tabIndex="0" ref={stage}
       onPointerDown={event => {
-        const p = call("getDeviceProfile");
+        const p = getDeviceProfile();
         if (!p?.avatar) return;
         stage.current.setPointerCapture(event.pointerId);
         drag.current = { x: event.clientX, y: event.clientY, frame: { ...p.frame } };
@@ -241,10 +242,10 @@ function ProfileStage({ s, onPreview }) {
       }}
       onPointerUp={end} onPointerCancel={end}
       onKeyDown={event => {
-        const p = call("getDeviceProfile"), step = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[event.key];
+        const p = getDeviceProfile(), step = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[event.key];
         if (!p?.avatar || !step) return;
         event.preventDefault();
-        call("saveDeviceProfile", { ...p, frame: { ...p.frame, x: p.frame.x + step[0], y: p.frame.y + step[1] } });
+        saveDeviceProfile({ ...p, frame: { ...p.frame, x: p.frame.x + step[0], y: p.frame.y + step[1] } });
       }}>
       {s.avatar ? <img src={s.avatar} alt="" draggable={false} style={style} /> : s.hasName ? Array.from(s.name)[0].toLocaleUpperCase() : s.live ? BOOK : null}
     </span>
@@ -255,7 +256,7 @@ function ZoomSlider({ s, onPreview }) {
   const input = useRef(null);
   useEffect(() => {
     const node = input.current;
-    const commit = () => { const p = call("getDeviceProfile"); onPreview(null); call("saveDeviceProfile", { ...p, frame: { ...p.frame, zoom: Number(node.value) } }); };
+    const commit = () => { const p = getDeviceProfile(); onPreview(null); saveDeviceProfile({ ...p, frame: { ...p.frame, zoom: Number(node.value) } }); };
     node.addEventListener("change", commit);
     return () => node.removeEventListener("change", commit);
   }, [onPreview]);
@@ -277,7 +278,7 @@ export function ProfileDialog() {
   const choose = useRef(null), file = useRef(null);
   const preview = React.useCallback(frame => { setZoomPreview(frame); shellActions.previewAvatar(frame); }, []);
   const shown = zoomPreview ? { ...s, fx: zoomPreview.x, fy: zoomPreview.y, fz: zoomPreview.zoom } : s;
-  const save = patch => call("saveDeviceProfile", { ...call("getDeviceProfile"), ...patch });
+  const save = patch => saveDeviceProfile({ ...getDeviceProfile(), ...patch });
   const note = !s.live ? "" : s.cloud
     ? pick(s.lang, "名称和头像随云端同步，所有设备显示一样。拖动照片调整位置，滑块放大缩小。", "Name and photo sync through your cloud, so every device shows the same. Drag the photo to move it; use the slider to zoom.", "Name und Bild werden über deine Cloud synchronisiert. Ziehe das Bild zum Verschieben, der Regler zoomt.")
     : pick(s.lang, "名称和头像只保存在这台设备上，不会改动登录账户或同步的记录。拖动照片调整位置，滑块放大缩小。PNG、JPEG 或 WebP，最大 5 MB。", "Name and photo stay on this device; they do not change your sign-in or synced records. Drag the photo to move it; use the slider to zoom. PNG, JPEG or WebP, up to 5 MB.", "Name und Bild bleiben auf diesem Gerät; Anmeldung und synchronisierte Einträge bleiben unverändert. PNG, JPEG oder WebP, bis 5 MB.");
@@ -298,7 +299,7 @@ export function ProfileDialog() {
             </button>
             {" "}
             <button type="button" className="text-button" id="profileRemovePhoto" hidden={s.live ? !s.avatar : undefined} onClick={() => {
-              call("cancelProfileUpload");
+              cancelProfileUpload();
               save({ avatar: "", frame: clampFrame() });
               choose.current.focus();
             }}>{s.live ? pick(s.lang, "移除", "Remove", "Entfernen") : "移除"}</button>
@@ -306,7 +307,7 @@ export function ProfileDialog() {
         </div>
         {" "}
         <input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden ref={file}
-          onChange={event => void call("chooseProfilePhoto", event.target.files[0])} />
+          onChange={event => void chooseProfilePhoto(event.target.files[0])} />
         {" "}
         <ZoomSlider s={s} onPreview={preview} />
         {" "}
@@ -363,12 +364,12 @@ export function ModeDialog() {
           {opened && cloud ? <a href={`https://github.com/zubin-li/life-ledger-deep-review/blob/main/docs/${guide}`} target="_blank" rel="noopener">{pick(s.lang, " 还没有云端？看部署教程", " No cloud yet? Read the setup guide", " Noch keine Cloud? Zur Anleitung")}</a> : null}
         </p>
         <footer className="mode-actions">
-          <button type="button" className="secondary-button" id="modeBackup" onClick={() => { document.querySelector("#modeDialog").close(); call("openBackupDialog"); }}>
+          <button type="button" className="secondary-button" id="modeBackup" onClick={() => { document.querySelector("#modeDialog").close(); openBackupDialog(); }}>
             {opened ? pick(s.lang, "先导出备份", "Export a backup first", "Zuerst Backup exportieren") : "先导出备份"}
           </button>
           {" "}
           <button type="button" className="primary-button" id="modeGo" onClick={() => {
-            if (call("openEdition", cloud, url) === false) setFeedback(pick(s.lang, "请输入以 https:// 开头的完整地址。", "Enter a full address starting with https://.", "Bitte eine vollständige Adresse mit https:// eingeben."));
+            if (openEdition(cloud, url) === false) setFeedback(pick(s.lang, "请输入以 https:// 开头的完整地址。", "Enter a full address starting with https://.", "Bitte eine vollständige Adresse mit https:// eingeben."));
           }}>
             {opened ? (cloud ? pick(s.lang, "打开同步版", "Open sync edition", "Sync-Version öffnen") : pick(s.lang, "打开本机版", "Open local edition", "Lokale Version öffnen")) : "打开同步版"}
           </button>

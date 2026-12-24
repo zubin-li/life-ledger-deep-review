@@ -311,7 +311,7 @@
     })();
     // Cloud edition (user 10/28): files in your own R2 (/api/wall/<id>), the list in the synced record (state.wallMedia),
     // so every device shows the same wall. The first device that opens with photos in its browser brings them up.
-    const cloudOn = () => !NS && typeof cloudMode !== "undefined" && pageState.cloudMode && typeof cloudProvider !== "undefined" && pageState.cloudProvider === "cloudflare";
+    const cloudOn = () => !NS && pageState.cloudMode && pageState.cloudProvider === "cloudflare";
     const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const cloud = (() => {
       const blobs = new Map();

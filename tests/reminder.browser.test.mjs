@@ -31,7 +31,7 @@ test("Reminder: enable from the Habits card, status follows, survives reload", {
       window.Notification = Allowed;
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => typeof switchToView === "function" && globalThis.LifeLedgerData?.read);
+    await page.waitForFunction(() => typeof globalThis.LifeLedgerPage?.switchToView === "function" && globalThis.LifeLedgerData?.read);
     await page.evaluate(() => LifeLedgerPage.switchToView("habits"));
     const card = page.locator("#habitReminderCard");
     await card.waitFor();
@@ -50,7 +50,7 @@ test("Reminder: enable from the Habits card, status follows, survives reload", {
       { enabled: true, time: "23:59", lastSent: "" });
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => typeof switchToView === "function" && globalThis.LifeLedgerData?.read);
+    await page.waitForFunction(() => typeof globalThis.LifeLedgerPage?.switchToView === "function" && globalThis.LifeLedgerData?.read);
     await page.evaluate(() => LifeLedgerPage.switchToView("habits"));
     await page.waitForFunction(text => document.querySelector("#habitReminderStatus")?.textContent === text, onText);
     await page.locator("#habitReminderCard").click();

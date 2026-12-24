@@ -37,7 +37,7 @@ test("translated attributes follow the language from the first paint", { skip: !
       localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => globalThis.LifeLedgerData?.read && typeof changeLanguage === "function");
+    await page.waitForFunction(() => globalThis.LifeLedgerData?.read && typeof globalThis.LifeLedgerPage?.changeLanguage === "function");
     const expected = lang => page.evaluate(code => {
       const t = key => LifeLedgerCore.i18n.translate(code, key);
       const L = (zh, en, de) => (code === "zh" ? zh : code === "de" ? de : en);
