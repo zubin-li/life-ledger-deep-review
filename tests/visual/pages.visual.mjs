@@ -34,8 +34,8 @@ async function open(browser, { shell, scheme, view }) {
     }, { js: SHELL_JS, css: SHELL_CSS });
   }
   await page.goto("/index.html?mode=local&local-preview=demo-showcase-v1");
-  await page.waitForFunction(() => typeof switchToView === "function" && document.querySelector("#todayHabits .habit-card"));
-  await page.evaluate(v => switchToView(v), view);
+  await page.waitForFunction(() => typeof globalThis.LifeLedgerPage?.switchToView === "function" && document.querySelector("#todayHabits .habit-card"));
+  await page.evaluate(v => LifeLedgerPage.switchToView(v), view);
   await page.waitForTimeout(1200); // late-rendering pages (timeline feed, charts) settle
   return { context, page };
 }
