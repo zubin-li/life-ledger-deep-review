@@ -12,6 +12,7 @@ import { weekDatesFromKey, isoDate, parseDate } from "../../core/model.js";
 import { switchToView } from "../boot.js";
 import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
 import { temporalSpendCompareHint, habitStreak, formatLocalizedDate } from "../week-journal.js";
+import { top as insightsTop } from "../../core/insights.js";
 
 function eachDay(startIso, endIso, fn) {
   const day = parseDate(startIso), end = parseDate(endIso);
@@ -120,7 +121,7 @@ function weekModel() {
     focus: languageText(`${focus} 分钟`, `${focus} min`, `${focus} Min.`),
     canOpenMoney: Boolean(data.ledger?.transactions?.length),
     hasData: (completion.totalDone ?? 0) > 0 || focus > 0 || spent > 0 || journalDays > 0,
-    top: pageState.hostedCloudMode ? (window.LifeLedgerInsights?.top(data, pageState.selectedWorkspaceWeek) || []) : [],
+    top: pageState.hostedCloudMode ? insightsTop(data, pageState.selectedWorkspaceWeek) : [],
   };
 }
 

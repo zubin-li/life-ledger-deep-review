@@ -15,12 +15,7 @@ export function analyticsApi() {
 }
 
 export function renderInsights() {
-  window.LifeLedgerInsights?.render({
-    state: readData, save: () => window.LifeLedgerCore.store.save(), text: languageText, escape: escapeHtml,
-    toast: showToast, changed: () => window.LifeLedgerViews.render("weekInsights"), lang: dateLocale, currentWeek: () => isoWeekKey(new Date()),
-    // same rule as the photo wall: cloud edition → R2, everything else → this device
-    cloud: () => !window.LifeLedgerStorageSuffix && pageState.cloudMode && pageState.cloudProvider === "cloudflare", ns: () => window.LifeLedgerStorageSuffix || "",
-  });
+  window.LifeLedgerViews.render("insights");
 }
 export function renderLongRange() {
   window.LifeLedgerLongRange?.render({

@@ -27,6 +27,7 @@ var LifeLedgerCore = (() => {
     habits: () => habits_exports,
     healthStats: () => health_stats_exports,
     i18n: () => i18n_exports,
+    insights: () => insights_exports,
     model: () => model_exports,
     navigation: () => navigation_exports,
     parts: () => parts_exports,
@@ -4071,6 +4072,112 @@ var LifeLedgerCore = (() => {
     weekBounds: () => weekBounds,
     withinRange: () => withinRange
   });
+
+  // core/insights.js
+  var insights_exports = {};
+  __export(insights_exports, {
+    cleanItem: () => cleanItem,
+    data: () => data,
+    empty: () => empty,
+    importInto: () => importInto,
+    keep: () => keep,
+    live: () => live,
+    merge: () => merge,
+    parse: () => parse,
+    remove: () => remove,
+    restore: () => restore,
+    top: () => top,
+    weekRange: () => weekRange,
+    weeksBetween: () => weeksBetween
+  });
+  var empty = () => ({ weeks: {}, marks: {}, deleted: {} });
+  var str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+  var MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function cleanImages(list) {
+    return (Array.isArray(list) ? list : []).filter((x) => x && MEDIA_ID.test(x.id)).slice(0, 12).map((x) => ({ id: x.id.toLowerCase(), type: str(x.type, 20) || "image/jpeg", size: Number(x.size) || 0, w: Number(x.w) || 0, h: Number(x.h) || 0, thumb: MEDIA_ID.test(x.thumb || "") ? x.thumb.toLowerCase() : "", shrunk: x.shrunk === true, original: Number(x.original) || 0 }));
+  }
+  function cleanItem(raw, week, images) {
+    if (!raw || typeof raw !== "object" || !str(raw.id, 80) || !str(raw.title, 300)) return null;
+    const r = raw.review && typeof raw.review === "object" ? raw.review : null, f = raw.fact_check && typeof raw.fact_check === "object" ? raw.fact_check : null;
+    const url = str(f?.url, 500), id = `${week}:${str(raw.id, 80)}`, cap = str(raw.capturedAt, 10);
+    return {
+      id,
+      title: str(raw.title, 300),
+      core: str(raw.core, 2e3),
+      category: str(raw.category, 40),
+      credibility: str(raw.credibility, 40),
+      top: raw.top === true,
+      quote: str(raw.quote, 400),
+      relevance: str(raw.relevance, 1e3),
+      capturedAt: /^\d{4}-\d{2}-\d{2}$/.test(cap) ? cap : "",
+      review: r ? {
+        verdict: str(r.verdict, 20),
+        flaws: Array.isArray(r.flaws) ? r.flaws.filter((x) => typeof x === "string").slice(0, 5).map((x) => x.slice(0, 20)) : [],
+        generalisation: str(r.generalisation, 1e3),
+        boundary: str(r.boundary, 1e3),
+        meaning: str(r.meaning, 1500)
+      } : null,
+      fact: f ? { status: str(f.status, 20), note: str(f.note, 1e3), url: /^https?:\/\//.test(url) ? url : "" } : null,
+      images: cleanImages(images?.[id])
+    };
+  }
+  function parse(json, images) {
+    const week = str(json?.week, 10);
+    if (json?.format !== "life-ledger-insights" || !/^\d{4}-W\d{2}$/.test(week) || !Array.isArray(json.items)) throw new Error("invalid-insights");
+    const items = json.items.map((i) => cleanItem(i, week, images)).filter(Boolean);
+    if (!items.length) throw new Error("invalid-insights");
+    return { week, items };
+  }
+  function data(state2) {
+    const d = state2.insights;
+    if (!(d && typeof d === "object" && d.weeks && d.marks)) return empty();
+    if (!d.deleted || typeof d.deleted !== "object") d.deleted = {};
+    return d;
+  }
+  var live = (d, w) => (d.weeks[w]?.items || []).filter((i) => !d.deleted[i.id]);
+  function merge(a, b) {
+    a = a && a.weeks ? a : empty();
+    b = b && b.weeks ? b : empty();
+    const weeks = { ...a.weeks };
+    Object.entries(b.weeks).forEach(([k, w]) => {
+      if (!weeks[k] || Number(w.importedAt || 0) >= Number(weeks[k].importedAt || 0)) weeks[k] = w;
+    });
+    const marks = { ...a.marks };
+    Object.entries(b.marks).forEach(([k, m]) => {
+      if (!marks[k] || Number(m.updatedAt || 0) >= Number(marks[k].updatedAt || 0)) marks[k] = m;
+    });
+    const deleted = { ...a.deleted || {}, ...b.deleted || {} };
+    return { weeks, marks, deleted };
+  }
+  function importInto(state2, json, now = Date.now(), images) {
+    const { week, items } = parse(json, images), d = data(state2);
+    state2.insights = { weeks: { ...d.weeks, [week]: { importedAt: now, items } }, marks: { ...d.marks }, deleted: { ...d.deleted } };
+    return { week, count: items.length };
+  }
+  var top = (state2, week) => live(data(state2), week).filter((i) => i.top).slice(0, 3);
+  function remove(state2, id, now = Date.now()) {
+    const d = data(state2);
+    state2.insights = { weeks: d.weeks, marks: d.marks, deleted: { ...d.deleted, [id]: now } };
+  }
+  function restore(state2, id) {
+    const d = data(state2), deleted = { ...d.deleted };
+    delete deleted[id];
+    state2.insights = { weeks: d.weeks, marks: d.marks, deleted };
+  }
+  function weekRange(key) {
+    const [y, w] = key.split("-W").map(Number), jan4 = new Date(y, 0, 4, 12), mon = new Date(jan4);
+    mon.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (w - 1) * 7);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    return [mon, sun];
+  }
+  var weeksBetween = (a, b) => Math.round((weekRange(a)[0] - weekRange(b)[0]) / (7 * 864e5));
+  function keep(state2, id, now = Date.now()) {
+    const d = data(state2);
+    state2.insights = { weeks: d.weeks, marks: { ...d.marks, [id]: { ...d.marks[id] || { mark: "" }, kept: true, updatedAt: now } }, deleted: d.deleted };
+  }
+
+  // core/backup.js
   var pad = (value) => String(value).padStart(2, "0");
   var dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   var noon = (key) => {
@@ -4235,7 +4342,7 @@ var LifeLedgerCore = (() => {
       focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
       focusSettings: { ...current.focusSettings || seed.focusSettings },
       ...ledger ? { ledger } : {},
-      ...current.insights || incoming.insights ? { insights: globalThis.LifeLedgerInsights?.merge(current.insights, incoming.insights) || cloneData(current.insights || incoming.insights) } : {}
+      ...current.insights || incoming.insights ? { insights: merge(current.insights, incoming.insights) } : {}
     };
   }
   function bytesToBase64(bytes) {
@@ -4257,9 +4364,9 @@ var LifeLedgerCore = (() => {
     const nameEnd = nameStart + nameLength;
     if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
     const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
-    const data = bytes.subarray(nameEnd);
+    const data2 = bytes.subarray(nameEnd);
     const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
-    return { name, file: new File([data], name, { type }) };
+    return { name, file: new File([data2], name, { type }) };
   }
   async function androidWriteSink(bridge, uri, chunkSize) {
     const { handle } = await bridge.openWrite(uri);
@@ -4570,11 +4677,11 @@ var LifeLedgerCore = (() => {
     return Math.round((weekDatesFromKey(toKey).monday - weekDatesFromKey(fromKey).monday) / 6048e5);
   }
   var EMPTY_LOG = () => ({ completed: [], mood: "", moodReason: "", note: "" });
-  function logOn(data, date) {
-    return data.logs[date] || EMPTY_LOG();
+  function logOn(data2, date) {
+    return data2.logs[date] || EMPTY_LOG();
   }
-  function activeHabitsOn(data, date) {
-    return data.habits.filter((h) => h.active && h.versions.some((v) => v.effectiveDate <= date));
+  function activeHabitsOn(data2, date) {
+    return data2.habits.filter((h) => h.active && h.versions.some((v) => v.effectiveDate <= date));
   }
   function versionFor(habit, date) {
     let latest;
@@ -4588,12 +4695,12 @@ var LifeLedgerCore = (() => {
     if (!version) return false;
     return version.countsTowardDaily ?? version.frequency === "daily";
   }
-  function dailyHabitsOn(data, date) {
-    return activeHabitsOn(data, date).filter((habit) => countsTowardDaily(habit, date));
+  function dailyHabitsOn(data2, date) {
+    return activeHabitsOn(data2, date).filter((habit) => countsTowardDaily(habit, date));
   }
-  function completionOn(data, date) {
-    const habits = dailyHabitsOn(data, date);
-    const log = logOn(data, date);
+  function completionOn(data2, date) {
+    const habits = dailyHabitsOn(data2, date);
+    const log = logOn(data2, date);
     return habits.length ? Math.round(log.completed.filter((id) => habits.some((h) => h.id === id)).length / habits.length * 100) : 0;
   }
   function periodTargetFor(version) {
@@ -4614,8 +4721,8 @@ var LifeLedgerCore = (() => {
   function focusSessionMinutes(session) {
     return Math.max(0, Number(session?.actualMinutes) || 0);
   }
-  function focusSessionsIn(data, start, end) {
-    return (data.focusSessions || []).filter((session) => session.date >= start && session.date <= end);
+  function focusSessionsIn(data2, start, end) {
+    return (data2.focusSessions || []).filter((session) => session.date >= start && session.date <= end);
   }
 
   // core/health-stats.js
@@ -4643,10 +4750,10 @@ var LifeLedgerCore = (() => {
     return iso(d);
   };
   var dates = (end, n) => Array.from({ length: n }, (_, i) => shift(end, i - n + 1));
-  var values = (data, end, n, from = 0, pick2 = (v) => v) => dates(shift(end, -from), n).map((d) => data?.[d] == null ? null : pick2(data[d])).filter((v) => Number.isFinite(v) && v > 0);
+  var values = (data2, end, n, from = 0, pick2 = (v) => v) => dates(shift(end, -from), n).map((d) => data2?.[d] == null ? null : pick2(data2[d])).filter((v) => Number.isFinite(v) && v > 0);
   var mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
   var sd = (xs) => xs.length > 1 ? Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2))) : 0;
-  var windowMean = (data, end, n, from = 0, pick2 = (v) => v) => mean(values(data, end, n, from, pick2));
+  var windowMean = (data2, end, n, from = 0, pick2 = (v) => v) => mean(values(data2, end, n, from, pick2));
   var clock = (s) => /^\d{2}:\d{2}$/.test(s || "") && +s.slice(0, 2) < 24 && +s.slice(3) < 60 ? +s.slice(0, 2) * 60 + +s.slice(3) : null;
   function clockStats(times) {
     const xs = times.map(clock).filter((x) => x !== null);
@@ -4658,8 +4765,8 @@ var LifeLedgerCore = (() => {
   }
   var time = (m) => m == null ? "\u2014" : `${String(Math.floor((Math.round(m) + 1440) % 1440 / 60)).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
   var duration = (m) => !Number.isFinite(m) ? "\u2014" : `${Math.floor(Math.round(m) / 60)}h ${Math.round(m) % 60}m`;
-  function compare(data, end, n, otherEnd, pick2 = (v) => v) {
-    const a = values(data, end, n, 0, pick2), b = values(data, otherEnd, n, 0, pick2);
+  function compare(data2, end, n, otherEnd, pick2 = (v) => v) {
+    const a = values(data2, end, n, 0, pick2), b = values(data2, otherEnd, n, 0, pick2);
     return a.length >= 7 && b.length >= 7 ? { delta: mean(a) - mean(b), percent: (mean(a) / mean(b) - 1) * 100 } : null;
   }
   function lastYear(day) {
@@ -4668,8 +4775,8 @@ var LifeLedgerCore = (() => {
     if (d.getMonth() !== month) d.setDate(0);
     return iso(d);
   }
-  function sleepStats(data, end, n) {
-    const rows = dates(end, n).filter((d) => data?.[d]?.asleep > 0).map((d) => ({ day: d, ...data[d] }));
+  function sleepStats(data2, end, n) {
+    const rows = dates(end, n).filter((d) => data2?.[d]?.asleep > 0).map((d) => ({ day: d, ...data2[d] }));
     const beds = clockStats(rows.map((x) => x.bed)), wakes = clockStats(rows.map((x) => x.wake));
     const group = (weekend2) => clockStats(rows.filter((x) => [0, 6].includes((/* @__PURE__ */ new Date(`${x.day}T12:00:00`)).getDay()) === weekend2).map((x) => x.bed));
     const weekday = group(false), weekend = group(true);

@@ -16,3 +16,4 @@ export * as devicePrefs from "./device-prefs.js";
 export * as reviews from "./reviews.js";
 export * as model from "./model.js";
 export * as healthStats from "./health-stats.js";
+export * as insights from "./insights.js";

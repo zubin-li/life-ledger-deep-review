@@ -3,6 +3,7 @@
 // bridges (Mac: Tauri frame, Android: chunked document handles). No page code; the backup dialog calls these.
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
 import { backupPreferencesForScope, importedBackupPreferences } from "./preferences.js";
+import { merge as mergeInsights } from "./insights.js";
 
 const pad = value => String(value).padStart(2, "0");
 const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -174,7 +175,7 @@ export function mergeBackupData(current, incoming, lang) {
     focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
     focusSettings: { ...(current.focusSettings || seed.focusSettings) },
     ...(ledger ? { ledger } : {}),
-    ...(current.insights || incoming.insights ? { insights: globalThis.LifeLedgerInsights?.merge(current.insights, incoming.insights) || cloneData(current.insights || incoming.insights) } : {}),
+    ...(current.insights || incoming.insights ? { insights: mergeInsights(current.insights, incoming.insights) } : {}),
   };
 }
 

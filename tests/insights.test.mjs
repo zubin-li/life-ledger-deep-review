@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../public/insights.js";
-
-const insights = globalThis.LifeLedgerInsights;
+import * as insights from "../core/insights.js";
 
 const file = (items, week = "2026-W46") => ({ format: "life-ledger-insights", version: 1, week, items });
 const item = (id, extra = {}) => ({ id, title: `T ${id}`, core: "c", ...extra });
