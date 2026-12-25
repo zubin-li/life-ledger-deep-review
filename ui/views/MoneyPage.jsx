@@ -52,7 +52,7 @@ function merchant(ledger, note, categoryId, imported = true, displayName = "") {
   return { name: m.name, icon: <MerchantIcon ledger={ledger} brand={m.brand} categoryId={categoryId} choice={m.choice} name={m.iconName} /> };
 }
 
-function IconButton({ ledger, note, categoryId }) {
+export function IconButton({ ledger, note, categoryId }) {
   const m = merchant(ledger, note, categoryId);
   return <button type="button" className="money-icon-pick" data-icon-note={note} data-icon-category={categoryId} aria-label={t(`选择 ${m.name} 的图标`, `Choose icon for ${m.name}`, `Symbol für ${m.name} wählen`)} aria-haspopup="dialog"
     onClick={e => { e.stopPropagation(); openIconPicker(e.currentTarget); }}>{m.icon}</button>;

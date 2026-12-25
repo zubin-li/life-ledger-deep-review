@@ -1,6 +1,8 @@
 /* Money page (moved from public/money-ui.js into the UI bundle, 2026-12-25; HTML strings move to JSX next). Owns #ledgerView .ledger-page when loaded (see ledger-ui.js render()).
    Data helpers live in ledger-core.js (moneyMonth, budgetHint, filterMoneyRows, guessCategory, FX helpers). */
+import { createElement } from "react";
 import { paintPage } from "./views/MoneyPage.jsx";
+import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet } from "./views/MoneySheets.jsx";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -397,17 +399,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return { name: m.name, icon: merchantIcon(ledger, m.brand, categoryId, m.choice, m.iconName) };
   }
 
-  function iconButton(ledger, note, categoryId) {
-    const merchant = merchantOf(ledger, note, categoryId);
-    return `<button type="button" class="money-icon-pick" data-icon-note="${esc(note)}" data-icon-category="${esc(categoryId)}" aria-label="${esc(t(`选择 ${merchant.name} 的图标`, `Choose icon for ${merchant.name}`, `Symbol für ${merchant.name} wählen`))}" aria-haspopup="dialog">${merchant.icon}</button>`;
-  }
 
-  function bindIconPickers(host) {
-    host.querySelectorAll("[data-icon-note]").forEach(button => button.addEventListener("click", e => {
-      e.stopPropagation();
-      openIconPicker(button);
-    }));
-  }
 
   function openIconPicker(trigger) {
     if (document.getElementById("moneyIconPicker")) return;
@@ -424,11 +416,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     };
     const choose = value => {
       commit(core().setMerchantIcon(ledgerState(), note, value));
-      // Update existing icons without replacing a possibly unsaved entry form.
-      document.querySelectorAll("[data-icon-note]").forEach(button => {
-        if (core().aiMerchantKey(button.dataset.iconNote) === core().aiMerchantKey(note)) button.innerHTML = merchantOf(ledgerState(), button.dataset.iconNote, button.dataset.iconCategory).icon;
-      });
-      render(); close();
+      // Page and open sheet are React: re-rendering keeps a possibly unsaved entry form.
+      render(); repaintSheet(); close();
     };
     const options = overlay.querySelector("[data-icon-options]");
     const choices = [...Object.keys(globalThis.BRAND_LOGOS || {}).sort().map(key => ({ value: `brand:${key}`, label: key })), ...Object.keys(CAT_ICONS).map(key => ({ value: `glyph:${key}`, label: key }))];
@@ -1130,7 +1119,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const c = pickerOpen?.flat?.[i];
     if (!c) return;
     const { btn, spec } = pickerOpen;
-    btn.textContent = catName(spec.ledger || ledgerState(), c.id);
+    if (!spec.react) btn.textContent = catName(spec.ledger || ledgerState(), c.id);
     const onPick = spec.onPick;
     closeCategoryPicker(true);
     onPick?.(c.id);
@@ -1612,7 +1601,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
 
   /* ---------- quick-entry sheet ---------- */
-  function sheetEl() {
+  function sheetHost() {
     let el = document.getElementById("moneySheetRoot");
     if (!el) {
       el = document.createElement("div");
@@ -1621,24 +1610,12 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     }
     return el;
   }
-
-  function setEntryCategory(id, user) {
-    const form = document.querySelector("#moneySheetRoot form");
-    if (!form) return;
-    form.elements.category.value = id || "";
-    const btn = form.querySelector("[data-picker-btn]");
-    if (btn) btn.textContent = id ? catName(ledgerState(), id) : t("选择类别", "Choose category", "Kategorie wählen");
-    const guessEl = form.parentElement.querySelector("[data-guess]");
-    const lab = form.querySelector("[data-learn]");
-    if (!user) return;
-    ui.catTouched = true;
-    if (guessEl) guessEl.textContent = "";
-    const key = core().merchantKey(form.elements.note.value);
-    if (!lab) return;
-    if (!key || !id) { lab.hidden = true; return; }
-    lab.hidden = false;
-    lab.querySelector("span").textContent = learnText(key, id);
+  /** Host for the sheets still written as HTML strings. */
+  function sheetEl() {
+    dropSheetRoot();
+    return sheetHost();
   }
+
 
   function openSheet() {
     closeImportWizard();
@@ -1649,73 +1626,18 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const day = today.startsWith(nav.month) ? today : (ui.pickedDay || `${nav.month}-01`);
     ui.sheet = { currency: ledger.settings.defaultCurrency, date: day, fx: null };
     ui.catTouched = false;
-    const s = ledger.settings;
-    const accounts = ledger.accounts.filter(a => !a.archived);
     beginPickers();
-    const root_ = sheetEl();
-    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div>
-      <div class="money-sheet" role="dialog" aria-modal="true" aria-labelledby="moneySheetTitle">
-        <h3 id="moneySheetTitle">${t("记一笔", "Add entry", "Neuer Eintrag")}</h3>
-        <p class="sub">${t("类别会根据备注自动猜一个，你可以改。", "The category is guessed from the note — change it anytime.", "Die Kategorie wird aus der Notiz erraten – jederzeit änderbar.")}</p>
-        <form class="money-sheet-form" novalidate>
-          <div class="money-entry ${s.perEntryCurrency ? "" : "no-cur"}">
-            ${s.perEntryCurrency ? `<label><span>${t("币种", "Currency", "Währung")}</span><select name="currency">${CURRENCIES.map(c => `<option ${c === s.defaultCurrency ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}
-            <label class="amount"><span>${t("金额", "Amount", "Betrag")}</span><input name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required></label>
-            <label><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="">${categoryPicker({ value: "", kind: "", ledger, onPick: id => setEntryCategory(id, true) })}</label>
-          </div>
-          <p class="money-guess" data-guess></p>
-          <label class="money-learn" data-learn hidden><input type="checkbox"><span></span></label>
-          <label class="money-field"><span>${t("备注", "Note", "Notiz")}</span><input name="note" autocomplete="off" placeholder="${esc(t("例如 Rewe、房租、咖啡", "e.g. Rewe, rent, coffee", "z. B. Rewe, Miete, Kaffee"))}"></label>
-          <div class="money-entry-row">
-            <label class="money-field"><span>${t("日期", "Date", "Datum")}</span><input name="date" type="date" value="${esc(day)}" max="${esc(today)}"></label>
-            ${accounts.length > 1 ? `<label class="money-field"><span>${t("账户", "Account", "Konto")}</span><select name="account">${accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>` : ""}
-          </div>
-          <div class="money-fxline" data-fx hidden>
-            <span data-fx-text></span>
-            <label><span>${t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" inputmode="decimal" autocomplete="off" placeholder="—"></label>
-          </div>
-          <p class="money-error" data-error role="alert"></p>
-          <div class="money-sheet-actions">
-            <button class="secondary-button" type="button" data-close-sheet>${t("取消", "Cancel", "Abbrechen")}</button>
-            <button class="primary-button" type="submit">${t("保存", "Save", "Speichern")}</button>
-          </div>
-        </form>
-      </div>`;
-    const form = root_.querySelector("form");
-    bindCategoryPickers(root_);
-    const note = form.elements.note;
-    const guessEl = root_.querySelector("[data-guess]");
-    const updateGuess = () => {
-      if (ui.catTouched) {
-        const lab = form.querySelector("[data-learn]");
-        const key = core().merchantKey(note.value);
-        if (lab && !lab.hidden) {
-          if (!key) lab.hidden = true;
-          else lab.querySelector("span").textContent = learnText(key, form.elements.category.value);
-        }
-        return;
-      }
-      const g = core().guessCategory(ledgerState(), note.value);
-      setEntryCategory(g.categoryId || "", false);
-      guessEl.innerHTML = g.source === "none" ? "" : `${g.source === "rule" ? t("按你以前的选择", "From your earlier choice", "Aus deiner früheren Wahl") : t("按关键词猜测", "Guessed from keyword", "Aus Stichwort geraten")}${t("：", ": ", ": ")}<b>${esc(catName(ledgerState(), g.categoryId))}</b>`;
-    };
-    note.addEventListener("input", updateGuess);
-    const refreshFx = () => updateFxLine(form);
-    form.elements.currency?.addEventListener("change", refreshFx);
-    form.elements.date.addEventListener("change", refreshFx);
-    form.elements.amount.addEventListener("input", () => { if (ui.sheet.fx) renderFxText(form); });
-    form.elements.rate.addEventListener("input", () => renderFxText(form));
-    root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
-    form.addEventListener("submit", e => { e.preventDefault(); saveSheet(form); });
-    root_.onkeydown = e => {
-      if (e.key !== "Escape") return;
-      if (pickerOpen) { closeCategoryPicker(true); return; }
-      closeSheet();
-    };
+    const root_ = showSheet(createElement(EntrySheet, { ledger, day, today }));
+    root_.onkeydown = sheetEscape;
     requestAnimationFrame(() => {
       root_.classList.add("money-open");
-      form.elements.amount.focus();
+      root_.querySelector("form")?.elements.amount.focus();
     });
+  }
+  function sheetEscape(e) {
+    if (e.key !== "Escape") return;
+    if (pickerOpen) { closeCategoryPicker(true); return; }
+    closeSheet();
   }
 
   function closeSheet() {
@@ -1731,7 +1653,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.editTxId = "";
     ui.editRecId = "";
     if (!keepSettings) ui.showSettings = false;
-    setTimeout(() => { if (!ui.sheetHost) el.innerHTML = ""; }, 220);
+    setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
     document.querySelector("#ledgerView [data-money-add]")?.focus();
   }
 
@@ -1783,37 +1705,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return core().cachedFxRate(ledgerState().meta.fxCache, currency, reqDate);
   }
 
-  async function updateFxLine(form) {
-    const cur = form.elements.currency?.value || ledgerState().settings.defaultCurrency;
-    const box = form.querySelector("[data-fx]");
-    ui.sheet.currency = cur;
-    if (cur === ledgerState().settings.defaultCurrency) { box.hidden = true; ui.sheet.fx = null; return; }
-    box.hidden = false;
-    form.querySelector("[data-fx-text]").textContent = t("正在获取汇率…", "Fetching rate…", "Kurs wird geladen …");
-    const asked = `${cur}:${form.elements.date.value}`;
-    ui.sheet.fxKey = asked;
-    const fx = await lookupRate(cur, form.elements.date.value);
-    if (!ui.sheet || ui.sheet.fxKey !== asked) return;
-    ui.sheet.fx = fx;
-    renderFxText(form);
-  }
 
-  function manualRate(form) {
-    const v = Number(String(form.elements.rate.value || "").replace(",", "."));
-    return v > 0 ? v : 0;
-  }
 
-  function renderFxText(form) {
-    const text = form.querySelector("[data-fx-text]");
-    if (!text || !ui.sheet) return;
-    const target = ledgerState().settings.defaultCurrency;
-    const manual = manualRate(form);
-    const fx = manual ? { rate: manual, source: "manual", rateDate: form.elements.date.value } : ui.sheet.fx;
-    if (!fx) { text.textContent = t("没有可用汇率，请手动填写。", "No rate available — enter one manually.", "Kein Kurs verfügbar – bitte manuell eintragen."); return; }
-    const amt = core().parseMoneyInput(form.elements.amount.value);
-    const src = { ecb: t("欧洲央行", "ECB", "EZB"), estimate: t("估算", "estimate", "Schätzung"), manual: t("手动", "manual", "manuell") }[fx.source] || fx.source;
-    text.textContent = `1 ${ui.sheet.currency} = ${fx.rate.toFixed(4)} ${target} · ${src} · ${dayLabel(fx.rateDate, false)}${amt ? ` → ${money(Math.round(amt * fx.rate), target)}` : ""}`;
-  }
 
   function openEditSheet(txId) {
     closeImportWizard();
@@ -1823,74 +1716,14 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.editTxId = txId;
     ui.sheetHost = "edit";
     ui.catSheet = null;
-    const s = ledger.settings;
-    const accounts = ledger.accounts.filter(a => !a.archived);
-    const amountDisplay = (Math.abs(tx.originalCurrency ? tx.originalAmountMinor : tx.amountMinor) / 100).toFixed(2).replace(".", ",");
     beginPickers();
-    const root_ = sheetEl();
-    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div>
-      <div class="money-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyEditTitle" tabindex="-1">
-        <h3 id="moneyEditTitle">${iconButton(ledger, tx.note, tx.categoryId)} ${t("编辑记录", "Edit entry", "Eintrag bearbeiten")}</h3>
-        <form class="money-sheet-form" data-edit-form novalidate>
-          <label class="money-field"><span>${t("金额", "Amount", "Betrag")}</span><input name="amount" inputmode="decimal" value="${esc(amountDisplay)}" required></label>
-          <label class="money-field"><span>${t("日期", "Date", "Datum")}</span><input name="date" type="date" value="${esc(tx.date)}"></label>
-          <label class="money-field"><span>${t("备注", "Note", "Notiz")}</span><input name="note" value="${esc(tx.note || "")}"></label>
-          <label class="money-field"><span>${t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxlength="60" value="${esc(merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name)}"></label>
-          <label class="money-field"><span>${t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value="${esc(tx.categoryId)}">${categoryPicker({ value: tx.categoryId, kind: "", ledger, onPick: id => { const f = root_.querySelector("form"); if (f) { f.elements.category.value = id || ""; f.querySelector("[data-category-reason]")?.remove(); } } })}</label>
-          ${tx.categoryReason ? `<p class="sub" data-category-reason>${esc(t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason))}</p>` : ""}
-          ${s.perEntryCurrency ? `<label class="money-field"><span>${t("币种", "Currency", "Währung")}</span><select name="currency">${CURRENCIES.map(c => `<option ${(tx.originalCurrency || tx.currency) === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}
-          ${accounts.length > 1 ? `<label class="money-field"><span>${t("账户", "Account", "Konto")}</span><select name="account">${accounts.map(a => `<option value="${esc(a.id)}" ${a.id === tx.accountId ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>` : ""}
-          <p class="money-error" data-error role="alert"></p>
-          <div class="money-sheet-actions">
-            <button class="secondary-button" type="button" data-edit-delete>${t("删除", "Delete", "Löschen")}</button>
-            <button class="secondary-button" type="button" data-close-sheet>${t("取消", "Cancel", "Abbrechen")}</button>
-            <button class="primary-button" type="submit">${t("保存", "Save", "Speichern")}</button>
-          </div>
-        </form>
-      </div>`;
-    bindCategoryPickers(root_);
-    bindIconPickers(root_);
-    const form = root_.querySelector("form");
-    root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
-    form.addEventListener("submit", e => { e.preventDefault(); saveEditSheet(form, tx); });
-    root_.querySelector("[data-edit-delete]")?.addEventListener("click", () => {
-      const snap = core().removeTransaction(ledgerState(), tx.id);
-      if (!snap) return;
-      commit(snap.ledger);
-      closeSheet();
-      ctx.toast?.(t("已删除", "Deleted", "Gelöscht"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().restoreTransaction(ledgerState(), snap.removed, snap.index)); render(); } });
-      render();
-    });
+    const root_ = showSheet(createElement(EditSheet, { ledger, tx }));
     // Same Escape contract as the entry sheet; focus moves into the dialog so the key reaches it.
-    root_.onkeydown = e => {
-      if (e.key !== "Escape") return;
-      if (pickerOpen) { closeCategoryPicker(true); return; }
-      closeSheet();
-    };
+    root_.onkeydown = sheetEscape;
     root_.querySelector(".money-sheet").focus(); // dialog, not the amount field: no keyboard pop-up on phones
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 
-  function saveEditSheet(form, tx) {
-    const err = form.querySelector("[data-error]");
-    const token = core().parseAmountToken(form.elements.amount.value);
-    if (token == null) { err.textContent = t("请输入金额", "Enter an amount", "Betrag eingeben"); return; }
-    const categoryId = form.elements.category.value || tx.categoryId;
-    const cat = ledgerState().categories.find(c => c.id === categoryId);
-    const wasRefund = tx.amountMinor > 0 && ledgerState().categories.some(c => c.id === tx.categoryId && c.kind === "expense");
-    const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
-      : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
-    const res = core().updateTransaction(ledgerState(), tx.id, {
-      amountMinor, date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
-      accountId: form.elements.account?.value || tx.accountId,
-      ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
-    }, { lang: ctx.lang?.() });
-    if (!res) { err.textContent = t("保存失败", "Could not save", "Speichern fehlgeschlagen"); return; }
-    commit(res.ledger);
-    closeSheet();
-    ctx.toast?.(t("已更新", "Updated", "Aktualisiert"));
-    render();
-  }
 
   // Subscriptions / fixed costs come from bank data: the sheet shows facts (payee, amount, every payment), no editing.
   function payeeOf(tx) {
@@ -1904,61 +1737,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const rec = core().subscriptionSources(ledger).find(r => r.id === recId);
     if (!rec) return;
     ui.sheetHost = "recurring";
-    const today = ctx.iso(new Date());
-    const posted = ledger.transactions
-      // Match the same merchant/currency/amount; category alone must never link unrelated payments.
-      .filter(tx => !tx.transfer && tx.amountMinor < 0 && (core().fixedSourceForTx(ledger, tx)?.id === rec.id))
-      .sort((x, y) => y.date.localeCompare(x.date));
-    const weekly = rec.cadence === "weekly";
-    const perYear = weekly ? -rec.amountMinor * 52 : -rec.amountMinor * 12;
-    const paidTotal = posted.reduce((sum, tx) => sum - tx.amountMinor, 0);
-    const payee = rec.payee || posted.map(payeeOf).find(Boolean) || "";
-    const account = ledger.accounts.find(x => x.id === (posted[0]?.accountId || rec.accountId))?.name || "";
-    const row = (label, value) => value ? `<div class="money-ios-row"><span class="money-ios-label">${esc(label)}</span><span class="money-ios-control money-num">${esc(value)}</span></div>` : "";
-    const root_ = sheetEl();
-    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div>
-      <div class="money-sheet money-sheet--ios money-sheet--rec" role="dialog" aria-modal="true" aria-labelledby="moneyRecTitle">
-        <header class="money-sheet-head"><div><h3 id="moneyRecTitle">${iconButton(ledger, rec.note || rec.label, rec.categoryId)} ${esc(merchantOf(ledger, rec.label || rec.note, rec.categoryId).name || catName(ledger, rec.categoryId))}</h3>
-          <p class="money-rec-amount money-num">${esc(money(-rec.amountMinor, rec.currency))}<small> / ${weekly ? t("周", "week", "Woche") : t("月", "month", "Monat")}</small></p></div>
-        <button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
-        <div class="money-ios-body">
-          <div class="money-ios-card">
-            ${row(t("收款方", "Paid to", "Empfänger"), payee || t("账单里未写明", "Not on the statement", "Nicht im Auszug"))}
-            ${row(t("类别", "Category", "Kategorie"), catName(ledger, rec.categoryId))}
-            ${row(t("扣款账户", "From account", "Vom Konto"), account)}
-            ${row(t("下次扣款", "Next payment", "Nächste Zahlung"), dayLabel(nextDue(rec, today), false))}
-            ${row(t("一年合计", "Per year", "Pro Jahr"), money(perYear, rec.currency, 0))}
-          </div>
-          <div>
-            <p class="money-ios-cap">${esc(posted.length
-              ? t(`实际扣款 · ${posted.length} 次 · 共 ${money(paidTotal, rec.currency)}`, `Payments · ${posted.length} · ${money(paidTotal, rec.currency)} in total`, `Zahlungen · ${posted.length} · insgesamt ${money(paidTotal, rec.currency)}`)
-              : t("实际扣款", "Payments", "Zahlungen"))}</p>
-            <div class="money-ios-card">${posted.length
-              ? `<ul class="money-rows money-rec-posted">${posted.map(tx => `<li class="money-ios-row"><span class="money-ios-label">${esc(dayLabel(tx.date, false))}<small>${esc(core().cleanNote(tx.note))}</small></span><span class="money-ios-control money-num">${esc(money(-tx.amountMinor, tx.currency))}</span></li>`).join("")}</ul>`
-              : `<p class="money-ios-empty">${t("账单里还没有这笔扣款。", "No payment on your statements yet.", "Noch keine Zahlung in deinen Auszügen.")}</p>`}</div>
-          </div>
-          <button type="button" class="money-link money-rec-remove" data-rec-delete>${t("这不是固定开销", "Not a fixed cost", "Keine Fixkosten")}</button>
-        </div>
-      </div>`;
-    root_.querySelectorAll("[data-close-sheet]").forEach(btn => btn.addEventListener("click", closeSheet));
-    bindIconPickers(root_);
-    root_.querySelector("[data-rec-delete]")?.addEventListener("click", () => {
-      const before = ledgerState();
-      const index = before.recurring.findIndex(r => r.id === rec.id);
-      const saved = before.settings.subscriptionSources.find(s => s.id === rec.id);
-      const next = core().configureMoneySource(before, { kind: "subscription", id: rec.id, remove: true });
-      if (!next) return;
-      commit(next); closeSheet();
-      ctx.toast?.(t("已移出固定开销", "Removed from fixed costs", "Aus Fixkosten entfernt"), {
-        actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => {
-          const restored = index >= 0 ? core().restoreRecurringTemplate(ledgerState(), rec, index) : ledgerState();
-          if (saved && !restored.settings.subscriptionSources.some(s => s.id === saved.id)) restored.settings.subscriptionSources.push(saved);
-          restored.meta.dismissedRecurringKeys = restored.meta.dismissedRecurringKeys.filter(key => key !== core().subscriptionKey(rec));
-          commit(restored); render();
-        },
-      });
-      render();
-    });
+    const root_ = showSheet(createElement(RecurringSheet, { ledger, rec }));
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 
@@ -1973,49 +1752,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ctx.toast?.(t("已确认固定项目", "Recurring item confirmed", "Wiederkehrender Posten bestätigt"));
   }
 
-  function saveSheet(form) {
-    const err = form.querySelector("[data-error]");
-    let ledger = ledgerState();
-    const amt = core().parseMoneyInput(form.elements.amount.value);
-    if (!amt) { err.textContent = t("请输入金额", "Enter an amount", "Betrag eingeben"); form.elements.amount.focus(); return; }
-    let categoryId = form.elements.category.value;
-    if (!categoryId) {
-      categoryId = ledger.categories.find(c => c.kind === "expense" && !c.archived && !c.isGroup && c.defaultSlug === "other")?.id
-        || ledger.categories.find(c => c.kind === "expense" && !c.archived && !c.isGroup && /^(other|sonstiges|其他)$/i.test(c.name))?.id
-        || ledger.categories.find(c => c.kind === "expense" && !c.archived && !c.isGroup)?.id || "";
-    }
-    const cat = ledger.categories.find(c => c.id === categoryId);
-    if (!cat || cat.isGroup) { err.textContent = t("请选择类别", "Pick a category", "Kategorie wählen"); return; }
-    if (!ledger.accounts.some(a => !a.archived)) ledger = core().normalize(ledger);
-    const accountId = form.elements.account?.value || ledger.accounts.find(a => !a.archived)?.id;
-    const note = form.elements.note.value.trim();
-    let draft = {
-      accountId, categoryId, note, date: form.elements.date.value || ctx.iso(new Date()),
-      amountMinor: cat.kind === "income" ? amt : -amt,
-      currency: form.elements.currency?.value || ledger.settings.defaultCurrency,
-      source: "manual",
-      categoryReason: ui.catTouched ? "" : (core().guessCategory(ledger, note, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
-    };
-    if (draft.currency !== ledger.settings.defaultCurrency) {
-      const manual = manualRate(form);
-      const fx = manual ? { rate: manual, source: "manual", rateDate: draft.date } : ui.sheet?.fx;
-      if (!fx) { err.textContent = t("没有汇率：请联网或手动填写汇率。", "No rate: go online or enter one.", "Kein Kurs: online gehen oder manuell eintragen."); form.elements.rate.focus(); return; }
-      draft = core().foreignEntryDraft(draft, fx, ledger.settings.defaultCurrency);
-    }
-    try {
-      ({ ledger } = core().addTransaction(ledger, draft, { lang: ctx.lang?.() }));
-    } catch {
-      err.textContent = t("保存失败，请检查输入", "Could not save — check the fields", "Speichern fehlgeschlagen");
-      return;
-    }
-    const learnOn = form.querySelector("[data-learn] input")?.checked;
-    if (note && (!ui.catTouched || learnOn)) ledger = core().learnCategoryRule(ledger, note, categoryId);
-    commit(ledger);
-    closeSheet();
-    ctx.toast?.(t("已记一笔", "Entry saved", "Eintrag gespeichert"));
-    if (!draft.date.startsWith(nav.month)) nav.setMonth(draft.date.slice(0, 7));
-    else render();
-  }
 
   /* ---------- category manager ---------- */
   function editLabel(edit) {
@@ -2352,5 +2088,6 @@ export {
   kindLabel, merchantParts, merchantIcon, merchantOf, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
   ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
-  addRecurringFromCandidate, openIconPicker, rebuildImportPlan, importCommitCount, bindImportSheet,
+  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, pickerBinds, openBoundPicker, learnText, lookupRate,
+  dayLabel, categoryReasonText, payeeOf, rebuildImportPlan, importCommitCount, bindImportSheet,
 };
