@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
-  openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
+  openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
   openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick,
   editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick, catToggleFixed, catArchive, catDelete, ruleSetCategory, ruleDelete, catColor, reviewApplyPeers, monthLabel, reviewLabel, setIconChoice, CAT_ICONS,
@@ -31,7 +31,7 @@ export function repaintSheet() { if (sheetRoot && shown) { shown = cloneElement(
 let pickerSeq = 0;
 export const resetPickers = () => { pickerSeq = 0; };
 export function CategoryPicker({ value, kind = "", ledger, onPick, token = "", warn = false }) {
-  const spec = { value: value || "", kind, onPick, ledger, token, react: true };
+  const spec = { value: value || "", kind, onPick, ledger, token };
   return <span className={`money-picker${warn ? " is-uncat" : ""}`} data-money-picker={pickerSeq++}><button type="button" className="money-picker-btn" data-picker-btn="" data-picker-token={token} onClick={e => openBoundPicker(e.currentTarget, spec)}>{value ? catName(ledgerState(), value) : t("选择类别", "Choose category", "Kategorie wählen")}</button></span>;
 }
 
@@ -583,6 +583,21 @@ export function CategorySheet({ ledger, edit }) {
     <>
       <div className="money-scrim" data-close-cats="" onClick={closeCategorySheet}></div>
       <div className="money-sheet" role="dialog" aria-modal="true">{edit ? <CatEditor ledger={ledger} edit={edit} /> : <CatList ledger={ledger} />}</div>
+    </>
+  );
+}
+
+/** Contents of the floating category chooser (#moneyPickerPanel); keyed per opening so the search starts empty. */
+export function PickerBody({ ledger, sections, head, active }) {
+  const label = t("搜索类别", "Search categories", "Kategorie suchen");
+  let idx = 0;
+  return (
+    <>
+      <input className="money-input" type="search" data-picker-search="" autoComplete="off" placeholder={label} aria-label={label} onChange={e => pickerQuery(e.target.value)} />
+      <div data-picker-list="">{sections.length ? sections.map(sec => <div key={sec.id} className="money-picker-sec"><div className="money-picker-head">{head(sec)}</div>{sec.items.map(c => {
+        const i = idx++;
+        return <button key={c.id} type="button" className={`money-picker-item${i === active ? " is-active" : ""}`} data-picker-item={i} style={{ "--c": catColor(ledger, c.id) }} onClick={() => pickPicker(i)}><i className="money-dot"></i>{core().localizedCategoryName(c, ctxNow().lang?.()) || c.name}</button>;
+      })}</div>) : <p className="money-hint">{t("没有匹配的类别", "No matching category", "Keine passende Kategorie")}</p>}</div>
     </>
   );
 }

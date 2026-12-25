@@ -36,7 +36,7 @@ function fixture() {
     ui: { sheetHost: 'settings' }, ctx: { state: () => ({}), toast: (...args) => toasts.push(args) },
     t: (_zh, en) => en, esc: String, ledgerState: () => ledger, sheetEl: () => host,
     commit: next => { ledger = next; commits++; }, render() {}, selectedAccounts: () => null,
-    beginPickers() {}, bindCategoryPickers() {}, categoryPicker: () => '', pickerOpen: false, closeCategoryPicker() {},
+    beginPickers() {}, pickerOpen: false, closeCategoryPicker() {},
     document: { getElementById: () => host, querySelector: () => null },
     openSettingsSheet() { context.ui.sheetHost = 'settings'; },
     createElement: () => null, showSheet: () => host, AiPreviewSheet: null,

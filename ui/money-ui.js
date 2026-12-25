@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { paintPage } from "./views/MoneyPage.jsx";
 import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
-import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet } from "./views/MoneySheets.jsx";
+import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet, PickerBody } from "./views/MoneySheets.jsx";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -758,12 +758,10 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return `${dayLabel(tx.date, false)} · ${core().cleanNote(tx.note) || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}`;
   }
   /* ---------- one category picker ---------- */
-  const pickerBinds = [];
-  let pickerOpen = null;
+  let pickerOpen = null, pickerRoot = null, pickerOpens = 0;
 
   function beginPickers() {
     closeCategoryPicker(false);
-    pickerBinds.length = 0;
   }
 
   function categoryPickerRows(categories, opts = {}) {
@@ -816,32 +814,17 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return t(`以后「${key}」都归为 ${name}`, `Always use ${name} for “${key}”`, `„${key}“ immer als ${name}`);
   }
 
-  function categoryPicker({ value, kind, onPick, ledger, token, warn }) {
-    const i = pickerBinds.push({ value: value || "", kind: kind || "", onPick, ledger, token: token || "" }) - 1;
-    const label = value ? catName(ledger, value) : t("选择类别", "Choose category", "Kategorie wählen");
-    return `<span class="money-picker${warn ? " is-uncat" : ""}" data-money-picker="${i}"><button type="button" class="money-picker-btn" data-picker-btn data-picker-token="${esc(token || "")}">${esc(label)}</button></span>`;
-  }
-
-  function bindCategoryPickers(scope) {
-    scope.querySelectorAll("[data-picker-btn]").forEach(btn => btn.addEventListener("click", () => openBoundPicker(btn)));
-  }
-
+  /* Floating category chooser (#moneyPickerPanel): positioned and wired here, contents rendered by PickerBody. */
   function pickerPanel() {
     let el = document.getElementById("moneyPickerPanel");
-    if (el) return el;
+    if (el && pickerRoot) return el;
     el = document.createElement("div");
     el.id = "moneyPickerPanel";
     el.className = "money-picker-panel";
     el.hidden = true;
-    el.innerHTML = `<input class="money-input" type="search" data-picker-search autocomplete="off"><div data-picker-list></div>`;
     document.body.appendChild(el);
+    pickerRoot = createRoot(el);
     el.addEventListener("keydown", onPickerKey);
-    el.querySelector("[data-picker-search]").addEventListener("input", e => {
-      if (!pickerOpen) return;
-      pickerOpen.query = e.target.value;
-      pickerOpen.active = 0;
-      paintPickerList();
-    });
     document.addEventListener("pointerdown", e => {
       if (!pickerOpen) return;
       const panel = document.getElementById("moneyPickerPanel");
@@ -851,17 +834,12 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return el;
   }
 
-  function openBoundPicker(btn, given) {
-    const spec = given || pickerBinds[Number(btn.closest("[data-money-picker]")?.dataset.moneyPicker)];
+  function openBoundPicker(btn, spec) {
     if (!spec) return;
     closeCategoryPicker(false);
-    pickerOpen = { btn, spec, query: "", active: 0, flat: [] };
+    pickerOpen = { btn, spec, query: "", active: 0, flat: [], n: ++pickerOpens };
     const panel = pickerPanel();
     panel.hidden = false;
-    const input = panel.querySelector("[data-picker-search]");
-    input.value = "";
-    input.placeholder = t("搜索类别", "Search categories", "Kategorie suchen");
-    input.setAttribute("aria-label", input.placeholder);
     paintPickerList();
     const wide = window.innerWidth >= 640;
     panel.classList.toggle("is-sheet", !wide);
@@ -876,7 +854,13 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       panel.style.left = "";
       panel.style.top = "";
     }
-    input.focus();
+    panel.querySelector("[data-picker-search]").focus();
+  }
+  function pickerQuery(value) {
+    if (!pickerOpen) return;
+    pickerOpen.query = value;
+    pickerOpen.active = 0;
+    paintPickerList();
   }
 
   function paintPickerList() {
@@ -885,34 +869,22 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const sections = categoryPickerRows(ledger.categories, {
       query: pickerOpen.query, kind: pickerOpen.spec.kind, recentIds: recentCategoryIds(ledger),
     });
-    const flat = [];
     const head = sec => {
       if (sec.id === "recent") return t("最近", "Recent", "Zuletzt");
       if (sec.id === "income") return t("收入", "Income", "Einnahmen");
       if (sec.label) return core().localizedCategoryName(sec.label, ctx.lang?.()) || sec.label.name;
       return t("其他", "Other", "Weitere");
     };
-    const html = sections.map(sec => {
-      const items = sec.items.map(c => {
-        const idx = flat.push(c) - 1;
-        const on = idx === pickerOpen.active ? " is-active" : "";
-        return `<button type="button" class="money-picker-item${on}" data-picker-item="${idx}" style="--c:${catColor(ledger, c.id)}"><i class="money-dot"></i>${esc(core().localizedCategoryName(c, ctx.lang?.()) || c.name)}</button>`;
-      }).join("");
-      return `<div class="money-picker-sec"><div class="money-picker-head">${esc(head(sec))}</div>${items}</div>`;
-    }).join("") || `<p class="money-hint">${esc(t("没有匹配的类别", "No matching category", "Keine passende Kategorie"))}</p>`;
-    pickerOpen.flat = flat;
-    const list = pickerPanel().querySelector("[data-picker-list]");
-    list.innerHTML = html;
-    list.querySelectorAll("[data-picker-item]").forEach(b => b.addEventListener("click", () => pickPicker(Number(b.dataset.pickerItem))));
-    list.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+    pickerOpen.flat = sections.flatMap(sec => sec.items);
+    const panel = pickerPanel();
+    flushSync(() => pickerRoot.render(createElement(PickerBody, { key: pickerOpen.n, ledger, sections, head, active: pickerOpen.active })));
+    panel.querySelector("[data-picker-list] .is-active")?.scrollIntoView({ block: "nearest" });
   }
 
   function pickPicker(i) {
     const c = pickerOpen?.flat?.[i];
     if (!c) return;
-    const { btn, spec } = pickerOpen;
-    if (!spec.react) btn.textContent = catName(spec.ledger || ledgerState(), c.id);
-    const onPick = spec.onPick;
+    const onPick = pickerOpen.spec.onPick;
     closeCategoryPicker(true);
     onPick?.(c.id);
   }
@@ -1546,7 +1518,7 @@ export {
   kindLabel, merchantParts, merchantIcon, merchantOf, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
   ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
-  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, learnText, lookupRate,
+  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate,
   dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
   openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
   presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
