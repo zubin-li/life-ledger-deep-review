@@ -1,3 +1,4 @@
+import { moneySource } from "./helpers/app-source.mjs";
 import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -1150,7 +1151,7 @@ test("three banks use the UI rebuild's per-file accounts, pair repayments and un
   const { B, L, ledger, acc, root } = ledgerWithAccounts();
   const files = await multiBankFiles(B, ledger);
   // Exercise the real controller without opening a browser or adding production test APIs.
-  const source = fs.readFileSync(new URL("../public/money-ui.js", import.meta.url), "utf8")
+  const source = moneySource()
     .replace("root.LifeLedgerMoneyUI = {", "root.LifeLedgerMoneyUI = { setContext: value => { ctx = value; }, rebuildImportPlan,");
   vm.runInNewContext(source, { globalThis: root });
   const UI = root.LifeLedgerMoneyUI;

@@ -81,7 +81,6 @@ const APP_SHELL = [
   "./demo-workspace.js?v=demo10",
   "./demo-persona.js?v=10",
   "./demo-life.js?v=10",
-  "./today-widgets.js?v=2.2.0",
   "./vendor/widget-ui.js?v=2.2.0",
   "./vendor/widget-ui.css?v=2.2.0",
   "./today-cards.css?v=2.2.0",
@@ -97,7 +96,6 @@ const APP_SHELL = [
   "./bank-import.js?v=2.2.0",
   "./ledger-ui.js?v=2.2.0",
   "./brand-logos.js?v=2.2.0",
-  "./money-ui.js?v=2.2.0",
   "./money.css?v=2.2.0",
   "./vendor/echarts.lite.js?v=2.2.0",
   "./interaction.js?v=2.2.0",
@@ -135,7 +133,6 @@ const NETWORK_FIRST_SUFFIXES = [
   "/view-headers-art.js",
   "/pages-858.css",
   "/hairline.js",
-  "/today-widgets.js",
   "/voice-checkin.js",
   "/photo-memories.js",
   "/styles.css",
@@ -147,7 +144,6 @@ const NETWORK_FIRST_SUFFIXES = [
   "/insights.css",
   "/bank-import.js",
   "/ledger-ui.js",
-  "/money-ui.js",
   "/brand-logos.js",
 ];
 

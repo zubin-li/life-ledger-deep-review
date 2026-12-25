@@ -1,5 +1,5 @@
-// The extra Today cards' markup and the card chips, converted from the HTML strings of public/today-widgets.js
-// (htmltojsx, 2026-12-25). React owns these elements; today-widgets.js fills the empty leaves (text, lists, charts).
+// Shared pieces of the extra Today cards: chips, accent paint, hairline art, the card shell and the grid wrapper.
+// Converted from the HTML strings of public/today-widgets.js (htmltojsx, 2026-12-25).
 /* global __LL_OFFLINE__ */
 import React, { useLayoutEffect, useRef } from "react";
 import { colors } from "../runtime.js";
@@ -35,7 +35,13 @@ const editing = () => document.getElementById("todayView")?.classList.contains("
 // A hairline illustration (hairline.js inlines and caches the SVG; it redraws only when the name changes).
 export function Art({ name, className = "" }) {
   const ref = useRef(null);
-  useLayoutEffect(() => globalThis.LifeLedgerHairline?.mount(ref.current, name), [name]);
+  // hairline.js loads after the UI bundle: on first paint wait for the page's classic scripts.
+  useLayoutEffect(() => {
+    const go = () => globalThis.LifeLedgerHairline?.mount(ref.current, name);
+    if (globalThis.LifeLedgerHairline || document.readyState !== "loading") return void go();
+    document.addEventListener("DOMContentLoaded", go, { once: true });
+    return () => document.removeEventListener("DOMContentLoaded", go);
+  }, [name]);
   return <div className={`tw-art${className}`} data-art={name} ref={ref} />;
 }
 
@@ -76,45 +82,6 @@ export function Chip({ id }) {
   );
 }
 
-const SHELL = {
-  photos: { tappable: false,
-    side: <><button type="button" className="text-button tw-open-day" data-tw="openDay" /></>,
-    body: <><div className="tw-photo-list" /><p className="tw-caption tw-photo-note" /></> },
-  focus: { tappable: true,
-    side: null,
-    body: <><div className="tw-art tw-focus-art" /><div className="tw-focus-main"><div className="tw-ring tw-focus-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx={18} cy={18} r="15.5" /><circle className="on" cx={18} cy={18} r="15.5" /></svg><strong /></div><div className="tw-focus-meta"><span className="tw-focus-topic" /><p className="tw-caption tw-focus-today" /><button type="button" className="primary-button tw-focus-start" /></div></div></> },
-  spending: { tappable: true,
-    side: <><button type="button" className="text-button tw-spend-open"><span data-tw="spendingQuickFull" /> →</button></>,
-    body: <><div className="tw-spend-main"><div className="tw-spend-total"><strong className="tw-spend-amount" /><span className="tw-spend-count" /></div><p className="tw-caption tw-spend-empty" data-tw="spendingEmptyQuiet" /><ol className="tw-spend-week-bars" aria-hidden="true" /></div></> },
-};
-
-// One extra card body: the original .daily-goals-card shell with chip, kicker and serif title.
-export function WidgetArticle({ id }) {
-  if (/^wall\d?$/.test(id)) {
-    return (
-      <article className="daily-goals-card tw-card tw-wall">
-        <div className="tw-wall-stage" tabIndex={0} role="group" />
-        <button type="button" className="tw-wall-nav" data-wall="prev" />
-        <button type="button" className="tw-wall-nav" data-wall="next" />
-        <div className="tw-wall-dots" aria-hidden="true" />
-      </article>
-    );
-  }
-  const { tappable, side, body } = SHELL[id];
-  return (
-    <article className={`daily-goals-card tw-card tw-${id}`} style={paintStyle(id)}>
-      {tappable && <button type="button" className="tc-card-hit" />}
-      <div className="daily-goals-heading">
-        <div className="ll-head"><Chip id={id} /><span className="kicker" data-tw={`${id}K`} /><h3 data-tw={id} /></div>
-        {side}
-        {tappable && <span className="tc-card-chevron" aria-hidden="true">›</span>}
-      </div>
-      <div className="tw-body">{body}</div>
-    </article>
-  );
-}
-
-export const EXTRA_CARDS = ["weather", "freq", "rhythm", "heatmap", "wall", "wall2", "wall3", "photos", "focus", "spending", "sleep", "steps", "vitals"];
 // A card that throws shows empty instead of taking the whole page down (as an old script error stayed in its card).
 class CardBoundary extends React.Component {
   state = { failed: false };
@@ -123,7 +90,9 @@ class CardBoundary extends React.Component {
   render() { const { failed } = this.state; return failed ? null : this.props.children; }
 }
 
-// today-widgets.js finds the cards it still fills by data-module; converted cards bring their own Article.
+export const EXTRA_CARDS = ["weather", "freq", "rhythm", "heatmap", "wall", "wall2", "wall3", "photos", "focus", "spending", "sleep", "steps", "vitals"];
+
+// Each extra card: the grid wrapper (data-module for styles) around the card's own Article.
 export const extraCard = (id, Article) => (props, controls) => (
-  <div {...props} data-module={id} className="tc-card">{controls}{Article ? <CardBoundary><Article size={props["data-size"]} /></CardBoundary> : <WidgetArticle id={id} />}</div>
+  <div {...props} data-module={id} className="tc-card">{controls}<CardBoundary><Article size={props["data-size"]} /></CardBoundary></div>
 );

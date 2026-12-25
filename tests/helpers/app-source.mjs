@@ -25,6 +25,25 @@ export function uiSource() {
     .map(name => read(new URL(name, dir))).join("\n");
 }
 
+// The Money page (ui/money-ui.js + ui/views/MoneyPage.jsx) as one classic script for vm harnesses: running it
+// publishes globalThis.LifeLedgerMoneyUI as before, plus globalThis.LifeLedgerMoneyModule = the module's exports and
+// the page components. markup: true adds html(element) = static markup (react-dom/server; the sandbox then needs
+// TextEncoder and a MessageChannel stub).
+const moneyText = {};
+export function moneySource({ markup = false } = {}) {
+  const dir = new URL("../../", import.meta.url).pathname;
+  moneyText[markup] ??= buildSync({
+    absWorkingDir: dir, bundle: true, format: "iife", jsx: "automatic", charset: "utf8", write: false,
+    stdin: { loader: "jsx", resolveDir: dir, contents: `import * as M from "./ui/money-ui.js"; import * as P from "./ui/views/MoneyPage.jsx";
+      ${markup ? 'import { renderToStaticMarkup as html } from "react-dom/server.browser";' : "const html = undefined;"}
+      globalThis.LifeLedgerMoneyModule = { ...M, ...P, html };` },
+    define: { __LL_OFFLINE__: "false", "process.env.NODE_ENV": '"production"' },
+  }).outputFiles[0].text;
+  return moneyText[markup];
+}
+/** Globals a vm sandbox needs for moneySource({ markup: true }). */
+export const markupGlobals = { TextEncoder, MessageChannel: class { port1 = {}; port2 = { postMessage() {} }; } };
+
 // public/index.html as the browser sees it after React rendered the document (ui/app.jsx), for tests that
 // check markup. Rendered once per test process, synchronously (tests read it at module level).
 let indexHtml;

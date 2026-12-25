@@ -51,7 +51,7 @@ export const CARDS = [
   { id: "vitals", sizes: ["M", "L"], hidden: true },
 ];
 // The offline Android build (no network) leaves the weather and Google Calendar cards out; they still render,
-// detached, because today-widgets.js keeps drawing into them.
+// detached, so page code that looks them up finds them.
 const OMIT = OFFLINE ? ["weather", "dayplan"] : [];
 let offstageEl = null;
 const offstage = () => (offstageEl ||= document.createElement("div"));
@@ -61,7 +61,7 @@ const byId = Object.fromEntries(CARDS.filter(c => !OMIT.includes(c.id)).map(c =>
 const ORDER = ["habits", "wall2", "rhythm", "dayplan", "calendar", "tools", "wall", "spending", "weather", "focus", "freq", "wall3", "heatmap", "photos"];
 const START = { habits: ["W"], wall2: ["S"], rhythm: ["S"], dayplan: ["L"], calendar: ["L"], tools: ["L"], wall: ["M"] };
 
-// Demo preview workspace keeps its own layout (same suffix as today-widgets.js).
+// Demo preview workspace keeps its own layout (same suffix as the other Today prefs, today-prefs.js).
 const KEY = () => "life-ledger-web-today-cards-v4" + NS(), OLD = () => "life-ledger-web-today-cards-v3" + NS();
 const ONBOARD_KEY = () => "life-ledger-today-cards-onboarding-dismissed" + NS();
 const setPref = (key, value) => globalThis.LifeLedgerCore.devicePrefs.setPref(key, value);
@@ -94,7 +94,6 @@ function saveLayout(layout, { render = false } = {}) {
   set({ layout });
   if (render) renderToday();
 }
-const hooks = {};   // per card: onShow, settings(box), relabel(box) — registered by today-widgets.js
 const view = () => document.getElementById("todayView");
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
 const cardEl = id => view()?.querySelector(`:scope > [data-card="${id}"]`);
@@ -140,11 +139,6 @@ globalThis.LifeLedgerTodayCards = {
   card: id => view()?.querySelector(`:scope > [data-card="${id}"]`) || offstage().querySelector(`[data-card="${id}"]`),
   setEditing, openSettings, openLibrary, show: showCard,
   reset: () => saveLayout(defaults()),
-  // today-widgets.js: what a card does when shown, and its settings panel.
-  extend(more) {
-    Object.assign(hooks, more);
-    for (const row of layoutNow()) if (!row.hidden) more[row.id]?.onShow?.();
-  },
 };
 
 function useGrid() {
@@ -216,12 +210,11 @@ function GridBehaviour({ editing, panels }) {
     return () => ro.disconnect();
   }, []);
 
-  // After every layout change: Foundations re-page when their size changed, and shown cards draw (onShow).
+  // After every layout change: Foundations re-page when their size changed.
   useEffect(() => {
     const per = cardEl("habits")?.dataset.per || "";
     if (lastPer.current && per !== lastPer.current) renderToday();
     lastPer.current = per;
-    for (const row of layout) if (!row.hidden) hooks[row.id]?.onShow?.();
   }, [layout, geo]);
 
   // Edit mode: card content is inert (only the card controls take clicks and tab stops); drag sorting on.
@@ -348,27 +341,20 @@ function useModal(ref, open, onClose) {
   }, []);
 }
 
-// Panel: a converted card's own settings (React); other cards fill the panel from today-widgets.js hooks.
+// Panel: the card's own settings (city search, palette, photo wall), if it has any.
 function SettingsSheet({ id, Panel }) {
-  const lang = useLang();
+  useLang();   // repaint the labels on a language switch
   const { layout } = useGrid();
-  const ref = useRef(null), extra = useRef(null), filledFor = useRef("");
+  const ref = useRef(null);
   const onClose = useRef();
   onClose.current = () => {
     const was = snap.sheet;
-    filledFor.current = "";
     if (snap.sheetFromView) { set({ sheet: "", sheetFromView: false }); void setEditing(false, { focus: false }); return; }
     set({ sheet: "" });
     const el = cardEl(was);
     if (snap.editing && el && !el.hidden) el.querySelector(".tc-gear")?.focus({ preventScroll: true });
   };
   useModal(ref, Boolean(id), onClose);
-  // The card's own settings (city search, palette, photo wall) are page-script panels.
-  useEffect(() => {
-    if (!id || Panel || !extra.current) return;
-    if (filledFor.current !== id) { extra.current.replaceChildren(); filledFor.current = id; hooks[id]?.settings?.(extra.current); }
-    else hooks[id]?.relabel?.(extra.current);
-  }, [id, lang, Panel]);
   const row = layout.find(r => r.id === id), card = byId[id];
   const pickSize = size => {
     saveLayout(snap.layout.map(r => (r.id === id ? { ...r, size } : r)), { render: true });
@@ -395,7 +381,7 @@ function SettingsSheet({ id, Panel }) {
               </button>
             ))}
           </div>
-          {Panel ? <div className="tc-extra" key={id}><Panel /></div> : <div className="tc-extra" ref={extra} key="script"></div>}
+          {Panel ? <div className="tc-extra" key={id}><Panel /></div> : <div className="tc-extra" key="none"></div>}
           <button type="button" className="text-button tc-remove" onClick={remove}>{tr("hide")}</button>
         </div>
       </form>

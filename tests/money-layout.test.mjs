@@ -1,4 +1,4 @@
-import { appSource, uiSource } from "./helpers/app-source.mjs";
+import { appSource, uiSource, moneySource, markupGlobals } from "./helpers/app-source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,8 +9,12 @@ function setup() {
   const host = { innerHTML: '', classList: { add() {} }, querySelector() { return null; }, querySelectorAll() { return []; } };
   const root = { crypto: { randomUUID: () => `sample-${++serial}` }, document: { querySelector: () => host, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, CustomEvent: class {}, localStorage: { getItem() { return null; } } };
   root.globalThis = root;
-  for (const path of ['ledger-core.js', 'money-ui.js']) vm.runInNewContext(readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(path) ? "core" : "public"}/${path}`, import.meta.url), 'utf8'), root);
-  const L = root.LifeLedgerLedger, UI = root.LifeLedgerMoneyUI;
+  vm.runInNewContext(readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), root);
+  Object.assign(root, markupGlobals);
+  vm.runInNewContext(moneySource({ markup: true }), root);
+  const L = root.LifeLedgerLedger, M = root.LifeLedgerMoneyModule;
+  // The page body is React: render it to static markup in host.innerHTML (the old string renderer's output).
+  const UI = { ...root.LifeLedgerMoneyUI, render(target, ctx, nav) { if (ctx) M.setContext(ctx); if (nav) M.setNav(nav); target.innerHTML = M.html(M.MoneyPage(M.pageModel())); return true; } };
   UI._testRoot = root;
   const ledger = L.normalize(null, { lang: 'en' });
   const id = slug => ledger.categories.find(c => c.defaultSlug === slug).id;

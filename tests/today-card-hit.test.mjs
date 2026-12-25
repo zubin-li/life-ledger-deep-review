@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const index = renderedIndex();
-const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
 
 const today = index.slice(index.indexOf('id="todayView"'), index.indexOf('id="weekView"'));
 
@@ -49,14 +48,14 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
     assert.equal(nestedButton(regions[name]), "", name);
   }
 
-  // Extra cards (ui/views/TodayWidgetShells.jsx): tappable ones carry one hit; today-widgets.js names it.
+  // Extra cards (ui/views/Today*Card*.jsx): tappable ones carry one hit, named by the card (CardArticle).
   const card = id => sliceBetween(today, `data-module="${id}"`, "data-module=");
   for (const id of ["weather", "rhythm", "focus", "spending"]) {
     assert.equal(hits(card(id)).length, 1, id);
     assert.equal(nestedButton(card(id)), "", id);
   }
   for (const id of ["heatmap", "photos", "freq"]) assert.equal(hits(card(id)).length, 0, id);
-  assert.match(widgets, /\.tc-card-hit"\)\?\.setAttribute\("aria-label", t\(id\)\)/);
+  assert.match(readFileSync(new URL("../ui/views/TodayWidgetShells.jsx", import.meta.url), "utf8"), /<button type="button" className="tc-card-hit" aria-label=\{hitLabel \|\| t\(id\)\} \/>/);
 
   assert.match(uiSource(), /id="moodCardHit" onClick=\{openDay\}/);
   assert.match(uiSource(), /id="foundationsCardHit"[^>]*\n\s*onClick=\{\(\) => \{ if \(!editing\(\)\) switchToView\("habits"\)/);
@@ -68,5 +67,4 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
   assert.match(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8"), /openSettings\("weather"\)/);
   for (const file of ["TodayHabitCards.jsx", "TodayHealthCards.jsx"]) assert.match(readFileSync(new URL(`../ui/views/${file}`, import.meta.url), "utf8"), /switchToView\("review"\)/, file);
   assert.doesNotMatch(index, /data-open-settings/);
-  assert.doesNotMatch(widgets, /tw-set-city|tw-spend-add/);
 });

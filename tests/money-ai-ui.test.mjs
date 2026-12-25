@@ -6,7 +6,8 @@ import vm from 'node:vm';
 const coreRoot = {};
 vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
 const L = coreRoot.LifeLedgerLedger;
-const source = fs.readFileSync(new URL('../public/money-ui.js', import.meta.url), 'utf8');
+// Slices of the module source run below (the AI block has no imports).
+const source = fs.readFileSync(new URL('../ui/money-ui.js', import.meta.url), 'utf8');
 
 // Run the actual sheet handlers with a minimal DOM; no browser launch or owner data.
 function fixture() {
@@ -30,6 +31,7 @@ function fixture() {
   const core = { ...L };
   const context = {
     AbortController, setTimeout: () => 0, requestAnimationFrame: fn => fn(),
+    setPref: (key, value) => { storage.set(key, value); return true; },
     core: () => core, root: { localStorage: { getItem: key => storage.get(key) || null, removeItem: key => storage.delete(key), setItem: (key, value) => storage.set(key, value) } },
     ui: { sheetHost: 'settings' }, ctx: { state: () => ({}), toast: (...args) => toasts.push(args) },
     t: (_zh, en) => en, esc: String, ledgerState: () => ledger, sheetEl: () => host,

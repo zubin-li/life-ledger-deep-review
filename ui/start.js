@@ -10,6 +10,8 @@ import { init as initBackup } from "./backup.js";
 import { init as initWeekJournal } from "./week-journal.js";
 import { init as initBoot } from "./boot.js";
 import { init as initProfileSettings } from "./profile-settings.js";
+// The Money page publishes window.LifeLedgerMoneyUI for ledger-ui.js (it ran as public/money-ui.js before).
+import "./money-ui.js";
 
 let started = false;
 export function runtime() {

@@ -116,7 +116,9 @@ export function initRuntime() {
   pageState.selectedReviewWeek = isoWeekKey(new Date());
   pageState.selectedFocusReviewMonth = monthKey(new Date());
   pageState.selectedWorkspaceWeek = isoWeekKey(new Date());
-  pageState.calendarViewMode = localStorage.getItem(config.CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
+  // The month card shows moods only (heatmap is its own Today card, user 10/18): an old saved "heatmap" becomes "mood".
+  pageState.calendarViewMode = "mood";
+  if (localStorage.getItem(config.CALENDAR_VIEW_KEY) === "heatmap") globalThis.LifeLedgerCore.devicePrefs.setPref(config.CALENDAR_VIEW_KEY, "mood");
   pageState.previewName = config.DEMO_PREVIEW_SLUG;
   pageState.dayPlanPrototype = pageState.previewName === "day-plan-calendar-v1";
   pageState.searchParams = new URLSearchParams(location.search);

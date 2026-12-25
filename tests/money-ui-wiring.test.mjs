@@ -1,8 +1,9 @@
+import { moneySource, markupGlobals } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const read = p => fs.readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(p) ? "core" : "public"}/${p}`, import.meta.url), "utf8");
+const read = p => p === "money-ui.js" ? moneySource() : fs.readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(p) ? "core" : "public"}/${p}`, import.meta.url), "utf8");
 
 test("money page assets are loaded on demand and precached by the service worker", () => {
   const html = read("index.html"), loader = read("state-store.js"), sw = read("sw.js");
@@ -12,7 +13,8 @@ test("money page assets are loaded on demand and precached by the service worker
     assert.ok(sw.includes(`./${asset}`), `sw.js precaches ${asset}`);
     assert.ok(fs.existsSync(new URL(`../public/${asset}`, import.meta.url)), `${asset} exists`);
   }
-  for (const asset of ["money-ui.js", "money.css"]) assert.ok(html.includes(`./${asset}`));
+  assert.ok(html.includes("./money.css"));
+  assert.ok(!html.includes("./money-ui.js"), "the Money page is part of the UI bundle");
   assert.match(read("ledger-ui.js"), /LifeLedgerLoadMoney/);
 });
 
@@ -74,8 +76,10 @@ test("account chips discard saved archived selections and import preview include
   const sandbox = { globalThis: {}, localStorage: { getItem: () => JSON.stringify(["old-card"]) } }; sandbox.globalThis = sandbox;
   for (const file of ["ledger-core.js", "bank-import.js"]) vm.runInNewContext(read(file), sandbox);
   // Exercise private wizard/filter functions without mounting a browser or changing the production API.
-  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, selectedAccounts, accountFilterHtml, rebuildImportPlan, setContext: value => { ctx = value; },"), sandbox);
-  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = sandbox.LifeLedgerMoneyUI;
+  Object.assign(sandbox, markupGlobals);
+  vm.runInNewContext(moneySource({ markup: true }), sandbox);
+  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = { ...sandbox.LifeLedgerMoneyModule, _ui: sandbox.LifeLedgerMoneyUI._ui };
+  UI.accountFilterHtml = ledger => UI.html(UI.AccountChips({ ledger }) || "");
   const state = { ledger: L.normalize(null) };
   state.ledger.accounts.push({ id: "old-card", name: "Archived card", kind: "credit", currency: "EUR", archived: true });
   UI.setContext({ state: () => state, text: (zh, en) => en, escape: s => s });
@@ -100,8 +104,9 @@ test("wizard previews proposed-card unmatched rows and sends only checked old tr
   const vm = await import("node:vm");
   const sandbox = { globalThis: {} }; sandbox.globalThis = sandbox;
   for (const file of ["ledger-core.js", "bank-import.js"]) vm.runInNewContext(read(file), sandbox);
-  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, rebuildImportPlan, importCommitCount, bindImportSheet, setContext: value => { ctx = value; },"), sandbox);
-  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = sandbox.LifeLedgerMoneyUI;
+  Object.assign(sandbox, markupGlobals);
+  vm.runInNewContext(moneySource({ markup: true }), sandbox);
+  const L = sandbox.LifeLedgerLedger, B = sandbox.LifeLedgerBankImport, UI = { ...sandbox.LifeLedgerMoneyModule, _ui: sandbox.LifeLedgerMoneyUI._ui };
   const state = { ledger: L.normalize(null) }, accountId = state.ledger.accounts[0].id;
   UI.setContext({ state: () => state, text: (zh, en) => en, escape: s => s });
   const proposal = { id: "proposed-card", name: "Amex", kind: "credit", currency: "EUR" };
@@ -143,8 +148,11 @@ test("merchant rows prefer PNG, then SVG, then category icons and remember names
   const vm = await import("node:vm");
   const sandbox = {}; sandbox.globalThis = sandbox;
   for (const file of ["ledger-core.js", "brand-logos.js"]) vm.runInNewContext(read(file), sandbox);
-  vm.runInNewContext(read("money-ui.js").replace("_ui: ui,", "_ui: ui, merchantIcon, merchantOf, txRow, fixedHtml, setContext: value => { ctx = value; },"), sandbox);
-  const L = sandbox.LifeLedgerLedger, UI = sandbox.LifeLedgerMoneyUI;
+  Object.assign(sandbox, markupGlobals);
+  vm.runInNewContext(moneySource({ markup: true }), sandbox);
+  const L = sandbox.LifeLedgerLedger, UI = { ...sandbox.LifeLedgerMoneyModule };
+  UI.txRow = (ledger, tx) => UI.html(UI.TxRow({ ledger, tx }));
+  UI.fixedHtml = (ledger, reconciliation) => UI.html(UI.FixedCards({ ledger, reconciliation }));
   const ledger = L.normalize(null);
   UI.setContext({ state: () => ({ ledger }), text: (zh, en) => en, escape: s => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
     iso: () => "2026-11-15", locale: () => "en-GB", lang: () => "en" });

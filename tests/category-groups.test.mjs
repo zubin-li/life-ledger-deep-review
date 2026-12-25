@@ -1,3 +1,4 @@
+import { moneySource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +8,7 @@ const sandbox = { crypto: { randomUUID: () => `id-${Math.random().toString(16).s
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.runInNewContext(fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8"), sandbox);
-vm.runInNewContext(fs.readFileSync(new URL("../public/money-ui.js", import.meta.url), "utf8"), sandbox);
+vm.runInNewContext(moneySource(), sandbox);
 const L = sandbox.LifeLedgerLedger;
 const UI = sandbox.LifeLedgerMoneyUI;
 

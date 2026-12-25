@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 const app = appSource();
 const cardsSource = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
-const widgetsSource = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+const widgetsSource = readFileSync(new URL("../ui/views/TodayWallCard.jsx", import.meta.url), "utf8");
 const indexHtml = renderedIndex();
 const mediaSource = readFileSync(new URL("../core/media-backup.js", import.meta.url), "utf8");
 

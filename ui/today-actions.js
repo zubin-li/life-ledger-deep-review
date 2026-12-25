@@ -24,8 +24,8 @@ export function renderToday() {
   renderView("today");
   globalThis.LifeLedgerUI?.notify();
   renderDailyGoals();
-  // The extra Today cards (public/today-widgets.js) redraw with every Today render (date change, check-in, language).
-  try { globalThis.LifeLedgerTodayWidgets?.render(); } catch (error) { console.error(error); }
+  // The extra Today cards redraw with every Today render (date change, check-in, language).
+  renderView("todayWidgets");
 }
 export function renderDailyGoals() {
   renderView("dayPlan");

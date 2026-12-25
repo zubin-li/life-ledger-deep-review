@@ -10,9 +10,10 @@ import { HEALTH_CARDS } from "./TodayHealthCards.jsx";
 import { RhythmCard, HeatmapCard, HeatmapSettings, FreqCard } from "./TodayHabitCards.jsx";
 import { PhotosCard, FocusCard, SpendingCard } from "./TodayToolCards.jsx";
 import { WeatherCard, WeatherSettings } from "./TodayWeatherCard.jsx";
+import { WALL_CARDS, WALL_PANELS } from "./TodayWallCard.jsx";
 
-const CONVERTED = { ...HEALTH_CARDS, rhythm: RhythmCard, heatmap: HeatmapCard, freq: FreqCard, photos: PhotosCard, focus: FocusCard, spending: SpendingCard, weather: WeatherCard };
-const PANELS = { heatmap: HeatmapSettings, weather: WeatherSettings };
+const CONVERTED = { ...HEALTH_CARDS, rhythm: RhythmCard, heatmap: HeatmapCard, freq: FreqCard, photos: PhotosCard, focus: FocusCard, spending: SpendingCard, weather: WeatherCard, ...WALL_CARDS };
+const PANELS = { heatmap: HeatmapSettings, weather: WeatherSettings, ...WALL_PANELS };
 
 const CARDS = {
   habits: (props, controls) => (

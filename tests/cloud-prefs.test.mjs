@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const app = appSource();
 const cards = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
-const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+const prefs = readFileSync(new URL("../ui/views/today-prefs.js", import.meta.url), "utf8");
 
 // User 10/28: in the cloud edition the Today layout and weather city must be the same on every device.
 test("cloud edition syncs the Today layout and weather city with the records", () => {
@@ -17,6 +17,6 @@ test("cloud edition syncs the Today layout and weather city with the records", (
   );
   assert.match(app, /adoptCloudProfile\(payload, \{ skipCloud: true, preserveUpdatedAt: true \}\);\n\s+if \(!full\) return;\n\s+renderDeviceProfile\(\);\n\s+applyCloudPrefs\(\{ skipCloud: true, preserveUpdatedAt: true \}\);/);
   assert.match(cards, /setPref\(KEY\(\), JSON\.stringify\(layout\)\);\n  globalThis\.LifeLedgerPrefs\?\.changed\(\);/);
-  assert.match(widgets, /window\.LifeLedgerPrefs\?\.keys\(\)\.includes\(k\)/);
+  assert.match(prefs, /globalThis\.LifeLedgerPrefs\?\.keys\(\)\.includes\(key\)\) globalThis\.LifeLedgerPrefs\.changed\(\)/);
   assert.match(app, /function notePrefChange\(\) \{\n  if \(!cloudMode/, "local edition never writes prefs into records");
 });
