@@ -150,7 +150,7 @@ test("Batch 12 r7 — Money Escape clears filters and split subtotal", () => {
 test("Batch 12 r8 — Today spending opens Money with day filter", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+  const widgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
   assert.match(css, /\.ledger-list-wrap\.is-spotlight/);
   assert.match(ledgerUi, /function openToDay\(/);
   assert.match(ledgerUi, /openToDay,/);
@@ -182,7 +182,7 @@ test("Batch 13 r1 — Money sample entry onboarding", () => {
 test("Batch 13 r2 — journal autosave pulse + mood pick polish", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+  const widgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
   assert.match(css, /Batch 13 r2 — journal autosave pulse/);
   assert.match(uiSource(), /restart\(badge\.current, "is-saved", 900\)/, "the day note's autosave badge pulses after typing");
   assert.match(app, /function pulseMoodButton\(/);
@@ -259,8 +259,8 @@ test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
 test("Batch 13 r9 — Today spending open + ledger heat press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const todayWidgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-  assert.match(todayWidgets, /pressBump\?\.\(btn, "is-spend-press"\)/);
+  const todayWidgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
+  assert.match(todayWidgets, /pressBump\?\.\(el, "is-spend-press"\)/);
   assert.match(css, /is-spend-press/);
   assert.match(css, /is-heat-press/);
 });

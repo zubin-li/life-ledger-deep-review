@@ -42,7 +42,8 @@ export function weekDistance(fromKey, toKey) {
 }
 
 const EMPTY_LOG = () => ({ completed: [], mood: "", moodReason: "", note: "" });
-export function logOn(data, date) { return data.logs[date] || EMPTY_LOG(); }
+// A stored day may lack fields (older saves, hand-written records); readers always get the full shape.
+export function logOn(data, date) { const log = data.logs[date]; return log?.completed ? log : { ...EMPTY_LOG(), ...log }; }
 export function activeHabitsOn(data, date) {
   return data.habits.filter(h => h.active && h.versions.some(v => v.effectiveDate <= date));
 }

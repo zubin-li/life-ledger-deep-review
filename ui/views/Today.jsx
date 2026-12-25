@@ -7,6 +7,11 @@ import { TodayCalendarToolbarText, TodayCalendarCard, ViewSwitch, Legend, MonthB
 import { TodayGrid } from "./TodayCards.jsx";
 import { EXTRA_CARDS, extraCard } from "./TodayWidgetShells.jsx";
 import { HEALTH_CARDS } from "./TodayHealthCards.jsx";
+import { RhythmCard, HeatmapCard, HeatmapSettings, FreqCard } from "./TodayHabitCards.jsx";
+import { PhotosCard, FocusCard, SpendingCard } from "./TodayToolCards.jsx";
+
+const CONVERTED = { ...HEALTH_CARDS, rhythm: RhythmCard, heatmap: HeatmapCard, freq: FreqCard, photos: PhotosCard, focus: FocusCard, spending: SpendingCard };
+const PANELS = { heatmap: HeatmapSettings };
 
 const CARDS = {
   habits: (props, controls) => (
@@ -56,7 +61,7 @@ const CARDS = {
       <Legend className="calendar-legend" channel="calendar" placeholder />
     </section>
   ),
-  ...Object.fromEntries(EXTRA_CARDS.map(id => [id, extraCard(id, HEALTH_CARDS[id])])),
+  ...Object.fromEntries(EXTRA_CARDS.map(id => [id, extraCard(id, CONVERTED[id])])),
 };
 
 export function TodayView() {
@@ -66,7 +71,7 @@ export function TodayView() {
         <TodayHero />
         <MoodCard />
       </div>
-      <TodayGrid cards={CARDS} />
+      <TodayGrid cards={CARDS} panels={PANELS} />
     </section>
   );
 }

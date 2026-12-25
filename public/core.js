@@ -9187,7 +9187,8 @@ var LifeLedgerCore = (() => {
   }
   var EMPTY_LOG = () => ({ completed: [], mood: "", moodReason: "", note: "" });
   function logOn(data2, date) {
-    return data2.logs[date] || EMPTY_LOG();
+    const log = data2.logs[date];
+    return log?.completed ? log : { ...EMPTY_LOG(), ...log };
   }
   function activeHabitsOn(data2, date) {
     return data2.habits.filter((h) => h.active && h.versions.some((v) => v.effectiveDate <= date));

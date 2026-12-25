@@ -60,12 +60,13 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
 
   assert.match(uiSource(), /id="moodCardHit" onClick=\{openDay\}/);
   assert.match(uiSource(), /id="foundationsCardHit"[^>]*\n\s*onClick=\{\(\) => \{ if \(!editing\(\)\) switchToView\("habits"\)/);
-  assert.match(widgets, /wireHit\(cards\.focus,/);
-  assert.match(widgets, /setDailyToolPage\("focus"\)/);
-  assert.doesNotMatch(widgets, /wireHit\(cards\.focus[\s\S]{0,180}handleFocusQuickPrimary/);
-  assert.match(widgets, /wireHit\(cards\.spending, openTodayLedgerSheet\)/);
+  const tools = readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
+  assert.match(tools, /<CardArticle id="focus" onOpen=\{openFocusPage\}/);
+  assert.match(tools, /function openFocusPage\(\) \{\n\s*setDailyToolPage\("focus"\);/);
+  assert.doesNotMatch(tools.slice(tools.indexOf("function openFocusPage"), tools.indexOf("export function FocusCard")), /handleFocusQuickPrimary/);
+  assert.match(tools, /<CardArticle id="spending" onOpen=/);
   assert.match(widgets, /openSettings\("weather"\)/);
-  assert.match(widgets, /switchToView\("review"\)/);
+  for (const file of ["TodayHabitCards.jsx", "TodayHealthCards.jsx"]) assert.match(readFileSync(new URL(`../ui/views/${file}`, import.meta.url), "utf8"), /switchToView\("review"\)/, file);
   assert.doesNotMatch(index, /data-open-settings/);
   assert.doesNotMatch(widgets, /tw-set-city|tw-spend-add/);
 });

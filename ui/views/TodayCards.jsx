@@ -5,6 +5,7 @@ import React, { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncE
 import { createPortal } from "react-dom";
 import { renderToday } from "../today-actions.js";
 import { Chip, OFFLINE } from "./TodayWidgetShells.jsx";
+import { NS } from "./today-prefs.js";
 import { useLang } from "../kit/T.jsx";
 
 const T = {
@@ -61,7 +62,6 @@ const ORDER = ["habits", "wall2", "rhythm", "dayplan", "calendar", "tools", "wal
 const START = { habits: ["W"], wall2: ["S"], rhythm: ["S"], dayplan: ["L"], calendar: ["L"], tools: ["L"], wall: ["M"] };
 
 // Demo preview workspace keeps its own layout (same suffix as today-widgets.js).
-const NS = () => { const preview = new URLSearchParams(globalThis.location?.search).get("local-preview"); return preview ? `-preview-${preview}` : ""; };
 const KEY = () => "life-ledger-web-today-cards-v4" + NS(), OLD = () => "life-ledger-web-today-cards-v3" + NS();
 const ONBOARD_KEY = () => "life-ledger-today-cards-onboarding-dismissed" + NS();
 const setPref = (key, value) => globalThis.LifeLedgerCore.devicePrefs.setPref(key, value);
@@ -168,7 +168,7 @@ function Controls({ id, index, count }) {
 }
 
 // The cards inside #todayView, in layout order. `cards` maps id → (wrapper props, card controls) → element.
-export function TodayGrid({ cards }) {
+export function TodayGrid({ cards, panels = {} }) {
   const { layout, editing, geo } = useGrid();
   const shown = layout.filter(r => !r.hidden);
   return (
@@ -184,14 +184,14 @@ export function TodayGrid({ cards }) {
         return <Fragment key={row.id}>{cards[row.id](props, <Controls id={row.id} index={shown.indexOf(row)} count={shown.length} />)}</Fragment>;
       })}
       {OMIT.length > 0 && createPortal(OMIT.map(id => <Fragment key={id}>{cards[id]({ "data-card": id }, null)}</Fragment>), offstage())}
-      <GridBehaviour editing={editing} />
+      <GridBehaviour editing={editing} panels={panels} />
     </>
   );
 }
 
 // Everything that is not markup: columns from the canvas width, edit mode, drag sorting, card buttons, the
 // toolbar, the two dialogs and the first-run hint (rendered into <body> like before).
-function GridBehaviour({ editing }) {
+function GridBehaviour({ editing, panels }) {
   const { layout, geo, sheet, library } = useGrid();
   const [mounted, setMounted] = useState(false);
   const lastPer = useRef("");
@@ -293,7 +293,7 @@ function GridBehaviour({ editing }) {
   }, []);
 
   if (!mounted) return null;
-  return createPortal(<><EditToggle /><Toolbar /><SettingsSheet id={sheet} /><Library open={library} /><OnboardHint /></>, document.body);
+  return createPortal(<><EditToggle /><Toolbar /><SettingsSheet id={sheet} Panel={panels[sheet]} /><Library open={library} /><OnboardHint /></>, document.body);
 }
 
 function EditToggle() {
@@ -348,7 +348,8 @@ function useModal(ref, open, onClose) {
   }, []);
 }
 
-function SettingsSheet({ id }) {
+// Panel: a converted card's own settings (React); other cards fill the panel from today-widgets.js hooks.
+function SettingsSheet({ id, Panel }) {
   const lang = useLang();
   const { layout } = useGrid();
   const ref = useRef(null), extra = useRef(null), filledFor = useRef("");
@@ -364,10 +365,10 @@ function SettingsSheet({ id }) {
   useModal(ref, Boolean(id), onClose);
   // The card's own settings (city search, palette, photo wall) are page-script panels.
   useEffect(() => {
-    if (!id || !extra.current) return;
+    if (!id || Panel || !extra.current) return;
     if (filledFor.current !== id) { extra.current.replaceChildren(); filledFor.current = id; hooks[id]?.settings?.(extra.current); }
     else hooks[id]?.relabel?.(extra.current);
-  }, [id, lang]);
+  }, [id, lang, Panel]);
   const row = layout.find(r => r.id === id), card = byId[id];
   const pickSize = size => {
     saveLayout(snap.layout.map(r => (r.id === id ? { ...r, size } : r)), { render: true });
@@ -394,7 +395,7 @@ function SettingsSheet({ id }) {
               </button>
             ))}
           </div>
-          <div className="tc-extra" ref={extra}></div>
+          {Panel ? <div className="tc-extra" key={id}><Panel /></div> : <div className="tc-extra" ref={extra} key="script"></div>}
           <button type="button" className="text-button tc-remove" onClick={remove}>{tr("hide")}</button>
         </div>
       </form>

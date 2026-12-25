@@ -1,8 +1,9 @@
 // The extra Today cards' markup and the card chips, converted from the HTML strings of public/today-widgets.js
 // (htmltojsx, 2026-12-25). React owns these elements; today-widgets.js fills the empty leaves (text, lists, charts).
 /* global __LL_OFFLINE__ */
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { colors } from "../runtime.js";
+import { useTw } from "./today-widget-text.js";
 
 // The offline Android build (no network): build-ui.mjs defines the flag.
 export const OFFLINE = __LL_OFFLINE__;
@@ -27,7 +28,40 @@ const ICON = {
 
 // Accent per card chip (same as the old tone table).
 const TONE = { vitals: "coral", steps: "sage", sleep: "violet", weather: "blue", rhythm: "sage", heatmap: "sage", focus: "violet", photos: "amber", freq: "coral", spending: "coral", mood: "amber", habits: "sage", calendar: "blue", dayplan: "cyan", tools: "violet" };
-export const paintStyle = id => { const c = colors[TONE[id]] || colors.sage; return { "--w-solid": c.solid, "--w-soft": c.soft }; };
+export const paint = name => { const c = colors[name] || colors.sage; return { "--w-solid": c.solid, "--w-soft": c.soft }; };
+export const paintStyle = id => paint(TONE[id]);
+const editing = () => document.getElementById("todayView")?.classList.contains("tc-editing");
+
+// A hairline illustration (hairline.js inlines and caches the SVG; it redraws only when the name changes).
+export function Art({ name, className = "" }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => globalThis.LifeLedgerHairline?.mount(ref.current, name), [name]);
+  return <div className={`tw-art${className}`} data-art={name} ref={ref} />;
+}
+
+// The original .daily-goals-card shell for converted cards. Tappable cards open onOpen from the hit or anywhere on
+// the card except its own controls. `empty` toggles "is-empty" without touching classes motion code adds.
+export function CardArticle({ id, tappable = true, side, hitLabel, onOpen, empty, style, children }) {
+  const t = useTw();
+  const ref = useRef(null);
+  useLayoutEffect(() => { if (empty !== undefined) ref.current.classList.toggle("is-empty", Boolean(empty)); });
+  const click = event => {
+    if (!onOpen || editing()) return;
+    if (!event.target.closest(".tc-card-hit") && event.target.closest("button, a, input, select, textarea")) return;
+    onOpen(event);
+  };
+  return (
+    <article ref={ref} className={`daily-goals-card tw-card tw-${id}`} style={{ ...paintStyle(id), ...style }} onClick={click}>
+      {tappable && <button type="button" className="tc-card-hit" aria-label={hitLabel || t(id)} />}
+      <div className="daily-goals-heading">
+        <div className="ll-head"><Chip id={id} /><span className="kicker">{t(`${id}K`)}</span><h3>{t(id)}</h3></div>
+        {side}
+        {tappable && <span className="tc-card-chevron" aria-hidden="true">›</span>}
+      </div>
+      <div className="tw-body">{children}</div>
+    </article>
+  );
+}
 
 // A card title block with its chip, painted in the card's accent.
 export function CardHead({ id, children }) {
@@ -46,15 +80,6 @@ const SHELL = {
   weather: { tappable: true,
     side: <><span className="tw-side" id="weatherCityName" /></>,
     body: <><div className="weather-empty" hidden><div className="tw-art" data-art="today-morning" /><strong data-tw="weatherEmptyTitle" /><p data-tw="chooseCity" /></div><div className="weather-current-line"><div id="weatherDetail" /><span id="weatherDailyRange" /></div><div id="weatherPlot" tabIndex={0} role="group" /><input id="weatherHour" className="sr-only" type="range" min={0} max={23} defaultValue={0} hidden /><span id="weatherPrecipHint" className="weather-rain-hint" /><div className="weather-footer"><span id="weatherStatus" className="tw-caption" role="status" hidden />{__LL_OFFLINE__ ? <span className="tw-caption">Offline</span> : <a className="tw-caption" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a>}</div></> },
-  rhythm: { tappable: true,
-    side: <><strong className="tw-side tw-rhythm-pct" /></>,
-    body: <><ol className="tw-rhythm-days" /><p className="tw-caption tw-rhythm-tomorrow" /></> },
-  heatmap: { tappable: false,
-    side: <><span className="tw-side tw-heat-month" /></>,
-    body: <><div className="tw-heat-stats" /><div className="tw-heat-box"><div className="tw-heat-weekdays" aria-hidden="true" /><div className="tw-heat-grid" /></div><p className="tw-heat-legend" /></> },
-  freq: { tappable: false,
-    side: <><span className="tw-side tw-freq-month" /></>,
-    body: <><div className="tw-freq-info"><div className="tw-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx={18} cy={18} r="15.5" /><circle className="on" cx={18} cy={18} r="15.5" /></svg><b className="tw-freq-count" /></div><div className="tw-freq-tabs" role="tablist" /></div><div className="tw-heat-box"><div className="tw-heat-weekdays" aria-hidden="true" /><div className="tw-freq-grid tw-heat-grid" /></div></> },
   photos: { tappable: false,
     side: <><button type="button" className="text-button tw-open-day" data-tw="openDay" /></>,
     body: <><div className="tw-photo-list" /><p className="tw-caption tw-photo-note" /></> },
@@ -93,7 +118,15 @@ export function WidgetArticle({ id }) {
 }
 
 export const EXTRA_CARDS = ["weather", "freq", "rhythm", "heatmap", "wall", "wall2", "wall3", "photos", "focus", "spending", "sleep", "steps", "vitals"];
+// A card that throws shows empty instead of taking the whole page down (as an old script error stayed in its card).
+class CardBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error("Today card failed", error); }
+  render() { const { failed } = this.state; return failed ? null : this.props.children; }
+}
+
 // today-widgets.js finds the cards it still fills by data-module; converted cards bring their own Article.
 export const extraCard = (id, Article) => (props, controls) => (
-  <div {...props} data-module={id} className="tc-card">{controls}{Article ? <Article /> : <WidgetArticle id={id} />}</div>
+  <div {...props} data-module={id} className="tc-card">{controls}{Article ? <CardBoundary><Article size={props["data-size"]} /></CardBoundary> : <WidgetArticle id={id} />}</div>
 );

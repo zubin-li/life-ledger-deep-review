@@ -1,7 +1,7 @@
 // Today's Apple Health cards (sleep, steps, vitals), converted from the string renderers in public/today-widgets.js.
 // Data: health records from the Apple Health import (core/health-import.js); windows end on the selected day.
 // Repaints on data saves and on LifeLedgerViews.render("todayWidgets") (selection changes, today-widgets.js render()).
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import * as H from "../../core/health-stats.js";
 import { monthKey } from "../../core/model.js";
 import { dataReady, readData, useData, useViewTick } from "../data-store.js";
@@ -10,7 +10,7 @@ import { tr } from "../i18n.js";
 import { switchToView } from "../boot.js";
 import { partial, sleepNote, text as say } from "../health-charts.js";
 import { useTw } from "./today-widget-text.js";
-import { Chip, paintStyle } from "./TodayWidgetShells.jsx";
+import { CardArticle } from "./TodayWidgetShells.jsx";
 
 const locale = () => globalThis.document?.documentElement.lang || "zh";
 const fmtN = n => Math.round(n).toLocaleString(locale());
@@ -20,7 +20,6 @@ const wdFmt = d => new Intl.DateTimeFormat(locale(), { weekday: "narrow" }).form
 const compactN = n => new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
 // "Sleep, Rhythm": the hit names the card and where it leads (the i18n table loads with the data core).
 const hit = (t, id) => (dataReady() ? `${t(id)}, ${tr("review.rhythm")}` : t(id));
-const editing = () => document.getElementById("todayView")?.classList.contains("tc-editing");
 
 function useHealthDay() {
   useData();
@@ -51,28 +50,6 @@ function openHealthReview(metric) {
       block?.querySelector("h3")?.after(detail);
     }
   }));
-}
-
-// The original .daily-goals-card shell; the whole card opens Review, except its own buttons.
-function HealthArticle({ id, empty, side, hitLabel, children }) {
-  const t = useTw();
-  const ref = useRef(null);
-  useLayoutEffect(() => { ref.current.classList.toggle("is-empty", Boolean(empty)); });
-  const open = event => {
-    if (editing() || (event.target.closest("button, a, input, select, textarea") && !event.target.closest(".tc-card-hit"))) return;
-    openHealthReview(id);
-  };
-  return (
-    <article ref={ref} className={`daily-goals-card tw-card tw-${id}`} style={paintStyle(id)} onClick={open}>
-      <button type="button" className="tc-card-hit" aria-label={hitLabel || t(id)} />
-      <div className="daily-goals-heading">
-        <div className="ll-head"><Chip id={id} /><span className="kicker">{t(`${id}K`)}</span><h3>{t(id)}</h3></div>
-        {side}
-        <span className="tc-card-chevron" aria-hidden="true">›</span>
-      </div>
-      <div className="tw-body">{children}</div>
-    </article>
-  );
 }
 
 // "Import / Update" button; shows the importer's progress text while it runs.
@@ -161,7 +138,7 @@ export function SleepCard() {
   const stats = H.sleepStats(data, day, 7);
   const note = !days.length ? t("sleepEmpty") : stats.count ? t("sleepAvg7", { h: hm(Math.round(stats.duration)) }) + " · " + sleepNote(stats) : t("sleepNone");
   return (
-    <HealthArticle id="sleep" empty={!days.length} hitLabel={hit(t, "sleep")} side={<ImportButton className="tw-sleep-import" has={days.length > 0} />}>
+    <CardArticle id="sleep" empty={!days.length} hitLabel={hit(t, "sleep")} onOpen={() => openHealthReview("sleep")} side={<ImportButton className="tw-sleep-import" has={days.length > 0} />}>
       <div className="tw-sleep-main"><strong className="tw-sleep-total">{mins ? hm(mins) : "—"}</strong><span className="tw-sleep-span">{mins ? `${n.bed} → ${n.wake}` : ""}</span></div>
       <div className="tw-sleep-bar" aria-hidden="true" hidden={!staged}>{parts.map(([k, m]) => <i key={k} className={`is-${k}`} style={{ flex: m / sum }} />)}</div>
       <p className="tw-sleep-legend">
@@ -170,7 +147,7 @@ export function SleepCard() {
       </p>
       <div className="tw-sleep-week" hidden={!days.length}><TimingBars data={data} day={day} /></div>
       <p className="tw-caption tw-sleep-note">{note}</p>
-    </HealthArticle>
+    </CardArticle>
   );
 }
 
@@ -184,13 +161,13 @@ export function StepsCard() {
   const m30 = H.windowMean(data, day, 30), y30 = H.windowMean(data, H.lastYear(day), 30), comp = H.compare(data, day, 30, H.lastYear(day));
   const note = !days.length ? t("stepsEmpty") : comp ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${comp.percent > 0 ? "+" : ""}${Math.round(comp.percent)}%` }) : "";
   return (
-    <HealthArticle id="steps" empty={!days.length} hitLabel={hit(t, "steps")} side={<ImportButton className="tw-steps-import" has={days.length > 0} />}>
+    <CardArticle id="steps" empty={!days.length} hitLabel={hit(t, "steps")} onOpen={() => openHealthReview("steps")} side={<ImportButton className="tw-steps-import" has={days.length > 0} />}>
       <div className="tw-sleep-main"><strong className="tw-sleep-total tw-steps-total">{n ? n.toLocaleString(locale()) : "—"}</strong><span className="tw-sleep-span tw-steps-unit">{n ? t("stepsUnit") : ""}</span></div>
       <p className="tw-caption tw-steps-delta">{delta}</p>
       <div className="tw-steps-week" hidden={!days.length}><StepBars data={data} day={day} baseline={baseline} /></div>
       <p className="tw-caption tw-steps-baseline">{`${say("虚线 = 前30天日均", "Dashed = prior 30-day mean", "Gestrichelt = Mittel der 30 Tage davor")} ${baseline ? fmtN(baseline) : "—"}`}</p>
       <p className="tw-caption tw-sleep-note tw-steps-note">{note}</p>
-    </HealthArticle>
+    </CardArticle>
   );
 }
 
@@ -217,7 +194,7 @@ export function VitalsCard() {
   const vo2 = v.vo2 || {}, last = Object.keys(vo2).filter(d => d <= day).sort().at(-1);
   const ago = last && Object.keys(vo2).filter(d => d <= H.shift(last, -330) && d >= H.shift(last, -400)).sort().at(-1);
   return (
-    <HealthArticle id="vitals" empty={!has}>
+    <CardArticle id="vitals" empty={!has} onOpen={() => openHealthReview("vitals")}>
       <dl className="tw-vital-list">
         <VitalRow data={v.rhr || {}} day={day} label="vRhr" unit="vRhrU" worseUp flat={2} />
         <VitalRow data={v.hrv || {}} day={day} label="vHrv" unit="vHrvU" worseUp={false} flat={4} />
@@ -229,7 +206,7 @@ export function VitalsCard() {
         ) : null}
       </dl>
       <p className="tw-caption tw-vitals-note" hidden={has}>{has ? "" : t("vitalsEmpty")}</p>
-    </HealthArticle>
+    </CardArticle>
   );
 }
 

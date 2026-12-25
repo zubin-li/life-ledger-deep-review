@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { exportRange, mergeBackupData } from "../core/backup.js";
 
 const app = appSource();
-const widgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+const widgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
 
 test("scopedState includes ledger for backup export", () => {
   assert.match(app, /scopeLedgerForBackup\(\s*\n?\s*state\.ledger/);
@@ -19,7 +19,7 @@ test("mergeBackupData merges ledger via LifeLedgerLedger", () => {
 
 test("Today spending avoids negative zero formatting", () => {
   // Slice 1: total is shown as a positive amount, so no sign flip can produce "-0".
-  assert.match(widgets, /L\.formatMoney\(todayMinor, cur, locale\)/);
+  assert.match(widgets, /L\.formatMoney\(todayMinor, cur, LOCALE\[lang\] \|\| "de-DE"\)/);
   assert.doesNotMatch(widgets, /formatMoney\(-todayMinor/);
 });
 

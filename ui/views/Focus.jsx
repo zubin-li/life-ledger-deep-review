@@ -184,6 +184,14 @@ function openFocusTimerDialog() {
 // State classes are toggled, never set through className: motion code adds its own classes to these nodes.
 const useClasses = (ref, map) => useLayoutEffect(() => { Object.entries(map).forEach(([cls, on]) => ref.current?.classList.toggle(cls, Boolean(on))); });
 
+// The timer as every view shows it (time, progress, phase, button text), for the Today focus card; null before data loads.
+export function useFocusView() {
+  const s = useSnapshot();
+  useData();
+  useLang();
+  return dataReady() ? view(s) : null;
+}
+
 export function FocusMiniStatus() {
   const s = useSnapshot();
   useData();
