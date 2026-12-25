@@ -28,7 +28,7 @@ test("ledger-ui hands the page host to the Money UI when present", () => {
 
 test("import wizard takes several files and pairs by source", () => {
   const money = read("money-ui.js");
-  assert.match(money, /data-import-file multiple/);
+  assert.match(money, /"data-import-file": "",\s*multiple: true/);
   assert.match(money, /data-import-file-remove/);
   assert.match(money, /内部抵消/);
   assert.match(money, /Internal offsets/);
@@ -133,7 +133,7 @@ test("wizard previews proposed-card unmatched rows and sends only checked old tr
   const chosenId = oldEntries[0].txId;
   imp.transferPicks[imp.plan.transfers.indexOf(oldEntries[1])] = false;
   let submit;
-  UI.bindImportSheet({ addEventListener() {}, querySelectorAll: () => [], querySelector: selector => selector === "[data-import-commit]" ? { addEventListener: (_, fn) => { submit = fn; } } : null }, state.ledger);
+  submit = UI.importCommitClick;
   const sentinel = new Error("captured selections");
   let selections;
   B.commitImport = (_, __, selected) => { selections = selected; throw sentinel; };

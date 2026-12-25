@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
-  pickerBinds, openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
+  openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
   openSettingsSheet, openImportWizard, bank,
 } from "../money-ui.js";
@@ -17,20 +17,21 @@ export function showSheet(node) {
   const el = sheetHost();
   if (!sheetRoot) { el.replaceChildren(); sheetRoot = createRoot(el); }
   shown = cloneElement(node, { key: ++opened });
+  resetPickers();
   flushSync(() => sheetRoot.render(shown));
   return el;
 }
 /** String sheets write innerHTML into the same host: hand it back first. */
 export function dropSheetRoot() { if (sheetRoot) { sheetRoot.unmount(); sheetRoot = null; shown = null; } }
 /** Re-render the open sheet (e.g. after a merchant icon change); unsaved inputs stay. */
-export function repaintSheet() { if (sheetRoot && shown) { shown = cloneElement(shown); flushSync(() => sheetRoot.render(shown)); } }
+export function repaintSheet() { if (sheetRoot && shown) { shown = cloneElement(shown); resetPickers(); flushSync(() => sheetRoot.render(shown)); } }
 
-function CategoryPicker({ value, kind = "", ledger, onPick, token = "", warn = false }) {
-  const idx = useRef(null);
+// Numbered in render order like the old string pickers (0, 1, …); the click hands its spec over directly.
+let pickerSeq = 0;
+export const resetPickers = () => { pickerSeq = 0; };
+export function CategoryPicker({ value, kind = "", ledger, onPick, token = "", warn = false }) {
   const spec = { value: value || "", kind, onPick, ledger, token, react: true };
-  if (idx.current == null) idx.current = pickerBinds.push(spec) - 1;
-  else pickerBinds[idx.current] = spec;
-  return <span className={`money-picker${warn ? " is-uncat" : ""}`} data-money-picker={idx.current}><button type="button" className="money-picker-btn" data-picker-btn="" data-picker-token={token} onClick={e => openBoundPicker(e.currentTarget)}>{value ? catName(ledgerState(), value) : t("选择类别", "Choose category", "Kategorie wählen")}</button></span>;
+  return <span className={`money-picker${warn ? " is-uncat" : ""}`} data-money-picker={pickerSeq++}><button type="button" className="money-picker-btn" data-picker-btn="" data-picker-token={token} onClick={e => openBoundPicker(e.currentTarget, spec)}>{value ? catName(ledgerState(), value) : t("选择类别", "Choose category", "Kategorie wählen")}</button></span>;
 }
 
 const closeButtons = () => <button className="secondary-button" type="button" data-close-sheet="" onClick={closeSheet}>{t("取消", "Cancel", "Abbrechen")}</button>;

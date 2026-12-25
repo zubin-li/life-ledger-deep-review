@@ -2,6 +2,7 @@
    Data helpers live in ledger-core.js (moneyMonth, budgetHint, filterMoneyRows, guessCategory, FX helpers). */
 import { createElement } from "react";
 import { paintPage } from "./views/MoneyPage.jsx";
+import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
 import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet } from "./views/MoneySheets.jsx";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
@@ -736,7 +737,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     if (!el) return;
     el.classList.remove("money-open");
     ui.import = null;
-    setTimeout(() => { if (!ui.import) el.innerHTML = ""; }, 220);
+    setTimeout(() => { if (!ui.import) { dropImportRoot(); el.innerHTML = ""; } }, 220);
   }
   function defaultAccountId(ledger) {
     return (ledger.accounts || []).find(a => !a.archived)?.id || "";
@@ -951,8 +952,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return el;
   }
 
-  function openBoundPicker(btn) {
-    const spec = pickerBinds[Number(btn.closest("[data-money-picker]")?.dataset.moneyPicker)];
+  function openBoundPicker(btn, given) {
+    const spec = given || pickerBinds[Number(btn.closest("[data-money-picker]")?.dataset.moneyPicker)];
     if (!spec) return;
     closeCategoryPicker(false);
     pickerOpen = { btn, spec, query: "", active: 0, flat: [] };
@@ -1054,157 +1055,10 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   function mountImportSheet() {
     const imp = ui.import;
     if (!imp?.open || !ctx || !bank()) return;
-    beginPickers();
-    const B = bank();
-    const ledger = ledgerState();
-    const root_ = importSheetEl();
-    const step = imp.step;
-    const steps = [1, 2, 3].map(n => `<span class="money-import-step${n === step ? " is-on" : n < step ? " is-done" : ""}">${n}</span>`).join("");
-    let body = "";
-    let wide = false;
-    if (step === 1) {
-      const prompt = B.buildAiImportPrompt ? B.buildAiImportPrompt(ledger, { lang: ctx.lang?.() || "en" }) : "";
-      const fileList = (imp.files || []).map((f, i) => `<li><span>${esc(f.name)}</span><button class="money-import-file-x" type="button" data-import-file-remove="${i}" aria-label="${esc(t("移除", "Remove", "Entfernen"))}">×</button></li>`).join("");
-      body = `<p class="sub">${t("一次放入所有 CSV 或 Amex XLSX 账单，逐份确认账户，或粘贴 AI 整理的结果。", "Drop all CSV or Amex XLSX statements at once, confirm each account, or paste an AI result.", "Alle CSV- oder Amex-XLSX-Auszüge gemeinsam ablegen, Konten bestätigen oder ein KI-Ergebnis einfügen.")}</p>
-        <div class="money-import-ai-actions">
-          <button class="secondary-button" type="button" data-import-copy-prompt>${t("复制 AI 提示词", "Copy AI prompt", "KI-Prompt kopieren")}</button>
-          ${imp.promptCopied ? `<span class="money-hint money-import-copied">${t("已复制", "Copied", "Kopiert")}</span>` : ""}
-        </div>
-        <details class="money-import-prompt" ${imp.aiPromptOpen ? "open" : ""}><summary>${t("查看提示词", "View prompt", "Prompt anzeigen")}</summary>
-          <textarea class="money-textarea money-import-prompt-text" readonly rows="8">${esc(prompt)}</textarea>
-        </details>
-        <label class="money-import-drop"><input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-file multiple hidden><span>${t("点选或拖入 CSV / XLSX 文件", "Tap or drop CSV / XLSX files", "CSV- / XLSX-Dateien wählen oder ablegen")}</span></label>
-        ${fileList ? `<ul class="money-import-files">${fileList}</ul>` : ""}
-        <label class="money-field"><span>${t("粘贴 AI 结果", "Paste AI result", "KI-Ergebnis einfügen")}</span>
-          <textarea class="money-textarea" rows="5" data-import-paste placeholder="${esc(t("可含 ``` 代码块与 ROWS=/TOTAL= 行", "May include a ``` fence and ROWS=/TOTAL=", "Darf ```-Block und ROWS=/TOTAL= enthalten"))}">${esc(imp.pasteText || "")}</textarea>
-        </label>
-        <label class="money-toggle money-import-pending"><span>${t("跳过银行尚未入账的交易", "Skip pending rows", "Vorgemerkte überspringen")}</span><button class="money-switch" type="button" role="switch" aria-checked="${imp.skipPending}" data-import-skip-pending></button></label>`;
-    } else if (step === 2 && imp.parsed) {
-      const unsure = imp.parsed.presetId === "generic" || !mappingReady(imp.mapping);
-      const cols = imp.parsed.columns || [];
-      const colOpts = (sel, ix) => `<select class="money-select" data-map-field="${esc(sel)}">${`<option value="-1">${t("（不对应）", "(none)", "(keine)")}</option>`}${cols.map((c, i) => `<option value="${i}" ${i === ix ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
-      const sure = !unsure && !imp.mappingOpen;
-      const preview = previewCells(imp.parsed, imp.mapping);
-      body = `<p class="money-import-detect">${esc(t(`正在对应：${imp.mapLabel || ""}（${(imp.mapAt || 0) + 1}/${(imp.mapQueue || []).length || 1}）`, `Mapping: ${imp.mapLabel || ""} (${(imp.mapAt || 0) + 1}/${(imp.mapQueue || []).length || 1})`, `Zuordnung: ${imp.mapLabel || ""} (${(imp.mapAt || 0) + 1}/${(imp.mapQueue || []).length || 1})`))} · ${t("识别为：", "Detected as: ", "Erkannt als: ")}<strong>${esc(presetLabel(imp.parsed.presetId))}</strong></p>
-        ${sure ? `<button class="money-link money-import-map-toggle" type="button" data-import-map-toggle>${t("列对应关系（已自动识别）", "Column mapping (auto-detected)", "Spaltenzuordnung (automatisch)")}</button>` : ""}
-        <div class="money-import-map${sure ? " is-collapsed" : ""}" data-import-map-panel>
-          <table class="money-import-table"><thead><tr>${IMPORT_FIELDS.map(f => `<th>${esc(fieldLabel(f))}<div>${colOpts(f, imp.mapping[f])}</div></th>`).join("")}</tr></thead>
-          <tbody>${preview.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
-        </div>`;
-      wide = true;
-    } else if (step === 3 && imp.plan) {
-      const unread = imp.unreadable || [];
-      const counts = importCounts();
-      const chips = [
-        ["new", t("新增", "New", "Neu"), counts.new],
-        ["offset", t("内部抵消", "Internal offsets", "Interne Verrechnung"), counts.offset],
-        ["duplicate", t("可能重复", "Possible duplicate", "Mögliches Duplikat"), counts.duplicate],
-        ["uncategorized", t("待分类", "Uncategorized", "Nicht kategorisiert"), counts.uncategorized],
-        ["unreadable", t("无法读取", "Unreadable", "Nicht lesbar"), counts.unreadable],
-        ["skipped", t("已跳过", "Skipped", "Übersprungen"), counts.skipped],
-      ];
-      body = `<div class="money-import-summary">${chips.map(([k, label, n]) => `<span class="money-chip${k === "uncategorized" && n ? " money-chip-warn" : ""}" style="--c:var(--cat-${k === "uncategorized" && n ? "4" : "7"})">${esc(label)} <b>${n}</b></span>`).join("")}</div>`;
-      if (!ledger.settings.ownerNames.length) body += `<label class="money-field"><span>${t("你的姓名（用于识别自己账户之间的转账）", "Your name (to recognise transfers between your own accounts)", "Dein Name (um Umbuchungen zwischen eigenen Konten zu erkennen)")}</span><input class="money-input" data-import-owner value="${esc(imp.ownerName)}" maxlength="80" autocomplete="name"></label>`;
-      const proposals = [...new Map(imp.parsedFiles.filter(f => f.proposal).map(f => [f.proposal.id, f.proposal])).values()];
-      const accountOptions = (selected) => (ledger.accounts || []).filter(a => !a.archived).map(a =>
-        `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")
-        + proposals.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(t(`新建账户：${a.name}`, `Create account: ${a.name}`, `Konto anlegen: ${a.name}`))}</option>`).join("");
-      body += imp.parsedFiles.map((f, i) => `<label class="money-field"><span>${esc(f.name)} · ${esc(presetLabel(f.parsed.presetId))}</span><select class="money-select" data-import-account="${i}" aria-label="${esc(t(`${f.name} 的账户`, `Account for ${f.name}`, `Konto für ${f.name}`))}">${accountOptions(f.accountId)}</select></label>`).join("");
-      for (const s of imp.sourceChecks || []) {
-        body += `<p class="money-import-ai-check" data-import-rowcheck>${esc(t(
-          `${s.name}：已解析 ${s.parsed} 行，合计 ${(s.total / 100).toFixed(2)}`,
-          `${s.name}: parsed ${s.parsed} rows, total ${(s.total / 100).toFixed(2)}`,
-          `${s.name}: ${s.parsed} Zeilen gelesen, Summe ${(s.total / 100).toFixed(2)}`,
-        ))}</p>`;
-        if (s.aiReport) {
-          const mismatch = s.aiReport.rows !== s.parsed || s.aiReport.totalMinor !== s.total;
-          body += `<p class="money-import-ai-check${mismatch ? " is-warn" : ""}">${esc(t(
-            `AI 报告 ROWS=${s.aiReport.rows} TOTAL=${(s.aiReport.totalMinor / 100).toFixed(2)} · 实际解析 ${s.parsed} 行 / ${(s.total / 100).toFixed(2)}`,
-            `AI reported ROWS=${s.aiReport.rows} TOTAL=${(s.aiReport.totalMinor / 100).toFixed(2)} · parsed ${s.parsed} rows / ${(s.total / 100).toFixed(2)}`,
-            `KI meldet ROWS=${s.aiReport.rows} TOTAL=${(s.aiReport.totalMinor / 100).toFixed(2)} · geparst ${s.parsed} Zeilen / ${(s.total / 100).toFixed(2)}`,
-          ))}</p>`;
-        }
-      }
-      const byDay = new Map();
-      const push = (item, kind) => {
-        const d = item.row?.date || "";
-        if (!byDay.has(d)) byDay.set(d, []);
-        byDay.get(d).push({ item, kind });
-      };
-      (imp.plan.skipped || []).forEach(item => push(item, "skipped"));
-      (imp.plan.matched || []).forEach(item => push(item, "matched"));
-      (imp.plan.new || []).forEach(item => push(item, "new"));
-      (imp.plan.possibleDuplicates || []).forEach(item => push(item, "duplicate"));
-      const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
-      const reviewItem = ({ item, kind }) => {
-        const pick = { include: kind !== "duplicate", ...imp.picks[item.index] };
-        pick.categoryId ||= guessImportCategory(ledger, item.row);
-        const row = item.row;
-        const payee = row.payee || row.text || "—";
-        const matched = kind === "matched";
-        const skipped = kind === "skipped";
-        const sug = pick.suggest && (imp.plan.suggestions || []).find(s => s.index === item.index);
-        const include = skipped ? false : pick.include;
-        const uncat = !skipped && (!pick.categoryId || ["other", "other-income"].includes(ledger.categories.find(c => c.id === pick.categoryId)?.defaultSlug));
-        const learn = !skipped && pick.userCat && pick.learnKey
-          ? `<label class="money-learn"><input type="checkbox" data-import-learn="${item.index}" ${pick.learn ? "checked" : ""}><span>${esc(learnText(pick.learnKey, pick.categoryId))}</span></label>`
-          : "";
-        return `<li class="money-import-row${uncat ? " is-uncategorized" : ""}" data-kind="${kind}" data-import-row="${item.index}">
-          <label class="money-import-check">${skipped ? "" : `<input type="checkbox" data-import-pick="${item.index}" ${include ? "checked" : ""}>`}
-          <span class="money-import-payee">${esc(payee)}</span>${row.sourceId ? `<span class="money-import-source">${esc(row.sourceId)}</span>` : ""}</label>
-          <span class="money-num ${row.amountMinor > 0 ? "in" : ""}">${esc(money(row.amountMinor, row.currency))}</span>
-          ${skipped ? `<span class="money-hint">${t("已跳过", "Skipped", "Übersprungen")}</span>` : categoryPicker({ value: pick.categoryId, kind: row.amountMinor > 0 ? "" : "expense", ledger, token: `imp-${item.index}`, warn: uncat, onPick: id => setImportCategory(item.index, id) })}
-          ${learn}
-          ${matched ? `<span class="money-import-merge">${t("合并到：", "Merges with: ", "Verknüpft mit: ")}${esc(txLabel(ledger, pick.mergeTxId || item.txId))}</span>` : ""}
-          ${sug ? `<label class="money-import-suggest"><input type="checkbox" data-import-merge="${item.index}" ${pick.mergeTxId ? "checked" : ""}>${t("与手记合并：", "Merge with: ", "Zusammenführen mit: ")}${esc(txLabel(ledger, pick.mergeTxId || pick.suggestTxId))}</label>` : ""}
-        </li>`;
-      };
-      const dayHtml = days.map(day => {
-        const items = byDay.get(day);
-        if (!items?.length) return "";
-        return `<section class="money-day-group"><h4><span>${esc(dayLabel(day))}</span></h4><ul class="money-import-review">${items.map(reviewItem).join("")}</ul></section>`;
-      }).join("");
-      const pairSide = row => row ? `<span class="money-import-pair-side"><span class="money-import-payee">${esc(row.payee || row.text || "—")}</span> <span class="money-num ${row.amountMinor > 0 ? "in" : ""}">${esc(money(row.amountMinor, row.currency))}</span> <span class="money-import-source">${esc(row.sourceId || "")}</span></span>` : "";
-      const transferEntries = (imp.plan.transfers || []).map((tr, i) => ({ tr, i }));
-      const offsetEntries = transferEntries.filter(e => e.tr.kind === "withinFile" || e.tr.kind === "ledger");
-      const ownEntries = transferEntries.filter(e => e.tr.kind === "possible-own");
-      const offsetHtml = offsetEntries.length ? `<section class="money-day-group"><h4>${t("内部抵消", "Internal offsets", "Interne Verrechnung")}</h4><p class="money-hint">${t("已勾选的两边都不计入收支。取消勾选则两笔都按普通收入或支出导入。", "Checked pairs stay out of income and expense. Uncheck to import both rows as normal income or expense.", "Angehakte Paare zählen nicht als Einnahme oder Ausgabe. Ohne Haken werden beide Zeilen normal gebucht.")}</p><ul class="money-import-review">${offsetEntries.map(({ tr, i }) => {
-        const sides = tr.kind === "ledger"
-          ? `${pairSide(tr.row)} ↔ <span class="money-import-source">${esc(txLabel(ledger, tr.txId))}</span>`
-          : `${pairSide(tr.rowA)} ↔ ${pairSide(tr.rowB)}`;
-        return `<li class="money-import-row"><label class="money-import-check"><input type="checkbox" data-import-transfer="${i}" ${imp.transferPicks[i] ? "checked" : ""}><span class="money-import-pair">${sides}</span></label></li>`;
-      }).join("")}</ul></section>` : "";
-      const ownHtml = ownEntries.length ? `<section class="money-day-group"><h4>${t("可能是自己账户转账", "Possibly own transfer", "Möglicherweise eigene Umbuchung")}</h4><p class="money-hint">${t("已勾选的记为转账。取消勾选则按普通收支导入。", "Checked rows import as transfers. Uncheck to import them as normal income or expense.", "Angehakte Zeilen werden als Umbuchung gebucht. Ohne Haken als normale Einnahme oder Ausgabe.")}</p><ul class="money-import-review">${ownEntries.map(({ tr, i }) => `<li class="money-import-row"><label class="money-import-check"><input type="checkbox" data-import-transfer="${i}" ${imp.transferPicks[i] ? "checked" : ""}><span>${esc(tr.row?.payee || tr.row?.text || tr.row?.note || "—")} · ${esc(money(tr.row?.amountMinor, tr.row?.currency))}</span>${tr.row?.sourceId ? `<span class="money-import-source">${esc(tr.row.sourceId)}</span>` : ""}</label></li>`).join("")}</ul></section>` : "";
-      const unreadHtml = unread.length
-        ? `<section class="money-day-group"><h4>${t("无法读取", "Unreadable", "Nicht lesbar")}</h4><ul class="money-import-review">${unread.map(u => `<li class="money-import-row"><span class="money-import-payee">${esc(u.raw || "")}</span>${u.source ? `<span class="money-import-source">${esc(u.source)}</span>` : ""}</li>`).join("")}</ul></section>`
-        : "";
-      body += offsetHtml + ownHtml + dayHtml + unreadHtml;
-      wide = true;
-    }
-    root_.innerHTML = `<div class="money-scrim" data-close-import></div>
-      <div class="money-sheet${wide ? " money-sheet-wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="moneyImportTitle">
-        <div class="money-import-steps" aria-hidden="true">${steps}</div>
-        <h3 id="moneyImportTitle">${t("导入银行账单", "Import bank statement", "Kontoauszug importieren")}</h3>
-        ${body}
-        <p class="money-error" data-import-error role="alert">${esc(imp.error || "")}</p>
-        <div class="money-sheet-actions">
-          ${step > 1 ? `<button class="secondary-button" type="button" data-import-back>${t("上一步", "Back", "Zurück")}</button>` : `<button class="secondary-button" type="button" data-close-import>${t("取消", "Cancel", "Abbrechen")}</button>`}
-          ${step < 3
-            ? `<button class="primary-button" type="button" data-import-next>${step === 2 && imp.mapAt >= (imp.mapQueue.length || 1) - 1 ? t("查看预览", "Review", "Vorschau") : t("下一步", "Next", "Weiter")}</button>`
-            : `<button class="primary-button" type="button" data-import-commit>${t(`导入 ${importCommitCount()} 笔`, `Import ${importCommitCount()} entries`, `${importCommitCount()} Buchungen importieren`)}</button>`}
-        </div>
-      </div>`;
-    bindImportSheet(root_, ledger);
-    bindCategoryPickers(root_);
+    closeCategoryPicker(false);
+    const root_ = showImport(createElement(ImportSheet, { ledger: ledgerState() }));
+    root_.onkeydown = e => { if (e.key === "Escape") closeImportWizard(); };
     requestAnimationFrame(() => root_.classList.add("money-open"));
-  }
-  function refreshImportPickerLabels() {
-    const imp = ui.import;
-    if (!imp) return;
-    for (const [k, p] of Object.entries(imp.picks || {})) {
-      const btn = document.querySelector(`[data-picker-token="imp-${k}"]`);
-      if (btn && p.categoryId) btn.textContent = catName(ledgerState(), p.categoryId);
-    }
   }
 
   function setImportCategory(ix, categoryId) {
@@ -1216,18 +1070,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const item = [...(imp.plan?.new || []), ...(imp.plan?.matched || []), ...(imp.plan?.possibleDuplicates || [])].find(x => x.index === ix);
     pick.learnKey = core().merchantKey(importRowNote(item?.row || {}));
     pick.merchantKey = pick.learnKey || pick.merchantKey;
-    const li = document.querySelector(`[data-import-row="${ix}"]`);
-    if (!li || !pick.learnKey) return;
-    let lab = li.querySelector(".money-learn");
-    if (!lab) {
-      lab = document.createElement("label");
-      lab.className = "money-learn";
-      lab.innerHTML = `<input type="checkbox" data-import-learn="${ix}"><span></span>`;
-      li.appendChild(lab);
-      lab.querySelector("input").addEventListener("change", () => toggleImportLearn(ix, lab.querySelector("input").checked));
-    }
-    lab.querySelector("span").textContent = learnText(pick.learnKey, categoryId);
-    if (pick.learn) toggleImportLearn(ix, true);
+    if (pick.learnKey && pick.learn) toggleImportLearn(ix, true);
+    else paintImport();
   }
 
   function toggleImportLearn(ix, checked) {
@@ -1237,259 +1081,206 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     pick.learn = checked;
     if (!checked) return;
     imp.picks = applySameMerchantCategory(imp.picks, ix);
-    refreshImportPickerLabels();
+    paintImport();
   }
 
-  function bindImportSheet(root_, ledger) {
+  /* Import wizard actions (ui/views/MoneyImport.jsx renders the sheet from ui.import). */
+  function importBack() {
+    const imp = ui.import;
+    imp.error = "";
+    if (imp.step === 3) {
+      if (imp.mapQueue.length) { imp.mapAt = imp.mapQueue.length - 1; showMapFile(); imp.step = 2; }
+      else imp.step = 1;
+    } else if (imp.step === 2 && imp.mapAt > 0) {
+      imp.mapAt -= 1;
+      showMapFile();
+    } else imp.step = 1;
+    mountImportSheet();
+  }
+  async function importCopyPrompt() {
+    const imp = ui.import;
+    const text = bank().buildAiImportPrompt?.(ledgerState(), { lang: ctx.lang?.() || "en" }) || "";
+    imp.promptCopied = await copyImportPrompt(text);
+    mountImportSheet();
+  }
+  function ingestImportFiles(list) {
+    const imp = ui.import;
+    const files = [...(list || [])].filter(Boolean);
+    if (!files.length) return;
+    const entries = files.map(file => ({ name: file.name, bytes: null, error: false }));
+    imp.files.push(...entries);
+    files.forEach((file, i) => {
+      const reader = new FileReader();
+      reader.onload = () => { entries[i].bytes = new Uint8Array(reader.result); if (ui.import === imp) mountImportSheet(); };
+      reader.onerror = reader.onabort = () => { entries[i].error = true; if (ui.import === imp) mountImportSheet(); };
+      reader.readAsArrayBuffer(file);
+    });
+    mountImportSheet();
+  }
+  function removeImportFile(i) {
+    ui.import.files.splice(i, 1);
+    mountImportSheet();
+  }
+  function setImportAccount(i, accountId) {
+    ui.import.parsedFiles[i].accountId = accountId;
+    rebuildImportPlan();
+    mountImportSheet();
+  }
+  function setImportOwner(name) {
+    const imp = ui.import;
+    imp.ownerName = name.trim();
+    const picks = imp.picks;
+    rebuildImportPlan();
+    Object.assign(imp.picks, picks);
+    mountImportSheet();
+  }
+  async function importNext(nextButton) {
+    const imp = ui.import;
+    imp.error = "";
+    const B = bank();
+    if (imp.step === 1) {
+      if (!imp.files.length && !imp.pasteText?.trim()) {
+        imp.error = t("请选择 CSV / XLSX 或粘贴 AI 结果", "Choose CSV / XLSX or paste AI output", "CSV / XLSX wählen oder KI-Ergebnis einfügen");
+        mountImportSheet();
+        return;
+      }
+      if (imp.files.some(f => f.error)) {
+        imp.error = t("文件读取失败，请移除后重新选择", "File reading failed. Remove the file and select it again.", "Datei nicht lesbar. Bitte entfernen und erneut wählen.");
+        mountImportSheet();
+        return;
+      }
+      if (imp.files.some(f => !f.bytes)) {
+        imp.error = t("文件还在读取", "Still reading the files", "Dateien werden noch gelesen");
+        mountImportSheet();
+        return;
+      }
+      imp.parsedFiles = [];
+      imp.pasteParsed = null;
+      const pushParsed = (name, sourceId, parsed) => {
+        if (!parsed.unified && parsed.headerIndex < 0) return name;
+        if (parsed.unified && sourceId === "ai") { imp.pasteParsed = parsed; return ""; }
+        const suggestion = B.suggestAccount(ledgerState(), parsed, imp.parsedFiles.map(f => f.proposal).filter(Boolean));
+        imp.parsedFiles.push({
+          name, sourceId, parsed, ...suggestion,
+          mapping: { ...(parsed.guessedMapping || {}) },
+          needsMap: parsed.presetId === "generic",
+        });
+        return "";
+      };
+      nextButton.disabled = true;
+      try {
+        for (const [i, f] of imp.files.entries()) {
+          const parsed = await B.parseFile(f.bytes, f.name);
+          if (ui.import !== imp) return;
+          const bad = pushParsed(f.name, `file:${i}:${f.name}`, parsed);
+          if (bad) throw new Error("header");
+        }
+      } catch {
+        if (ui.import !== imp) return;
+        imp.error = t("无法读取账单。请使用含日期和金额列的 CSV，或未加密的 Amex XLSX（首个工作表）。", "Cannot read statement. Use CSV with date and amount columns, or an unencrypted Amex XLSX (first sheet).", "Auszug nicht lesbar. CSV mit Datum und Betrag oder unverschlüsselte Amex-XLSX (erstes Blatt) verwenden.");
+        mountImportSheet();
+        return;
+      }
+      if (imp.pasteText?.trim()) {
+        const bad = pushParsed(t("AI 粘贴", "AI paste", "KI-Einfügen"), "ai", B.parseStatement(imp.pasteText));
+        if (bad) {
+          imp.error = t("粘贴内容无法识别表头", "Could not find a header in the pasted text", "Keine Kopfzeile im eingefügten Text");
+          mountImportSheet();
+          return;
+        }
+      }
+      if (!ledgerState().settings.ownerNames.length && !imp.ownerName) {
+        imp.ownerName = imp.parsedFiles.find(f => f.parsed.meta?.ownerName)?.parsed.meta.ownerName || "";
+      }
+      imp.mapQueue = imp.parsedFiles.filter(f => f.needsMap);
+      imp.mapAt = 0;
+      if (imp.mapQueue.length) { showMapFile(); imp.step = 2; }
+      else { rebuildImportPlan(); imp.step = 3; }
+    } else if (imp.step === 2) {
+      if (!mappingReady(imp.mapping)) { imp.error = t("请至少指定日期和金额列", "Map at least date and amount", "Mindestens Datum und Betrag zuordnen"); mountImportSheet(); return; }
+      imp.mapAt += 1;
+      if (imp.mapAt < imp.mapQueue.length) showMapFile();
+      else { rebuildImportPlan(); imp.step = 3; }
+    }
+    mountImportSheet();
+  }
+  // Any failure here must be visible: a quota error once made this button silently do nothing.
+  function importCommitClick() {
+    try { runImportCommit(); }
+    catch (error) {
+      console.error("Life Ledger: import failed", error);
+      ctx.toast?.(t(`导入出错：${error?.message || error}`, `Import failed: ${error?.message || error}`, `Import fehlgeschlagen: ${error?.message || error}`));
+    }
+  }
+  function runImportCommit() {
     const imp = ui.import;
     const B = bank();
-    root_.querySelectorAll("[data-close-import]").forEach(b => b.addEventListener("click", closeImportWizard));
-    root_.addEventListener("keydown", e => { if (e.key === "Escape") closeImportWizard(); });
-    root_.querySelectorAll("[data-import-file-remove]").forEach(b => b.addEventListener("click", () => {
-      imp.files.splice(Number(b.dataset.importFileRemove), 1);
-      mountImportSheet();
-    }));
-    root_.querySelector("[data-import-back]")?.addEventListener("click", () => {
-      imp.error = "";
-      if (imp.step === 3) {
-        if (imp.mapQueue.length) { imp.mapAt = imp.mapQueue.length - 1; showMapFile(); imp.step = 2; }
-        else imp.step = 1;
-      } else if (imp.step === 2 && imp.mapAt > 0) {
-        imp.mapAt -= 1;
-        showMapFile();
-      } else imp.step = 1;
-      mountImportSheet();
+    const plan = imp.plan;
+    const picks = imp.picks;
+    const newIndices = (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).map(n => n.index);
+    const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
+    const merges = {};
+    (plan.matched || []).forEach(m => {
+      if (picks[m.index]?.include === false) return;
+      merges[m.index] = m.txId;
     });
-    root_.querySelector("[data-import-copy-prompt]")?.addEventListener("click", async () => {
-      const text = B.buildAiImportPrompt?.(ledgerState(), { lang: ctx.lang?.() || "en" }) || "";
-      imp.promptCopied = await copyImportPrompt(text);
-      mountImportSheet();
+    (plan.new || []).concat(plan.suggestions || []).forEach(item => {
+      const mid = picks[item.index]?.mergeTxId;
+      if (mid) merges[item.index] = mid;
     });
-    root_.querySelector(".money-import-prompt")?.addEventListener("toggle", e => { imp.aiPromptOpen = e.currentTarget.open; });
-    root_.querySelector("[data-import-paste]")?.addEventListener("input", e => { imp.pasteText = e.target.value; imp.error = ""; });
-    root_.querySelector("[data-import-map-toggle]")?.addEventListener("click", () => {
-      imp.mappingOpen = !imp.mappingOpen;
-      root_.querySelector("[data-import-map-panel]")?.classList.toggle("is-collapsed", !imp.mappingOpen);
+    const transfers = [];
+    const possibleOwnIndices = [];
+    const categoryOverrides = {};
+    Object.entries(picks).forEach(([ix, p]) => { if (p?.categoryId && p.userCat) categoryOverrides[Number(ix)] = p.categoryId; });
+    (plan.transfers || []).forEach((tr, i) => {
+      if (!imp.transferPicks[i]) return;
+      if (tr.kind === "possible-own") possibleOwnIndices.push(tr.txId || tr.index);
+      else if (tr.kind === "withinFile") transfers.push({ rowAIndex: tr.rowA?._index, rowBIndex: tr.rowB?._index });
+      else if (tr.kind === "ledger") transfers.push({ rowIndex: tr.rowIndex, ledgerTxId: tr.txId });
     });
-    root_.querySelector("[data-import-skip-pending]")?.addEventListener("click", e => {
-      imp.skipPending = !imp.skipPending;
-      e.currentTarget.setAttribute("aria-checked", imp.skipPending ? "true" : "false");
+    const out = B.commitImport(ledgerState(), plan, {
+      accountId: imp.accountId || defaultAccountId(ledgerState()), includeNew: true, newIndices, duplicateIndices, merges, transfers,
+      possibleOwnIndices, categoryOverrides, ownerName: imp.ownerName,
+      accounts: [...new Map(imp.parsedFiles.filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => [f.proposal.id, f.proposal])).values()],
     });
-    root_.querySelectorAll("[data-map-field]").forEach(sel => sel.addEventListener("change", () => {
-      const f = sel.dataset.mapField;
-      const v = Number(sel.value);
-      imp.mapping[f] = v >= 0 ? v : -1;
-      imp.parsed.presetId = "generic";
-    }));
-    root_.querySelectorAll("[data-import-account]").forEach(select => select.addEventListener("change", () => {
-      imp.parsedFiles[Number(select.dataset.importAccount)].accountId = select.value;
-      rebuildImportPlan();
-      mountImportSheet();
-    }));
-    root_.querySelector("[data-import-owner]")?.addEventListener("change", e => {
-      imp.ownerName = e.target.value.trim();
-      const picks = imp.picks;
-      rebuildImportPlan();
-      Object.assign(imp.picks, picks);
-      mountImportSheet();
-    });
-    const fileInput = root_.querySelector("[data-import-file]");
-    const ingestFiles = list => {
-      const files = [...(list || [])].filter(Boolean);
-      if (!files.length) return;
-      const entries = files.map(file => ({ name: file.name, bytes: null, error: false }));
-      imp.files.push(...entries);
-      files.forEach((file, i) => {
-        const reader = new FileReader();
-        reader.onload = () => { entries[i].bytes = new Uint8Array(reader.result); if (ui.import === imp) mountImportSheet(); };
-        reader.onerror = reader.onabort = () => { entries[i].error = true; if (ui.import === imp) mountImportSheet(); };
-        reader.readAsArrayBuffer(file);
-      });
-      mountImportSheet();
-    };
-    fileInput?.addEventListener("change", () => { ingestFiles(fileInput.files); fileInput.value = ""; });
-    const drop = root_.querySelector(".money-import-drop");
-    drop?.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("is-drag"); });
-    drop?.addEventListener("dragleave", () => drop.classList.remove("is-drag"));
-    drop?.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("is-drag"); ingestFiles(e.dataTransfer?.files); });
-    root_.querySelector("[data-import-next]")?.addEventListener("click", async () => {
-      imp.error = "";
-      const B = bank();
-      if (imp.step === 1) {
-        if (!imp.files.length && !imp.pasteText?.trim()) {
-          imp.error = t("请选择 CSV / XLSX 或粘贴 AI 结果", "Choose CSV / XLSX or paste AI output", "CSV / XLSX wählen oder KI-Ergebnis einfügen");
-          mountImportSheet();
-          return;
-        }
-        if (imp.files.some(f => f.error)) {
-          imp.error = t("文件读取失败，请移除后重新选择", "File reading failed. Remove the file and select it again.", "Datei nicht lesbar. Bitte entfernen und erneut wählen.");
-          mountImportSheet();
-          return;
-        }
-        if (imp.files.some(f => !f.bytes)) {
-          imp.error = t("文件还在读取", "Still reading the files", "Dateien werden noch gelesen");
-          mountImportSheet();
-          return;
-        }
-        imp.parsedFiles = [];
-        imp.pasteParsed = null;
-        const pushParsed = (name, sourceId, parsed) => {
-          if (!parsed.unified && parsed.headerIndex < 0) return name;
-          if (parsed.unified && sourceId === "ai") { imp.pasteParsed = parsed; return ""; }
-          const suggestion = B.suggestAccount(ledgerState(), parsed, imp.parsedFiles.map(f => f.proposal).filter(Boolean));
-          imp.parsedFiles.push({
-            name, sourceId, parsed, ...suggestion,
-            mapping: { ...(parsed.guessedMapping || {}) },
-            needsMap: parsed.presetId === "generic",
-          });
-          return "";
-        };
-        const nextButton = root_.querySelector("[data-import-next]");
-        nextButton.disabled = true;
-        try {
-          for (const [i, f] of imp.files.entries()) {
-            const parsed = await B.parseFile(f.bytes, f.name);
-            if (ui.import !== imp) return;
-            const bad = pushParsed(f.name, `file:${i}:${f.name}`, parsed);
-            if (bad) throw new Error("header");
-          }
-        } catch {
-          if (ui.import !== imp) return;
-          imp.error = t("无法读取账单。请使用含日期和金额列的 CSV，或未加密的 Amex XLSX（首个工作表）。", "Cannot read statement. Use CSV with date and amount columns, or an unencrypted Amex XLSX (first sheet).", "Auszug nicht lesbar. CSV mit Datum und Betrag oder unverschlüsselte Amex-XLSX (erstes Blatt) verwenden.");
-          mountImportSheet();
-          return;
-        }
-        if (imp.pasteText?.trim()) {
-          const bad = pushParsed(t("AI 粘贴", "AI paste", "KI-Einfügen"), "ai", B.parseStatement(imp.pasteText));
-          if (bad) {
-            imp.error = t("粘贴内容无法识别表头", "Could not find a header in the pasted text", "Keine Kopfzeile im eingefügten Text");
-            mountImportSheet();
-            return;
-          }
-        }
-        if (!ledgerState().settings.ownerNames.length && !imp.ownerName) {
-          imp.ownerName = imp.parsedFiles.find(f => f.parsed.meta?.ownerName)?.parsed.meta.ownerName || "";
-        }
-        imp.mapQueue = imp.parsedFiles.filter(f => f.needsMap);
-        imp.mapAt = 0;
-        if (imp.mapQueue.length) { showMapFile(); imp.step = 2; }
-        else { rebuildImportPlan(); imp.step = 3; }
-      } else if (imp.step === 2) {
-        if (!mappingReady(imp.mapping)) { imp.error = t("请至少指定日期和金额列", "Map at least date and amount", "Mindestens Datum und Betrag zuordnen"); mountImportSheet(); return; }
-        imp.mapAt += 1;
-        if (imp.mapAt < imp.mapQueue.length) showMapFile();
-        else { rebuildImportPlan(); imp.step = 3; }
+    let next = out.ledger;
+    const batchId = out.batchId;
+    const applyCat = item => {
+      const pick = picks[item.index];
+      if (!pick?.categoryId) return;
+      const fp = item.fingerprint || B.fingerprint(item.row);
+      const tx = next.transactions.find(x => x.importBatchId === batchId && x.bankFingerprint === fp);
+      if (tx && tx.categoryId !== pick.categoryId) {
+        const u = core().updateTransaction(next, tx.id, { categoryId: pick.categoryId });
+        if (u?.ledger) next = u.ledger;
       }
-      mountImportSheet();
-    });
-    const refreshCommitLabel = () => {
-      const btn = root_.querySelector("[data-import-commit]");
-      if (!btn) return;
-      const n = importCommitCount();
-      btn.textContent = t(`导入 ${n} 笔`, `Import ${n} entries`, `${n} Buchungen importieren`);
     };
-    root_.querySelectorAll("[data-import-pick]").forEach(box => box.addEventListener("change", () => {
-      const ix = Number(box.dataset.importPick);
-      if (imp.picks[ix]) imp.picks[ix].include = box.checked;
-      refreshCommitLabel();
-    }));
-    root_.querySelectorAll("[data-import-learn]").forEach(box => box.addEventListener("change", () => {
-      toggleImportLearn(Number(box.dataset.importLearn), box.checked);
-    }));
-    root_.querySelectorAll("[data-import-merge]").forEach(box => box.addEventListener("change", () => {
-      const ix = Number(box.dataset.importMerge);
-      const sug = (imp.plan.suggestions || []).find(s => s.index === ix);
-      if (!imp.picks[ix]) return;
-      if (box.checked) {
-        imp.picks[ix].mergeTxId = sug?.candidates?.[0]?.txId || sug?.candidates?.[0] || imp.picks[ix].suggestTxId;
-        imp.picks[ix].include = false;
-      } else {
-        imp.picks[ix].mergeTxId = "";
-        imp.picks[ix].include = true;
-      }
-      refreshCommitLabel();
-    }));
-    root_.querySelectorAll("[data-import-transfer]").forEach(box => box.addEventListener("change", () => {
-      imp.transferPicks[Number(box.dataset.importTransfer)] = box.checked;
-      refreshCommitLabel();
-    }));
-    // Any failure here must be visible: a quota error once made this button silently do nothing.
-    root_.querySelector("[data-import-commit]")?.addEventListener("click", () => {
-      try { runImportCommit(); }
-      catch (error) {
-        console.error("Life Ledger: import failed", error);
-        ctx.toast?.(t(`导入出错：${error?.message || error}`, `Import failed: ${error?.message || error}`, `Import fehlgeschlagen: ${error?.message || error}`));
-      }
+    (plan.new || []).filter(n => newIndices.includes(n.index)).forEach(applyCat);
+    (plan.possibleDuplicates || []).filter(d => duplicateIndices.includes(d.index)).forEach(applyCat);
+    const learned = new Set();
+    Object.values(picks).forEach(p => {
+      if (!p?.learn || !p.categoryId || !p.learnKey || learned.has(p.learnKey)) return;
+      learned.add(p.learnKey);
+      next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
     });
-    const runImportCommit = () => {
-      const B = bank();
-      const plan = imp.plan;
-      const picks = imp.picks;
-      const newIndices = (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).map(n => n.index);
-      const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
-      const merges = {};
-      (plan.matched || []).forEach(m => {
-        if (picks[m.index]?.include === false) return;
-        merges[m.index] = m.txId;
-      });
-      (plan.new || []).concat(plan.suggestions || []).forEach(item => {
-        const mid = picks[item.index]?.mergeTxId;
-        if (mid) merges[item.index] = mid;
-      });
-      const transfers = [];
-      const possibleOwnIndices = [];
-      const categoryOverrides = {};
-      Object.entries(picks).forEach(([ix, p]) => { if (p?.categoryId && p.userCat) categoryOverrides[Number(ix)] = p.categoryId; });
-      (plan.transfers || []).forEach((tr, i) => {
-        if (!imp.transferPicks[i]) return;
-        if (tr.kind === "possible-own") possibleOwnIndices.push(tr.txId || tr.index);
-        else if (tr.kind === "withinFile") transfers.push({ rowAIndex: tr.rowA?._index, rowBIndex: tr.rowB?._index });
-        else if (tr.kind === "ledger") transfers.push({ rowIndex: tr.rowIndex, ledgerTxId: tr.txId });
-      });
-      const out = B.commitImport(ledgerState(), plan, {
-        accountId: imp.accountId || defaultAccountId(ledgerState()), includeNew: true, newIndices, duplicateIndices, merges, transfers,
-        possibleOwnIndices, categoryOverrides, ownerName: imp.ownerName,
-        accounts: [...new Map(imp.parsedFiles.filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => [f.proposal.id, f.proposal])).values()],
-      });
-      let next = out.ledger;
-      const batchId = out.batchId;
-      const applyCat = item => {
-        const pick = picks[item.index];
-        if (!pick?.categoryId) return;
-        const fp = item.fingerprint || B.fingerprint(item.row);
-        const tx = next.transactions.find(x => x.importBatchId === batchId && x.bankFingerprint === fp);
-        if (tx && tx.categoryId !== pick.categoryId) {
-          const u = core().updateTransaction(next, tx.id, { categoryId: pick.categoryId });
-          if (u?.ledger) next = u.ledger;
-        }
-      };
-      (plan.new || []).filter(n => newIndices.includes(n.index)).forEach(applyCat);
-      (plan.possibleDuplicates || []).filter(d => duplicateIndices.includes(d.index)).forEach(applyCat);
-      const learned = new Set();
-      Object.values(picks).forEach(p => {
-        if (!p?.learn || !p.categoryId || !p.learnKey || learned.has(p.learnKey)) return;
-        learned.add(p.learnKey);
-        next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
-      });
-      commit(next);
-      const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
-        + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);
-      const batch = next.meta.importBatches?.find(b => b.id === batchId);
-      const importedIds = new Set([...(batch?.newTxIds || []), ...(batch?.merges || []).map(m => m.txId)]);
-      const latest = next.transactions.filter(tx => importedIds.has(tx.id)).map(tx => tx.date).sort().pop() || "";
-      ui.importSummary = { n, batchId };
-      closeImportWizard();
-      if (latest && !latest.startsWith(nav.month)) nav.setMonth(latest.slice(0, 7));
-      else render();
-      Promise.resolve().then(autoTidy);
-      ctx.toast?.(t(`已导入 ${n} 笔`, `Imported ${n} entries`, `${n} Buchungen importiert`), {
-        actionLabel: t("撤销", "Undo", "Rückgängig"),
-        onAction: () => {
-          const undone = B.undoImport(ledgerState(), batchId);
-          if (undone.undone) { commit(undone.ledger); render(); ctx.toast?.(t("已撤销导入", "Import undone", "Import rückgängig")); }
-        },
-      });
-    };
+    commit(next);
+    const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
+      + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);
+    const batch = next.meta.importBatches?.find(b => b.id === batchId);
+    const importedIds = new Set([...(batch?.newTxIds || []), ...(batch?.merges || []).map(m => m.txId)]);
+    const latest = next.transactions.filter(tx => importedIds.has(tx.id)).map(tx => tx.date).sort().pop() || "";
+    ui.importSummary = { n, batchId };
+    closeImportWizard();
+    if (latest && !latest.startsWith(nav.month)) nav.setMonth(latest.slice(0, 7));
+    else render();
+    Promise.resolve().then(autoTidy);
+    ctx.toast?.(t(`已导入 ${n} 笔`, `Imported ${n} entries`, `${n} Buchungen importiert`), {
+      actionLabel: t("撤销", "Undo", "Rückgängig"),
+      onAction: () => {
+        const undone = B.undoImport(ledgerState(), batchId);
+        if (undone.undone) { commit(undone.ledger); render(); ctx.toast?.(t("已撤销导入", "Import undone", "Import rückgängig")); }
+      },
+    });
   }
 
   /* ---------- quick-entry sheet ---------- */
@@ -1923,7 +1714,9 @@ export {
   kindLabel, merchantParts, merchantIcon, merchantOf, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
   ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
-  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, pickerBinds, openBoundPicker, learnText, lookupRate,
+  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, learnText, lookupRate,
   dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
-  openCategorySheet, rebuildImportPlan, importCommitCount, bindImportSheet,
+  openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
+  presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
+  importCopyPrompt, removeImportFile, ingestImportFiles, setImportAccount, setImportOwner, importNext,
 };
