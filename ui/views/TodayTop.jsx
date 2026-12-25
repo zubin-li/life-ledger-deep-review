@@ -5,6 +5,7 @@
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
 
 import { CardHead } from "./TodayWidgetShells.jsx";
+import { HeroWeather } from "./TodayWeatherCard.jsx";
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
@@ -67,8 +68,7 @@ export function TodayHero() {
       data-daypart={day?.viewingToday ? daypart() : undefined} data-plan-date={day?.date}>
       <div className="hero-copy">
         <span className="date-chip" id="todayDateChip">{day ? formatDateChip(parseDate(day.date)) : ""}</span>
-        {/* weather-widget.js fills it */}
-        <span id="heroWeather" className="date-chip hero-weather" hidden></span>
+        <HeroWeather />
         {" "}
         <h2>{quote ? quote.text : <>{"不积小流，"}<br />{"无以成江海。"}</>}</h2>
         {" "}

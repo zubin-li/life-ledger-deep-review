@@ -1,15 +1,14 @@
-// Extra Today cards still drawn as plain DOM: weather and the photo walls (the others are React: ui/views/Today*Cards.jsx).
+// Extra Today cards still drawn as plain DOM: the photo walls (the others are React: ui/views/Today*Cards.jsx).
 // Plain DOM fed from the page API (window.LifeLedgerPage, ui/page-api.js); today-cards.js lays them out.
 // Ported from 858ede8 (today-extras.js / weather-widget.js) onto the 780b6a1 base.
 (() => {
   // The page's API (ui/page-api.js): functions, and pageState for the shared page values.
-  const { colors, escapeHtml } = window.LifeLedgerPage;
+  const { escapeHtml } = window.LifeLedgerPage;
   const pageState = window.LifeLedgerPage.page;
   const appData = () => window.LifeLedgerData.read();
   const view = document.getElementById("todayView");
   if (!view) return;
   const $ = (s, r = document) => r.querySelector(s);
-  const lang = () => pageState.currentLang;
   const t = window.LifeLedgerPage.twText;
   // Demo preview workspace keeps its own settings and media, so it can never touch the real ones.
   const NS = new URLSearchParams(location.search).get("local-preview") ? `-preview-${new URLSearchParams(location.search).get("local-preview")}` : "";
@@ -19,104 +18,14 @@
   const save = (k, v) => { try { localStorage.setItem(k + NS, JSON.stringify(v)); } catch {} if (!NS && window.LifeLedgerPrefs?.keys().includes(k)) window.LifeLedgerPrefs.changed(); };
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Line icons (24px, 1.8 stroke) for card chips — same drawing style as the habit icons.
-  const paint = (el, name) => { const c = colors[name] || colors.sage; el.style.setProperty("--w-solid", c.solid); el.style.setProperty("--w-soft", c.soft); };
   // The card shells are React (ui/views/TodayWidgetShells.jsx); this script fills them.
   function shell(id) {
     const card = window.LifeLedgerTodayCards.card(id);
     card.querySelector(".tc-card-hit")?.setAttribute("aria-label", t(id));
     return card;
   }
-  function setHit(card, parts) {
-    const label = parts.map(s => String(s ?? "").trim()).filter(Boolean).join(", ");
-    const btn = card.querySelector(".tc-card-hit");
-    if (btn && label) btn.setAttribute("aria-label", label);
-  }
-  function wireHit(card, fn) {
-    card.querySelector(".tc-card-hit")?.addEventListener("click", e => {
-      if (view.classList.contains("tc-editing")) return;
-      fn(e);
-    });
-  }
-  const cards = Object.fromEntries(["weather", "wall", "wall2", "wall3"].map(id => [id, shell(id)]));
+  const cards = Object.fromEntries(["wall", "wall2", "wall3"].map(id => [id, shell(id)]));
   const shown = id => !cards[id].hidden;
-
-  // ---- weather (data logic from 858ede8 today-extras; drawing by weather-widget.js) ----
-  let city = read("life-ledger-weather-city"), forecast = null, stamp = 0, busy = false, searchAbort;
-  if (city && !(Number.isFinite(city.latitude) && Number.isFinite(city.longitude))) city = null;
-  // The sample persona lives in Berlin: the demo shows real Berlin weather until a city is chosen.
-  // (checked lazily: the demo is seeded after this script runs)
-  // Until a city is chosen (user 10/27): Germany → Berlin, UK → London, Chinese → Beijing, from the system
-  // region first, then the app language. Not saved, so choosing a city always wins.
-  const regionCity = () => {
-    const tag = (navigator.languages?.[0] || navigator.language || "").toLowerCase(), region = tag.split("-").slice(1).find(p => p.length === 2) || "";
-    const by = { de: ["Berlin", 52.52, 13.405], at: ["Berlin", 52.52, 13.405], ch: ["Berlin", 52.52, 13.405], gb: ["London", 51.5072, -0.1276], uk: ["London", 51.5072, -0.1276], cn: ["北京", 39.9042, 116.4074] };
-    const hit = by[region] || (tag.startsWith("zh") ? by.cn : null) || { de: by.de, zh: by.cn, en: by.gb }[lang()] || by.gb;
-    return { name: hit[0] === "北京" && lang() !== "zh" ? "Beijing" : hit[0], latitude: hit[1], longitude: hit[2] };
-  };
-  const demoCity = () => {
-    if (city) return;
-    city = window.LifeLedgerDemoWorkspace?.isDemoActive?.(appData()) ? { name: "Berlin", latitude: 52.52, longitude: 13.405 } : regionCity();
-  };
-  const kind = code => ((code >= 71 && code <= 77) || code === 85 || code === 86) ? "snow" : code >= 95 ? "storm" : ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) ? "rain" : code > 1 ? "cloud" : "clear";
-  async function json(url, signal) {
-    const ctl = new AbortController(), abort = () => ctl.abort(), timer = setTimeout(abort, 12000);
-    signal?.addEventListener("abort", abort, { once: true });
-    try { const r = await fetch(url, { signal: ctl.signal, credentials: "omit" }); if (!r.ok) throw new Error(String(r.status)); return await r.json(); }
-    finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }
-  }
-  const valid = d => d?.current?.time && Array.isArray(d.hourly?.time) && d.hourly.time.length > 2;
-  function status(text, attention = false) { const s = $("#weatherStatus"); s.textContent = text; s.hidden = !attention; }
-  function drawWeather() {
-    demoCity();
-    const empty = $(".weather-empty", cards.weather);
-    empty.hidden = Boolean(city); cards.weather.classList.toggle("is-empty", !city);
-    if (forecast && city) window.LifeLedgerWeather?.update(forecast, city, lang(), t, kind, pageState.selectedPlanningDate);
-    const temp = $("#weatherDetail .weather-temp", cards.weather)?.textContent || (city ? "" : t("weatherEmptyTitle"));
-    setHit(cards.weather, [t("weather"), temp, t("setCity")]);
-  }
-  async function loadWeather(force = false) {
-    demoCity();
-    if (!city || busy) return;
-    const key = `${city.latitude},${city.longitude},31-16`, cache = read("life-ledger-weather-cache");
-    if (!forecast && cache?.city === key && valid(cache.data)) { forecast = cache.data; stamp = cache.stamp; drawWeather(); }
-    if (!force && forecast && Date.now() - stamp < 30 * 60 * 1000) { status(`${t("updated")} ${forecast.current.time.slice(11, 16)}`); return; }
-    const asked = city; busy = true; status(t("loading"), !forecast);
-    try {
-      const url = new URL("https://api.open-meteo.com/v1/forecast");
-      url.search = new URLSearchParams({ latitude: city.latitude, longitude: city.longitude, current: "temperature_2m,weather_code", hourly: "temperature_2m,precipitation_probability,precipitation,snowfall,weather_code", past_days: "31", forecast_days: "16", timezone: "auto" });
-      const data = await json(url);
-      if (!valid(data)) throw new Error("invalid");
-      if (city !== asked) return;
-      forecast = data; stamp = Date.now(); save("life-ledger-weather-cache", { city: key, stamp, data });
-      drawWeather(); status(`${t("updated")} ${data.current.time.slice(11, 16)}`);
-    } catch { status(forecast ? t("cached") : t("unavailable"), true); }
-    finally { busy = false; if (city !== asked) void loadWeather(true); }
-  }
-  function setCity(place) {
-    city = { name: place.name, latitude: place.latitude, longitude: place.longitude };
-    save("life-ledger-weather-city", city); forecast = null; window.LifeLedgerWeather?.clear(); drawWeather(); void loadWeather(true);
-  }
-  // City search UI, shown in the weather card's settings (edit mode).
-  function weatherSettings(box) {
-    // No nested <form>: the settings sheet is already a form, and the parser would drop it.
-    box.innerHTML = `<div class="tw-city-form"><label><span>${escapeHtml(t("city"))}</span><input type="search" maxlength="100" autocomplete="off" value="${escapeHtml(city?.name || "")}"></label><button type="button" class="secondary-button">${escapeHtml(t("search"))}</button></div><div class="tw-city-results"></div>`;
-    $("input", box).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); search(); } });
-    $(".tw-city-form button", box).addEventListener("click", () => search());
-    const search = async () => {
-      const name = $("input", box).value.trim(), out = $(".tw-city-results", box);
-      if (name.length < 2) return;
-      searchAbort?.abort(); searchAbort = new AbortController(); out.textContent = t("loading");
-      try {
-        const data = await json(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name, count: "5", language: lang(), format: "json" })}`, searchAbort.signal);
-        const places = (data.results || []).filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude));
-        out.innerHTML = places.length ? places.map((p, i) => `<button type="button" class="tw-city" data-i="${i}">${escapeHtml([p.name, p.admin1, p.country].filter(Boolean).join(" · "))}</button>`).join("") : escapeHtml(t("noCity"));
-        out.onclick = ev => { const b = ev.target.closest("[data-i]"); if (!b) return; setCity(places[Number(b.dataset.i)]); $("input", box).value = city.name; out.textContent = `✓ ${city.name}`; };
-      } catch (err) { if (err.name !== "AbortError") out.textContent = t("unavailable"); }
-    };
-  }
-  wireHit(cards.weather, () => window.LifeLedgerTodayCards?.openSettings("weather"));
-  setInterval(() => { if (!document.hidden) void loadWeather(); }, 30 * 60 * 1000);
 
   // ---- photo wall (from 858ede8 today-extras wall; tiny IndexedDB store) ----
   // Any number of walls (user 10/21): each instance has its own store and prefs (suffix "", "-2", "-3"…).
@@ -333,15 +242,12 @@
   function labels() {
     view.querySelectorAll("[data-tw]").forEach(n => { n.textContent = t(n.dataset.tw); });
     Object.values(walls).forEach(({ W }) => { $('[data-wall="prev"]', W).setAttribute("aria-label", t("prev")); $('[data-wall="next"]', W).setAttribute("aria-label", t("next")); });
-    $("#weatherHour").setAttribute("aria-label", t("hour"));
     view.querySelectorAll(".tw-wall-stage[aria-label]").forEach(stage => { stage.setAttribute("aria-label", stage.getAttribute("aria-label").replace(/^[^·]+/, t("wall") + " ").replace(/·[^·]+$/, m => stage.getAttribute("aria-label").split("·").length > 2 ? "· " + t("wallTip") : m)); });
   }
   function render() {
     labels();
     window.LifeLedgerViews.render("todayWidgets");
-    drawWeather(); void loadWeather();
     loadWall();
-    arts(cards.weather);
   }
 
   // Month card shows moods only (heatmap is its own card now, user 10/18).
@@ -349,18 +255,9 @@
 
   // Per-card hooks for the grid (TodayCards.jsx owns sizes and default visibility).
   window.LifeLedgerTodayCards.extend({
-    weather: { settings: weatherSettings, relabel: box => { $(".tw-city-form span", box).textContent = t("city"); $(".tw-city-form button", box).textContent = t("search"); }, onShow: () => { drawWeather(); void loadWeather(); } },
     ...Object.fromEntries(Object.entries(walls).map(([id, w]) => [id, { settings: w.wallSettings, onShow: w.loadWall }])),
   });
-  // Another device changed the city or a card choice (cloud edition): read them again and redraw.
-  function reload() {
-    const next = read("life-ledger-weather-city");
-    if (JSON.stringify(next) !== JSON.stringify(city)) {
-      city = next && Number.isFinite(next.latitude) && Number.isFinite(next.longitude) ? next : null;
-      forecast = null; window.LifeLedgerWeather?.clear(); drawWeather(); void loadWeather(true);
-    }
-    render();
-  }
-  window.LifeLedgerTodayWidgets = { render, reload, syncWalls: () => Object.values(walls).forEach(w => w.sync()), text: t };
+  // Another device changed a card choice (cloud edition): redraw (the weather card re-reads its city itself).
+  window.LifeLedgerTodayWidgets = { render, reload: render, syncWalls: () => Object.values(walls).forEach(w => w.sync()), text: t };
   setTimeout(render);
 })();

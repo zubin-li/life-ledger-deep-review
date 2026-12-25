@@ -77,9 +77,6 @@ export function Chip({ id }) {
 }
 
 const SHELL = {
-  weather: { tappable: true,
-    side: <><span className="tw-side" id="weatherCityName" /></>,
-    body: <><div className="weather-empty" hidden><div className="tw-art" data-art="today-morning" /><strong data-tw="weatherEmptyTitle" /><p data-tw="chooseCity" /></div><div className="weather-current-line"><div id="weatherDetail" /><span id="weatherDailyRange" /></div><div id="weatherPlot" tabIndex={0} role="group" /><input id="weatherHour" className="sr-only" type="range" min={0} max={23} defaultValue={0} hidden /><span id="weatherPrecipHint" className="weather-rain-hint" /><div className="weather-footer"><span id="weatherStatus" className="tw-caption" role="status" hidden />{__LL_OFFLINE__ ? <span className="tw-caption">Offline</span> : <a className="tw-caption" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a>}</div></> },
   photos: { tappable: false,
     side: <><button type="button" className="text-button tw-open-day" data-tw="openDay" /></>,
     body: <><div className="tw-photo-list" /><p className="tw-caption tw-photo-note" /></> },

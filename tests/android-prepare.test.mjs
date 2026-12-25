@@ -43,7 +43,6 @@ const CORE_FILES = [
   "manifest.webmanifest",
   "assets/app-icon.svg",
   "today-widgets.js",
-  "weather-widget.js",
 ];
 
 const SAMPLE_MANIFEST = `<?xml version="1.0" encoding="utf-8"?>

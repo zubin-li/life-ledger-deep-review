@@ -65,7 +65,7 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
   assert.match(tools, /function openFocusPage\(\) \{\n\s*setDailyToolPage\("focus"\);/);
   assert.doesNotMatch(tools.slice(tools.indexOf("function openFocusPage"), tools.indexOf("export function FocusCard")), /handleFocusQuickPrimary/);
   assert.match(tools, /<CardArticle id="spending" onOpen=/);
-  assert.match(widgets, /openSettings\("weather"\)/);
+  assert.match(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8"), /openSettings\("weather"\)/);
   for (const file of ["TodayHabitCards.jsx", "TodayHealthCards.jsx"]) assert.match(readFileSync(new URL(`../ui/views/${file}`, import.meta.url), "utf8"), /switchToView\("review"\)/, file);
   assert.doesNotMatch(index, /data-open-settings/);
   assert.doesNotMatch(widgets, /tw-set-city|tw-spend-add/);

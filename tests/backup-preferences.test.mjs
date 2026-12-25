@@ -175,7 +175,8 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.match(app, /const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";/);
   assert.match(app, /function syncWeekCollapseState\(\) \{/, "restoring preferences re-applies collapsed Week modules");
   assert.match(cardsSource, /"life-ledger-web-today-cards-v4" \+ NS/);
-  for (const key of ["life-ledger-weather-city", "life-ledger-wall-prefs"]) assert.ok(widgetsSource.includes(`"${key}"`), key);
+  assert.ok(widgetsSource.includes('"life-ledger-wall-prefs"'), "life-ledger-wall-prefs");
+  assert.ok(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8").includes('"life-ledger-weather-city"'), "life-ledger-weather-city");
   const habitCards = readFileSync(new URL("../ui/views/TodayHabitCards.jsx", import.meta.url), "utf8");
   for (const key of ["life-ledger-heatmap-palette", "life-ledger-freq-habit"]) assert.ok(habitCards.includes(`"${key}"`), key);
   for (const module of ["review", "goals", "completed", "insights"]) assert.ok(indexHtml.includes(`data-module="${module}"`), module);

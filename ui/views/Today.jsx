@@ -9,9 +9,10 @@ import { EXTRA_CARDS, extraCard } from "./TodayWidgetShells.jsx";
 import { HEALTH_CARDS } from "./TodayHealthCards.jsx";
 import { RhythmCard, HeatmapCard, HeatmapSettings, FreqCard } from "./TodayHabitCards.jsx";
 import { PhotosCard, FocusCard, SpendingCard } from "./TodayToolCards.jsx";
+import { WeatherCard, WeatherSettings } from "./TodayWeatherCard.jsx";
 
-const CONVERTED = { ...HEALTH_CARDS, rhythm: RhythmCard, heatmap: HeatmapCard, freq: FreqCard, photos: PhotosCard, focus: FocusCard, spending: SpendingCard };
-const PANELS = { heatmap: HeatmapSettings };
+const CONVERTED = { ...HEALTH_CARDS, rhythm: RhythmCard, heatmap: HeatmapCard, freq: FreqCard, photos: PhotosCard, focus: FocusCard, spending: SpendingCard, weather: WeatherCard };
+const PANELS = { heatmap: HeatmapSettings, weather: WeatherSettings };
 
 const CARDS = {
   habits: (props, controls) => (

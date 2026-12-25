@@ -69,38 +69,6 @@ export async function prepare() {
   await writeFile(resolve(dist, "index.html"), html);
   await writeFile(resolve(dist, "deployment-mode.js"), LOCAL_MODE_SOURCE);
 
-  let widgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
-  widgets = replaceExact(
-    widgets,
-    [
-      "  async function json(url, signal) {",
-      "    const ctl = new AbortController(), abort = () => ctl.abort(), timer = setTimeout(abort, 12000);",
-      '    signal?.addEventListener("abort", abort, { once: true });',
-      '    try { const r = await fetch(url, { signal: ctl.signal, credentials: "omit" }); if (!r.ok) throw new Error(String(r.status)); return await r.json(); }',
-      '    finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }',
-      "  }",
-    ].join("\n"),
-    ['  async function json() {', '    throw new Error("offline");', "  }"].join("\n"),
-    "weather fetch",
-  );
-  widgets = replaceExact(
-    widgets,
-    [
-      "    try {",
-      '      const url = new URL("https://api.open-meteo.com/v1/forecast");',
-      '      url.search = new URLSearchParams({ latitude: city.latitude, longitude: city.longitude, current: "temperature_2m,weather_code", hourly: "temperature_2m,precipitation_probability,precipitation,snowfall,weather_code", past_days: "31", forecast_days: "16", timezone: "auto" });',
-      "      const data = await json(url);",
-    ].join("\n"),
-    ["    try {", "      const data = await json();"].join("\n"),
-    "forecast url",
-  );
-  widgets = replaceExact(
-    widgets,
-    '        const data = await json(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name, count: "5", language: lang(), format: "json" })}`, searchAbort.signal);',
-    "        const data = await json();",
-    "geocoding url",
-  );
-  await writeFile(resolve(dist, "today-widgets.js"), widgets);
 
 
   // The offline Android build has no cloud: the data core's API address is emptied.
