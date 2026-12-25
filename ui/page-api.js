@@ -18,6 +18,7 @@ import { renderReview, setCalendarViewMode } from "./calendar-review.js";
 import { changeLanguage } from "./page-events.js";
 import { showToast } from "./toast-store.js";
 import { triggerFileDownload } from "./backup.js";
+import { twText } from "./views/today-widget-text.js";
 import { text as healthText, partial as healthPartial, sleepNote } from "./health-charts.js";
 
 export function publishPageApi() {
@@ -26,6 +27,6 @@ export function publishPageApi() {
     dailyHabits, focusTodayStats, escapeHtml, renderAll, renderWeeklyWorkspace, weekdayShortName, renderIcon,
     displayHabitName, switchToView, mergeDemoTimelinePhotos, wirePolishedEmptyCtas, openDrawer, isFutureDate,
     selectPlanningDate, renderToday, handleFocusQuickPrimary, setDailyToolPage, renderReview, setCalendarViewMode,
-    changeLanguage, showToast, triggerFileDownload, healthText, healthPartial, sleepNote,
+    changeLanguage, showToast, triggerFileDownload, healthText, healthPartial, sleepNote, twText,
   };
 }

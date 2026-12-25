@@ -64,15 +64,6 @@ const SHELL = {
   spending: { tappable: true,
     side: <><button type="button" className="text-button tw-spend-open"><span data-tw="spendingQuickFull" /> →</button></>,
     body: <><div className="tw-spend-main"><div className="tw-spend-total"><strong className="tw-spend-amount" /><span className="tw-spend-count" /></div><p className="tw-caption tw-spend-empty" data-tw="spendingEmptyQuiet" /><ol className="tw-spend-week-bars" aria-hidden="true" /></div></> },
-  sleep: { tappable: true,
-    side: <><button type="button" className="text-button tw-sleep-import" /></>,
-    body: <><div className="tw-sleep-main"><strong className="tw-sleep-total" /><span className="tw-sleep-span" /></div><div className="tw-sleep-bar" aria-hidden="true" /><p className="tw-sleep-legend" /><div className="tw-sleep-week" /><p className="tw-caption tw-sleep-note" /></> },
-  steps: { tappable: true,
-    side: <><button type="button" className="text-button tw-steps-import" /></>,
-    body: <><div className="tw-sleep-main"><strong className="tw-sleep-total tw-steps-total" /><span className="tw-sleep-span tw-steps-unit" /></div><p className="tw-caption tw-steps-delta" /><div className="tw-steps-week" /><p className="tw-caption tw-steps-baseline" /><p className="tw-caption tw-sleep-note tw-steps-note" /></> },
-  vitals: { tappable: true,
-    side: null,
-    body: <><dl className="tw-vital-list" /><p className="tw-caption tw-vitals-note" /></> },
 };
 
 // One extra card body: the original .daily-goals-card shell with chip, kicker and serif title.
@@ -102,7 +93,7 @@ export function WidgetArticle({ id }) {
 }
 
 export const EXTRA_CARDS = ["weather", "freq", "rhythm", "heatmap", "wall", "wall2", "wall3", "photos", "focus", "spending", "sleep", "steps", "vitals"];
-// today-widgets.js finds each card by data-module and fills it.
-export const extraCard = id => (props, controls) => (
-  <div {...props} data-module={id} className="tc-card">{controls}<WidgetArticle id={id} /></div>
+// today-widgets.js finds the cards it still fills by data-module; converted cards bring their own Article.
+export const extraCard = (id, Article) => (props, controls) => (
+  <div {...props} data-module={id} className="tc-card">{controls}{Article ? <Article /> : <WidgetArticle id={id} />}</div>
 );

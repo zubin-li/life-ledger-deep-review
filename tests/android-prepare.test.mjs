@@ -110,8 +110,6 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   assert.match(LOCAL_MODE_SOURCE, /window\.LIFE_LEDGER_DEPLOYMENT_MODE = "local";/);
   assert.doesNotMatch(await readFile(resolve(dist, "index.html"), "utf8"), /cloudbase-sync|_init_tcb-env/);
 
-  const offlineWidgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
-  assert.doesNotMatch(offlineWidgets, /id: "weather", el: cards\.weather/);
 
   const hits = [];
   for (const path of await textFiles(dist)) {

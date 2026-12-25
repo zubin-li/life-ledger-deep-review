@@ -100,12 +100,6 @@ export async function prepare() {
     "        const data = await json();",
     "geocoding url",
   );
-  widgets = replaceExact(
-    widgets,
-    '    { id: "weather", el: cards.weather, sizes: ["L", "M", "S"], hidden: false, settings: weatherSettings, relabel: box => { $(".tw-city-form span", box).textContent = t("city"); $(".tw-city-form button", box).textContent = t("search"); }, onShow: () => { drawWeather(); void loadWeather(); } },\n',
-    "",
-    "weather card registration",
-  );
   await writeFile(resolve(dist, "today-widgets.js"), widgets);
 
 

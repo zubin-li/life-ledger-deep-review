@@ -182,18 +182,14 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
 
   const sizes = vm.runInContext("BACKUP_PREF_CARD_SIZES", api);
   const parse = list => list.split(",").map(item => item.replace(/["'\s]/g, ""));
-  for (const id of ["habits", "calendar", "dayplan", "tools"]) {
-    const match = cardsSource.match(new RegExp(`id: "${id}",[^\\n]*?sizes: \\[([^\\]]*)\\]`));
+  // Card sizes live in TodayCards.jsx (first = default).
+  for (const id of ["habits", "calendar", "dayplan", "tools", "weather", "freq", "rhythm", "heatmap", "photos", "focus", "spending", "sleep", "steps", "vitals"]) {
+    const match = cardsSource.match(new RegExp(`id: "${id}", sizes: \\[([^\\]]*)\\]`));
     assert.ok(match, `TodayCards.jsx card ${id}`);
     assert.deepEqual(plain(sizes[id]), parse(match[1]), id);
   }
-  for (const id of ["weather", "freq", "rhythm", "heatmap", "photos", "focus", "spending", "sleep", "steps", "vitals"]) {
-    const match = widgetsSource.match(new RegExp(`id: "${id}",[^\\n]*?sizes: \\[([^\\]]*)\\]`));
-    assert.ok(match, `today-widgets.js card ${id}`);
-    assert.deepEqual(plain(sizes[id]), parse(match[1]), id);
-  }
-  const wallMatch = widgetsSource.match(/Object\.entries\(walls\)\.map\([^\n]*?sizes: \[([^\]]*)\]/);
-  assert.ok(wallMatch, "today-widgets.js wall cards");
+  const wallMatch = cardsSource.match(/const WALL = \[([^\]]*)\]/);
+  assert.ok(wallMatch, "TodayCards.jsx wall cards");
   for (const id of ["wall", "wall2", "wall3"]) assert.deepEqual(plain(sizes[id]), parse(wallMatch[1]), id);
   assert.deepEqual(plain(Object.keys(sizes)).sort(), ["calendar", "dayplan", "focus", "freq", "habits", "heatmap", "photos", "rhythm", "sleep", "spending", "steps", "tools", "vitals", "wall", "wall2", "wall3", "weather"]);
 });

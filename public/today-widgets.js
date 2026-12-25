@@ -17,43 +17,8 @@
     if (picked) return picked;
     return getComputedStyle(document.documentElement).getPropertyValue("--accent-sage").trim() || "#3a8f7a";
   }
-  const T = {
-    zh: { steps: "步数", stepsK: "STEPS", stepsUnit: "步", stepsAvg: "近 7 天平均 {n} 步", stepsYear: "近 30 天比去年同期 {p}（{a} vs {b}）", sleepAvg7: "近 7 晚平均 {h}", sleepSpread: "入睡时间相差 {h}", vitals: "身体指标", vitalsK: "VITALS", vitalsEmpty: "还没有数据。导入 iPhone“健康”的 export.zip 后显示静息心率、心率变异性和最大摄氧量。", vRhr: "静息心率", vHrv: "心率变异性", vVo2: "最大摄氧量", vRhrU: "次/分", vHrvU: "毫秒", vUsual: "平时 {n}", vYearAgo: "一年前 {n}",  stepsNone: "这天没有步数记录", stepsEmpty: "还没有步数。导入 iPhone“健康”导出的 export.zip 后自动显示。", sleep: "睡眠", sleepK: "SLEEP", sleepImport: "导入", sleepUpdate: "更新", sleepEmpty: "还没有睡眠数据。在 iPhone“健康”里点头像 → 导出所有健康数据，再把 export.zip 导入这里。", sleepNone: "这天没有睡眠记录", sleepDeep: "深睡", sleepCore: "核心", sleepRem: "REM", sleepAwake: "清醒", sleepAsOf: "数据到 {d} · {n} 晚", sleepAsleep: "睡着", sleepNap: "午睡", weather: "天气", weatherK: "WEATHER", rhythm: "近期节律", rhythmK: "LAST 7 DAYS", heatmap: "习惯热力图", heatmapK: "HABIT RHYTHM", wall: "照片墙", wallK: "PHOTO WALL", photos: "照片记忆", photosK: "MEMORY", focus: "专注", focusK: "FOCUS", freq: "频率记录", freqK: "BY FREQUENCY", spending: "今日支出", spendingK: "TODAY",
-      chooseCity: "选择城市后显示当地天气。", setCity: "设置地点", city: "城市", search: "搜索", noCity: "未找到匹配的城市。", loading: "正在加载……", unavailable: "刷新失败，请检查网络后重试。", cached: "已保存的预报 · 离线", updated: "更新于",
-      clear: "晴", cloud: "多云", rain: "下雨", snow: "下雪", storm: "雷雨", rainSoon: "预计降雨", snowSoon: "预计降雪", noRain: "未来 24 小时暂未预报降水", hour: "预报时间",
-      rhythmAvg: "7 天完成率", tomorrow: "明天", tomorrowCount: "{n} 个基础目标", less: "少", more: "多", palette: "配色", green: "翡翠绿", blue: "海洋蓝", spectrum: "红到蓝",
-      wallEmpty: "留一扇自己的小窗：放入照片、GIF 或视频。", addMedia: "添加媒体", play: "循环播放", pause: "暂停", remove: "移除", prev: "上一项", next: "下一项", wallLocal: "保存在本机浏览器。", invalidMedia: "支持 JPEG、PNG、WebP、GIF 和可播放视频；每个不超过 50 MB，最多 20 项。", storageError: "保存失败，存储空间可能已满。", removeConfirm: "从照片墙移除这一项？",
-      photosLocal: "照片暂时无法读取，请刷新后重试。", photosEmpty: "这一天还没有照片。", openDay: "打开这一天",
-      focusToday: "今日专注", min: "分钟",
-      heat26: "近 26 周", heatRate: "完成率", heatFull: "满分天", heatBest: "最长连续", days: "天", focusArt: "专注", wallAddHint: "放一张你喜欢的照片", photosLocalTitle: "这一天的照片", freqEmptyTitle: "还没有频率目标", weatherEmptyTitle: "今天的天气",
-      freqEmpty: "还没有按每周或每月计次的目标。在“调整目标”里把频率设为每周 / 每月即可。", freqWeek: "本周 {done}/{target}", freqMonth: "本月 {done}/{target}", freqPick: "显示的目标",
-      wallEmptyShort: "在卡片设置里放入照片", wallMedia: "照片与视频", wallAuto: "自动轮播", wallFit: "显示方式", fill: "铺满", fit: "完整显示", wallFocus: "点或拖动预览，选择显示的位置", wallTip: "左右滑动或点两侧切换",
-      spendingEmpty: "今天还没有支出记录。", spendingEmptyQuiet: "今天还没有支出", spendingHint: "试试：12,50 咖啡", spendingToday: "今日支出", spendingTodayCountOne: "1 笔", spendingTodayCountMany: "{n} 笔", openLedger: "打开记账", spendingOpenDay: "查看所选日期的账目", spendingMonth: "本月累计", spendingSameDay: "与昨日相近", spendingMoreDay: "较昨日 +{pct}%", spendingMoreDayAmount: "较昨日多 {amount}", spendingLessDay: "较昨日 −{pct}%", spendingNewDay: "较昨日有新增支出", spendingZeroDay: "较昨日无新支出", moodGood: "很好", moodCalm: "平静", moodLow: "低落", spendingMoodTip: "今日心情 · 可在复盘中对照支出", spendingMoodReview: "打开复盘 · 心情与支出对照", spendingRecurringOne: "1 笔固定待记", spendingRecurringMany: "{n} 笔固定待记", spendingRecurringOpen: "打开记账 · 固定收支待记", spendingQuickTitle: "记一笔", spendingQuickRecent: "最近", spendingQuickFull: "完整统计", spendingQuickSave: "添加", spendingQuickOther: "其他", spendingQuickTap: "快速记账", spendingClose: "关闭" },
-    en: { steps: "Steps", stepsK: "STEPS", stepsUnit: "steps", stepsAvg: "7-day average {n}", stepsYear: "Last 30 days vs last year {p} ({a} vs {b})", sleepAvg7: "7-night average {h}", sleepSpread: "bedtimes {h} apart", vitals: "Vitals", vitalsK: "VITALS", vitalsEmpty: "No data yet. Import the iPhone Health export.zip to see resting heart rate, HRV and VO2 max.", vRhr: "Resting HR", vHrv: "HRV", vVo2: "VO2 max", vRhrU: "bpm", vHrvU: "ms", vUsual: "usual {n}", vYearAgo: "a year ago {n}",  stepsNone: "No steps recorded for this day", stepsEmpty: "No steps yet. They appear after importing the iPhone Health export.zip.", sleep: "Sleep", sleepK: "SLEEP", sleepImport: "Import", sleepUpdate: "Update", sleepEmpty: "No sleep data yet. In the iPhone Health app tap your picture → Export All Health Data, then import export.zip here.", sleepNone: "No sleep recorded for this day", sleepDeep: "Deep", sleepCore: "Core", sleepRem: "REM", sleepAwake: "Awake", sleepAsOf: "Data to {d} · {n} nights", sleepAsleep: "asleep", sleepNap: "Nap", weather: "Weather", weatherK: "WEATHER", rhythm: "Recent rhythm", rhythmK: "LAST 7 DAYS", heatmap: "Habit heatmap", heatmapK: "HABIT RHYTHM", wall: "Photo wall", wallK: "PHOTO WALL", photos: "Photo memories", photosK: "MEMORY", focus: "Focus", focusK: "FOCUS", freq: "By frequency", freqK: "WEEKLY · MONTHLY", spending: "Spending today", spendingK: "TODAY",
-      chooseCity: "Choose a city to show its weather.", setCity: "Set location", city: "City", search: "Search", noCity: "No matching city found.", loading: "Loading…", unavailable: "Could not refresh. Check your connection.", cached: "Saved forecast · offline", updated: "Updated",
-      clear: "Clear", cloud: "Cloudy", rain: "Rain", snow: "Snow", storm: "Thunderstorm", rainSoon: "Rain expected", snowSoon: "Snow expected", noRain: "No precipitation in the next 24 hours", hour: "Forecast hour",
-      rhythmAvg: "7-day completion", tomorrow: "Tomorrow", tomorrowCount: "{n} foundations", less: "Less", more: "More", palette: "Palette", green: "Emerald", blue: "Ocean blue", spectrum: "Red to blue",
-      wallEmpty: "Your own little window. Add photos, GIFs or a video.", addMedia: "Add media", play: "Play", pause: "Pause", remove: "Remove", prev: "Previous", next: "Next", wallLocal: "Stored in this browser.", invalidMedia: "JPEG, PNG, WebP, GIF or a playable video, up to 50 MB each, 20 items.", storageError: "Could not save. Storage may be full.", removeConfirm: "Remove this item from the photo wall?",
-      photosLocal: "Photos could not be read. Refresh and try again.", photosEmpty: "No photo for this day yet.", openDay: "Open this day",
-      focusToday: "Focused today", min: "min",
-      heat26: "Last 26 weeks", heatRate: "Done", heatFull: "Full days", heatBest: "Best streak", days: "d", focusArt: "Focus", wallAddHint: "Put a photo you love here", photosLocalTitle: "Photos of this day", freqEmptyTitle: "No frequency goals yet", weatherEmptyTitle: "Today's weather",
-      freqEmpty: "No weekly or monthly habits yet. Set a habit's frequency to weekly or monthly in Adjust goals.", freqWeek: "This week {done}/{target}", freqMonth: "This month {done}/{target}", freqPick: "Habit shown",
-      wallEmptyShort: "Add photos in card settings", wallMedia: "Photos and videos", wallAuto: "Auto-play", wallFit: "Display", fill: "Fill", fit: "Fit", wallFocus: "Tap or drag the preview to choose what shows", wallTip: "Swipe or tap the sides to switch",
-      spendingEmpty: "No spending logged today yet.", spendingEmptyQuiet: "No spending today yet", spendingHint: "Try: 12.50 coffee", spendingToday: "Spending today", spendingTodayCountOne: "1 entry", spendingTodayCountMany: "{n} entries", openLedger: "Open Money", spendingOpenDay: "View entries for this day in Money", spendingMonth: "This month", spendingSameDay: "About the same as yesterday", spendingMoreDay: "+{pct}% vs yesterday", spendingMoreDayAmount: "+{amount} vs yesterday", spendingLessDay: "−{pct}% vs yesterday", spendingNewDay: "New spending vs yesterday", spendingZeroDay: "Nothing logged vs yesterday", moodGood: "Good", moodCalm: "Calm", moodLow: "Low", spendingMoodTip: "Today's mood · compare with spending in Review", spendingMoodReview: "Open Review · mood vs spending", spendingRecurringOne: "1 fixed bill pending", spendingRecurringMany: "{n} fixed bills pending", spendingRecurringOpen: "Open Money · recurring items pending", spendingQuickTitle: "Quick entry", spendingQuickRecent: "Recent", spendingQuickFull: "Full stats", spendingQuickSave: "Add", spendingQuickOther: "Other", spendingQuickTap: "Log spending", spendingClose: "Close" },
-    de: { steps: "Schritte", stepsK: "SCHRITTE", stepsUnit: "Schritte", stepsAvg: "7-Tage-Schnitt {n}", stepsYear: "30 Tage ggü. Vorjahr {p} ({a} vs. {b})", sleepAvg7: "Schnitt 7 Nächte {h}", sleepSpread: "Einschlafzeiten {h} auseinander", vitals: "Körperwerte", vitalsK: "VITALWERTE", vitalsEmpty: "Noch keine Daten. Nach dem Import der export.zip aus iPhone Health erscheinen Ruhepuls, HRV und VO2max.", vRhr: "Ruhepuls", vHrv: "HRV", vVo2: "VO2max", vRhrU: "S/min", vHrvU: "ms", vUsual: "üblich {n}", vYearAgo: "vor einem Jahr {n}",  stepsNone: "Für diesen Tag keine Schritte", stepsEmpty: "Noch keine Schritte. Sie erscheinen nach dem Import der export.zip aus iPhone Health.", sleep: "Schlaf", sleepK: "SCHLAF", sleepImport: "Importieren", sleepUpdate: "Aktualisieren", sleepEmpty: "Noch keine Schlafdaten. In der Health-App auf dein Bild tippen → Alle Gesundheitsdaten exportieren, dann export.zip hier importieren.", sleepNone: "Für diesen Tag kein Schlaf erfasst", sleepDeep: "Tief", sleepCore: "Kern", sleepRem: "REM", sleepAwake: "Wach", sleepAsOf: "Daten bis {d} · {n} Nächte", sleepAsleep: "geschlafen", sleepNap: "Nickerchen", weather: "Wetter", weatherK: "WETTER", rhythm: "Letzte Tage", rhythmK: "7 TAGE", heatmap: "Gewohnheits-Heatmap", heatmapK: "RHYTHMUS", wall: "Fotowand", wallK: "FOTOWAND", photos: "Fotoerinnerungen", photosK: "ERINNERUNG", focus: "Fokus", focusK: "FOKUS", freq: "Nach Häufigkeit", freqK: "WOCHE · MONAT", spending: "Ausgaben heute", spendingK: "HEUTE",
-      chooseCity: "Wähle eine Stadt für die Wettervorhersage.", setCity: "Ort wählen", city: "Stadt", search: "Suchen", noCity: "Keine passende Stadt gefunden.", loading: "Wird geladen …", unavailable: "Aktualisierung fehlgeschlagen. Verbindung prüfen.", cached: "Gespeicherte Prognose · offline", updated: "Aktualisiert",
-      clear: "Klar", cloud: "Bewölkt", rain: "Regen", snow: "Schnee", storm: "Gewitter", rainSoon: "Regen erwartet", snowSoon: "Schnee erwartet", noRain: "Kein Niederschlag in den nächsten 24 Stunden", hour: "Vorhersagezeit",
-      rhythmAvg: "7-Tage-Quote", tomorrow: "Morgen", tomorrowCount: "{n} Grundlagen", less: "Weniger", more: "Mehr", palette: "Farben", green: "Smaragd", blue: "Ozeanblau", spectrum: "Rot bis Blau",
-      wallEmpty: "Dein eigenes Fenster: Fotos, GIFs oder ein Video.", addMedia: "Medien hinzufügen", play: "Abspielen", pause: "Pause", remove: "Entfernen", prev: "Zurück", next: "Weiter", wallLocal: "In diesem Browser gespeichert.", invalidMedia: "JPEG, PNG, WebP, GIF oder abspielbares Video, bis 50 MB, 20 Dateien.", storageError: "Speichern fehlgeschlagen. Speicher voll?", removeConfirm: "Dieses Medium von der Fotowand entfernen?",
-      photosLocal: "Fotos konnten nicht gelesen werden. Bitte neu laden und erneut versuchen.", photosEmpty: "Noch kein Foto für diesen Tag.", openDay: "Diesen Tag öffnen",
-      focusToday: "Heute fokussiert", min: "Min.",
-      heat26: "Letzte 26 Wochen", heatRate: "Erledigt", heatFull: "Volle Tage", heatBest: "Beste Serie", days: "T.", focusArt: "Fokus", wallAddHint: "Lege ein Lieblingsfoto hierher", photosLocalTitle: "Fotos dieses Tages", freqEmptyTitle: "Noch keine Häufigkeitsziele", weatherEmptyTitle: "Wetter heute",
-      freqEmpty: "Noch keine wöchentlichen oder monatlichen Ziele. Stelle die Häufigkeit in „Ziele anpassen“ auf wöchentlich / monatlich.", freqWeek: "Diese Woche {done}/{target}", freqMonth: "Diesen Monat {done}/{target}", freqPick: "Angezeigtes Ziel",
-      wallEmptyShort: "Fotos in den Karteneinstellungen hinzufügen", wallMedia: "Fotos und Videos", wallAuto: "Automatisch wechseln", wallFit: "Darstellung", fill: "Füllen", fit: "Ganz zeigen", wallFocus: "Tippe oder ziehe in der Vorschau, um den Ausschnitt zu wählen", wallTip: "Wischen oder seitlich tippen zum Wechseln",
-      spendingEmpty: "Heute noch keine Ausgaben erfasst.", spendingEmptyQuiet: "Heute noch keine Ausgaben", spendingHint: "Z. B.: 12,50 Kaffee", spendingToday: "Ausgaben heute", spendingTodayCountOne: "1 Buchung", spendingTodayCountMany: "{n} Buchungen", openLedger: "Finanzen öffnen", spendingOpenDay: "Buchungen für diesen Tag in Finanzen anzeigen", spendingMonth: "Diesen Monat", spendingSameDay: "Wie gestern", spendingMoreDay: "+{pct} % gg. gestern", spendingMoreDayAmount: "+{amount} gg. gestern", spendingLessDay: "−{pct} % gg. gestern", spendingNewDay: "Neue Ausgaben gg. gestern", spendingZeroDay: "Heute nichts gebucht (gestern schon)", moodGood: "Gut", moodCalm: "Ruhig", moodLow: "Schwer", spendingMoodTip: "Stimmung heute · in der Monatsübersicht mit Ausgaben vergleichen", spendingMoodReview: "Rückblick · Stimmung und Ausgaben", spendingRecurringOne: "1 offener Posten", spendingRecurringMany: "{n} offene Posten", spendingRecurringOpen: "Finanzen · feste Buchungen offen", spendingQuickTitle: "Schnell buchen", spendingQuickRecent: "Zuletzt", spendingQuickFull: "Alle Ausgaben", spendingQuickSave: "Hinzufügen", spendingQuickOther: "Sonstiges", spendingQuickTap: "Ausgabe erfassen", spendingClose: "Schließen" },
-  };
-  const lang = () => (T[pageState.currentLang] ? pageState.currentLang : "en");
-  const t = (k, v = {}) => String(T[lang()][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
+  const lang = () => pageState.currentLang;
+  const t = window.LifeLedgerPage.twText;
   // Demo preview workspace keeps its own settings and media, so it can never touch the real ones.
   const NS = new URLSearchParams(location.search).get("local-preview") ? `-preview-${new URLSearchParams(location.search).get("local-preview")}` : "";
   window.LifeLedgerStorageSuffix = NS;
@@ -81,7 +46,7 @@
       fn(e);
     });
   }
-  const cards = Object.fromEntries(["weather", "rhythm", "heatmap", "wall", "wall2", "wall3", "freq", "photos", "focus", "spending", "sleep", "steps", "vitals"].map(id => [id, shell(id)]));
+  const cards = Object.fromEntries(["weather", "rhythm", "heatmap", "wall", "wall2", "wall3", "freq", "photos", "focus", "spending"].map(id => [id, shell(id)]));
   const shown = id => !cards[id].hidden;
 
   // One-letter weekday ("日" / "S") for columns too narrow for "周日" / "Sun"; CSS swaps it in via data-n.
@@ -779,135 +744,6 @@
 
   // Mount every hairline placeholder (data-art) inside a card once; hairline.js caches the SVGs.
   function arts(scope) { scope.querySelectorAll(".tw-art[data-art]").forEach(n => window.LifeLedgerHairline?.mount(n, n.dataset.art)); }
-  // ---- sleep (Apple Health import, health-import.js) ----
-  const hm = m => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`);
-  function sleep() {
-    const c = cards.sleep;
-    const data = appData().health?.sleep || {};
-    const day = pageState.selectedPlanningDate, n = data[day];
-    const days = Object.keys(data).sort();
-    const btn = $(".tw-sleep-import", c);
-    if (!btn.dataset.busy) btn.textContent = t(days.length ? "sleepUpdate" : "sleepImport");
-    const mins = n ? n.asleep || n.inBed : 0;
-    $(".tw-sleep-total", c).textContent = mins ? hm(mins) : "—";
-    $(".tw-sleep-span", c).textContent = mins ? `${n.bed} → ${n.wake}` : "";
-    const staged = n && (n.deep || n.core || n.rem);
-    const parts = staged ? [["deep", n.deep], ["core", n.core], ["rem", n.rem], ["awake", n.awake]].filter(p => p[1]) : [];
-    const nap = n?.nap ? `<span class="is-nap">${t("sleepNap")} ${hm(n.nap)}</span>` : "";
-    const sum = parts.reduce((a, p) => a + p[1], 0) || 1;
-    $(".tw-sleep-bar", c).innerHTML = parts.map(([k, m]) => `<i class="is-${k}" style="flex:${m / sum}"></i>`).join("");
-    $(".tw-sleep-bar", c).hidden = !staged;
-    $(".tw-sleep-legend", c).innerHTML = parts.map(([k, m]) => `<span class="is-${k}">${t("sleep" + k[0].toUpperCase() + k.slice(1))} ${hm(m)}</span>`).join("") + nap;
-    const stats = H.sleepStats(data, day, 7);
-    $(".tw-sleep-week", c).innerHTML = timingBars(data, day);
-    $(".tw-sleep-week", c).hidden = !days.length;
-    $(".tw-sleep-note", c).textContent = !days.length ? t("sleepEmpty") : stats.count ? t("sleepAvg7", { h: hm(Math.round(stats.duration)) }) + " · " + LifeLedgerPage.sleepNote(stats) : t("sleepNone");
-    setHit(c, [t("sleep"), tr("review.rhythm")]);
-    c.firstElementChild.classList.toggle("is-empty", !days.length);
-  }
-  // ---- health helpers: windows end on the selected day ----
-  const H = LifeLedgerCore.healthStats;
-  const hShift = H.shift, hMean = H.windowMean;
-  const fmtN = n => Math.round(n).toLocaleString(document.documentElement.lang || "zh");
-  // Card charts are HTML, not scaled SVG: text stays 10–11px at every card size, bars stretch to fit.
-  const wdFmt = d => new Intl.DateTimeFormat(document.documentElement.lang || "zh", { weekday: "narrow" }).format(new Date(`${d}T12:00:00`));
-  const compactN = n => new Intl.NumberFormat(document.documentElement.lang || "zh", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-  function stepBars(data, day, baseline) {
-    const week = H.dates(day, 7), top = Math.max(1, baseline, ...week.map(d => data[d] || 0)) * 1.12;
-    const lis = week.map(d => { const v = data[d] || 0; return `<li class="${d === day ? "is-today" : ""}" title="${d} · ${v ? fmtN(v) : "—"}"><em><i style="height:${v / top * 100}%"></i><b style="bottom:${v / top * 100}%">${v ? compactN(v) : ""}</b></em><span>${wdFmt(d)}</span></li>`; }).join("");
-    return `<ol class="tw-hchart" style="--base:${baseline / top * 100}%" aria-label="${escapeHtml(week.map(d => `${d} ${data[d] ? fmtN(data[d]) : "—"}`).join("; "))}">${lis}</ol>`;
-  }
-  // Oura-style timing: one bar per night from bedtime (top) to wake time (bottom) on a shared clock axis.
-  function timingBars(data, day) {
-    const rows = H.dates(day, 7).map(d => { const v = data[d], bed = v?.asleep > 0 ? H.clock(v.bed) : null, wake = v?.asleep > 0 ? H.clock(v.wake) : null;
-      if (bed == null || wake == null) return { d };
-      const a = bed < 1080 ? bed + 1440 : bed; let b = wake + 1440; while (b <= a) b += 1440; return { d, a, b, v }; });
-    const ok = rows.filter(r => r.a), lo = Math.floor(Math.min(1320, ...ok.map(r => r.a)) / 60) * 60, hi = Math.ceil(Math.max(1440 + 480, ...ok.map(r => r.b)) / 60) * 60;
-    const pct = m => (m - lo) / (hi - lo) * 100;
-    const lis = rows.map(r => `<li class="${r.d === day ? "is-today" : ""}" title="${r.a ? `${r.d} · ${r.v.bed} → ${r.v.wake} · ${hm(r.v.asleep)}` : r.d}"><em>${r.a ? `<i style="top:${pct(r.a)}%;height:${pct(r.b) - pct(r.a)}%"></i>` : ""}</em><span>${wdFmt(r.d)}</span></li>`).join("");
-    return `<ol class="tw-hchart tw-timing" aria-label="${escapeHtml(ok.map(r => `${r.d} ${r.v.bed}–${r.v.wake}`).join("; "))}"><li class="tw-axis" aria-hidden="true"><em><b style="top:0">${H.time(lo)}</b><b style="top:50%">${H.time((lo + hi) / 2)}</b><b style="top:100%">${H.time(hi)}</b></em><span></span></li>${lis}</ol>`;
-  }
-  // Sparkline without text: band = usual range (prior 60 days ±1 SD), line = 7-day mean over 30 days.
-  function spark(data, day) {
-    const days = H.dates(day, 30), base = H.values(data, day, 60, 7), m = H.mean(base), sd = H.sd(base);
-    const line = days.map(d => data[d] > 0 ? H.windowMean(data, d, 7) : null);
-    const vals = line.filter(Boolean); if (vals.length < 2) return "";
-    const lo = Math.min(...vals, m ? m - sd : Infinity), hi = Math.max(...vals, m ? m + sd : -Infinity), y = v => 28 - (v - lo) / (hi - lo || 1) * 26;
-    let path = "", on = false; line.forEach((v, i) => { if (v == null) { on = false; return; } path += `${on ? "L" : "M"}${(i / 29 * 100).toFixed(1)} ${y(v).toFixed(1)}`; on = true; });
-    return `<svg class="tw-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">${m ? `<rect x="0" y="${y(m + sd)}" width="100" height="${Math.max(1, y(m - sd) - y(m + sd))}"/>` : ""}<path d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
-  }
-  function vitals() {
-    const c = cards.vitals, v = appData().health?.vitals || {}, day = pageState.selectedPlanningDate;
-    const has = ["rhr", "hrv", "vo2"].some(k => Object.keys(v[k] || {}).length);
-    // Bevel/Athlytic style: last 7 days against the 60 days before; small moves read as flat.
-    const row = (k, label, unit, worseUp, flat) => {
-      const data = v[k] || {}, lastDay = Object.keys(data).filter(d => d <= day && d > hShift(day, -7)).sort().at(-1), now = lastDay && data[lastDay], base = hMean(data, day, 60, 7);
-      if (!now) return "";
-      const d = base ? now - base : 0, dir = Math.abs(d) < flat ? "" : (d > 0) === worseUp ? "is-worse" : "is-better";
-      return `<div class="tw-vital ${dir}"><dt>${t(label)}</dt>${spark(data, day)}<dd><strong>${fmtN(now)}</strong> ${t(unit)}<span>${base ? (dir ? (d > 0 ? "↑ " : "↓ ") : "") + t("vUsual", { n: fmtN(base) }) : ""}</span></dd></div>`;
-    };
-    const vo2 = v.vo2 || {}, vd = Object.keys(vo2).filter(d => d <= day).sort(), last = vd.at(-1);
-    const ago = last && Object.keys(vo2).filter(d => d <= hShift(last, -330) && d >= hShift(last, -400)).sort().at(-1);
-    const vo2Row = last ? `<div class="tw-vital ${ago && Math.abs(vo2[last] - vo2[ago]) >= 1 ? (vo2[last] > vo2[ago] ? "is-better" : "is-worse") : ""}"><dt>${t("vVo2")}</dt><dd><strong>${vo2[last]}</strong><span>${ago ? (vo2[last] > vo2[ago] ? "↑ " : vo2[last] < vo2[ago] ? "↓ " : "") + t("vYearAgo", { n: vo2[ago] }) : ""}</span></dd></div>` : "";
-    $(".tw-vital-list", c).innerHTML = row("rhr", "vRhr", "vRhrU", true, 2) + row("hrv", "vHrv", "vHrvU", false, 4) + vo2Row;
-    $(".tw-vitals-note", c).textContent = has ? "" : t("vitalsEmpty");
-    $(".tw-vitals-note", c).hidden = has;
-    c.firstElementChild.classList.toggle("is-empty", !has);
-  }
-  function steps() {
-    const c = cards.steps, data = appData().health?.steps || {}, day = pageState.selectedPlanningDate, n = data[day];
-    const days = Object.keys(data).sort();
-    const btn = $(".tw-steps-import", c);
-    if (!btn.dataset.busy) btn.textContent = t(days.length ? "sleepUpdate" : "sleepImport");
-    $(".tw-steps-total", c).textContent = n ? n.toLocaleString(document.documentElement.lang || "zh") : "—";
-    $(".tw-steps-unit", c).textContent = n ? t("stepsUnit") : "";
-    const week = H.dates(day, 7), baseline = hMean(data, day, 30, 7), yesterday = data[hShift(day, -1)];
-    const say = LifeLedgerPage.healthText;
-    $(".tw-steps-week", c).innerHTML = stepBars(data, day, baseline);
-    $(".tw-steps-week", c).hidden = !days.length;
-    $(".tw-steps-delta", c).textContent = [yesterday > 0 ? `${say("昨天", "Yesterday", "Gestern")} ${fmtN(yesterday)}${n > 0 && !LifeLedgerPage.healthPartial(appData().health, day) ? ` · ${n-yesterday >= 0 ? "+" : "−"}${fmtN(Math.abs(n-yesterday))}` : ""}` : "", LifeLedgerPage.healthPartial(appData().health, day)].filter(Boolean).join(" · ");
-    $(".tw-steps-baseline", c).textContent = `${say("虚线 = 前30天日均", "Dashed = prior 30-day mean", "Gestrichelt = Mittel der 30 Tage davor")} ${baseline ? fmtN(baseline) : "—"}`;
-    const m30 = hMean(data, day, 30), y30 = hMean(data, H.lastYear(day), 30), comp = H.compare(data, day, 30, H.lastYear(day));
-    $(".tw-steps-note", c).textContent = !days.length ? t("stepsEmpty") : comp ? t("stepsYear", { a: fmtN(m30), b: fmtN(y30), p: `${comp.percent > 0 ? "+" : ""}${Math.round(comp.percent)}%` }) : "";
-    setHit(c, [t("steps"), tr("review.rhythm")]);
-    c.firstElementChild.classList.toggle("is-empty", !days.length);
-  }
-  for (const metric of ["steps", "sleep", "vitals"]) {
-    const open = () => {
-      pageState.cursor = new Date(`${pageState.selectedPlanningDate}T12:00:00`);
-      const end = monthKey(pageState.cursor) === H.iso(new Date()).slice(0, 7) ? H.iso(new Date()) : H.iso(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
-      const needed = H.dates(end, 31).indexOf(pageState.selectedPlanningDate);
-      if (!H.dates(end, pageState.analyticsWindow).includes(pageState.selectedPlanningDate)) pageState.analyticsWindow = needed === 0 ? 90 : 30;
-      Promise.resolve(switchToView("review")).then(() => requestAnimationFrame(() => {
-        const block = document.getElementById(`reviewHealth-${metric}`);
-        block?.scrollIntoView({ block: "start" });
-        block?.focus({ preventScroll: true });
-        const row = document.querySelector(`[data-health-date="${pageState.selectedPlanningDate}"]`);
-        row?.classList.add("is-selected");
-        if (row) {
-          document.querySelector("#reviewHealth .health-daily").open = true;
-          const detail = document.createElement("p");
-          detail.className = "health-selected-day";
-          const headings = document.querySelectorAll("#reviewHealth thead th");
-          detail.textContent = Array.from(row.cells).map((c, i) => `${i ? headings[i].textContent + " " : ""}${c.textContent}`).join(" · ");
-          block?.querySelector("h3")?.after(detail);
-        }
-      }));
-    };
-    wireHit(cards[metric], open);
-    cards[metric].addEventListener("click", e => {
-      if (e.target.closest("button, a, input, select, textarea") || view.classList.contains("tc-editing")) return;
-      open();
-    });
-  }
-  $(".tw-steps-import", cards.steps).addEventListener("click", () => {
-    const btn = $(".tw-steps-import", cards.steps);
-    window.LifeLedgerHealth?.pickAndImport(text => { if (text) { btn.dataset.busy = "1"; btn.textContent = text; } else { delete btn.dataset.busy; steps(); } });
-  });
-  $(".tw-sleep-import", cards.sleep).addEventListener("click", () => {
-    const btn = $(".tw-sleep-import", cards.sleep);
-    window.LifeLedgerHealth?.pickAndImport(text => { if (text) { btn.dataset.busy = "1"; btn.textContent = text; } else { delete btn.dataset.busy; sleep(); } });
-  });
   function labels() {
     view.querySelectorAll("[data-tw]").forEach(n => { n.textContent = t(n.dataset.tw); });
     Object.values(walls).forEach(({ W }) => { $('[data-wall="prev"]', W).setAttribute("aria-label", t("prev")); $('[data-wall="next"]', W).setAttribute("aria-label", t("next")); });
@@ -916,14 +752,12 @@
   }
   function render() {
     labels();
+    window.LifeLedgerViews.render("todayWidgets");
     if (shown("rhythm")) rhythm();
     if (shown("heatmap")) heatmap();
     if (shown("photos")) void photos();
     if (shown("focus")) focus();
     if (shown("spending")) spending();
-    if (shown("sleep")) sleep();
-    if (shown("steps")) steps();
-    if (shown("vitals")) vitals();
     if (shown("freq")) freq();
     drawWeather(); void loadWeather();
     loadWall();
@@ -938,22 +772,17 @@
     const s = $("select", box); s.value = read("life-ledger-heatmap-palette") || "green";
     s.addEventListener("change", () => { save("life-ledger-heatmap-palette", s.value); heatmap(); });
   };
-  // Allowed sizes (S 1×1, M 2×1, L 2×2, X 4×2); first = default. hidden = only in the widget library at first.
-  const extra = [
-    { id: "weather", el: cards.weather, sizes: ["L", "M", "S"], hidden: false, settings: weatherSettings, relabel: box => { $(".tw-city-form span", box).textContent = t("city"); $(".tw-city-form button", box).textContent = t("search"); }, onShow: () => { drawWeather(); void loadWeather(); } },
-    { id: "freq", el: cards.freq, sizes: ["L", "M"], hidden: false, onShow: freq },
-    { id: "rhythm", el: cards.rhythm, sizes: ["M", "S"], hidden: false, onShow: rhythm },
-    { id: "heatmap", el: cards.heatmap, sizes: ["S", "M", "L"], hidden: false, settings: heatSettings, relabel: heatSettings, onShow: heatmap },
-    ...Object.entries(walls).map(([id, w]) => ({ id, el: cards[id], sizes: ["L", "S", "M", "X"], hidden: true, settings: w.wallSettings, onShow: w.loadWall })),
-    { id: "photos", el: cards.photos, sizes: ["M", "L"], hidden: true, onShow: photos },
-    { id: "focus", el: cards.focus, sizes: ["S", "M"], hidden: false, onShow: focus },
-    { id: "spending", el: cards.spending, sizes: ["S", "M"], hidden: false, onShow: spending },
-    // Shown by itself after the first Apple Health import (health-import.js).
-    { id: "sleep", el: cards.sleep, sizes: ["M", "S", "L"], hidden: true, onShow: sleep },
-    { id: "steps", el: cards.steps, sizes: ["M", "S", "L"], hidden: true, onShow: steps },
-    { id: "vitals", el: cards.vitals, sizes: ["M", "L"], hidden: true, onShow: vitals },
-  ];
-  window.LifeLedgerTodayCards.extend(Object.fromEntries(extra.map(({ id, settings, relabel, onShow }) => [id, { settings, relabel, onShow }])));
+  // Per-card hooks for the grid (TodayCards.jsx owns sizes and default visibility).
+  window.LifeLedgerTodayCards.extend({
+    weather: { settings: weatherSettings, relabel: box => { $(".tw-city-form span", box).textContent = t("city"); $(".tw-city-form button", box).textContent = t("search"); }, onShow: () => { drawWeather(); void loadWeather(); } },
+    freq: { onShow: freq },
+    rhythm: { onShow: rhythm },
+    heatmap: { settings: heatSettings, relabel: heatSettings, onShow: heatmap },
+    ...Object.fromEntries(Object.entries(walls).map(([id, w]) => [id, { settings: w.wallSettings, onShow: w.loadWall }])),
+    photos: { onShow: photos },
+    focus: { onShow: focus },
+    spending: { onShow: spending },
+  });
   // Another device changed the city or a card choice (cloud edition): read them again and redraw.
   function reload() {
     const next = read("life-ledger-weather-city");

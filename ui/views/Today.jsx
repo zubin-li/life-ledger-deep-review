@@ -6,6 +6,7 @@ import { DailyToolCard } from "./DailyToolCard.jsx";
 import { TodayCalendarToolbarText, TodayCalendarCard, ViewSwitch, Legend, MonthButton } from "./MonthCalendar.jsx";
 import { TodayGrid } from "./TodayCards.jsx";
 import { EXTRA_CARDS, extraCard } from "./TodayWidgetShells.jsx";
+import { HEALTH_CARDS } from "./TodayHealthCards.jsx";
 
 const CARDS = {
   habits: (props, controls) => (
@@ -55,7 +56,7 @@ const CARDS = {
       <Legend className="calendar-legend" channel="calendar" placeholder />
     </section>
   ),
-  ...Object.fromEntries(EXTRA_CARDS.map(id => [id, extraCard(id)])),
+  ...Object.fromEntries(EXTRA_CARDS.map(id => [id, extraCard(id, HEALTH_CARDS[id])])),
 };
 
 export function TodayView() {
