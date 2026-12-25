@@ -90,7 +90,6 @@ const APP_SHELL = [
   "./pages-858.css?v=2.2.0",
   "./insights.css?v=2.2.0",
   "./bank-import.js?v=2.2.0",
-  "./ledger-ui.js?v=2.2.0",
   "./brand-logos.js?v=2.2.0",
   "./money.css?v=2.2.0",
   "./vendor/echarts.lite.js?v=2.2.0",
@@ -129,7 +128,6 @@ const NETWORK_FIRST_SUFFIXES = [
   "/_init_tcb-env.js",
   "/insights.css",
   "/bank-import.js",
-  "/ledger-ui.js",
   "/brand-logos.js",
 ];
 

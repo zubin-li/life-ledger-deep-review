@@ -15,12 +15,12 @@ test("money page assets are loaded on demand and precached by the service worker
   }
   assert.ok(html.includes("./money.css"));
   assert.ok(!html.includes("./money-ui.js"), "the Money page is part of the UI bundle");
-  assert.match(read("ledger-ui.js"), /LifeLedgerLoadMoney/);
+  assert.match(fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8"), /LifeLedgerLoadMoney/);
 });
 
 test("ledger-ui hands the page host to the Money UI when present", () => {
-  const ui = read("ledger-ui.js");
-  assert.match(ui, /root\.LifeLedgerMoneyUI\?\.render\(host, ctx/);
+  const ui = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
+  assert.match(ui, /globalThis\.LifeLedgerMoneyUI\?\.render\(host, ctx/);
   const money = read("money-ui.js");
   assert.match(money, /root\.LifeLedgerMoneyUI = \{/);
   assert.match(money, /api\.frankfurter\.dev\/v1\//);

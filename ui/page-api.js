@@ -21,6 +21,7 @@ import { triggerFileDownload } from "./backup.js";
 import { twText } from "./views/today-widget-text.js";
 import { text as healthText, partial as healthPartial, sleepNote } from "./health-charts.js";
 import { observeScrollReveal } from "./motion.js";
+import { openToDay as openLedgerDay } from "./ledger-ui.jsx";
 
 export function publishPageApi() {
   globalThis.LifeLedgerPage = {
@@ -29,5 +30,6 @@ export function publishPageApi() {
     displayHabitName, switchToView, mergeDemoTimelinePhotos, wirePolishedEmptyCtas, openDrawer, isFutureDate,
     selectPlanningDate, renderToday, handleFocusQuickPrimary, setDailyToolPage, renderReview, setCalendarViewMode,
     changeLanguage, showToast, triggerFileDownload, healthText, healthPartial, sleepNote, twText, observeScrollReveal,
+    openLedgerDay,
   };
 }

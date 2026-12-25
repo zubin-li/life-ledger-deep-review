@@ -6,10 +6,6 @@ import vm from 'node:vm';
 const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
 
 test('no standalone offsetWidth animation flushes in first-party animation modules', () => {
-  for (const file of ['ledger-ui.js']) {
-    // Widths used in real calculations remain allowed; standalone reads never are.
-    assert.doesNotMatch(read(file), /(?:void\s+)?[\w.$]+(?:\?\.)?\.?offsetWidth\s*;/, file);
-  }
   for (const file of readdirSync(new URL('../ui/', import.meta.url), { recursive: true }).filter(file => /\.jsx?$/.test(file))) {
     assert.doesNotMatch(readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8'), /(?:void\s+)?[\w.$]+(?:\?\.)?\.?offsetWidth\s*;/, file);
   }

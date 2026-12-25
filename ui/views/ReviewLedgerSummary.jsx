@@ -18,6 +18,7 @@ import { renderAll, escapeHtml, spotlightReviewScatterSection } from "../page-re
 import { temporalSpendCompareHint } from "../week-journal.js";
 import { effectiveDemoTodayIso } from "../demo.js";
 import { pressBump, retarget, rollText } from "../motion.js";
+import { openToMonth } from "../ledger-ui.jsx";
 
 // Press feedback on the stat buttons and the scatter jump chips.
 function pulseReviewLedgerStatBtn(btn) { pressBump(btn, "is-stat-press"); }
@@ -244,7 +245,7 @@ function RecurringDue({ ym, count }) {
   const t = languageText;
   const open = event => {
     pulseReviewLedgerStatBtn(event.currentTarget);
-    window.LifeLedgerLedgerUI?.openToMonth?.(ym, { scrollToList: false, pulseMonth: true });
+    openToMonth(ym, { scrollToList: false, pulseMonth: true });
     switchToView("ledger");
     requestAnimationFrame(() => requestAnimationFrame(scrollToLedgerRecurringDue));
   };

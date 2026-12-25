@@ -1338,8 +1338,8 @@ test("parseQuickEntry: unsigned amount before the note still infers the spending
 });
 
 test("Today quick sheet saves even before the ledger page was rendered", () => {
-  const ui = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  assert.match(ui, /quickAdd\(text, anchorDay, options\) \{\s*\/\/[^\n]*\n\s*if \(!ctx\) root\.renderLedger\?\.\(\);/);
+  const ui = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
+  assert.match(ui, /export function quickAdd\(text, anchorDay, options\) \{\s*\/\/[^\n]*\n\s*if \(!ctx\) renderLedger\(\);/);
 });
 
 test("guessCategory: a card purchase is not a credit-card bill; real bill payments still are", () => {

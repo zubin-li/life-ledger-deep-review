@@ -1,6 +1,7 @@
 // App-wide single-key shortcuts ("M" opens the money ledger quick entry), ignored while typing or in a dialog.
 
 import { switchToView } from "./boot.js";
+import { focusQuickEntry } from "./ledger-ui.jsx";
 function isGenericTypingTarget(target) {
   if (!target || !(target instanceof Element)) return false;
   if (target.isContentEditable) return true;
@@ -30,7 +31,7 @@ export function bindGlobalKeyboardShortcuts() {
     if ((event.key === "m" || event.key === "M") && !isGenericTypingTarget(event.target)) {
       event.preventDefault();
       switchToView("ledger");
-      requestAnimationFrame(() => requestAnimationFrame(() => window.LifeLedgerLedgerUI?.focusQuickEntry?.()));
+      requestAnimationFrame(() => requestAnimationFrame(() => focusQuickEntry()));
     }
   });
 }

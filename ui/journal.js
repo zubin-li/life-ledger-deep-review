@@ -11,6 +11,7 @@ import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { languageText, tr } from "./i18n.js";
 import { renderIcon } from "./page-language.js";
 import { afterRender, motionTravelDisabled } from "./motion.js";
+import { renderLedgerPage } from "./ledger-ui.jsx";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
@@ -23,7 +24,7 @@ export function renderLongRange() {
 }
 
 export function renderLedger() {
-  window.LifeLedgerLedgerUI?.render({
+  renderLedgerPage({
     state: readData,
     save: () => window.LifeLedgerCore.store.save(),
     text: languageText,

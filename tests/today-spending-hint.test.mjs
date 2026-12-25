@@ -20,5 +20,5 @@ test("Today spending empty state is quiet once the ledger has any transaction", 
 
 test("Today spending header link opens Money filtered to the planning day", () => {
   assert.match(cards, /className="text-button tw-spend-open" onClick=\{openLedgerForPlanningDay\}/);
-  assert.match(cards, /openToDay\?\.\(pageState\.selectedPlanningDate\)/);
+  assert.match(cards, /openToDay\(pageState\.selectedPlanningDate\)/);
 });

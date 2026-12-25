@@ -12,6 +12,7 @@ import { formatLocalizedDate } from "./week-journal.js";
 import { effectiveDemoTodayIso } from "./demo.js";
 import { animateBarWidthFills, rollPanelTextValues } from "./review-bars.js";
 import { afterRender, retarget, rollText } from "./motion.js";
+import { ledgerReady, openToMonth } from "./ledger-ui.jsx";
 
 export function rollInsightMetricValues(container, selector, storageKey) {
   if (!container) return;
@@ -244,7 +245,7 @@ export function bindReviewScatterJumpSpy(panel) {
 }
 
 export function scrollToLedgerRecurringDue() {
-  (window.LifeLedgerLedgerUI?.ready?.() || Promise.resolve()).then(() => requestAnimationFrame(() => {
+  ledgerReady().then(() => requestAnimationFrame(() => {
     const reduced = document.documentElement.classList.contains("motion-reduced");
     document.querySelector(".ledger-recurring-due")?.scrollIntoView({
       behavior: reduced ? "auto" : "smooth",
@@ -312,7 +313,7 @@ globalThis.addEventListener?.("money-open-analysis", event => {
 
 export function openLedgerForReviewMonth(ym) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || ""))) return;
-  window.LifeLedgerLedgerUI?.openToMonth?.(ym, { scrollToList: false, pulseMonth: true });
+  openToMonth(ym, { scrollToList: false, pulseMonth: true });
   switchToView("ledger");
 }
 

@@ -45,7 +45,7 @@ test("Batch 5 round 7 review metric motion and Today edit saved feedback", () =>
 test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /Batch 5 round 8 — shell nav, week modules, ledger month, scatter spotlight/);
   assert.match(css, /#viewTitle\.is-view-switch/);
   assert.match(css, /#weekView\.view\.is-entering \.module-card/);
@@ -71,7 +71,7 @@ test("Batch 5 round 9 settings backup dialog motion and Today hero rhythm", () =
 
 test("ledger page omits touch keypad on mobile (quick entry uses system keyboard)", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ui = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ui = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(css, /\.ledger-keypad/);
   assert.doesNotMatch(ui, /renderKeypad/);
 });
@@ -113,59 +113,55 @@ test("Batch 12 r3 — Money wellness scatter empty checklist", () => {
 
 test("Batch 12 r4 — Money section polished empties", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r4 — Money polished section empties/);
   assert.match(css, /#ledgerView \.ledger-list-empty\.ll-polished/);
 });
 
 test("Batch 12 r5 — Money category chart filters list", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r5 — Money category chart filters transaction list/);
   assert.match(css, /\.ledger-cat-seg/);
-  assert.match(ledgerUi, /listCategoryFilter/);
   assert.match(core, /function filterTransactions\(ledger, ym, query, dayIso, categoryId\)/);
 });
 
 test("Batch 12 r6 — Money filtered list subtotal strip", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r6 — Money filtered list subtotal strip/);
   assert.match(css, /\.ledger-list-filter-sum/);
-  assert.match(ledgerUi, /clearAllListFilters/);
   assert.match(core, /function summarizeTransactions\(ledger, transactions\)/);
 });
 
 test("Batch 12 r7 — Money Escape clears filters and split subtotal", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /\.ledger-list-filter-sum-split/);
   assert.match(css, /\.ledger-list-filter-sum-in/);
   assert.match(ledgerUi, /event\.key === "Escape"/);
-  assert.match(ledgerUi, /listFiltersActive\(\)/);
+  assert.match(ledgerUi, /listDayFilter = "";/);
 });
 
 test("Batch 12 r8 — Today spending opens Money with day filter", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const widgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
   assert.match(css, /\.ledger-list-wrap\.is-spotlight/);
   assert.match(ledgerUi, /function openToDay\(/);
-  assert.match(ledgerUi, /openToDay,/);
   assert.match(widgets, /openLedgerForPlanningDay/);
-  assert.match(widgets, /openToDay\?\.\(pageState\.selectedPlanningDate\)/);
+  assert.match(widgets, /openToDay\(pageState\.selectedPlanningDate\)/);
 });
 
 test("Batch 12 r9 — Review Money stats open ledger month", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
   assert.match(css, /Batch 12 r9 — Review Money stats open ledger month/);
   assert.match(css, /button\.review-ledger-stat-btn/);
   assert.match(ledgerUi, /function openToMonth\(/);
-  assert.match(ledgerUi, /openToMonth,/);
   assert.match(app, /function openLedgerForReviewMonth\(/);
   assert.match(uiSource(), /review-ledger-stat-btn/);
   assert.match(uiSource(), /data-open-ledger-month/);
@@ -173,7 +169,7 @@ test("Batch 12 r9 — Review Money stats open ledger month", () => {
 
 test("Batch 13 r1 — Money sample entry onboarding", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 13 r1 — Money first-entry sample/);
   assert.match(core, /SPEND_COMPARE_AMOUNT_DELTA_MINOR/);
@@ -190,11 +186,11 @@ test("Batch 13 r2 — journal autosave pulse + mood pick polish", () => {
 
 test("Batch 13 r3 — CSV import preview, drag-drop, import pulse", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   const html = renderedIndex();
   assert.match(css, /Batch 13 r3 — CSV import preview/);
-  assert.match(ledgerUi, /function renderCsvImportPreview\(/);
+  assert.match(ledgerUi, /function CsvImportPreview\(/);
   assert.match(ledgerUi, /function bindLedgerCsvDrop\(/);
   assert.match(core, /samples\.push/);
   assert.match(html, /ledgerCsvDropHint/);
@@ -223,10 +219,10 @@ test("Batch 13 r5 — all habits celebration + review stat press", () => {
 test("Batch 13 r6 — global M shortcut, kbd hints, long-press edit, review open press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /\.ledger-kbd-hints--menu/);
   assert.match(app, /function bindGlobalKeyboardShortcuts\(/);
-  assert.match(app, /LifeLedgerLedgerUI\?\.focusQuickEntry/);
+  assert.match(app, /focusQuickEntry\(\)/);
   assert.match(ledgerUi, /function focusQuickEntry\(/);
   assert.match(css, /is-long-press-hint/);
   assert.match(css, /data-open-ledger\]:is\(\.ll-press-bump, \.is-stat-press\)/);
@@ -247,7 +243,7 @@ test("Batch 13 r7 — scatter jump chip press + Mac View Money menu", () => {
 test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const interaction = fs.readFileSync(new URL("../ui/motion.js", import.meta.url), "utf8");
   assert.match(interaction, /function pressBump\(/);
   assert.match(fs.readFileSync(new URL("../ui/shell/Sidebar.jsx", import.meta.url), "utf8"), /pressBump\(node, "is-nav-press"\)/);
@@ -258,7 +254,7 @@ test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
 
 test("Batch 13 r9 — Today spending open + ledger heat press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const todayWidgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
   assert.match(todayWidgets, /pressBump\(el, "is-spend-press"\)/);
   assert.match(css, /is-spend-press/);
@@ -267,7 +263,7 @@ test("Batch 13 r9 — Today spending open + ledger heat press", () => {
 
 test("Owner feedback r1 — daily ledger shell + nav order", () => {
   const html = renderedIndex();
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   const order = navOrder([], NAV_PAGES, true);
   assert.ok(order.indexOf("timeline") < order.indexOf("insights"));
@@ -280,14 +276,14 @@ test("Owner feedback r1 — daily ledger shell + nav order", () => {
 
 test("Owner feedback r4 — subscription empty hairline + single ledger row enter keyframe", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /@keyframes ledgerTxEnter/);
   assert.doesNotMatch(css, /@keyframes ledgerRowEnter/);
 });
 
 test("Owner feedback r3 — ledger week/month scope cross-fade", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+  const ledgerUi = fs.readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
   assert.match(css, /ledger-stats-scope-in/);
   assert.match(css, /\.ledger-panel--stats\.is-scope-swap/);
 });

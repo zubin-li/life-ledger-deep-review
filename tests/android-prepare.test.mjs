@@ -38,7 +38,6 @@ const CORE_FILES = [
   "ui/index.js",
   "styles.css",
   "core.js",
-  "ledger-ui.js",
   "deployment-mode.js",
   "manifest.webmanifest",
   "assets/app-icon.svg",

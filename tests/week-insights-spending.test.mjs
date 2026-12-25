@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../ui/views/WeekInsights.jsx", import.meta.url), "utf8");
 const html = renderedIndex();
-const ledgerUi = readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
+const ledgerUi = readFileSync(new URL("../ui/ledger-ui.jsx", import.meta.url), "utf8");
 
 test("week insights grid includes spending tile wired to Money", () => {
   assert.match(html, /id="weekSpendingCard"/);

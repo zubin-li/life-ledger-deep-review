@@ -131,18 +131,18 @@ test('S3 version lookup keeps stable duplicate-date precedence without sorting o
 });
 
 test('S3 Money waits for dependencies once and does not render after leaving the view', async () => {
-  const code = read('ledger-ui.js');
-  const start = code.indexOf('  let moneyLoading = null;');
-  const end = code.indexOf('    const host =', start);
+  const code = readFileSync(new URL('../ui/ledger-ui.jsx', import.meta.url), 'utf8');
+  const start = code.indexOf('let moneyLoading = null;');
+  const end = code.indexOf('  const host =', start);
   let resolve, loads = 0, renders = 0, active = false;
-  const root = { LifeLedgerLoadMoney: () => { loads++; return new Promise(r => resolve = r); } };
-  const context = { root, document: { querySelector: () => active }, ctx: { toast: assert.fail } };
+  // In the vm the context object is globalThis, so the loader and the Money dependencies live on it.
+  const context = { LifeLedgerLoadMoney: () => { loads++; return new Promise(r => resolve = r); }, document: { querySelector: () => active }, ctx: { toast: assert.fail } };
   vm.createContext(context);
   // Exercise the real early-return guard; replace only the full-page rendering below it.
   vm.runInContext(`${code.slice(start, end)} renders(); }`, Object.assign(context, { renders: () => renders++ }));
   context.render(); context.render();
   assert.equal(loads, 1); assert.equal(renders, 0);
-  root.echarts = {}; root.BRAND_LOGOS = {}; root.LifeLedgerBankImport = {};
+  context.echarts = {}; context.BRAND_LOGOS = {}; context.LifeLedgerBankImport = {};
   resolve(); await Promise.resolve(); await Promise.resolve();
   assert.equal(renders, 0);
   active = true; context.render();

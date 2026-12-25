@@ -1,4 +1,4 @@
-/* Money page (moved from public/money-ui.js into the UI bundle, 2026-12-25; HTML strings move to JSX next). Owns #ledgerView .ledger-page when loaded (see ledger-ui.js render()).
+/* Money page (moved from public/money-ui.js into the UI bundle, 2026-12-25). Owns #ledgerView .ledger-page when loaded (see ledger-ui.jsx render()).
    Data helpers live in ledger-core.js (moneyMonth, budgetHint, filterMoneyRows, guessCategory, FX helpers). */
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";

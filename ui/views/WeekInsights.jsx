@@ -14,6 +14,7 @@ import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
 import { temporalSpendCompareHint, habitStreak, formatLocalizedDate } from "../week-journal.js";
 import { top as insightsTop } from "../../core/insights.js";
 import { mountHairline } from "../motion.js";
+import { setViewMonth } from "../ledger-ui.jsx";
 
 function eachDay(startIso, endIso, fn) {
   const day = parseDate(startIso), end = parseDate(endIso);
@@ -142,7 +143,7 @@ export function WeekInsights({ collapsed = false } = {}) {
   }, [tick]);
   const openMoney = () => {
     if (!readData().ledger?.transactions?.length) return;
-    window.LifeLedgerLedgerUI?.setViewMonth?.(isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0, 7));
+    setViewMonth(isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0, 7));
     switchToView("ledger");
   };
   const hint = (id, text) => <small className="week-insight-hint" id={id} hidden={!text}>{text}</small>;

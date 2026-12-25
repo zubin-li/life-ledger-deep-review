@@ -18,6 +18,7 @@ import { useLang } from "../kit/T.jsx";
 import { useTw } from "./today-widget-text.js";
 import { Art, CardArticle } from "./TodayWidgetShells.jsx";
 import { pressBump, rollText } from "../motion.js";
+import { openToDay, quickAdd } from "../ledger-ui.jsx";
 
 const LOCALE = { en: "en-GB", zh: "zh-CN", de: "de-DE" };
 const Ledger = () => globalThis.LifeLedgerLedger;
@@ -109,7 +110,7 @@ export function FocusCard() {
 // ---- spending: today's total, count, and a 7-day spend strip (owner 11-15) ----
 function openLedgerForPlanningDay(event) {
   bump(event?.currentTarget);
-  globalThis.LifeLedgerLedgerUI?.openToDay?.(pageState.selectedPlanningDate);
+  openToDay(pageState.selectedPlanningDate);
   switchToView("ledger");
 }
 
@@ -223,7 +224,7 @@ function TodayLedgerSheet({ openCount }) {
   };
   const submit = e => {
     e.preventDefault();
-    const result = globalThis.LifeLedgerLedgerUI?.quickAdd?.(value, date, { categoryId: override || undefined });
+    const result = quickAdd(value, date, { categoryId: override || undefined });
     if (!result?.ok) { setError(true); return; }
     setError(false);
     setValue("");
