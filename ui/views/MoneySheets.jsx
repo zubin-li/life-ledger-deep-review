@@ -7,7 +7,8 @@ import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
   openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
-  openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick, reviewApplyPeers, monthLabel, reviewLabel, setIconChoice, CAT_ICONS,
+  openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick,
+  editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick, catToggleFixed, catArchive, catDelete, ruleSetCategory, ruleDelete, catColor, reviewApplyPeers, monthLabel, reviewLabel, setIconChoice, CAT_ICONS,
 } from "../money-ui.js";
 import { IconButton, MerchantIcon, merchant } from "./MoneyPage.jsx";
 
@@ -515,5 +516,73 @@ export function IconPickerDialog({ note, categoryId, close }) {
   const choose = value => setIconChoice(note, value, close);
   return (
     <section className="money-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="moneyIconTitle"><header className="money-sheet-head"><h3 id="moneyIconTitle">{t("选择商户图标", "Choose merchant icon", "Händlersymbol wählen")}</h3><button type="button" className="secondary-button" data-icon-close="" onClick={close}>{t("关闭", "Close", "Schließen")}</button></header><label className="money-field"><span>{t("搜索品牌或图标", "Search brands or icons", "Marken oder Symbole suchen")}</span><input type="search" className="money-input" data-icon-search="" autoComplete="off" autoFocus value={search} onChange={e => setSearch(e.target.value)} /></label><p className="money-hint">{t("同一商户的所有记录会一起更新。", "Applies to every entry for this merchant.", "Gilt für alle Buchungen dieses Händlers.")}</p><div className="money-icon-options" data-icon-options="">{visible.map(c => <button key={c.value} type="button" className="money-icon-option" data-icon-value={c.value} aria-label={c.label} aria-pressed={String(c.value === current)} onClick={() => choose(c.value)}><MerchantIcon ledger={live} brand="" categoryId={categoryId} choice={c.value} /><span>{c.label}</span></button>)}</div><p role="status" aria-live="polite" data-icon-count="">{t(`${visible.length} 个图标`, `${visible.length} icons`, `${visible.length} Symbole`)}</p><div className="money-sheet-actions"><button type="button" className="secondary-button" data-icon-value="initials" onClick={() => choose("initials")}>{t("首字母", "Initials", "Initialen")}</button><button type="button" className="secondary-button" data-icon-value="" onClick={() => choose("")}>{t("恢复默认", "Restore default", "Standard wiederherstellen")}</button></div></section>
+  );
+}
+
+function CatRow({ ledger, c }) {
+  return <button type="button" className="money-manage-row" data-cat-edit={c.id} style={{ "--c": catColor(ledger, c.id) }} onClick={() => catEdit(c.id)}><i className="money-dot"></i><span>{catName(ledger, c.id)}</span>{ledger.settings.fixedCategoryIds.includes(c.id) ? <small>{t("固定", "Fixed", "Fix")}</small> : null}<span aria-hidden="true">›</span></button>;
+}
+
+function CatList({ ledger }) {
+  const leaves = ledger.categories.filter(c => !c.isGroup && !c.archived);
+  const archived = ledger.categories.filter(c => !c.isGroup && c.archived);
+  const used = new Set(), blocks = [];
+  for (const g of ledger.categories.filter(c => c.isGroup && !c.archived)) {
+    const kids = leaves.filter(c => c.parentId === g.id);
+    kids.forEach(c => used.add(c.id));
+    if (!kids.length) continue;
+    blocks.push(<h4 key={`h-${g.id}`} className="money-picker-head">{catName(ledger, g.id)}</h4>, ...kids.map(c => <CatRow key={c.id} ledger={ledger} c={c} />));
+  }
+  const rest = leaves.filter(c => !used.has(c.id));
+  if (rest.length) blocks.push(<h4 key="h-rest" className="money-picker-head">{t("其他", "Other", "Weitere")}</h4>, ...rest.map(c => <CatRow key={c.id} ledger={ledger} c={c} />));
+  if (archived.length) blocks.push(<h4 key="h-arch" className="money-picker-head">{t("已归档", "Archived", "Archiviert")}</h4>, ...archived.map(c => <CatRow key={c.id} ledger={ledger} c={c} />));
+  const hints = Object.entries(ledger.meta.noteCategoryHints || {});
+  return (
+    <>
+      <h3>{t("类别", "Categories", "Kategorien")}</h3>
+      <div className="money-manage-list">{blocks}</div>
+      <button className="secondary-button" type="button" data-cat-new="" onClick={catNew}>{`＋ ${t("新类别", "New category", "Neue Kategorie")}`}</button>
+      <h4 className="money-picker-head">{t("自动归类规则", "Rules", "Regeln")}</h4>
+      {hints.length
+        ? <ul className="money-rules">{hints.map(([key, id]) => <li key={key}><span className="money-rule-key">{key}</span><CategoryPicker value={id} kind="" ledger={ledger} onPick={catId => ruleSetCategory(key, catId)} /><button className="money-del" type="button" data-rule-del={key} aria-label={t("删除规则", "Delete rule", "Regel löschen")} onClick={() => ruleDelete(key)}>×</button></li>)}</ul>
+        : <p className="money-hint">{t("还没有规则。改类别时可以勾选记住商户。", "No rules yet. Tick the box when you re-categorise.", "Noch keine Regeln. Beim Ändern ankreuzen.")}</p>}
+      <div className="money-sheet-actions"><button className="secondary-button" type="button" data-close-cats="" onClick={closeCategorySheet}>{t("完成", "Done", "Fertig")}</button></div>
+    </>
+  );
+}
+
+function CatEditor({ ledger, edit }) {
+  const groups = ledger.categories.filter(c => c.isGroup && !c.archived);
+  const used = edit.id && core().categoryUsed(ledger, edit.id);
+  const form = e => e.currentTarget.closest("form");
+  return (
+    <>
+      <button className="money-link" type="button" data-cat-back="" onClick={catBack}>{`‹ ${t("类别", "Categories", "Kategorien")}`}</button>
+      <h3>{edit.id ? t("编辑类别", "Edit category", "Kategorie") : t("新类别", "New category", "Neue Kategorie")}</h3>
+      <form className="money-sheet-form" data-cat-form="" onSubmit={e => { e.preventDefault(); saveCatEditor(e.currentTarget); }}>
+        <label className="money-field"><span>{t("名称", "Name", "Name")}</span><input className="money-input" name="name" required defaultValue={editLabel(edit)} /></label>
+        <div className="money-colors" role="group" aria-label={t("颜色", "Colour", "Farbe")}>{[1, 2, 3, 4, 5, 6, 7, 8].map(n => <button key={n} type="button" className={`money-color${edit.color === `cat-${n}` ? " is-on" : ""}`} data-cat-color={`cat-${n}`} style={{ "--c": `var(--cat-${n})` }} aria-pressed={edit.color === `cat-${n}` ? "true" : "false"} onClick={e => catColorPick(`cat-${n}`, form(e).elements.name?.value)}></button>)}</div>
+        {edit.kind === "income" ? null : <label className="money-field"><span>{t("分组", "Group", "Gruppe")}</span>
+          <select className="money-select" name="parent" defaultValue={groups.some(g => g.id === edit.parentId) ? edit.parentId : ""}><option value="">{t("无", "None", "Keine")}</option>{groups.map(g => <option key={g.id} value={g.id}>{catName(ledger, g.id)}</option>)}</select>
+        </label>}
+        <label className="money-toggle"><span>{t("固定开销", "Fixed cost", "Fixkosten")}</span><button className="money-switch" type="button" role="switch" aria-checked={edit.fixed ? "true" : "false"} data-cat-fixed="" onClick={catToggleFixed}></button></label>
+        <p className="money-hint">{t("固定开销不计入每日图和可变预算。", "Fixed costs stay out of the daily chart and the variable budget.", "Fixkosten zählen nicht zum Tagesdiagramm und zum variablen Budget.")}</p>
+        <p className="money-error" data-cat-error="" role="alert"></p>
+        <div className="money-sheet-actions">
+          {edit.id ? <button className="secondary-button" type="button" data-cat-archive="" onClick={e => catArchive(form(e))}>{edit.archived ? t("恢复", "Unarchive", "Wiederherstellen") : t("归档", "Archive", "Archivieren")}</button> : null}
+          {edit.id && !used ? <button className="secondary-button" type="button" data-cat-delete="" onClick={catDelete}>{t("删除", "Delete", "Löschen")}</button> : null}
+          <button className="primary-button" type="submit">{t("保存", "Save", "Speichern")}</button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+export function CategorySheet({ ledger, edit }) {
+  return (
+    <>
+      <div className="money-scrim" data-close-cats="" onClick={closeCategorySheet}></div>
+      <div className="money-sheet" role="dialog" aria-modal="true">{edit ? <CatEditor ledger={ledger} edit={edit} /> : <CatList ledger={ledger} />}</div>
+    </>
   );
 }

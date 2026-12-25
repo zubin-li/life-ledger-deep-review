@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { paintPage } from "./views/MoneyPage.jsx";
 import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
-import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog } from "./views/MoneySheets.jsx";
+import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet } from "./views/MoneySheets.jsx";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -1400,117 +1400,12 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return edit.name || "";
   }
 
-  function catRow(ledger, c) {
-    const fixed = ledger.settings.fixedCategoryIds.includes(c.id) ? `<small>${t("固定", "Fixed", "Fix")}</small>` : "";
-    return `<button type="button" class="money-manage-row" data-cat-edit="${esc(c.id)}" style="--c:${catColor(ledger, c.id)}"><i class="money-dot"></i><span>${esc(catName(ledger, c.id))}</span>${fixed}<span aria-hidden="true">›</span></button>`;
-  }
-
-  function catListHtml(ledger) {
-    const leaves = ledger.categories.filter(c => !c.isGroup && !c.archived);
-    const archived = ledger.categories.filter(c => !c.isGroup && c.archived);
-    const used = new Set();
-    let blocks = "";
-    for (const g of ledger.categories.filter(c => c.isGroup && !c.archived)) {
-      const kids = leaves.filter(c => c.parentId === g.id);
-      kids.forEach(c => used.add(c.id));
-      if (!kids.length) continue;
-      blocks += `<h4 class="money-picker-head">${esc(catName(ledger, g.id))}</h4>${kids.map(c => catRow(ledger, c)).join("")}`;
-    }
-    const rest = leaves.filter(c => !used.has(c.id));
-    if (rest.length) blocks += `<h4 class="money-picker-head">${t("其他", "Other", "Weitere")}</h4>${rest.map(c => catRow(ledger, c)).join("")}`;
-    if (archived.length) blocks += `<h4 class="money-picker-head">${t("已归档", "Archived", "Archiviert")}</h4>${archived.map(c => catRow(ledger, c)).join("")}`;
-    const hints = Object.entries(ledger.meta.noteCategoryHints || {});
-    const rules = hints.length
-      ? `<ul class="money-rules">${hints.map(([key, id]) => `<li><span class="money-rule-key">${esc(key)}</span>${categoryPicker({ value: id, kind: "", ledger, onPick: catId => { const l = ledgerState(); l.meta.noteCategoryHints[key] = catId; commit(l); renderCatSheet(); } })}<button class="money-del" type="button" data-rule-del="${esc(key)}" aria-label="${esc(t("删除规则", "Delete rule", "Regel löschen"))}">×</button></li>`).join("")}</ul>`
-      : `<p class="money-hint">${t("还没有规则。改类别时可以勾选记住商户。", "No rules yet. Tick the box when you re-categorise.", "Noch keine Regeln. Beim Ändern ankreuzen.")}</p>`;
-    return `<h3>${t("类别", "Categories", "Kategorien")}</h3>
-      <div class="money-manage-list">${blocks}</div>
-      <button class="secondary-button" type="button" data-cat-new>＋ ${t("新类别", "New category", "Neue Kategorie")}</button>
-      <h4 class="money-picker-head">${t("自动归类规则", "Rules", "Regeln")}</h4>
-      ${rules}
-      <div class="money-sheet-actions"><button class="secondary-button" type="button" data-close-cats>${t("完成", "Done", "Fertig")}</button></div>`;
-  }
-
-  function catEditorHtml(ledger, edit) {
-    const groups = ledger.categories.filter(c => c.isGroup && !c.archived);
-    const used = edit.id && core().categoryUsed(ledger, edit.id);
-    const colors = [1, 2, 3, 4, 5, 6, 7, 8];
-    return `<button class="money-link" type="button" data-cat-back>‹ ${t("类别", "Categories", "Kategorien")}</button>
-      <h3>${edit.id ? t("编辑类别", "Edit category", "Kategorie") : t("新类别", "New category", "Neue Kategorie")}</h3>
-      <form class="money-sheet-form" data-cat-form>
-        <label class="money-field"><span>${t("名称", "Name", "Name")}</span><input class="money-input" name="name" required value="${esc(editLabel(edit))}"></label>
-        <div class="money-colors" role="group" aria-label="${esc(t("颜色", "Colour", "Farbe"))}">${colors.map(n => `<button type="button" class="money-color${edit.color === `cat-${n}` ? " is-on" : ""}" data-cat-color="cat-${n}" style="--c:var(--cat-${n})" aria-pressed="${edit.color === `cat-${n}` ? "true" : "false"}"></button>`).join("")}</div>
-        ${edit.kind === "income" ? "" : `<label class="money-field"><span>${t("分组", "Group", "Gruppe")}</span>
-          <select class="money-select" name="parent"><option value="">${t("无", "None", "Keine")}</option>${groups.map(g => `<option value="${esc(g.id)}" ${g.id === edit.parentId ? "selected" : ""}>${esc(catName(ledger, g.id))}</option>`).join("")}</select>
-        </label>`}
-        <label class="money-toggle"><span>${t("固定开销", "Fixed cost", "Fixkosten")}</span><button class="money-switch" type="button" role="switch" aria-checked="${edit.fixed ? "true" : "false"}" data-cat-fixed></button></label>
-        <p class="money-hint">${t("固定开销不计入每日图和可变预算。", "Fixed costs stay out of the daily chart and the variable budget.", "Fixkosten zählen nicht zum Tagesdiagramm und zum variablen Budget.")}</p>
-        <p class="money-error" data-cat-error role="alert"></p>
-        <div class="money-sheet-actions">
-          ${edit.id ? `<button class="secondary-button" type="button" data-cat-archive>${edit.archived ? t("恢复", "Unarchive", "Wiederherstellen") : t("归档", "Archive", "Archivieren")}</button>` : ""}
-          ${edit.id && !used ? `<button class="secondary-button" type="button" data-cat-delete>${t("删除", "Delete", "Löschen")}</button>` : ""}
-          <button class="primary-button" type="submit">${t("保存", "Save", "Speichern")}</button>
-        </div>
-      </form>`;
-  }
-
   function renderCatSheet() {
     if (!ui.catSheet || !ctx) return;
     beginPickers();
     ui.sheetHost = "cats";
     ui.sheet = null;
-    const ledger = ledgerState();
-    const root_ = sheetEl();
-    const edit = ui.catSheet.edit;
-    root_.innerHTML = `<div class="money-scrim" data-close-cats></div><div class="money-sheet" role="dialog" aria-modal="true">${edit ? catEditorHtml(ledger, edit) : catListHtml(ledger)}</div>`;
-    bindCategoryPickers(root_);
-    root_.querySelectorAll("[data-close-cats]").forEach(b => b.addEventListener("click", closeCategorySheet));
-    root_.querySelector("[data-cat-new]")?.addEventListener("click", () => {
-      const g = ledger.categories.find(c => c.isGroup && !c.archived);
-      ui.catSheet.edit = { id: "", name: "", color: "cat-6", parentId: g?.id || "", fixed: false, archived: false };
-      renderCatSheet();
-      root_.querySelector("[name=name]")?.focus();
-    });
-    root_.querySelectorAll("[data-cat-edit]").forEach(b => b.addEventListener("click", () => {
-      const c = ledger.categories.find(x => x.id === b.dataset.catEdit);
-      if (!c || c.isGroup) return;
-      ui.catSheet.edit = { id: c.id, name: c.name, nameZh: c.nameZh || "", nameDe: c.nameDe || "", kind: c.kind, color: /^cat-[1-8]$/.test(c.color) ? c.color : "cat-6", parentId: c.parentId || "", fixed: ledger.settings.fixedCategoryIds.includes(c.id), archived: c.archived === true };
-      renderCatSheet();
-    }));
-    root_.querySelector("[data-cat-back]")?.addEventListener("click", () => { ui.catSheet.edit = null; renderCatSheet(); });
-    root_.querySelectorAll("[data-cat-color]").forEach(b => b.addEventListener("click", () => {
-      const typed = root_.querySelector("[name=name]")?.value;
-      const code = String(ctx.lang?.() || "en").slice(0, 2);
-      if (typed != null) {
-        if (!ui.catSheet.edit.id || code === "en") ui.catSheet.edit.name = typed;
-        else if (code === "zh") ui.catSheet.edit.nameZh = typed;
-        else ui.catSheet.edit.nameDe = typed;
-      }
-      ui.catSheet.edit.color = b.dataset.catColor;
-      renderCatSheet();
-    }));
-    root_.querySelector("[data-cat-fixed]")?.addEventListener("click", e => {
-      ui.catSheet.edit.fixed = !ui.catSheet.edit.fixed;
-      e.currentTarget.setAttribute("aria-checked", ui.catSheet.edit.fixed ? "true" : "false");
-    });
-    root_.querySelector("[data-cat-form]")?.addEventListener("submit", e => { e.preventDefault(); saveCatEditor(e.target); });
-    root_.querySelector("[data-cat-archive]")?.addEventListener("click", () => {
-      ui.catSheet.edit.archived = !ui.catSheet.edit.archived;
-      const form = root_.querySelector("[data-cat-form]");
-      if (form) saveCatEditor(form);
-    });
-    root_.querySelector("[data-cat-delete]")?.addEventListener("click", () => {
-      const next = core().deleteCategory(ledgerState(), ui.catSheet.edit.id);
-      if (!next) return;
-      commit(next);
-      ui.catSheet.edit = null;
-      render();
-      renderCatSheet();
-    });
-    root_.querySelectorAll("[data-rule-del]").forEach(b => b.addEventListener("click", () => {
-      commit(core().forgetCategoryRule(ledgerState(), b.dataset.ruleDel));
-      renderCatSheet();
-    }));
+    const root_ = showSheet(createElement(CategorySheet, { ledger: ledgerState(), edit: ui.catSheet.edit }));
     root_.onkeydown = e => {
       if (e.key !== "Escape") return;
       if (pickerOpen) { closeCategoryPicker(true); return; }
@@ -1518,7 +1413,47 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       closeCategorySheet();
     };
     requestAnimationFrame(() => root_.classList.add("money-open"));
+    return root_;
   }
+  /* Category manager actions (ui/views/MoneySheets.jsx renders the list and editor). */
+  function catNew() {
+    const g = ledgerState().categories.find(c => c.isGroup && !c.archived);
+    ui.catSheet.edit = { id: "", name: "", color: "cat-6", parentId: g?.id || "", fixed: false, archived: false };
+    renderCatSheet()?.querySelector("[name=name]")?.focus();
+  }
+  function catEdit(id) {
+    const ledger = ledgerState();
+    const c = ledger.categories.find(x => x.id === id);
+    if (!c || c.isGroup) return;
+    ui.catSheet.edit = { id: c.id, name: c.name, nameZh: c.nameZh || "", nameDe: c.nameDe || "", kind: c.kind, color: /^cat-[1-8]$/.test(c.color) ? c.color : "cat-6", parentId: c.parentId || "", fixed: ledger.settings.fixedCategoryIds.includes(c.id), archived: c.archived === true };
+    renderCatSheet();
+  }
+  function catBack() { ui.catSheet.edit = null; renderCatSheet(); }
+  function catColorPick(color, typed) {
+    const code = String(ctx.lang?.() || "en").slice(0, 2);
+    if (typed != null) {
+      if (!ui.catSheet.edit.id || code === "en") ui.catSheet.edit.name = typed;
+      else if (code === "zh") ui.catSheet.edit.nameZh = typed;
+      else ui.catSheet.edit.nameDe = typed;
+    }
+    ui.catSheet.edit.color = color;
+    renderCatSheet();
+  }
+  function catToggleFixed() { ui.catSheet.edit.fixed = !ui.catSheet.edit.fixed; repaintSheet(); }
+  function catArchive(form) {
+    ui.catSheet.edit.archived = !ui.catSheet.edit.archived;
+    if (form) saveCatEditor(form);
+  }
+  function catDelete() {
+    const next = core().deleteCategory(ledgerState(), ui.catSheet.edit.id);
+    if (!next) return;
+    commit(next);
+    ui.catSheet.edit = null;
+    render();
+    renderCatSheet();
+  }
+  function ruleSetCategory(key, catId) { const l = ledgerState(); l.meta.noteCategoryHints[key] = catId; commit(l); renderCatSheet(); }
+  function ruleDelete(key) { commit(core().forgetCategoryRule(ledgerState(), key)); renderCatSheet(); }
 
   function saveCatEditor(form) {
     const edit = ui.catSheet?.edit;
@@ -1559,7 +1494,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const el = document.getElementById("moneySheetRoot");
     if (!el) return;
     el.classList.remove("money-open");
-    setTimeout(() => { if (!ui.sheetHost) el.innerHTML = ""; }, 220);
+    setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
     document.querySelector("[data-open-categories]")?.focus();
   }
 
@@ -1684,5 +1619,6 @@ export {
   dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
   openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
   presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
-  importCopyPrompt, removeImportFile, ingestImportFiles, applyAiPreview, reviewPick, reviewApplyPeers, setIconChoice, setImportAccount, setImportOwner, importNext,
+  importCopyPrompt, removeImportFile, ingestImportFiles, applyAiPreview, reviewPick, reviewApplyPeers, setIconChoice, editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick,
+  catToggleFixed, catArchive, catDelete, ruleSetCategory, ruleDelete, setImportAccount, setImportOwner, importNext,
 };
