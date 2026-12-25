@@ -11,6 +11,7 @@ import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { RawSvg } from "../kit/RawSvg.jsx";
 import { disconnectReviewScatterJumpSpy, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, buildLedgerMonthDailyRows, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle } from "../review-helpers.js";
 import { languageText } from "../i18n.js";
+import { ReviewAnalysis } from "./MoneyPage.jsx";
 import { parseDate, monthKey } from "../../core/model.js";
 import { switchToView } from "../boot.js";
 import { renderAll, escapeHtml, spotlightReviewScatterSection } from "../page-render.js";
@@ -258,27 +259,15 @@ function RecurringDue({ ym, count }) {
   );
 }
 
-// Drawn by public/money-ui.js into this container.
+// The Money module's history analysis (ui/views/MoneyPage.jsx).
 function MoneyAnalysis({ model }) {
-  const box = useRef(null);
-  useLayoutEffect(() => {
-    const el = box.current, ui = globalThis.LifeLedgerMoneyUI;
-    ui?.renderReviewAnalysis(el, model.ledger, model.ym, {
-      text: languageText, escape: escapeHtml, lang: pageState.currentLang, locale: model.locale, today: model.todayIso,
-      onMonth: month => {
-        const [year, value] = month.split("-").map(Number);
-        pageState.cursor = new Date(year, value - 1, 15, 12);
-        renderAll();
-        requestAnimationFrame(() => document.querySelector(`#reviewLedgerSummary [data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
-      },
-      onDay: day => {
-        window.LifeLedgerLedgerUI?.openToDay?.(day);
-        switchToView("ledger");
-      },
-    });
-    return () => ui?.disposeReviewAnalysis(el);
-  }, []);
-  return <div data-review-money-analysis="" ref={box}></div>;
+  const onMonth = month => {
+    const [year, value] = month.split("-").map(Number);
+    pageState.cursor = new Date(year, value - 1, 15, 12);
+    renderAll();
+    requestAnimationFrame(() => document.querySelector(`#reviewLedgerSummary [data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
+  };
+  return <div data-review-money-analysis=""><ReviewAnalysis ledger={model.ledger} ym={model.ym} text={languageText} lang={pageState.currentLang} locale={model.locale} onMonth={onMonth} /></div>;
 }
 
 function ScatterEmpty() {

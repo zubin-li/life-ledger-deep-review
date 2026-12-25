@@ -34,9 +34,9 @@ export function moneySource({ markup = false } = {}) {
   const dir = new URL("../../", import.meta.url).pathname;
   moneyText[markup] ??= buildSync({
     absWorkingDir: dir, bundle: true, format: "iife", jsx: "automatic", charset: "utf8", write: false,
-    stdin: { loader: "jsx", resolveDir: dir, contents: `import * as M from "./ui/money-ui.js"; import * as P from "./ui/views/MoneyPage.jsx";
+    stdin: { loader: "jsx", resolveDir: dir, contents: `import * as M from "./ui/money-ui.js"; import * as P from "./ui/views/MoneyPage.jsx"; import { createElement } from "react";
       ${markup ? 'import { renderToStaticMarkup as html } from "react-dom/server.browser";' : "const html = undefined;"}
-      globalThis.LifeLedgerMoneyModule = { ...M, ...P, html };` },
+      globalThis.LifeLedgerMoneyModule = { ...M, ...P, html, createElement };` },
     define: { __LL_OFFLINE__: "false", "process.env.NODE_ENV": '"production"' },
   }).outputFiles[0].text;
   return moneyText[markup];

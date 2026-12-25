@@ -14,7 +14,10 @@ function setup() {
   vm.runInNewContext(moneySource({ markup: true }), root);
   const L = root.LifeLedgerLedger, M = root.LifeLedgerMoneyModule;
   // The page body is React: render it to static markup in host.innerHTML (the old string renderer's output).
-  const UI = { ...root.LifeLedgerMoneyUI, render(target, ctx, nav) { if (ctx) M.setContext(ctx); if (nav) M.setNav(nav); target.innerHTML = M.html(M.MoneyPage(M.pageModel())); return true; } };
+  const UI = { ...root.LifeLedgerMoneyUI,
+    // Review "History analysis" (ui/views/MoneyPage.jsx ReviewAnalysis) as static markup.
+    renderReviewAnalysis(target, ledger, ym, { text, lang, locale, onMonth }) { target.innerHTML = M.html(M.createElement(M.ReviewAnalysis, { ledger, ym, text, lang, locale, onMonth })); },
+    render(target, ctx, nav) { if (ctx) M.setContext(ctx); if (nav) M.setNav(nav); target.innerHTML = M.html(M.MoneyPage(M.pageModel())); return true; } };
   UI._testRoot = root;
   const ledger = L.normalize(null, { lang: 'en' });
   const id = slug => ledger.categories.find(c => c.defaultSlug === slug).id;

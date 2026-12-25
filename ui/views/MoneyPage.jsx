@@ -1,18 +1,19 @@
 // Money page body, converted 1:1 from the HTML strings + bind() of ui/money-ui.js (2026-12-25): same DOM, classes
 // and data-* hooks, so money.css and the tests keep working. Sheets (entry, edit, recurring, settings, import,
 // review, icon picker) are still the string versions in money-ui.js and are opened from here.
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   ui, charts, ctxNow, navNow, core, bank, t, money, catName, catColor, monthLabel, dayHeaderLabel, selectedAccounts,
   kindLabel, merchantParts, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
-  ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS,
+  ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker,
 } from "../money-ui.js";
 
 const today = () => ctxNow().iso(new Date());
+const tt = (...words) => t(...words); // live binding: t is set once the page has a context
 const onKey = fn => e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } };
 
 const roots = new WeakMap();
@@ -285,7 +286,7 @@ function Categories({ ledger, mm }) {
 }
 
 /** Monthly trend as two lines (spending, income). Each month column draws its own segment, so the strip can scroll. */
-function MonthChart({ history, ym, format, axisFormat }) {
+function MonthChart({ history, ym, format, axisFormat, t = tt, review = false, onPick }) {
   const months = history.months;
   const hi = Math.max(100, ...months.flatMap(m => [m.expenseMinor, m.incomeMinor]));
   const y = v => (hi - Math.max(0, v)) / hi * 100; // svg y, 0 = top
@@ -300,14 +301,14 @@ function MonthChart({ history, ym, format, axisFormat }) {
   };
   const dot = (v, cls) => <i className={`money-trend-dot ${cls}`} style={{ bottom: `${(100 - y(v)).toFixed(2)}%` }}></i>;
   const incomplete = m => m.complete === false && !m.running;
-  const pick = month => { resetDrill(); navNow().setMonth(month); };
+  const pick = onPick || (month => { resetDrill(); navNow().setMonth(month); });
   return (
     <>
       <p className="money-history-legend"><span><i className="money-dot" style={{ background: "var(--cat-4)" }}></i>{spendLabel}</span><span><i className="money-dot" style={{ background: "var(--cat-1)" }}></i>{incomeLabel}</span></p>
       <div className="money-month-plot"><span className="money-month-axis"><span>{axisFormat(hi)}</span><span>{axisFormat(0)}</span></span>
         <div className="money-history-months" aria-label={t("月份", "Month", "Monat")}>{months.map((m, i) => {
           const label = `${m.ym}${incomplete(m) ? ` · ${t("记录不完整", "Incomplete records", "Unvollständige Einträge")}` : m.running ? ` · ${t("进行中", "Running", "Laufend")}` : ""} · ${m.expenseMinor < 0 ? t("净退款", "Net refunds", "Nettoerstattungen") : spendLabel}: ${format(Math.abs(m.expenseMinor))} · ${incomeLabel}: ${format(m.incomeMinor)}`;
-          return <button key={m.ym} type="button" className="money-history-month" data-history-month={m.ym} aria-current={String(m.ym === ym)} aria-label={label} title={label} onClick={() => pick(m.ym)}><span className="money-history-pair">{m.hasData === false ? null : <><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{seg(i, "incomeMinor", "income")}{seg(i, "expenseMinor", "spend")}</svg>{dot(m.incomeMinor, "income")}{dot(m.expenseMinor, "spend")}</>}</span>{m.ym.slice(5)}{incomplete(m) ? "*" : ""}{i === 0 || m.ym.endsWith("-01") ? <small>{m.ym.slice(0, 4)}</small> : null}</button>;
+          return <button key={m.ym} type="button" className="money-history-month" {...{ [review ? "data-review-money-month" : "data-history-month"]: m.ym }} aria-current={String(m.ym === ym)} aria-label={label} title={label} onClick={() => pick(m.ym)}><span className="money-history-pair">{m.hasData === false ? null : <><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{seg(i, "incomeMinor", "income")}{seg(i, "expenseMinor", "spend")}</svg>{dot(m.incomeMinor, "income")}{dot(m.expenseMinor, "spend")}</>}</span>{m.ym.slice(5)}{incomplete(m) ? "*" : ""}{i === 0 || m.ym.endsWith("-01") ? <small>{m.ym.slice(0, 4)}</small> : null}</button>;
         })}</div></div>{months.some(m => m.running) ? <p className="money-hint">{t("本月进行中，不参与月均。", "Current month is running and excluded from averages.", "Der laufende Monat zählt nicht zum Durchschnitt.")}</p> : null}{months.some(incomplete) ? <p className="money-hint">{t("* 记录不完整；图表显示已记录金额，缺失月份不连线，也不参与平均。", "* Incomplete records: recorded amounts only; missing months have gaps and are excluded from averages.", "* Unvollständige Einträge: nur erfasste Beträge; fehlende Monate haben Lücken und zählen nicht zum Durchschnitt.")}</p> : null}
     </>
   );
@@ -468,5 +469,42 @@ export function MoneyPage({ ym, isCurrent, storedLedger, ledger, mm, prev, histo
         </aside>
       </div>
     </>
+  );
+}
+
+/** Review page "History analysis": month trend plus the selected month's category comparison (ui/views/ReviewLedgerSummary.jsx). */
+export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth }) {
+  const [range, setRange] = useState(reviewAnalysis.range);
+  const strip = useRef(null);
+  const L = core(), currency = ledger.settings.defaultCurrency;
+  const format = v => L.formatMoney(v, currency, locale);
+  const axisFormat = v => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.max(0, v) / 100);
+  const history = L.moneyHistory(ledger, range);
+  const mm = L.moneyMonth(ledger, ym);
+  const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, range, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])
+    .filter(c => c.amountMinor !== 0 || (c.averageMinor !== null && c.averageMinor !== 0));
+  const showDifference = comparison.some(c => c.differenceMinor !== null);
+  const averageText = value => value < 0 ? `${text("退款", "Refund", "Erstattung")} ${format(Math.abs(value))}` : format(value);
+  const name = id => L.localizedCategoryName(ledger.categories.find(c => c.id === id), lang);
+  // Centre the selected month in the scrolling strip once layout is known.
+  useLayoutEffect(() => {
+    const el = strip.current?.querySelector(".money-history-months"), selected = el?.querySelector('[aria-current="true"]');
+    if (selected) globalThis.LifeLedgerInteraction?.afterRender(() => {
+      if (!el.isConnected) return;
+      const left = selected.offsetLeft - el.clientWidth / 2;
+      return () => { el.scrollLeft = left; };
+    });
+  }, [ym, range]);
+  const cols = [text("类别", "Category", "Kategorie"), text("当月金额", "Month amount", "Monatsbetrag"), text("月均", "Monthly average", "Monatsdurchschnitt"), ...(showDifference ? [text("差额", "Difference", "Differenz")] : [])];
+  return (
+    <section className="money-review-analysis" ref={strip}>
+      <header className="module-header"><div><span className="kicker">{text("历史分析", "History analysis", "Verlaufsanalyse")}</span><h3>{`${history.startMonth} — ${history.endMonth}`}</h3></div>
+        <div className="money-history-ranges" role="group" aria-label={text("分析范围", "Analysis period", "Analysezeitraum")}>{[["12", text("最近12个月", "Last 12 months", "Letzte 12 Monate")], ["all", text("全部历史", "All time", "Gesamter Zeitraum")]].map(([r, title]) => <button key={r} type="button" className="secondary-button" data-review-money-range={r} aria-pressed={String(range === r)} onClick={() => { reviewAnalysis.range = r; setRange(r); }}>{title}</button>)}</div></header>
+      <MonthChart history={history} ym={ym} format={format} axisFormat={axisFormat} t={text} review onPick={month => onMonth?.(month)} />
+      {/* A range change rebuilt the whole block before, closing the comparison; keyed so it still does. */}
+      <details key={range} className="money-review-compare"><summary data-review-money-selected="">{`${ym} · ${text("分类对比", "Category comparison", "Kategorievergleich")}`}</summary>
+        <p className="money-hint">{text(`月均仅计各账户记录均覆盖的已结束月份（${history.completeMonths} 个月）；缺失或不完整月份不参与平均。`, `Averages use ${history.completeMonths} finished months within every account’s recorded range; missing or partial months are excluded.`, `Durchschnitt aus ${history.completeMonths} abgeschlossenen Monaten im erfassten Zeitraum aller Konten; fehlende oder unvollständige Monate zählen nicht mit.`)}</p>
+        <div className="money-comparison-wrap"><table className="money-comparison"><thead><tr>{cols.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead><tbody>{comparison.map(c => <tr key={c.categoryId} data-review-category={c.categoryId}><th scope="row">{name(c.categoryId)}</th><td>{averageText(c.amountMinor)}</td><td>{c.averageMinor === null ? "—" : averageText(c.averageMinor)}</td>{showDifference ? <td>{c.differenceMinor === null ? "—" : `${c.differenceMinor > 0 ? "+" : ""}${format(c.differenceMinor)}`}</td> : null}</tr>)}</tbody></table></div></details>
+    </section>
   );
 }

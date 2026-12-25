@@ -442,31 +442,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
 
 
 
-  /** Monthly trend as two lines (spending, income). Each month column draws its own segment, so the strip can scroll. */
-  function monthChartHtml(history, ym, { text, escape, format, axisFormat, review = false, currency = "EUR" }) {
-    const months = history.months;
-    const values = months.flatMap(m => [m.expenseMinor, m.incomeMinor]);
-    const hi = Math.max(100, ...values);
-    const y = v => (hi - Math.max(0, v)) / hi * 100; // svg y, 0 = top
-    const spendLabel = text("支出（已扣退款）", "Spending (net of refunds)", "Ausgaben (abzüglich Erstattungen)");
-    const incomeLabel = text("收入", "Income", "Einnahmen");
-    const seg = (i, key, cls) => {
-      const v = Math.max(0, months[i][key]);
-      const prev = !months[i - 1] || months[i - 1].hasData === false ? undefined : Math.max(0, months[i - 1][key]);
-      const next = !months[i + 1] || months[i + 1].hasData === false ? undefined : Math.max(0, months[i + 1][key]);
-      const d = `${prev === undefined ? `M50 ${y(v).toFixed(2)}` : `M0 ${y((prev + v) / 2).toFixed(2)} L50 ${y(v).toFixed(2)}`}${next === undefined ? "" : ` L100 ${y((v + next) / 2).toFixed(2)}`}`;
-      return `<path class="${cls}" d="${d}" vector-effect="non-scaling-stroke"/>`;
-    };
-    const dot = (v, cls) => `<i class="money-trend-dot ${cls}" style="bottom:${(100 - y(v)).toFixed(2)}%"></i>`;
-    const incomplete = m => m.complete === false && !m.running;
-    return `<p class="money-history-legend"><span><i class="money-dot" style="background:var(--cat-4)"></i>${spendLabel}</span><span><i class="money-dot" style="background:var(--cat-1)"></i>${incomeLabel}</span></p>
-      <div class="money-month-plot"><span class="money-month-axis"><span>${escape(axisFormat(hi))}</span><span>${escape(axisFormat(0))}</span></span>
-      <div class="money-history-months" aria-label="${escape(text("月份", "Month", "Monat"))}">${months.map((m, i) => {
-        const label = `${m.ym}${incomplete(m) ? ` · ${text("记录不完整", "Incomplete records", "Unvollständige Einträge")}` : m.running ? ` · ${text("进行中", "Running", "Laufend")}` : ""} · ${m.expenseMinor < 0 ? text("净退款", "Net refunds", "Nettoerstattungen") : spendLabel}: ${format(Math.abs(m.expenseMinor))} · ${incomeLabel}: ${format(m.incomeMinor)}`;
-        return `<button type="button" class="money-history-month" ${review ? "data-review-money-month" : "data-history-month"}="${m.ym}" aria-current="${m.ym === ym}" aria-label="${escape(label)}" title="${escape(label)}"><span class="money-history-pair">${m.hasData === false ? "" : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${seg(i, "incomeMinor", "income")}${seg(i, "expenseMinor", "spend")}</svg>${dot(m.incomeMinor, "income")}${dot(m.expenseMinor, "spend")}`}</span>${m.ym.slice(5)}${incomplete(m) ? "*" : ""}${i === 0 || m.ym.endsWith("-01") ? `<small>${m.ym.slice(0, 4)}</small>` : ""}</button>`;
-      }).join("")}</div></div>${months.some(m => m.running) ? `<p class="money-hint">${text("本月进行中，不参与月均。", "Current month is running and excluded from averages.", "Der laufende Monat zählt nicht zum Durchschnitt.")}</p>` : ""}${months.some(incomplete) ? `<p class="money-hint">${text("* 记录不完整；图表显示已记录金额，缺失月份不连线，也不参与平均。", "* Incomplete records: recorded amounts only; missing months have gaps and are excluded from averages.", "* Unvollständige Einträge: nur erfasste Beträge; fehlende Monate haben Lücken und zählen nicht zum Durchschnitt.")}</p>` : ""}`;
-  }
-
   const HISTORY_YEAR_KEY = "life-ledger-history-year";
   function historyYear() {
     let saved = "";
@@ -474,50 +449,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return /^(\d{4}|12)$/.test(saved) ? saved : ctx.iso(new Date()).slice(0, 4);
   }
 
-  const reviewAnalysis = { range: "12", includeFixed: false };
-  const reviewCharts = new WeakMap();
-  function disposeReviewAnalysis(host) {
-    const active = reviewCharts.get(host);
-    active?.observer?.disconnect();
-    active?.chart?.dispose();
-    reviewCharts.delete(host);
-  }
-
-  function renderReviewAnalysis(host, ledger, ym, options) {
-    if (!host) return;
-    disposeReviewAnalysis(host);
-    const L = core(), { text, escape, lang, locale, today, onMonth, onDay } = options;
-    const currency = ledger.settings.defaultCurrency;
-    const format = v => L.formatMoney(v, currency, locale);
-    const axisFormat = v => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.max(0, v) / 100);
-    const history = L.moneyHistory(ledger, reviewAnalysis.range);
-    const mm = L.moneyMonth(ledger, ym);
-    const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, reviewAnalysis.range, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])
-      .filter(c => c.amountMinor !== 0 || (c.averageMinor !== null && c.averageMinor !== 0));
-    const showDifference = comparison.some(c => c.differenceMinor !== null);
-    const averageText = value => value < 0 ? `${text("退款", "Refund", "Erstattung")} ${format(Math.abs(value))}` : format(value);
-    const name = id => L.localizedCategoryName(ledger.categories.find(c => c.id === id), lang);
-    host.innerHTML = `<section class="money-review-analysis">
-      <header class="module-header"><div><span class="kicker">${text("历史分析", "History analysis", "Verlaufsanalyse")}</span><h3>${escape(history.startMonth)} — ${escape(history.endMonth)}</h3></div>
-      <div class="money-history-ranges" role="group" aria-label="${escape(text("分析范围", "Analysis period", "Analysezeitraum"))}">${[["12", text("最近12个月", "Last 12 months", "Letzte 12 Monate")], ["all", text("全部历史", "All time", "Gesamter Zeitraum")]].map(([range, title]) => `<button type="button" class="secondary-button" data-review-money-range="${range}" aria-pressed="${reviewAnalysis.range === range}">${title}</button>`).join("")}</div></header>
-      ${monthChartHtml(history, ym, { text, escape, format, axisFormat, review: true, currency })}
-      <details class="money-review-compare"><summary data-review-money-selected>${escape(ym)} · ${text("分类对比", "Category comparison", "Kategorievergleich")}</summary>
-      <p class="money-hint">${text(`月均仅计各账户记录均覆盖的已结束月份（${history.completeMonths} 个月）；缺失或不完整月份不参与平均。`, `Averages use ${history.completeMonths} finished months within every account’s recorded range; missing or partial months are excluded.`, `Durchschnitt aus ${history.completeMonths} abgeschlossenen Monaten im erfassten Zeitraum aller Konten; fehlende oder unvollständige Monate zählen nicht mit.`)}</p>
-      <div class="money-comparison-wrap"><table class="money-comparison"><thead><tr>${[text("类别", "Category", "Kategorie"), text("当月金额", "Month amount", "Monatsbetrag"), text("月均", "Monthly average", "Monatsdurchschnitt"), ...(showDifference ? [text("差额", "Difference", "Differenz")] : [])].map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead><tbody>${comparison.map(c => `<tr data-review-category="${escape(c.categoryId)}"><th scope="row">${escape(name(c.categoryId))}</th><td>${escape(averageText(c.amountMinor))}</td><td>${c.averageMinor === null ? "—" : escape(averageText(c.averageMinor))}</td>${showDifference ? `<td>${c.differenceMinor === null ? "—" : `${c.differenceMinor > 0 ? "+" : ""}${escape(format(c.differenceMinor))}`}</td>` : ""}</tr>`).join("")}</tbody></table></div></details></section>`;
-    host.querySelectorAll("[data-review-money-month]").forEach(button => button.addEventListener("click", () => onMonth(button.dataset.reviewMoneyMonth)));
-    host.querySelectorAll("[data-review-money-range]").forEach(button => button.addEventListener("click", () => {
-      reviewAnalysis.range = button.dataset.reviewMoneyRange;
-      renderReviewAnalysis(host, ledger, ym, options);
-      host.querySelector(`[data-review-money-range="${reviewAnalysis.range}"]`)?.focus({ preventScroll: true });
-    }));
-    const strip = host.querySelector(".money-history-months");
-    const selected = strip?.querySelector('[aria-current="true"]');
-    if (selected) root.LifeLedgerInteraction.afterRender(() => {
-      if (!strip.isConnected) return;
-      const left = selected.offsetLeft - strip.clientWidth / 2;
-      return () => { strip.scrollLeft = left; };
-    });
-  }
+  // Review analysis range, kept for the session (ui/views/MoneyPage.jsx ReviewAnalysis).
+  const reviewAnalysis = { range: "12" };
 
 
   function nextDue(rec, todayIso) {
@@ -1596,8 +1529,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
 
   root.LifeLedgerMoneyUI = {
     render,
-    renderReviewAnalysis,
-    disposeReviewAnalysis,
     openSheet: () => { if (ctx && nav) openSheet(); },
     openImport: opts => { if (ctx && nav) openImportWizard(opts); },
     fxUrl,
@@ -1613,7 +1544,7 @@ const setContext = value => { ctx = value; }, setNav = value => { nav = value; }
 export {
   ui, charts, ctxNow, navNow, setContext, setNav, pageModel, core, bank, t, money, catName, catColor, monthLabel, dayHeaderLabel, selectedAccounts,
   kindLabel, merchantParts, merchantIcon, merchantOf, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
-  ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS,
+  ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, learnText, lookupRate,
   dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
