@@ -1,5 +1,5 @@
-// Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages are still bridges.
-import { readData } from "./data-store.js";
+// Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages render through React (renderView).
+import { readData, renderView } from "./data-store.js";
 import { $$, $ } from "./runtime.js";
 import { renderTimeline, escapeHtml, renderWeeklyWorkspace } from "./page-render.js";
 import { pageState } from "./page.js";
@@ -10,7 +10,7 @@ import { showToast } from "./toast-store.js";
 import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { languageText, tr } from "./i18n.js";
 import { renderIcon } from "./page-language.js";
-import { afterRender, motionTravelDisabled, mountArt, observeScrollReveal } from "./motion.js";
+import { afterRender, motionTravelDisabled } from "./motion.js";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
@@ -19,15 +19,7 @@ export function renderInsights() {
   window.LifeLedgerViews.render("insights");
 }
 export function renderLongRange() {
-  window.LifeLedgerLongRange?.render({
-    state:readData,save:()=>window.LifeLedgerCore.store.save(),text:languageText,escape:escapeHtml,iso:isoDate,
-    date:value=>formatLocalizedDate(parseDate(value),{year:'numeric',month:'short',day:'numeric'}),
-    icon:renderIcon,status:value=>tr(`longTerm.${value}`),changed:()=>renderWeeklyWorkspace(),
-    openMonth:key=>{syncJournalMonthOptions();$('#journalMonthFilter').value=key;setJournalMode('months');switchToView('timeline');},
-    hairlineEmpty: hairlineEmptyMarkup,
-    hydrateHairline: scope => hydrateHairlineMounts(scope || document),
-    decorate: host => { mountArt(host.querySelector(".horizon-heading .ll-art"), "horizon-plans-quiet"); observeScrollReveal(host); },
-  });
+  renderView("longrange");
 }
 
 export function renderLedger() {
