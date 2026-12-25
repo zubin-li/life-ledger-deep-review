@@ -83,7 +83,7 @@ html.tc-on #todayView.tc-grid.active { padding-bottom: 72px; }
 .tc-grid > [data-card="dayplan"] .day-plan-columns { min-height: 0; overflow: auto; scrollbar-width: thin; }
 .tc-grid > [data-card="tools"] .daily-tool-track { height: 100%; }
 .tc-grid > [data-card="tools"] :is(.daily-journal-card, .focus-overview-card) { min-height: 0; }
-html[data-theme="dark"] { color-scheme: dark; --ink: #f5f5f7; --muted: #b7b9c1; --paper: #17191d; --paper-deep: #292c32; --card: #22252a; --line: rgba(255,255,255,.14); --sage: #9bc2ab; --sage-light: #30443a; --amber: #f0b96e; --coral: #ff9b87; --blue: #96c2d2; --warm: #2a3548; --accent: #7db7ff; --surface-base: #17191d; --surface-1: #202328; --surface-2: #292c32; --surface-3: #32363d; --edge-soft: rgba(255,255,255,.1); --edge-strong: rgba(255,255,255,.2); --sage-dark: #7eaa94; --surface-0: #0a0a0b; --tw-surface: #17211d; --tw-heat-empty: rgba(255, 255, 255, .13); }
+html[data-theme="dark"] { color-scheme: dark; --surface-base: #17191d; --surface-1: #202328; --surface-2: #292c32; --surface-3: #32363d; --edge-soft: rgba(255,255,255,.1); --edge-strong: rgba(255,255,255,.2); --surface-0: #0a0a0b; }
 .tc-grid .tw-card { padding: 20px; }
 /* M (2×1) cards read left to right: title on the left, content on the right. */
 .tc-grid:not(.tc-2col) > .tc-card[data-size="M"] > .tw-freq { display: grid; grid-template-columns: minmax(104px, 30%) minmax(0, 1fr); column-gap: 18px; }
@@ -356,7 +356,7 @@ html[data-theme="dark"] .tc-grid .tw-card:not(.tw-wall) { background: radial-gra
 @media (prefers-reduced-motion: reduce) { .tc-grid .tw-card, .tc-grid .tw-card::after, .ll-chip { transition: none !important; transform: none !important; } }
 
 /* hairline art + empty states */
-.tw-art { width: clamp(64px, 46%, 132px); color: color-mix(in srgb, var(--ink) 52%, transparent); --accent: var(--w-solid, var(--sage)); }
+.tw-art { width: clamp(64px, 46%, 132px); color: color-mix(in srgb, var(--ink) 52%, transparent); }
 .tw-art svg { display: block; width: 100%; height: auto; overflow: visible; }
 .tw-art.is-drawn svg :is(path, circle, rect, line, polyline, ellipse) { stroke-dasharray: 420; stroke-dashoffset: 420; animation: llDraw 1100ms cubic-bezier(.3, .7, .2, 1) forwards; }
 .tw-art.is-drawn svg [data-layer="2"] :is(path, circle, rect, line) { animation-delay: 160ms; }

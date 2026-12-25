@@ -1515,8 +1515,6 @@ html[data-theme="dark"] .review-scope-switch button.active,html[data-theme="dark
 }
 
 /* Font modes (user 10/22). Default stays the Apple system stack. */
-html[data-font="rounded"] { --font-body: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; --font-display: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
-html[data-font="serif"] { --font-body: ui-serif, "New York", "Songti SC", "Noto Serif SC", Georgia, serif; --font-display: ui-serif, "New York", "Songti SC", "Noto Serif SC", Georgia, serif; }
 html[data-font] body, html[data-font] button, html[data-font] input, html[data-font] textarea, html[data-font] select { font-family: var(--font-body); }
 
 

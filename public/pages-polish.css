@@ -1,12 +1,5 @@
 @layer legacy {
 /* Week / Timeline / Insights / Habits — shared card language (.hermes/DESIGN.md §1, §6). Web only. */
-html:not([data-desktop]) #weekView,
-html:not([data-desktop]) #timelineView,
-html:not([data-desktop]) #reviewView,
-html:not([data-desktop]) #habitsView {
-  --ll-shadow: 0 12px 38px rgba(29, 29, 31, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --ll-radius: 24px;
-}
 
 /* Icon chip + header row */
 html:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView) .ll-chip {
@@ -65,7 +58,6 @@ html:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView)
   max-width: 140px;
   margin-inline: auto;
   color: var(--muted);
-  --accent: var(--w-solid, var(--sage));
 }
 html:not([data-desktop]) :is(#weekView, #timelineView, #reviewView, #habitsView) .ll-art svg {
   display: block;

@@ -1,9 +1,5 @@
 @layer legacy {
 
-html[data-theme="dark"] {
-  --ll-surface-float: #1e2630;
-}
-
 /* Owner pass r9 — opaque floating surfaces (C1 audit) */
 :is(.settings-dialog, .export-dialog, .calendar-settings-dialog) {
   background: var(--ll-surface-float, #ffffff);
@@ -5846,7 +5842,7 @@ html.motion-reduced .horizon-goal:hover { transform: none; box-shadow: none; }
 /* Owner pass — shared enter tokens (r7) */
 
 /* ---- new cards (today-widgets.js) ---- */
-:root { --tw-surface: #fff; --tw-heat-empty: rgba(16, 35, 29, .06); --ll-anim-enter-38: pageCardIn 0.38s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-40: pageCardIn 0.4s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-42: pageCardIn 0.42s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-44: pageCardIn 0.44s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-46: pageCardIn 0.46s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-50: pageCardIn 0.5s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-surface-float: #ffffff; --label: var(--ink); --secondaryLabel: var(--muted); }
+:root { --ll-anim-enter-38: pageCardIn 0.38s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-40: pageCardIn 0.4s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-42: pageCardIn 0.42s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-44: pageCardIn 0.44s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-46: pageCardIn 0.46s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --ll-anim-enter-50: pageCardIn 0.5s var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)) both; --label: var(--ink); --secondaryLabel: var(--muted); }
 #longrangeView .horizon-phase-card--intro { border-style: dashed; background: color-mix(in srgb, var(--surface-1, #fff) 72%, transparent); color: var(--ink); }
 /* Desktop sidebar marks (active bar, group divider) leaked into the phone bottom bar. */
 @media (max-width: 760px) {
