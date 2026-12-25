@@ -6,15 +6,16 @@ import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
 import { useVoiceView, voiceActions, voiceText } from "../voice-checkin.js";
 import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
-import { T, L, useLang, Tx } from "../kit/T.jsx";
+import { T, useLang, Tx } from "../kit/T.jsx";
 import { reminderStatus, saveReminder, testReminder, useReminder } from "../reminders.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast, runToastAction, dismissToast } from "../toast-store.js";
 import { DayPlanDialogDate, DayPlanTimeline } from "../views/TodayTop.jsx";
 import { DayDrawer, DrawerBackdrop } from "../views/DayDrawer.jsx";
 import { CloudbaseAuthDialog } from "./CloudbaseAuth.jsx";
-import { i18nReady, tr } from "../i18n.js";
-import { saveGoogleCalendarPreferences, connectGoogleCalendar, refreshGoogleCalendar } from "../google-calendar.js";
+import { i18nReady, tr, languageText } from "../i18n.js";
+import { saveGoogleCalendarPreferences, connectGoogleCalendar, refreshGoogleCalendar, disconnectGoogleCalendar, calendarView } from "../google-calendar.js";
+import { useViewTick } from "../data-store.js";
 
 // Escape and the × buttons close the dialog (preventDefault keeps a cancelled close from firing twice).
 function closeDialog(event) {
@@ -48,7 +49,14 @@ function DayPlanDialog() {
   );
 }
 
+// Google Calendar settings. tick 0 = the page before the calendar code first painted it (static defaults).
 function CalendarSettingsDialog() {
+  const tick = useViewTick("calendarSettings");
+  useLang();
+  const c = tick ? calendarView() : null;
+  const label = (key, fallback) => c ? tr(key) : fallback;
+  const busy = name => c?.busy === name;
+  const closeLabel = c ? tr("calendarSync.close") : undefined;
   return (
     <dialog className="calendar-settings-dialog" id="calendarSettingsDialog" onCancel={closeDialog}>
       <div className="calendar-settings-shell">
@@ -58,11 +66,11 @@ function CalendarSettingsDialog() {
             <h2 id="calendarSettingsTitle"><T k="calendarSync.title">{"Google Calendar"}</T></h2>
           </div>
           {" "}
-          <button className="icon-button close-calendar-settings" type="button" aria-label="Close calendar settings" onClick={closeDialog}>{"×"}</button>
+          <button className="icon-button close-calendar-settings" type="button" aria-label={closeLabel || "Close calendar settings"} onClick={closeDialog}>{"×"}</button>
         </header>
         <div className="calendar-settings-body">
           <p className="calendar-privacy-note" id="calendarSettingsIntro"><T k="calendarSync.intro">{"Read-only access. Life Ledger only keeps the title and time needed for your review."}</T></p>
-          <section className="calendar-disconnected-state" id="calendarDisconnectedState">
+          <section className="calendar-disconnected-state" id="calendarDisconnectedState" hidden={c ? c.connected : undefined}>
             <div className="calendar-connection-illustration" aria-hidden="true">
               <svg viewBox="0 0 48 48">
                 <rect x="7" y="10" width="34" height="31" rx="8" />
@@ -73,28 +81,28 @@ function CalendarSettingsDialog() {
             <h3 id="calendarConnectTitle"><T k="calendarSync.connectTitle">{"Bring your real schedule into each day."}</T></h3>
             <p id="calendarConnectHelp"><T k="calendarSync.connectHelp">{"Choose the calendars you want to read. Life Ledger never edits or deletes Google Calendar events."}</T></p>
             {" "}
-            <button className="primary-button" id="calendarConnectButton" type="button" onClick={() => connectGoogleCalendar()}>{"Connect Google Calendar"}</button>
+            <button className="primary-button" id="calendarConnectButton" type="button" disabled={busy("connect") && !c.connected} onClick={() => connectGoogleCalendar()}>{busy("connect") && !c.connected ? tr("calendarSync.connecting") : label("calendarSync.connect", "Connect Google Calendar")}</button>
           </section>
-          <section className="calendar-connected-state" id="calendarConnectedState" hidden>
+          <section className="calendar-connected-state" id="calendarConnectedState" hidden={c ? !c.connected : true}>
             <div className="calendar-connected-summary">
               <span className="calendar-status-dot" aria-hidden="true"></span>
               {" "}
               <div>
-                <strong id="calendarConnectedLabel">{"Calendar connected"}</strong>
-                <small id="calendarLastSync"></small>
+                <strong id="calendarConnectedLabel">{c ? tr("calendarSync.connected", { count: c.accounts.length }) : "Calendar connected"}</strong>
+                <small id="calendarLastSync">{c?.lastSync}</small>
               </div>
               {" "}
-              <button className="secondary-button" id="calendarRefreshButton" type="button" onClick={() => refreshGoogleCalendar()}>{"Refresh"}</button>
+              <button className="secondary-button" id="calendarRefreshButton" type="button" disabled={busy("refresh")} onClick={() => refreshGoogleCalendar()}>{busy("refresh") ? tr("calendarSync.refreshing") : label("calendarSync.refresh", "Refresh")}</button>
             </div>
             <div className="calendar-picker-fieldset">
               <p className="calendar-picker-legend" id="calendarPickerLegend"><T k="calendarSync.choose">{"Calendars to include"}</T></p>
-              <div className="calendar-accounts-list" id="calendarAccountsList"></div>
+              <div className="calendar-accounts-list" id="calendarAccountsList">{c?.connected ? <CalendarAccounts key={c.synced} accounts={c.accounts} /> : null}</div>
             </div>
             {" "}
-            <button className="calendar-add-account" id="calendarAddAccountButton" type="button" onClick={() => connectGoogleCalendar()}>{"＋ Add another Google account"}</button>
+            <button className="calendar-add-account" id="calendarAddAccountButton" type="button" hidden={c ? c.accounts.length >= 2 : undefined} disabled={busy("connect") && c.connected} onClick={() => connectGoogleCalendar()}>{busy("connect") && c.connected ? tr("calendarSync.connecting") : label("calendarSync.addAccount", "＋ Add another Google account")}</button>
             {" "}
             <label className="calendar-routine-setting">
-              <input id="calendarHideRecurring" type="checkbox" defaultChecked />
+              <input key={c?.synced} id="calendarHideRecurring" type="checkbox" defaultChecked={c ? c.hideRecurring : true} />
               {" "}
               <span>
                 <strong id="calendarHideRecurringLabel"><T k="calendarSync.hideRecurring">{"Collapse recurring routines"}</T></strong>
@@ -102,7 +110,7 @@ function CalendarSettingsDialog() {
               </span>
             </label>
             {" "}
-            <p className="calendar-settings-status" id="calendarSettingsStatus" role="status"></p>
+            <p className={c?.error ? "calendar-settings-status error" : "calendar-settings-status"} id="calendarSettingsStatus" role="status">{c?.status}</p>
           </section>
         </div>
         <footer>
@@ -110,11 +118,27 @@ function CalendarSettingsDialog() {
           {" "}
           <button className="secondary-button close-calendar-settings" id="calendarSettingsCancel" type="button" onClick={closeDialog}><T k="calendarSync.close">{"Close"}</T></button>
           {" "}
-          <button className="primary-button" id="calendarPreferencesSave" type="button" hidden onClick={() => saveGoogleCalendarPreferences()}>{"Save selection"}</button>
+          <button className="primary-button" id="calendarPreferencesSave" type="button" hidden={c ? !c.connected : true} disabled={busy("save")} onClick={() => saveGoogleCalendarPreferences()}>{busy("save") ? tr("calendarSync.saving") : label("calendarSync.save", "Save selection")}</button>
         </footer>
       </div>
     </dialog>
   );
+}
+
+function CalendarAccounts({ accounts }) {
+  if (!accounts.length) return <p className="calendar-picker-empty">{tr("calendarSync.noCalendars")}</p>;
+  return accounts.map(account => {
+    const selected = new Set(account.selectedCalendarIds || []);
+    const calendars = account.calendars || [];
+    return <section key={account.connectionId} className="calendar-account-card" data-connection-id={account.connectionId}>
+      <header><div><strong>{account.accountLabel || "Google Calendar"}</strong><small>{account.errorCode ? tr("calendarSync.accountNeedsReconnect") : tr("calendarSync.accountCalendars")}</small></div><button type="button" className="calendar-account-disconnect" aria-label={tr("calendarSync.disconnectAccount")} onClick={() => disconnectGoogleCalendar(account.connectionId)}>×</button></header>
+      <div className="calendar-picker-list">{calendars.length ? calendars.map(calendar => <label key={calendar.id} className="calendar-picker-option">
+        <input type="checkbox" value={calendar.id} defaultChecked={selected.has(calendar.id)} />
+        <i style={{ "--calendar-color": calendar.color || "#6f95c8" }} aria-hidden="true"></i>
+        <span><strong>{calendar.name}</strong>{calendar.primary ? <small>{languageText("主日历", "Primary", "Primär")}</small> : null}</span>
+      </label>) : <p className="calendar-picker-empty">{account.errorCode ? tr("calendarSync.accountNeedsReconnect") : tr("calendarSync.noCalendars")}</p>}</div>
+    </section>;
+  });
 }
 
 function VoiceReflectionDialog() {

@@ -1,5 +1,5 @@
 // Moved from ui/legacy/08-google-calendar.js (the old public/app.js).
-import { tr, languageText } from "./i18n.js";
+import { tr } from "./i18n.js";
 import { showToast } from "./toast-store.js";
 import { renderCalendar } from "./calendar-review.js";
 import { renderDailyGoals, renderDaySchedule, renderDayPlanDialog, calendarPreviewEvents } from "./today-actions.js";
@@ -7,22 +7,22 @@ import { $, $$, googleCalendarLoadingMonths, googleCalendarLoadedMonths, googleC
 import { pageState } from "./page.js";
 import { renderDrawer } from "./views/DayDrawer.jsx";
 import { isoDate, parseDate } from "../core/model.js";
-import { escapeHtml } from "./page-render.js";
-import { setAria, setText } from "./page-language.js";
+
 import { demoWorkspaceApi } from "./demo.js";
 import { readData } from "./data-store.js";
-export function applyCalendarLanguage() {
-  const button = $("#calendarConnectionButton");
-  if (button) {
-    $("span", button).textContent = pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
-    button.setAttribute("aria-label", pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger"));
-  }
-  setText("#calendarConnectButton", tr("calendarSync.connect"));
-  setText("#calendarRefreshButton", tr("calendarSync.refresh"));
-  setText("#calendarAddAccountButton", tr("calendarSync.addAccount"));
-  setText("#calendarPreferencesSave", tr("calendarSync.save"));
-  setAria(".close-calendar-settings", tr("calendarSync.close"));
-  renderCalendarConnection();
+// The settings dialog and Today's trigger button (Overlays.jsx, TodayTop.jsx) draw from calendarView();
+// renderCalendarConnection() repaints them. busy = the button waiting on the server ("connect", "save", "refresh").
+// synced counts renderCalendarConnection() calls: the checkboxes are re-seeded from the server then (and on a
+// language change), as the old full redraw did; busy/status repaints keep the user's unsaved clicks.
+let calendarUi = { status: "", error: false, busy: "" }, synced = 0;
+const paintCalendar = () => globalThis.LifeLedgerViews.render("calendarSettings");
+const setCalendarUi = patch => { calendarUi = { ...calendarUi, ...patch }; paintCalendar(); };
+export function calendarView() {
+  const g = pageState.googleCalendar;
+  return {
+    available: pageState.cloudProvider === "cloudflare" && g.configured, connected: g.connected, accounts: g.accounts,
+    hideRecurring: g.hideRecurring, synced, lastSync: formatCalendarSyncTime(g.lastSyncedAt), ...calendarUi,
+  };
 }
 
 export function formatCalendarSyncTime(timestamp) {
@@ -34,56 +34,12 @@ export function formatCalendarSyncTime(timestamp) {
 }
 
 export function setCalendarSettingsStatus(message = "", isError = false) {
-  const status = $("#calendarSettingsStatus");
-  if (!status) return;
-  status.textContent = message;
-  status.classList.toggle("error", isError);
+  setCalendarUi({ status: message, error: isError });
 }
 
 export function renderCalendarConnection() {
-  const available = pageState.cloudProvider === "cloudflare" && pageState.googleCalendar.configured;
-  const trigger = $("#calendarConnectionButton");
-  if (trigger) {
-    trigger.hidden = !available;
-    trigger.classList.toggle("connected", pageState.googleCalendar.connected);
-    $("span", trigger).textContent = pageState.googleCalendar.connected ? tr("calendarSync.connectedTrigger") : tr("calendarSync.trigger");
-  }
-  const disconnected = $("#calendarDisconnectedState");
-  const connected = $("#calendarConnectedState");
-  if (!disconnected || !connected) return;
-  disconnected.hidden = pageState.googleCalendar.connected;
-  connected.hidden = !pageState.googleCalendar.connected;
-  $("#calendarPreferencesSave").hidden = !pageState.googleCalendar.connected;
-  $("#calendarHideRecurring").checked = pageState.googleCalendar.hideRecurring;
-  $("#calendarConnectedLabel").textContent = tr("calendarSync.connected", { count: pageState.googleCalendar.accounts.length });
-  $("#calendarAddAccountButton").hidden = pageState.googleCalendar.accounts.length >= 2;
-  $("#calendarLastSync").textContent = formatCalendarSyncTime(pageState.googleCalendar.lastSyncedAt);
-  if (pageState.googleCalendar.connected) renderCalendarPicker();
-}
-
-export function renderCalendarPicker() {
-  const list = $("#calendarAccountsList");
-  if (!list) return;
-  if (!pageState.googleCalendar.accounts.length) {
-    list.innerHTML = `<p class="calendar-picker-empty">${escapeHtml(tr("calendarSync.noCalendars"))}</p>`;
-    return;
-  }
-  list.innerHTML = pageState.googleCalendar.accounts.map(account => {
-    const selected = new Set(account.selectedCalendarIds || []);
-    const calendars = account.calendars || [];
-    return `<section class="calendar-account-card" data-connection-id="${escapeHtml(account.connectionId)}">
-      <header><div><strong>${escapeHtml(account.accountLabel || "Google Calendar")}</strong><small>${escapeHtml(account.errorCode ? tr("calendarSync.accountNeedsReconnect") : tr("calendarSync.accountCalendars"))}</small></div><button type="button" class="calendar-account-disconnect" aria-label="${escapeHtml(tr("calendarSync.disconnectAccount"))}">×</button></header>
-      <div class="calendar-picker-list">${calendars.length ? calendars.map(calendar => `<label class="calendar-picker-option">
-        <input type="checkbox" value="${escapeHtml(calendar.id)}" ${selected.has(calendar.id) ? "checked" : ""} />
-        <i style="--calendar-color:${escapeHtml(calendar.color || "#6f95c8")}" aria-hidden="true"></i>
-        <span><strong>${escapeHtml(calendar.name)}</strong>${calendar.primary ? `<small>${escapeHtml(languageText("主日历", "Primary", "Primär"))}</small>` : ""}</span>
-      </label>`).join("") : `<p class="calendar-picker-empty">${escapeHtml(account.errorCode ? tr("calendarSync.accountNeedsReconnect") : tr("calendarSync.noCalendars"))}</p>`}</div>
-    </section>`;
-  }).join("");
-  $$(".calendar-account-disconnect", list).forEach(button => button.addEventListener("click", () => {
-    const connectionId = button.closest(".calendar-account-card")?.dataset.connectionId;
-    if (connectionId) disconnectGoogleCalendar(connectionId);
-  }));
+  synced += 1;
+  paintCalendar();
 }
 
 export async function calendarApi(path, options = {}) {
@@ -231,9 +187,7 @@ export async function connectGoogleCalendar() {
     setCalendarSettingsStatus(tr("calendarSync.accountLimit"), true);
     return;
   }
-  const button = pageState.googleCalendar.connected ? $("#calendarAddAccountButton") : $("#calendarConnectButton");
-  button.disabled = true;
-  button.textContent = tr("calendarSync.connecting");
+  setCalendarUi({ busy: "connect" });
   try {
     const payload = await calendarApi("connect", {
       method: "POST",
@@ -241,9 +195,7 @@ export async function connectGoogleCalendar() {
     });
     location.assign(payload.authorizationUrl);
   } catch (error) {
-    button.disabled = false;
-    button.textContent = pageState.googleCalendar.connected ? tr("calendarSync.addAccount") : tr("calendarSync.connect");
-    setCalendarSettingsStatus(tr("calendarSync.error"), true);
+    setCalendarUi({ busy: "", status: tr("calendarSync.error"), error: true });
   }
 }
 
@@ -256,9 +208,7 @@ export async function saveGoogleCalendarPreferences() {
     setCalendarSettingsStatus(tr("calendarSync.noCalendars"), true);
     return;
   }
-  const button = $("#calendarPreferencesSave");
-  button.disabled = true;
-  button.textContent = tr("calendarSync.saving");
+  setCalendarUi({ busy: "save" });
   try {
     const payload = await calendarApi("preferences", {
       method: "PUT",
@@ -276,19 +226,15 @@ export async function saveGoogleCalendarPreferences() {
   } catch (error) {
     setCalendarSettingsStatus(tr("calendarSync.error"), true);
   } finally {
-    button.disabled = false;
-    button.textContent = tr("calendarSync.save");
+    setCalendarUi({ busy: "" });
   }
 }
 
 export async function refreshGoogleCalendar() {
-  const button = $("#calendarRefreshButton");
-  button.disabled = true;
-  button.textContent = tr("calendarSync.refreshing");
+  setCalendarUi({ busy: "refresh" });
   resetCalendarEventCache();
   await Promise.all([loadGoogleCalendarMonth(pageState.cursor, { force: true }), loadGoogleCalendarMonth(pageState.selectedPlanningDate, { force: true })]);
-  button.disabled = false;
-  button.textContent = tr("calendarSync.refresh");
+  setCalendarUi({ busy: "" });
 }
 
 export async function disconnectGoogleCalendar(connectionId) {

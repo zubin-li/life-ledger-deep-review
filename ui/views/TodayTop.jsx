@@ -3,7 +3,6 @@
 // LifeLedgerViews.render("today") (renderToday), render("dayPlan") (renderDailyGoals / calendar loads) and
 // render("dayPlanDialog"). Classes that motion code adds at runtime (just-picked, is-progress-bump, pointer
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
-
 import { CardHead } from "./TodayWidgetShells.jsx";
 import { HeroWeather } from "./TodayWeatherCard.jsx";
 import { pageState } from "../page.js";
@@ -20,7 +19,7 @@ import { openMoodReasonDialog } from "./DailyToolCard.jsx";
 import { getLog, dailyHabits } from "../habit-model.js";
 import { openDrawer } from "./DayDrawer.jsx";
 import { moodCalendarIcon } from "../calendar-review.js";
-import { calendarEventsForDate, openGoogleCalendarSettings } from "../google-calendar.js";
+import { calendarEventsForDate, openGoogleCalendarSettings, calendarView } from "../google-calendar.js";
 import { restartClass } from "../motion.js";
 import { PageArt } from "../kit/PageArt.jsx";
 
@@ -49,6 +48,23 @@ const daypart = () => {
   const hour = new Date().getHours();
   return hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : hour >= 18 && hour < 23 ? "evening" : "night";
 };
+
+// Today's "Connect Google Calendar" chip: shown in the connected edition once the calendar status is known.
+function CalendarTrigger() {
+  const tick = useViewTick("calendarSettings");
+  useLang();
+  const c = tick ? calendarView() : null;
+  const text = c ? tr(c.connected ? "calendarSync.connectedTrigger" : "calendarSync.trigger") : "Connect Google Calendar";
+  return <button className={c?.connected ? "calendar-sync-trigger connected" : "calendar-sync-trigger"} id="calendarConnectionButton" type="button" hidden={c ? !c.available : true} aria-label={c ? text : undefined} onClick={() => openGoogleCalendarSettings()}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M8 3v4M16 3v4M3 10h18" />
+      <circle cx="17" cy="16" r="2.5" />
+    </svg>
+    {" "}
+    <span>{text}</span>
+  </button>;
+}
 
 export function TodayHero() {
   const day = useDay("today");
@@ -212,15 +228,7 @@ export function DayPlanCard() {
           <small id="todayPlanDate">{day ? formatDateChip(parseDate(day.date)) : ""}</small>
         </CardHead>
         <div className="day-plan-heading-actions">
-          <button className="calendar-sync-trigger" id="calendarConnectionButton" type="button" hidden onClick={() => openGoogleCalendarSettings()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="16" rx="3" />
-              <path d="M8 3v4M16 3v4M3 10h18" />
-              <circle cx="17" cy="16" r="2.5" />
-            </svg>
-            {" "}
-            <span>{"Connect Google Calendar"}</span>
-          </button>
+          <CalendarTrigger />
           {" "}
           <button className="day-plan-expand" id="openDayPlan" type="button" aria-label={t("dayPlan.open", "Open day")} onClick={() => openDayPlanDialog()}>
             <span><T k="dayPlan.open">{"Open day"}</T></span>
