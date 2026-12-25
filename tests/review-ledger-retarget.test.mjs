@@ -13,7 +13,7 @@ test("review ledger summary uses is-retargeting scopes and retarget hook", () =>
   assert.match(panel, /review-scatter-grid is-retargeting/);
   assert.match(panel, /review-ledger-insights is-retargeting/);
   assert.match(panel, /"--stat-i": i/);
-  assert.match(panel, /retarget\?\.\(el\.querySelector\("\.review-ledger-stats\.is-retargeting"\)\)/);
+  assert.match(panel, /retarget\(el\.querySelector\("\.review-ledger-stats\.is-retargeting"\)\)/);
 });
 
 test("v210 review ledger retarget rules cover stats, scatter, insights", () => {

@@ -18,8 +18,9 @@ import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
 import { Tabs } from "../kit/Tabs.jsx";
+import { restartClass } from "../motion.js";
 
-const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
+const restart = (el, cls, ms) => el && restartClass(el, cls, ms);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Which page shows, shared by the card and the old callers.

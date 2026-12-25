@@ -84,3 +84,8 @@ function readData() { return state; }
 function updateData(change, options) { change(state); saveState(options); }
 const coreStore = { replaceState(next) { state = next; }, save(options) { saveState(options); }, getState() { return state; } };
 `;
+
+/** ui/motion.js as a script that leaves its exports on globalThis.LifeLedgerMotion (run it with vm in a fake window). */
+export function motionSource() {
+  return buildSync({ entryPoints: [new URL("../../ui/motion.js", import.meta.url).pathname], bundle: true, format: "iife", globalName: "LifeLedgerMotion", write: false }).outputFiles[0].text;
+}

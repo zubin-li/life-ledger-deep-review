@@ -11,55 +11,51 @@ import { getLog, dailyHabits, focusSessionsBetween } from "./habit-model.js";
 import { formatLocalizedDate } from "./week-journal.js";
 import { effectiveDemoTodayIso } from "./demo.js";
 import { animateBarWidthFills, rollPanelTextValues } from "./review-bars.js";
+import { afterRender, retarget, rollText } from "./motion.js";
 
 export function rollInsightMetricValues(container, selector, storageKey) {
-  const roll = globalThis.LifeLedgerInteraction?.rollText;
-  if (!roll || !container) return;
+  if (!container) return;
   container.querySelectorAll(selector).forEach((el, index) => {
     const next = el.textContent?.trim() || "";
     const key = `${storageKey}-${index}`;
     const prev = container.dataset[key] || "";
-    if (prev && prev !== next) roll(el, next, prev);
+    if (prev && prev !== next) rollText(el, next, prev);
     container.dataset[key] = next;
   });
 }
 
 export function rollHabitLibraryOverview() {
-  const roll = globalThis.LifeLedgerInteraction?.rollText;
   const host = document.querySelector("#habitLibraryOverview");
-  if (!roll || !host) return;
+  if (!host) return;
   host.querySelectorAll(".habit-overview-stat").forEach((el, index) => {
     const next = el.textContent.trim();
     const key = `stat-${index}`;
     const prev = host.dataset[key] || "";
-    if (prev && prev !== next) roll(el, next, prev);
+    if (prev && prev !== next) rollText(el, next, prev);
     host.dataset[key] = next;
   });
 }
 
 export function pulseReviewHabitCompareMotion() {
-  const retarget = window.LifeLedgerInteraction?.retarget;
-  const roll = window.LifeLedgerInteraction?.rollText;
   const compare = document.querySelector("#reviewHabitCompare");
   if (!compare) return;
   compare.querySelectorAll("tbody tr").forEach((row, index) => row.style.setProperty("--spark-row-i", String(index)));
   animateBarWidthFills(compare);
-  retarget?.(compare);
+  retarget(compare);
   const weekdayPanel = compare.querySelector(".insight-weekday-panel .rv-weekdays")
     || compare.querySelector(".analytics-bars:last-of-type");
-  retarget?.(weekdayPanel);
-  rollPanelTextValues(weekdayPanel || compare, "strong, .analytics-bar-row span", "rvWd", roll);
-  rollPanelTextValues(compare, ".rv-bar + b, .analytics-bar-row span", "rvPct", roll);
+  retarget(weekdayPanel);
+  rollPanelTextValues(weekdayPanel || compare, "strong, .analytics-bar-row span", "rvWd", rollText);
+  rollPanelTextValues(compare, ".rv-bar + b, .analytics-bar-row span", "rvPct", rollText);
 }
 
 export function pulseReviewInsightMotion() {
-  const retarget = window.LifeLedgerInteraction?.retarget;
   const metrics = document.querySelector("#reviewInsights")?.querySelector(".rv-metrics");
-  retarget?.(metrics);
+  retarget(metrics);
   const title = document.querySelector("#reviewTitle");
   if (title?.dataset.rvMonthPulse === "1") {
     delete title.dataset.rvMonthPulse;
-    retarget?.(title);
+    retarget(title);
   }
   requestAnimationFrame(() => pulseReviewHabitCompareMotion());
 }
@@ -107,7 +103,7 @@ export function bindReviewScatterDotTips(host) {
   }
   const placeTip = (dot, clientX, clientY) => {
     const version = host._scatterTipVersion = (host._scatterTipVersion || 0) + 1;
-    window.LifeLedgerInteraction.afterRender(() => {
+    afterRender(() => {
       if (host._scatterTipVersion !== version || !dot.isConnected) return;
       const gridRect = grid.getBoundingClientRect();
       const dotRect = clientX == null ? dot.getBoundingClientRect() : null;
@@ -230,7 +226,7 @@ export function bindReviewScatterJumpSpy(panel) {
       return;
     }
     panel._reviewJumpHoldId = "";
-    window.LifeLedgerInteraction.afterRender(() => {
+    afterRender(() => {
       if (!panel.isConnected) return;
       const id = pickSectionByViewport();
       return () => { if (panel.isConnected) setActive(id); };

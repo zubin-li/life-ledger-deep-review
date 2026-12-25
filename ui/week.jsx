@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { createStore } from "./store.js";
 import { useReflection } from "./reflection.jsx";
+import { restartClass } from "./motion.js";
 
 function Goal({ goal, bridge, week }) {
   const row = useRef(null);
   const previous = useRef(goal.done);
   useLayoutEffect(() => {
     if (previous.current !== goal.done && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.LifeLedgerInteraction.restartClass(row.current, "just-toggled", 340);
+      restartClass(row.current, "just-toggled", 340);
     }
     row.current.classList.toggle("done", goal.done);
     previous.current = goal.done;

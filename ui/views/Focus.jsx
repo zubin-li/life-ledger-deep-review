@@ -13,6 +13,7 @@ import { showToast } from "../toast-store.js";
 import { reminderPermission, requestNotificationPermission } from "../reminders.js";
 import { pageState } from "../page.js";
 import { renderReview } from "../calendar-review.js";
+import { restartClass } from "../motion.js";
 
 let timer = null, snap = null, wakeLock = null, audio = null;
 const listeners = new Set();
@@ -111,7 +112,7 @@ function onFocusComplete(session) {
   const label = session.label || tr("focus.untitled");
   void notify(tr("focus.completed"), tr("focus.notificationBody", { label, minutes: Math.round(session.actualMinutes) }), `life-ledger-focus-${session.id}`);
   showToast(session.outcome === "completed" ? tr("focus.completed") : tr("focus.interrupted"));
-  globalThis.LifeLedgerInteraction.restartClass(document.querySelector("#focusClock"), "focus-complete");
+  restartClass(document.querySelector("#focusClock"), "focus-complete");
 }
 function onPhaseComplete(phase) {
   if (phase === "focus") { showToast(tr("focus.breakReady")); return; }

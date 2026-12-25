@@ -25,6 +25,7 @@ import { goTodayJournal, formatLocalizedDate, renderJournalComposer, applyTimeli
 import { calendarEventsForDate } from "../google-calendar.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { renderTimelineEntryList, renderTimelineDetail } from "../week-journal.js";
+import { glideTo, restartClass, retarget } from "../motion.js";
 
 const live = tick => tick > 0 && dataReady();
 // Interface text in the current language; `fallback` is the static markup text (server renders, before boot).
@@ -96,7 +97,7 @@ export function TimelineEntryList() {
       container.classList.add("timeline-entry-list--entering");
       requestAnimationFrame(() => container.classList.remove("timeline-entry-list--entering"));
     }
-    globalThis.LifeLedgerInteraction?.glideTo(container, container.querySelector(".timeline-entry-row.selected"));
+    glideTo(container, container.querySelector(".timeline-entry-row.selected"));
   });
   if (ready && !visible.length) pageState.timelineListEntering = false;
   let body = null;
@@ -115,7 +116,7 @@ export function TimelineEntryList() {
       </div>
     );
   } else if (ready) {
-    // the glide is LifeLedgerInteraction.glideTo's selection indicator, kept after the rows as in the old markup
+    // the glide is glideTo's (ui/motion.js) selection indicator, kept after the rows as in the old markup
     body = <><React.Fragment key={tick}>{visible.map(entry => <EntryRow entry={entry} key={entry.date} />)}</React.Fragment><span className="selection-glide" aria-hidden="true" ref={el => { if (el && list.current) list.current._selectionGlide = el; }}></span></>;
   }
   return <div className="timeline-entry-list" id="timelineEntryList" role="list" aria-label={text("时间轴条目", "Timeline entries", "Einträge")} ref={list}>{body}</div>;
@@ -127,7 +128,7 @@ function DayPage({ date }) {
   const [, redraw] = useState(0);
   const status = useRef(null);
   const timer = useRef(0);
-  const pop = el => globalThis.LifeLedgerInteraction.restartClass(el, "tl-pop");
+  const pop = el => restartClass(el, "tl-pop");
   const log = getLog(date);
   const label = timelineDateLabel(date);
   const future = isFutureDate(date);
@@ -243,7 +244,7 @@ export function TimelineDetail() {
   useLayoutEffect(() => {
     const container = host.current;
     if (!ready || !container) return;
-    if (date && container.dataset.shownDate && container.dataset.shownDate !== date) globalThis.LifeLedgerInteraction?.retarget(container);
+    if (date && container.dataset.shownDate && container.dataset.shownDate !== date) retarget(container);
     if (date) container.dataset.shownDate = date;
   });
   return (

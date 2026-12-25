@@ -1,6 +1,7 @@
 // Hairline empty state: line illustration + title + help. The illustration is drawn by
-// LifeLedgerInteraction.mountHairline once the mount is on screen.
+// mountHairline (ui/motion.js) once the mount is on screen.
 import React, { useLayoutEffect, useRef } from "react";
+import { mountHairline } from "../motion.js";
 
 // empty={false}: without the "ll-empty" look (the old markup only added it in some places).
 export function HairlineEmpty({ asset, title, help, empty = true }) {
@@ -9,7 +10,7 @@ export function HairlineEmpty({ asset, title, help, empty = true }) {
     const host = mount.current;
     if (!host || host.dataset.hairlineReady) return;
     host.dataset.hairlineReady = "true";
-    globalThis.LifeLedgerInteraction?.mountHairline?.(host, asset);
+    mountHairline(host, asset);
   }, [asset]);
   return (
     <div className={`hairline-empty ll-empty-enter${empty ? " ll-empty" : ""}`}>

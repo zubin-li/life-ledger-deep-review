@@ -10,6 +10,7 @@ import { showToast } from "./toast-store.js";
 import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { languageText, tr } from "./i18n.js";
 import { renderIcon } from "./page-language.js";
+import { afterRender, motionTravelDisabled } from "./motion.js";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
@@ -105,9 +106,9 @@ export function captureSiblingRects(selector, key = node => node.dataset.id || n
 }
 
 export function playFlipFromMap(previous, selector, key = node => node.dataset.id || node.dataset.date) {
-  if (!previous?.size || window.LifeLedgerInteraction?.motionTravelDisabled()) return;
+  if (!previous?.size || motionTravelDisabled()) return;
   // ponytail: first 24 nodes travel, the rest snap; enough for any on-screen list.
-  window.LifeLedgerInteraction.afterRender(() => {
+  afterRender(() => {
     const moves = $$(selector).slice(0, 24).map(node => {
       const before = previous.get(key(node));
       if (!before) return;

@@ -7,6 +7,7 @@ import { renderToday } from "../today-actions.js";
 import { Chip, OFFLINE } from "./TodayWidgetShells.jsx";
 import { NS } from "./today-prefs.js";
 import { useLang } from "../kit/T.jsx";
+import { restartClass } from "../motion.js";
 
 const T = {
   zh: { edit: "编辑卡片", done: "完成", add: "添加卡片", reset: "恢复默认", size: "卡片尺寸", hide: "移除卡片", left: "前移", right: "后移", settings: "卡片设置", hint: "拖动排序 · 点卡片设置",
@@ -95,7 +96,7 @@ function saveLayout(layout, { render = false } = {}) {
   if (render) renderToday();
 }
 const view = () => document.getElementById("todayView");
-const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
+const restart = (el, cls, ms) => el && restartClass(el, cls, ms);
 const cardEl = id => view()?.querySelector(`:scope > [data-card="${id}"]`);
 
 let editRequest = 0;

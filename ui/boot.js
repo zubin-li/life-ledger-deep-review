@@ -18,6 +18,7 @@ import { openGoogleCalendarSettings, initializeGoogleCalendar } from "./google-c
 import { renderLedger, renderInsights, renderLongRange } from "./journal.js";
 import { maybeClipDemoLedgerFuture, maybeRealignDemoInsights, maybeApplyDemoWorkspace } from "./demo.js";
 import { initDeviceProfile } from "./profile-settings.js";
+import { afterRender } from "./motion.js";
 let isLocalPreview;
 let lastShownView = "";
 
@@ -112,7 +113,7 @@ export function fitReviewText() {
   if (!field || !field.closest(".view.active")) return;
   const previousHeight = field.style.height;
   field.style.height = "auto";
-  window.LifeLedgerInteraction.afterRender(() => {
+  afterRender(() => {
     if (!field.isConnected) return;
     if (!field.offsetParent) return () => { field.style.height = previousHeight; };
     const height = field.scrollHeight + 2;

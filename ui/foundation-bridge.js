@@ -14,6 +14,7 @@ import { showToast } from "./toast-store.js";
 import { formatWeekRange, habitMetaLabel, activeHabits, getLog } from "./habit-model.js";
 import { iconKey, renderIcon, displayHabitName } from "./page-language.js";
 import { writtenReview } from "../core/reviews.js";
+import { afterRender } from "./motion.js";
 const emptyWeekGoals = [];
 // The React pages read through these bridges; Today-page actions moved to ui/today-actions.js.
 
@@ -97,7 +98,7 @@ export function init() {
         const field = $("#weeklyOutputText");
         if (!field || !field.getClientRects().length) return;
         field.style.height = "auto";
-        window.LifeLedgerInteraction.afterRender(() => {
+        afterRender(() => {
           if (!field.isConnected || !field.getClientRects().length) return;
           const height = field.scrollHeight;
           return () => { if (field.isConnected && field.getClientRects().length) field.style.height = `${height}px`; };

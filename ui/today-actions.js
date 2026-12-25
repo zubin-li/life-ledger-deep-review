@@ -16,6 +16,7 @@ import { calendarPhotoLoadingMonths, calendarPhotoLoadedMonths, calendarPhotosBy
 import { renderJournalCalendar } from "./journal.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { pullCloudState, pushCloudState } from "./data-bridge.js";
+import { restartClass, retarget } from "./motion.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drawerOpen = () => drawerIsOpen();
@@ -266,12 +267,12 @@ export function applyHabitCardPulse(card, nowDone) {
   card.classList.toggle("completed", nowDone);
   card.setAttribute("aria-pressed", nowDone ? "true" : "false");
   card.classList.remove(nowDone ? "just-unchecked" : "just-checked");
-  window.LifeLedgerInteraction.restartClass(card, nowDone ? "just-checked" : "just-unchecked");
+  restartClass(card, nowDone ? "just-checked" : "just-unchecked");
 }
 export function pulseProgressOrbit() {
   const orbit = document.querySelector("#progressOrbit");
   if (!orbit || reducedMotion()) return;
-  window.LifeLedgerInteraction.restartClass(orbit, "is-progress-bump", 560);
+  restartClass(orbit, "is-progress-bump", 560);
 }
 
 // All habits of the day done: the orbit, the habits card and the confetti layer each play once.
@@ -279,13 +280,13 @@ function pulseAllCompleteOrbit() {
   const orbit = $("#progressOrbit");
   if (!orbit || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   orbit.classList.remove("is-progress-bump");
-  window.LifeLedgerInteraction.restartClass(orbit, "is-all-complete-orbit", 1900);
+  restartClass(orbit, "is-all-complete-orbit", 1900);
 }
 
 function pulseHabitsAllCompleteCard() {
   const card = document.querySelector('[data-card="habits"]');
   if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  window.LifeLedgerInteraction.restartClass(card, "is-all-complete", 1900);
+  restartClass(card, "is-all-complete", 1900);
 }
 
 function showCelebration() {
@@ -293,7 +294,7 @@ function showCelebration() {
   if (!celebration || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   pulseAllCompleteOrbit();
   pulseHabitsAllCompleteCard();
-  window.LifeLedgerInteraction.restartClass(celebration, "show", 1900);
+  restartClass(celebration, "show", 1900);
 }
 
 export function toggleHabit(date, id) {
@@ -332,8 +333,8 @@ export function toggleHabit(date, id) {
 
 export function pulseMoodButton(button) {
   if (!button || reducedMotion()) return;
-  window.LifeLedgerInteraction?.retarget?.(button);
-  window.LifeLedgerInteraction.restartClass(button, "just-picked", 480);
+  retarget(button);
+  restartClass(button, "just-picked", 480);
 }
 export function setMood(date, mood, promptReason = true, sourceButton = null) {
   if (isFutureDate(date)) return;

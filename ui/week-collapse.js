@@ -1,6 +1,7 @@
 // Collapsed Week modules: which cards show only their header, remembered per device (life-ledger-week-collapsed).
 // Week.jsx renders from this; a restore that brought other preferences calls syncWeekCollapseState().
 import { useSyncExternalStore } from "react";
+import { restartClass } from "./motion.js";
 
 export const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";
 const listeners = new Set();
@@ -25,7 +26,7 @@ export function toggleWeekModule(id) {
   emit();
   if (!closing) requestAnimationFrame(() => {
     const body = document.getElementById(`module-body-${id}`);
-    if (body) window.LifeLedgerInteraction?.restartClass(body, "module-open");
+    if (body) restartClass(body, "module-open");
   });
 }
 

@@ -13,6 +13,7 @@ import { calendarPhotoLoadedMonths, calendarPhotosByDate, $, $$ } from "./runtim
 import { renderTimelineDetail, renderJournalComposer, renderJournalPhotoLibrary, renderTimelineEntryList, applyTimelineFilter, timelineMonthEntryBasis, formatLocalizedDate } from "./week-journal.js";
 import { renderJournalCalendar, renderLedger, renderLongRange } from "./journal.js";
 import { mergeDemoTimelinePhotos, renderDemoNotice } from "./demo.js";
+import { restartClass, retarget } from "./motion.js";
 export function renderAll() {
   applyLanguage();
   renderDemoNotice();
@@ -117,33 +118,32 @@ export function renderWeeklyWorkspace() {
 }
 
 export function pulseWeekWorkspaceMotion() {
-  const retarget = window.LifeLedgerInteraction?.retarget;
   const header = $("#weekView .week-page-header");
-  retarget?.(header);
+  retarget(header);
   $("#weekView")?.querySelectorAll(".module-card").forEach((card, index) => {
     card.style.setProperty("--module-i", String(index));
-    retarget?.(card);
+    retarget(card);
   });
 }
 
 export function pulseModalDialog(dialog) {
   if (!dialog || document.documentElement.classList.contains("motion-reduced")) return;
-  window.LifeLedgerInteraction.restartClass(dialog, "is-modal-enter", 520);
+  restartClass(dialog, "is-modal-enter", 520);
 }
 
 export function pulseBackupTabSwitch(selected) {
   const panel = $(`[data-backup-panel="${selected}"]`);
-  window.LifeLedgerInteraction?.retarget?.(panel);
+  retarget(panel);
   const tabs = $(".backup-tabs");
   if (!tabs || document.documentElement.classList.contains("motion-reduced")) return;
-  window.LifeLedgerInteraction.restartClass(tabs, "is-tab-switch", 440);
+  restartClass(tabs, "is-tab-switch", 440);
 }
 
 export function spotlightReviewScatterSection(section) {
   if (!section) return;
   const reduced = document.documentElement.classList.contains("motion-reduced");
   section.classList.remove(reduced ? "is-scatter-spotlight" : "is-scatter-spotlight-static");
-  window.LifeLedgerInteraction.restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight", reduced ? 1400 : 720);
+  restartClass(section, reduced ? "is-scatter-spotlight-static" : "is-scatter-spotlight", reduced ? 1400 : 720);
 }
 
 export function openLongTermWorkspace() { switchToView('longrange'); }

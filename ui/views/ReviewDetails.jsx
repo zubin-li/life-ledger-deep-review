@@ -18,10 +18,10 @@ import { openHabitDialog } from "./HabitEditor.jsx";
 import { switchToView } from "../boot.js";
 import { colors } from "../runtime.js";
 import { averageRate, formatPreview, pickTopHabitScores } from "../review-metrics-preview.js";
+import { retarget } from "../motion.js";
 
 const OPENED_KEY = "life-ledger-review-metrics-opened";
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
-const retarget = el => globalThis.LifeLedgerInteraction?.retarget?.(el);
 const minutesOf = sessions => sessions.reduce((sum, session) => sum + focusSessionMinutes(session), 0);
 const addHabit = () => { switchToView("habits"); requestAnimationFrame(() => openHabitDialog()); };
 

@@ -15,6 +15,7 @@ import { reloadAfterSave, $, $$ } from "./runtime.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { initSettingsDialog } from "./profile-settings.js";
 import { pullCloudState, runCloudReconnectSync } from "./data-bridge.js";
+import { restartClass } from "./motion.js";
 export function bindPageEvents() {
   pageState.systemTheme.addEventListener("change", () => { if (pageState.themeChoice === "system") applyTheme(); });
   initSettingsDialog();
@@ -63,7 +64,7 @@ export function changeLanguage(lang) {
   const url = new URL(location.href);
   url.searchParams.set("lang", pageState.currentLang);
   history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-  window.LifeLedgerInteraction.restartClass(document.body, "language-changing", 260);
+  restartClass(document.body, "language-changing", 260);
   pageState.voiceReflection?.setLanguage(pageState.currentLang);
   renderAll();
   if ($("#dayDrawer").classList.contains("open")) renderDrawer();

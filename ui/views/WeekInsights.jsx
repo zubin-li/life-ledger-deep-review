@@ -13,6 +13,7 @@ import { switchToView } from "../boot.js";
 import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
 import { temporalSpendCompareHint, habitStreak, formatLocalizedDate } from "../week-journal.js";
 import { top as insightsTop } from "../../core/insights.js";
+import { mountHairline } from "../motion.js";
 
 function eachDay(startIso, endIso, fn) {
   const day = parseDate(startIso), end = parseDate(endIso);
@@ -136,7 +137,7 @@ export function WeekInsights({ collapsed = false } = {}) {
     const el = grid.current;
     el.classList.add("week-insights--loading");
     const frame = requestAnimationFrame(() => el.classList.remove("week-insights--loading"));
-    if (!m.hasData) window.LifeLedgerInteraction?.mountHairline(art.current, "./assets/hairline/week-insights-empty.svg");
+    if (!m.hasData) mountHairline(art.current, "./assets/hairline/week-insights-empty.svg");
     return () => cancelAnimationFrame(frame);
   }, [tick]);
   const openMoney = () => {

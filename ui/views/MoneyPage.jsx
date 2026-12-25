@@ -11,6 +11,7 @@ import {
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker,
 } from "../money-ui.js";
+import { afterRender } from "../motion.js";
 
 const today = () => ctxNow().iso(new Date());
 const tt = (...words) => t(...words); // live binding: t is set once the page has a context
@@ -489,7 +490,7 @@ export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth }) {
   // Centre the selected month in the scrolling strip once layout is known.
   useLayoutEffect(() => {
     const el = strip.current?.querySelector(".money-history-months"), selected = el?.querySelector('[aria-current="true"]');
-    if (selected) globalThis.LifeLedgerInteraction?.afterRender(() => {
+    if (selected) afterRender(() => {
       if (!el.isConnected) return;
       const left = selected.offsetLeft - el.clientWidth / 2;
       return () => { el.scrollLeft = left; };

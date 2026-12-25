@@ -10,6 +10,7 @@ import { setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { isFutureDate } from "./today-actions.js";
 import { calendarEventsForDate, calendarMonthRange } from "./google-calendar.js";
 import { demoWorkspaceApi } from "./demo.js";
+import { mountHairline } from "./motion.js";
 
 pageState.journalLibraryPhotos = null;
 
@@ -105,7 +106,7 @@ export function renderWeekPromotedReview() {
   if (art && art.dataset.hairlineSrc !== artSrc) {
     art.dataset.hairlineSrc = artSrc;
     art.dataset.hairlineReady = "true";
-    window.LifeLedgerInteraction?.mountHairline(art, artSrc);
+    mountHairline(art, artSrc);
   }
 }
 
@@ -116,7 +117,7 @@ export function hairlineEmptyMarkup(asset, title, help, attrs = "") {
 export function hydrateHairlineMounts(scope = document) {
   scope.querySelectorAll(".hairline-mount[data-hairline-src]:not([data-hairline-ready])").forEach(host => {
     host.dataset.hairlineReady = "true";
-    window.LifeLedgerInteraction?.mountHairline(host, host.dataset.hairlineSrc);
+    mountHairline(host, host.dataset.hairlineSrc);
   });
 }
 

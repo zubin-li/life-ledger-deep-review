@@ -20,6 +20,7 @@ import { showToast } from "../toast-store.js";
 import { colors, iconLabels, iconCatalog } from "../runtime.js";
 import { habitStreak } from "../week-journal.js";
 import { MenuFocus, useDismiss } from "../kit/Popover.jsx";
+import { clampStepper, rollText } from "../motion.js";
 
 const today = () => isoDate(new Date());
 const L = (zh, en, de) => languageText(zh, en, de);
@@ -331,9 +332,9 @@ function PeriodStepper({ value, onChange }) {
   });
   const step = delta => {
     const el = valueRef.current, previous = el.textContent;
-    const next = window.LifeLedgerInteraction.clampStepper((Number(value) || 1) + delta, 1, 7, 1);
+    const next = clampStepper((Number(value) || 1) + delta, 1, 7, 1);
     onChange(next);
-    window.LifeLedgerInteraction.rollText(el, String(next), previous);
+    rollText(el, String(next), previous);
   };
   return (
     <div className="stepper-chip" role="group" aria-label={tr("dialog.periodTarget")}>

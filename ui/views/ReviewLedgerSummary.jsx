@@ -17,10 +17,11 @@ import { switchToView } from "../boot.js";
 import { renderAll, escapeHtml, spotlightReviewScatterSection } from "../page-render.js";
 import { temporalSpendCompareHint } from "../week-journal.js";
 import { effectiveDemoTodayIso } from "../demo.js";
+import { pressBump, retarget, rollText } from "../motion.js";
 
 // Press feedback on the stat buttons and the scatter jump chips.
-function pulseReviewLedgerStatBtn(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-stat-press"); }
-function pulseReviewScatterJumpChip(btn) { globalThis.LifeLedgerInteraction?.pressBump?.(btn, "is-jump-press"); }
+function pulseReviewLedgerStatBtn(btn) { pressBump(btn, "is-stat-press"); }
+function pulseReviewScatterJumpChip(btn) { pressBump(btn, "is-jump-press"); }
 
 const STAT_KEYS = ["reviewStatSpend", "reviewStatIncome", "reviewStatNet"];
 
@@ -75,10 +76,9 @@ export function ReviewLedgerSummary() {
     if (!el || !tick) return;
     if (!model) { disconnectReviewScatterJumpSpy(el); return; }
     el.dataset.reviewScatterGen = String(gen);
-    const roll = globalThis.LifeLedgerInteraction?.rollText;
     el.querySelectorAll(".review-ledger-stat-btn").forEach((button, i) => {
       const previous = el.dataset[STAT_KEYS[i]] || "";
-      if (roll && previous && previous !== model.stats[i]) roll(button, model.stats[i], previous);
+      if (previous && previous !== model.stats[i]) rollText(button, model.stats[i], previous);
       el.dataset[STAT_KEYS[i]] = model.stats[i];
     });
     if (!model.hasCharts) {
@@ -86,10 +86,9 @@ export function ReviewLedgerSummary() {
       bindReviewScatterJumpSpy(el);
     }
     requestAnimationFrame(() => {
-      const retarget = globalThis.LifeLedgerInteraction?.retarget;
-      retarget?.(el.querySelector(".review-ledger-stats.is-retargeting"));
-      retarget?.(el.querySelector(".review-scatter-grid.is-retargeting:not(.is-scatter-pending)"));
-      retarget?.(el.querySelector(".review-ledger-insights.is-retargeting:not(.is-insights-pending)"));
+      retarget(el.querySelector(".review-ledger-stats.is-retargeting"));
+      retarget(el.querySelector(".review-scatter-grid.is-retargeting:not(.is-scatter-pending)"));
+      retarget(el.querySelector(".review-ledger-insights.is-retargeting:not(.is-insights-pending)"));
     });
   }, [tick]);
 
@@ -182,7 +181,7 @@ function ScatterGrid({ model, host }) {
       bindReviewScatterDotTips(host.current);
       bindReviewScatterJumpSpy(host.current);
       requestAnimationFrame(() => {
-        globalThis.LifeLedgerInteraction?.retarget?.(grid.current);
+        retarget(grid.current);
         tryFocusPendingReviewScatter();
       });
     };
@@ -300,7 +299,7 @@ function SpendInsights({ model, gen, host }) {
     runWhenIdle(() => {
       if (host.current?.dataset.reviewScatterGen !== String(gen)) return;
       flushSync(() => setReady(true));
-      requestAnimationFrame(() => globalThis.LifeLedgerInteraction?.retarget?.(box.current));
+      requestAnimationFrame(() => retarget(box.current));
     }, { timeout: 120 });
   }, []);
   return (

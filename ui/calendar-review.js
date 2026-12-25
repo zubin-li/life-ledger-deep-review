@@ -9,6 +9,7 @@ import { fitReviewText } from "./boot.js";
 import { moodCalendarIcons, $ } from "./runtime.js";
 import { wirePolishedEmptyCtas } from "./week-journal.js";
 import { effectiveDemoTodayIso, syncDemoCalendarPhotos } from "./demo.js";
+import { syncSegments } from "./motion.js";
 
 export function moodCalendarIcon(mood) {
   const paths = moodCalendarIcons[mood];
@@ -62,7 +63,7 @@ function renderReviewBody() {
   window.LifeLedgerViews.render("reviewDetails");
   globalThis.LifeLedgerUI?.notify();
   fitReviewText();
-  window.LifeLedgerInteraction?.syncSegments($("#reviewView"));
+  syncSegments($("#reviewView"));
   wirePolishedEmptyCtas();
   if (pageState.pendingReviewScatterFocus) {
     requestAnimationFrame(() => tryFocusPendingReviewScatter());

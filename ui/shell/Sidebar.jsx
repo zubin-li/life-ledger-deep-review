@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { shell, shellActions } from "../shell-store.js";
 import { openCloudBaseAuth } from "./CloudbaseAuth.jsx";
 import { openProfileDialog } from "../profile-settings.js";
+import { pressBump, restartClass } from "../motion.js";
 
 const ICONS = { today: "▦", week: "✓", longrange: "⚑", timeline: "⋮", insights: "✦", ledger: "€", review: "↗", habits: "⌁" };
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
@@ -46,9 +47,9 @@ export function Sidebar() {
     previous.current = s.view;
     const node = items.current[s.view];
     if (!node) return;
-    if (pressed.current === s.view) globalThis.LifeLedgerInteraction?.pressBump?.(node, "is-nav-press");
+    if (pressed.current === s.view) pressBump(node, "is-nav-press");
     pressed.current = "";
-    if (s.pulse) globalThis.LifeLedgerInteraction?.restartClass?.(node, "is-landing", 480);
+    if (s.pulse) restartClass(node, "is-landing", 480);
   }, [s.view]);
   useEffect(() => {
     if (!moreOpen) return;
@@ -91,7 +92,7 @@ export function Sidebar() {
             title={t(`nav.${view}`)} aria-current={active ? "page" : undefined} hidden={view === "insights" && !s.hosted}
             data-nav-more={tabs.includes(view) ? undefined : ""}
             onClick={event => {
-              if (view === s.view) globalThis.LifeLedgerInteraction?.pressBump?.(event.currentTarget, "is-nav-press");
+              if (view === s.view) pressBump(event.currentTarget, "is-nav-press");
               else pressed.current = view;
               shellActions.navigate(view);
             }}>

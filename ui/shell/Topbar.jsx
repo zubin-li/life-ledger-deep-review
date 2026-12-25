@@ -6,6 +6,7 @@ import { changeLanguage, goToToday, saveModeClicked } from "../page-events.js";
 import { jumpToMonth } from "../today-actions.js";
 import { openSettingsDialog } from "../profile-settings.js";
 import { resetPreviewDemoWorkspace, clearDemoWorkspace } from "../demo.js";
+import { restartClass } from "../motion.js";
 
 const FLAGS = { zh: "🇨🇳", de: "🇩🇪", en: "🇬🇧" };
 const YEARS = Array.from({ length: 10 }, (_, i) => 2026 + i);
@@ -33,7 +34,7 @@ export function Topbar() {
   useEffect(() => {
     if (shownView.current === s.view) return;
     shownView.current = s.view;
-    if (s.pulse) globalThis.LifeLedgerInteraction?.restartClass?.(title.current, "is-view-switch", 520);
+    if (s.pulse) restartClass(title.current, "is-view-switch", 520);
   }, [s.view]);
 
   const settings = pick(s.lang, "设置", "Settings", "Einstellungen");

@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { paintPage } from "./views/MoneyPage.jsx";
 import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
 import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet, PickerBody } from "./views/MoneySheets.jsx";
+import { afterRender } from "./motion.js";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -1429,7 +1430,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     host.classList.add("money-page");
     paintPage(host, model);
     const strip = host.querySelector(".money-history-months");
-    if (strip) root.LifeLedgerInteraction.afterRender(() => {
+    if (strip) afterRender(() => {
       if (!strip.isConnected) return;
       const cur = strip.querySelector('[aria-current="true"]');
       const left = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth;

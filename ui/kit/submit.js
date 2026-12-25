@@ -1,6 +1,7 @@
-// Save buttons that show "Saving… / Saved / Error" in place (state machine: LifeLedgerInteraction.submitStateStep).
+// Save buttons that show "Saving… / Saved / Error" in place (state machine: submitStateStep in ui/motion.js).
 
 import { tr } from "../i18n.js";
+import { submitStateStep } from "../motion.js";
 function announce(message) {
   const region = document.querySelector("#submitLiveRegion");
   if (!region) return;
@@ -9,8 +10,7 @@ function announce(message) {
 }
 
 export function runSubmitButton(button, task, labels = {}) {
-  const api = window.LifeLedgerInteraction;
-  if (!button || !api) return Promise.resolve(task?.());
+  if (!button) return Promise.resolve(task?.());
   let state = "idle";
   const idleLabel = labels.idle ?? button.dataset.submitIdle ?? button.textContent;
   const busyLabel = labels.busy ?? tr("submit.saving");
@@ -20,7 +20,7 @@ export function runSubmitButton(button, task, labels = {}) {
   button.style.setProperty("--submit-min-width", `${Math.max(button.offsetWidth, button.scrollWidth)}px`);
   button.classList.add("submit-state-button");
   const setState = next => {
-    state = api.submitStateStep(state, next);
+    state = submitStateStep(state, next);
     button.dataset.submitState = state;
     button.disabled = state === "busy";
     if (state === "busy") button.textContent = busyLabel;

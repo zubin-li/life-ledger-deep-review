@@ -52,7 +52,7 @@ test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight",
   assert.match(css, /#ledgerView \.ledger-summary\.is-retargeting/);
   assert.match(css, /\.is-scatter-spotlight/);
   const topbar = fs.readFileSync(new URL("../ui/shell/Topbar.jsx", import.meta.url), "utf8");
-  assert.match(topbar, /restartClass\?\.\(title\.current, "is-view-switch", 520\)/);
+  assert.match(topbar, /restartClass\(title\.current, "is-view-switch", 520\)/);
   assert.match(app, /pulseWeekWorkspaceMotion/);
   assert.match(app, /spotlightReviewScatterSection/);
 });
@@ -237,7 +237,7 @@ test("Batch 13 r7 — scatter jump chip press + Mac View Money menu", () => {
   const app = `${appSource()}\n${uiSource()}`;
   const libRs = fs.readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   assert.match(css, /review-scatter-jump-chip:is\(\.ll-press-bump, \.is-jump-press\)/);
-  assert.match(app, /LifeLedgerInteraction\?\.pressBump\?\.\(btn, "is-jump-press"\)/);
+  assert.match(app, /pressBump\(btn, "is-jump-press"\)/);
   assert.match(css, /is-jump-press/);
   assert.match(libRs, /item\("view_ledger", Some\("CmdOrCtrl\+5"\)/);
   assert.match(libRs, /item\("view_habits", Some\("CmdOrCtrl\+7"\)/);
@@ -248,9 +248,9 @@ test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const interaction = fs.readFileSync(new URL("../public/interaction.js", import.meta.url), "utf8");
+  const interaction = fs.readFileSync(new URL("../ui/motion.js", import.meta.url), "utf8");
   assert.match(interaction, /function pressBump\(/);
-  assert.match(fs.readFileSync(new URL("../ui/shell/Sidebar.jsx", import.meta.url), "utf8"), /LifeLedgerInteraction\?\.pressBump\?\.\(node, "is-nav-press"\)/);
+  assert.match(fs.readFileSync(new URL("../ui/shell/Sidebar.jsx", import.meta.url), "utf8"), /pressBump\(node, "is-nav-press"\)/);
   assert.match(css, /is-nav-press/);
   assert.match(css, /is-chip-press/);
   assert.match(css, /\.ll-press-bump/);
@@ -260,7 +260,7 @@ test("Batch 13 r9 — Today spending open + ledger heat press", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const todayWidgets = fs.readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
-  assert.match(todayWidgets, /pressBump\?\.\(el, "is-spend-press"\)/);
+  assert.match(todayWidgets, /pressBump\(el, "is-spend-press"\)/);
   assert.match(css, /is-spend-press/);
   assert.match(css, /is-heat-press/);
 });

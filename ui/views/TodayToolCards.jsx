@@ -17,6 +17,7 @@ import { Icon } from "../kit/Icon.jsx";
 import { useLang } from "../kit/T.jsx";
 import { useTw } from "./today-widget-text.js";
 import { Art, CardArticle } from "./TodayWidgetShells.jsx";
+import { pressBump, rollText } from "../motion.js";
 
 const LOCALE = { en: "en-GB", zh: "zh-CN", de: "de-DE" };
 const Ledger = () => globalThis.LifeLedgerLedger;
@@ -24,12 +25,12 @@ const ledgerNow = (fallback = true) => {
   const data = readData().ledger, L = Ledger();
   return data || fallback ? L?.normalize(data || null, { lang: pageState.currentLang }) : null;
 };
-const bump = el => globalThis.LifeLedgerInteraction?.pressBump?.(el, "is-spend-press");
-// A figure that rolls from its previous text (interaction.js), so it is written outside React.
+const bump = el => pressBump(el, "is-spend-press");
+// A figure that rolls from its previous text (ui/motion.js), so it is written outside React.
 function useRolledText(ref, text) {
   useLayoutEffect(() => {
     const el = ref.current, prev = el.dataset.rollValue || "";
-    if (globalThis.LifeLedgerInteraction?.rollText && prev && prev !== text) globalThis.LifeLedgerInteraction.rollText(el, text, prev);
+    if (prev && prev !== text) rollText(el, text, prev);
     else { el.textContent = text; el.dataset.rollValue = text; }
   }, [text]);
 }

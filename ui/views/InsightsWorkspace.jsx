@@ -9,6 +9,7 @@ import { languageText as t } from "../i18n.js";
 import { showToast } from "../toast-store.js";
 import { dateLocale } from "../week-journal.js";
 import { imageUrl, storeImages } from "../insight-media.js";
+import { afterRender, restartClass } from "../motion.js";
 
 const LAYOUT_KEY = "life-ledger-insights-layout";
 const IC = {
@@ -236,7 +237,7 @@ export function InsightsWorkspace() {
   useLayoutEffect(() => { if (tick) { if (filter.cat !== cat) setFilter(f => ({ ...f, cat })); repaint(true); globalThis.dispatchEvent(new Event("insights-rendered")); } }, [tick]);
   useLayoutEffect(() => {
     const list = body.current; if (!list) return;
-    if (paint.animate) window.LifeLedgerInteraction.restartClass(list, "is-animating"); else list.classList.remove("is-animating");
+    if (paint.animate) restartClass(list, "is-animating"); else list.classList.remove("is-animating");
   }, [paint.n]);
 
   const act = {
@@ -248,13 +249,13 @@ export function InsightsWorkspace() {
       updateData(s => ids.forEach(id => I.remove(s, id)));
       const cards = ids.map(id => host.current.querySelector(`.insight-card[data-id="${CSS.escape(id)}"]`)).filter(Boolean);
       setLeaving(new Set(ids));
-      window.LifeLedgerInteraction.afterRender(() => {
+      afterRender(() => {
         if (!host.current?.isConnected) return;
         const heights = cards.map(c => c.isConnected ? c.offsetHeight : 0);
         return () => cards.forEach((c, k) => {
           if (!c.isConnected) return;
           c.style.height = heights[k] + "px";
-          requestAnimationFrame(() => { if (c.isConnected) window.LifeLedgerInteraction.restartClass(c, "is-leaving"); });
+          requestAnimationFrame(() => { if (c.isConnected) restartClass(c, "is-leaving"); });
         });
       });
       setTimeout(() => { setLeaving(new Set()); repaint(false); window.LifeLedgerViews.render("weekInsights"); }, cards.length ? 380 : 0);

@@ -21,9 +21,10 @@ import { getLog, dailyHabits } from "../habit-model.js";
 import { openDrawer } from "./DayDrawer.jsx";
 import { moodCalendarIcon } from "../calendar-review.js";
 import { calendarEventsForDate, openGoogleCalendarSettings } from "../google-calendar.js";
+import { restartClass } from "../motion.js";
 
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
-const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
+const restart = (el, cls, ms) => el && restartClass(el, cls, ms);
 const editing = () => document.querySelector("#todayView")?.classList.contains("tc-editing");
 const useToggle = (ref, cls, on) => useLayoutEffect(() => { ref.current?.classList.toggle(cls, Boolean(on)); });
 
