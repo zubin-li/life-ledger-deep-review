@@ -12,6 +12,7 @@ import {
   addRecurringFromCandidate, openIconPicker,
 } from "../money-ui.js";
 import { afterRender } from "../motion.js";
+import { PageArt } from "../kit/PageArt.jsx";
 
 const today = () => ctxNow().iso(new Date());
 const tt = (...words) => t(...words); // live binding: t is set once the page has a context
@@ -96,6 +97,7 @@ function Header({ ym, isCurrent }) {
         <button className="secondary-button money-import-hd" type="button" data-money-import="" onClick={() => openImportWizard()}>{t("导入银行账单", "Import bank statement", "Kontoauszug importieren")}</button>
         <button className="primary-button money-add" type="button" data-money-add="" onClick={() => openSheet()}>＋ {t("记一笔", "Add entry", "Eintrag")}</button>
       </div>
+      <PageArt name="today-quick-ledger" />
     </header>
   );
 }

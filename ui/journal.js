@@ -10,7 +10,7 @@ import { showToast } from "./toast-store.js";
 import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { languageText, tr } from "./i18n.js";
 import { renderIcon } from "./page-language.js";
-import { afterRender, motionTravelDisabled } from "./motion.js";
+import { afterRender, motionTravelDisabled, mountArt, observeScrollReveal } from "./motion.js";
 export function analyticsApi() {
   return globalThis.LifeLedgerAnalytics;
 }
@@ -26,6 +26,7 @@ export function renderLongRange() {
     openMonth:key=>{syncJournalMonthOptions();$('#journalMonthFilter').value=key;setJournalMode('months');switchToView('timeline');},
     hairlineEmpty: hairlineEmptyMarkup,
     hydrateHairline: scope => hydrateHairlineMounts(scope || document),
+    decorate: host => { mountArt(host.querySelector(".horizon-heading .ll-art"), "horizon-plans-quiet"); observeScrollReveal(host); },
   });
 }
 

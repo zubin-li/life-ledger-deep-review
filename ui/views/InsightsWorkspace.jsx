@@ -10,6 +10,7 @@ import { showToast } from "../toast-store.js";
 import { dateLocale } from "../week-journal.js";
 import { imageUrl, storeImages } from "../insight-media.js";
 import { afterRender, restartClass } from "../motion.js";
+import { PageArt } from "../kit/PageArt.jsx";
 
 const LAYOUT_KEY = "life-ledger-insights-layout";
 const IC = {
@@ -76,7 +77,7 @@ function Art({ name, className = "" }) {
     </svg>
   );
 }
-const Hairline = () => <div className="page-art"><div className="ll-art" data-art="" aria-hidden="true"></div></div>;
+const Hairline = () => <PageArt name="insights-first-week" hideArt />;
 
 function weekLabel(key) {
   const n = I.weeksBetween(isoWeekKey(new Date()), key), [a, b] = I.weekRange(key);

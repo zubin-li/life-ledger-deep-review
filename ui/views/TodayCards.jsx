@@ -7,7 +7,7 @@ import { renderToday } from "../today-actions.js";
 import { Chip, OFFLINE } from "./TodayWidgetShells.jsx";
 import { NS } from "./today-prefs.js";
 import { useLang } from "../kit/T.jsx";
-import { restartClass } from "../motion.js";
+import { restartClass, mountArt } from "../motion.js";
 
 const T = {
   zh: { edit: "编辑卡片", done: "完成", add: "添加卡片", reset: "恢复默认", size: "卡片尺寸", hide: "移除卡片", left: "前移", right: "后移", settings: "卡片设置", hint: "拖动排序 · 点卡片设置",
@@ -452,7 +452,7 @@ function OnboardHint() {
   const visible = !gone && view()?.classList.contains("active") && !editing && !document.querySelector(".day-drawer.open");
   useEffect(() => {
     document.documentElement.classList.toggle("tc-onboard-open", Boolean(visible));
-    if (visible && art.current && !art.current.firstChild) globalThis.LifeLedgerHairline?.mount(art.current, "layout-edit-hint");
+    if (visible && art.current && !art.current.firstChild) mountArt(art.current, "layout-edit-hint");
   });
   if (gone) return null;
   return (

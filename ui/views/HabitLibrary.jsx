@@ -89,8 +89,7 @@ export function HabitTools() {
   );
 }
 
-// pages-art.js copies the habit colour into --w-solid/--w-soft/--accent only once per row element; React keeps
-// the element when the colour changes, so the row sets all five itself.
+// The row carries the habit colour as --w-solid/--w-soft/--accent too (the shared tinted-surface variables).
 function rowStyle(habit) {
   const vars = cssVars(habitStyle(habit));
   return { ...vars, "--w-solid": vars["--habit-color"], "--w-soft": vars["--habit-soft"], "--accent": vars["--habit-color"] };

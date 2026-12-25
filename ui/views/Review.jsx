@@ -9,6 +9,7 @@ import { ReviewHealth } from "./ReviewHealth.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
 import { renderReview } from "../calendar-review.js";
 import { Tabs } from "../kit/Tabs.jsx";
+import { PageArt } from "../kit/PageArt.jsx";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
 const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
 function pickAnalyticsWindow(event) {
@@ -41,8 +42,6 @@ export function ReviewView() {
         <span className="view-scroll-sentinel" data-scroll-title-sentinel="" aria-hidden="true"></span>
       </header>
       <div className="review-intro quiet-intro">
-        <img className="review-page-art" src="./assets/hairline/review-section-quiet.svg" alt="" aria-hidden="true" />
-        {" "}
         <ReviewTitle />
         <InsightViewSwitch />
         <Tx as="div" className="analytics-period" id="analyticsPeriod" data-segment="" role="group" aria-label="Statistics window" attrs={{ "aria-label": "review.windowAria" }}>
@@ -52,6 +51,7 @@ export function ReviewView() {
           {" "}
           <button type="button" data-analytics-window="90" onClick={pickAnalyticsWindow}><T k="review.window90">{"90 days"}</T></button>
         </Tx>
+        <PageArt name="review-section-quiet" />
       </div>
       <ReviewMetrics />
       <ReviewLedgerSummary />

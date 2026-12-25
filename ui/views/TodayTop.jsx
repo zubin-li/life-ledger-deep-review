@@ -22,6 +22,7 @@ import { openDrawer } from "./DayDrawer.jsx";
 import { moodCalendarIcon } from "../calendar-review.js";
 import { calendarEventsForDate, openGoogleCalendarSettings } from "../google-calendar.js";
 import { restartClass } from "../motion.js";
+import { PageArt } from "../kit/PageArt.jsx";
 
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
 const restart = (el, cls, ms) => el && restartClass(el, cls, ms);
@@ -90,6 +91,7 @@ export function TodayHero() {
           <span className="progress-orbit-label">{day ? tr(day.viewingToday ? "hero.progress" : "hero.selectedProgress") : "今日完成"}</span>
         </div>
       </div>
+      <PageArt hero name={new Date().getHours() < 17 ? "today-morning" : "today-evening"} />
     </article>
   );
 }

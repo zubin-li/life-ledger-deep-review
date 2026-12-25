@@ -1447,7 +1447,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       requestAnimationFrame(() => document.getElementById("moneyListCard")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
     root.dispatchEvent?.(new CustomEvent("money-rendered"));
-    root.LifeLedgerViewHeaders?.mountViewArt?.("ledger");
     if (ui.import?.open) mountImportSheet();
     if (!resizeBound) {
       resizeBound = true;

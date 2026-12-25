@@ -14,7 +14,7 @@ import { showToast } from "./toast-store.js";
 import { formatWeekRange, habitMetaLabel, activeHabits, getLog } from "./habit-model.js";
 import { iconKey, renderIcon, displayHabitName } from "./page-language.js";
 import { writtenReview } from "../core/reviews.js";
-import { afterRender } from "./motion.js";
+import { afterRender, mountArt } from "./motion.js";
 const emptyWeekGoals = [];
 // The React pages read through these bridges; Today-page actions moved to ui/today-actions.js.
 
@@ -111,7 +111,7 @@ export function init() {
         if (mount) mount.dataset.filled = String(weekDaysWithCompletion(key));
         host.querySelector(".hairline-empty")?.classList.add("ll-empty", "ll-empty-enter");
       },
-      mountDone(host) { window.LifeLedgerHairline?.mount(host, "week-all-done"); host.style.setProperty("--accent", "#d97861"); },
+      mountDone(host) { mountArt(host, "week-all-done"); host.style.setProperty("--accent", "#d97861"); },
     },
     pageLabel: (page, total) => tr("foundations.page", { page, total }),
     toggle: (date, id) => toggleHabit(date, id),

@@ -320,5 +320,45 @@ export function pressBump(node, className = "ll-press-bump") {
   restartClass(node, String(className || "ll-press-bump"), 420);
 }
 
-// ponytail: public/hairline.js (classic script) still calls restartClass through this global; drop it when hairline.js moves into ui/.
-globalThis.LifeLedgerInteraction = { restartClass };
+// Hairline illustrations (assets/hairline/<name>.svg, 1px line art in currentColor + accent): inlined once per
+// name so CSS can colour and draw them in (was public/hairline.js).
+const artCache = new Map();
+const loadArt = name => {
+  if (!/^[a-z-]+$/.test(name)) return Promise.resolve("");
+  if (!artCache.has(name)) artCache.set(name, fetch(`./assets/hairline/${name}.svg`).then(r => (r.ok ? r.text() : "")).catch(() => ""));
+  return artCache.get(name);
+};
+export function mountArt(host, name) {
+  if (!host || !name || host.dataset.mounted === name) return;
+  host.dataset.art = name; host.dataset.mounted = name;
+  host.classList.add("ll-art");
+  loadArt(name).then(svg => {
+    if (host.dataset.art !== name || !/^<svg[\s>]/.test(svg.trim()) || /<script/i.test(svg)) return;
+    host.innerHTML = svg;
+    host.querySelector("svg")?.setAttribute("aria-hidden", "true");
+    restartClass(host, "is-drawn");
+  });
+}
+
+// Cards marked .ll-scroll-reveal fade in as they scroll into view (was public/view-headers-art.js).
+export function observeScrollReveal(scope) {
+  const box = scope && scope.querySelectorAll ? scope : document;
+  const nodes = [...box.querySelectorAll(".ll-scroll-reveal:not(.is-visible)")];
+  if (!nodes.length) return;
+  if (document.documentElement.classList.contains("motion-reduced")) {
+    nodes.forEach(n => n.classList.add("is-visible"));
+    return;
+  }
+  let stagger = 0;
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      el.style.setProperty("--reveal-delay", `${Math.min(stagger, 12) * 60}ms`);
+      stagger += 1;
+      el.classList.add("is-visible");
+      io.unobserve(el);
+    });
+  }, { threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
+  nodes.forEach(n => io.observe(n));
+}

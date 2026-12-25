@@ -7,6 +7,7 @@ import { languageText } from "../i18n.js";
 import { openLongTermWorkspace } from "../page-render.js";
 import { openGoogleCalendarSettings } from "../google-calendar.js";
 import { Tabs } from "../kit/Tabs.jsx";
+import { PageArt } from "../kit/PageArt.jsx";
 
 const collapseLabel = collapsed => (collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
 export function WeekView() {
@@ -22,7 +23,7 @@ export function WeekView() {
           <p className="week-plan-lede" id="weekPlanLede"></p>
         </div>
         {" "}
-        <img className="week-page-art" src="./assets/hairline/week-review-empty.svg" alt="" aria-hidden="true" />
+        <PageArt name="empty-week" />
         {" "}
         <div className="week-navigation">
           <Tx as="button" className="icon-button" id="previousWorkspaceWeek" type="button" attrs={{ "aria-label": "week.previous" }}>{"‹"}</Tx>

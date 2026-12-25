@@ -4,6 +4,7 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { colors } from "../runtime.js";
 import { useTw } from "./today-widget-text.js";
+import { mountArt } from "../motion.js";
 
 // The offline Android build (no network): build-ui.mjs defines the flag.
 export const OFFLINE = __LL_OFFLINE__;
@@ -32,16 +33,10 @@ export const paint = name => { const c = colors[name] || colors.sage; return { "
 export const paintStyle = id => paint(TONE[id]);
 const editing = () => document.getElementById("todayView")?.classList.contains("tc-editing");
 
-// A hairline illustration (hairline.js inlines and caches the SVG; it redraws only when the name changes).
+// A hairline illustration (mountArt inlines and caches the SVG; it redraws only when the name changes).
 export function Art({ name, className = "" }) {
   const ref = useRef(null);
-  // hairline.js loads after the UI bundle: on first paint wait for the page's classic scripts.
-  useLayoutEffect(() => {
-    const go = () => globalThis.LifeLedgerHairline?.mount(ref.current, name);
-    if (globalThis.LifeLedgerHairline || document.readyState !== "loading") return void go();
-    document.addEventListener("DOMContentLoaded", go, { once: true });
-    return () => document.removeEventListener("DOMContentLoaded", go);
-  }, [name]);
+  useLayoutEffect(() => { mountArt(ref.current, name); }, [name]);
   return <div className={`tw-art${className}`} data-art={name} ref={ref} />;
 }
 

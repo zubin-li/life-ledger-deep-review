@@ -18,6 +18,7 @@ import { formatWeekRange } from "../habit-model.js";
 import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimeline, finishJournalFeedFilterMotion, pulseJournalFeedFilter, syncJournalMonthOptions, dominantMoodBetween } from "../week-journal.js";
 import { mergeDemoTimelinePhotos } from "../demo.js";
 import { writtenReview } from "../../core/reviews.js";
+import { observeScrollReveal } from "../motion.js";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).
@@ -144,7 +145,7 @@ export function JournalFeed() {
     document.querySelector("#journalFeedPane")?.classList.toggle("journal-feed-pane--empty", !list.visible.length);
     finishJournalFeedFilterMotion();
     pageState.journalFeedRevealFrom = 0;
-    window.LifeLedgerViewHeaders?.observeScrollReveal?.(host.current);
+    observeScrollReveal(host.current);
   }, [list, pending]);
   const ready = painted && pending !== "skeleton";
   const className = `ll-paint-host${ready ? " ll-paint-host--ready" : ""}${pending === "stale" ? " ll-paint-host--stale" : ""}`;

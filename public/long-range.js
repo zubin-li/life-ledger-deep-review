@@ -143,7 +143,7 @@
       </section>`;
     };
     host.innerHTML=`<div class="horizon-pin"><span class="horizon-pin-icon">${ctx.icon('target')}</span><span><small>${e(t('当前阶段 · 始终置顶','CURRENT PHASE · PINNED','AKTUELLE PHASE · ANGEHEFTET'))}</small><strong>${e(current?.name||t('先确定这一阶段的重点','Choose the focus for this phase','Den Fokus für diese Phase wählen'))}</strong></span>${current?`<button class="text-button" id="horizonBackCurrent" type="button">${e(t('查看','View','Ansehen'))}</button>`:''}</div>
-      <header class="horizon-heading"><div><span class="kicker">${e(t('把目光放远，也把下一步放近','A LONG VIEW. A SMALL NEXT STEP.','WEITER DENKEN. KLEIN ANFANGEN.'))}</span><h2>${e(t('这一阶段，为重要的事留位置。','Make room for what matters.','Raum für das Wesentliche.'))}</h2><p>${e(t('不必一次完成。知道重点，然后慢慢靠近。','Not all at once. Know your focus, then move towards it.','Nicht alles auf einmal. Den Fokus kennen und ihm näherkommen.'))}</p></div><button type="button" class="primary-button" id="horizonNewPhase">${e(t('＋ 新阶段','＋ New phase','＋ Neue Phase'))}</button></header>
+      <header class="horizon-heading"><div class="page-art"><div class="ll-art" data-art=""></div></div><div><span class="kicker">${e(t('把目光放远，也把下一步放近','A LONG VIEW. A SMALL NEXT STEP.','WEITER DENKEN. KLEIN ANFANGEN.'))}</span><h2>${e(t('这一阶段，为重要的事留位置。','Make room for what matters.','Raum für das Wesentliche.'))}</h2><p>${e(t('不必一次完成。知道重点，然后慢慢靠近。','Not all at once. Know your focus, then move towards it.','Nicht alles auf einmal. Den Fokus kennen und ihm näherkommen.'))}</p></div><button type="button" class="primary-button" id="horizonNewPhase">${e(t('＋ 新阶段','＋ New phase','＋ Neue Phase'))}</button></header>
       ${board.length?`<div class="horizon-phase-board" data-count="${Math.min(board.length,3)}">${board.map(phaseCard).join('')}</div>`
       :phaseEmptyCard()}
       ${archived.length?`<label class="horizon-archive-select"><span>${e(t('已归档阶段','Archived phases','Archivierte Phasen'))} · ${archived.length}</span><select id="horizonPhaseSelect"><option value="">${e(t('查看已归档…','View archived…','Archiv ansehen …'))}</option>${archived.map(phase=>`<option value="${e(phase.id)}" ${p?.id===phase.id?'selected':''}>${e(phase.name)}</option>`).join('')}</select></label>`:''}
@@ -181,7 +181,7 @@
       head.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pick(ev);}});
     });
     host.querySelectorAll('[data-goal-steps-toggle]').forEach(btn=>btn.addEventListener('click',()=>toggleGoal(btn.closest('.horizon-goal'))));
-    window.LifeLedgerViewHeaders?.observeScrollReveal?.(host);
+    ctx.decorate?.(host);
     window.dispatchEvent?.(new CustomEvent('longrange-rendered'));
   }
   const showMonth=key=>{month=key;render();const field=$('#horizonMonthlyText');field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true});field?.closest('section')?.classList.add('tl-pop');};

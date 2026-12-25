@@ -119,7 +119,7 @@ test(
       const hasClass = await page.locator(".journal-feed-entry.ll-scroll-reveal").first().isVisible();
       assert.ok(hasClass);
       await page.evaluate(() => document.documentElement.classList.add("motion-reduced"));
-      await page.evaluate(() => window.LifeLedgerViewHeaders?.observeScrollReveal?.(document.getElementById("journalFeed")));
+      await page.evaluate(() => LifeLedgerPage.observeScrollReveal(document.getElementById("journalFeed")));
       const allVisible = await page.evaluate(() => [...document.querySelectorAll("#journalFeed .ll-scroll-reveal")].every(el => el.classList.contains("is-visible")));
       assert.ok(allVisible);
     } finally {

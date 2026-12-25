@@ -7,6 +7,7 @@ import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSw
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 import { renderTimeline } from "../page-render.js";
 import { pulseJournalFeedFilter } from "../week-journal.js";
+import { PageArt } from "../kit/PageArt.jsx";
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">
@@ -21,7 +22,7 @@ export function TimelineView() {
           <div>
             <JournalFeedHeading />
           </div>
-          <img className="journal-page-art" src="./assets/hairline/journal-section-quiet.svg" alt="" aria-hidden="true" />
+          <PageArt name="journal-section-quiet" />
           <div className="journal-feed-filter">
             <JournalMonthFilterLabel />
             <select id="journalMonthFilter" onChange={() => { pageState.journalVisibleCount = 24; pulseJournalFeedFilter(); void renderTimeline(); }}>

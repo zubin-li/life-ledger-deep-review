@@ -84,20 +84,20 @@ export function ReviewDetails() {
       <div className="review-grid">
         <article className="panel chart-panel">
           <div className="panel-heading">
-            <div>
+            <ChipTitle icon="sunrise" tone="sage">
               <span className="kicker"><L zh="节奏" en="RHYTHM" de="RHYTHMUS">{"RHYTHM"}</L></span>
               <h3><T k="review.rhythm">{"每日完成节奏"}</T></h3>
-            </div>
+            </ChipTitle>
             <span className="panel-meta"><T k="review.byDate">{"按日期"}</T></span>
           </div>
           <RhythmBars model={open ? model : null} tick={tick} />
         </article>
         <article className="panel resistance-panel">
           <div className="panel-heading analytics-dashboard-heading">
-            <div>
+            <ChipTitle icon="chart" tone="blue">
               <span className="kicker"><T k="review.analyticsKicker">{"METRIC TRENDS"}</T></span>
               <h3><T k="review.analyticsTitle">{"Habit comparison"}</T></h3>
-            </div>
+            </ChipTitle>
             {" "}
             <button className="period-add-button" id="addPeriodTarget" type="button" onClick={() => openHabitDialog()}><T k="review.addMetric">{"＋ Add metric"}</T></button>
           </div>
@@ -205,10 +205,10 @@ function FocusReview({ model, tick, lang }) {
   return (
     <article className="panel focus-review-panel">
       <div className="panel-heading">
-        <div>
+        <ChipTitle icon="timer" tone="violet">
           <span className="kicker" id="focusReviewKicker"><T k="focus.reviewKicker">{"FOCUS REVIEW"}</T></span>
           <h3 id="focusReviewTitle"><T k="focus.reviewTitle">{"Focused time"}</T></h3>
-        </div>
+        </ChipTitle>
         <div className="focus-review-controls">
           <div className="focus-review-scope" id="focusReviewScope" role="group" aria-label={translated(lang, "focus.reviewScope", "Focus review period")}>
             <button className={scope === "week" ? "active" : ""} type="button" data-focus-review-scope="week" onClick={() => setScope("week")}><T k="focus.scopeWeek">{"Week"}</T></button>
@@ -255,11 +255,19 @@ function FocusReview({ model, tick, lang }) {
   );
 }
 
+// Panel titles with a tinted icon chip (was public/pages-art.js).
+const TONES = { sage: ["#dbe6dc", "#6f8f7d"], violet: ["#e7e0f4", "#8b79c6"], blue: ["#d9e4e7", "#6e8c98"] };
+const tone = name => { const [soft, solid] = TONES[name]; return { "--w-soft": soft, "--w-solid": solid, "--accent": solid }; };
+const SAGE = tone("sage");
+function ChipTitle({ icon, tone: name, children }) {
+  return <div className="ll-panel-title" style={tone(name)}><span className="ll-chip" aria-hidden="true" dangerouslySetInnerHTML={{ __html: renderIcon(icon) }}></span>{children}</div>;
+}
+
 function ScoreGrid({ model, tick }) {
   return (
     <div className="score-grid" id="scoreGrid">
       {model && <React.Fragment key={tick}>{model.habits.length ? model.scores.map((score, idx) => (
-        <article className={`score-card${score.daily ? "" : " period-score-card"} score-card--enter`} style={{ "--score-i": idx }} data-habit-id={score.habit.id} key={score.habit.id}>
+        <article className={`score-card${score.daily ? "" : " period-score-card"} score-card--enter`} style={{ "--score-i": idx, ...SAGE }} data-habit-id={score.habit.id} key={score.habit.id}>
           <div className="score-card-header">
             <span className="inline-habit-label" dangerouslySetInnerHTML={{ __html: `${renderIcon(iconKey(score.habit))} ${escapeHtml(displayHabitName(score.habit))}` }}></span>
             <span className="score-rate">{score.rate}%</span>
