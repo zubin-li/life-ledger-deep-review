@@ -25,7 +25,9 @@ test("first-run Today layout is the owner's arrangement", () => {
 
 test("timeline opens on Daily and skips mood-only days", () => {
   assert.match(app, /(?:pageState\.)?journalMode: "timeline",/);
-  assert.match(html, /class="active" role="tab" data-journal-mode="timeline" aria-selected="true"/);
+  const daily = html.match(/<button[^>]*data-journal-mode="timeline"[^>]*>/)?.[0] ?? "";
+  assert.match(daily, /aria-selected="true"/);
+  assert.match(daily, /class="active"/);
   assert.match(readFileSync(new URL("../ui/views/JournalFeed.jsx", import.meta.url), "utf8"), /filter\(\(\[, log\]\) => String\(log\.note \|\| log\.moodReason \|\| ""\)\.trim\(\)\)/);
 });
 

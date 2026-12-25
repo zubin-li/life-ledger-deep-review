@@ -8,6 +8,7 @@ import { ReviewDetails } from "./ReviewDetails.jsx";
 import { ReviewHealth } from "./ReviewHealth.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
 import { renderReview } from "../calendar-review.js";
+import { Tabs } from "../kit/Tabs.jsx";
 // Report view tabs. Only the selection changes: the desk layout always shows the trend report.
 const INSIGHT_VIEWS = [["trend", "insightViewTrend", "review.viewTrend", "Trend"], ["heatmap", "insightViewHeatmap", "review.viewCalendar", "Calendar"], ["habits", "insightViewHabits", "review.viewHabits", "Habits"]];
 function pickAnalyticsWindow(event) {
@@ -25,14 +26,9 @@ function pickAnalyticsWindow(event) {
 function InsightViewSwitch() {
   const [view, setView] = useState("trend");
   return (
-    <Tx as="div" className="insight-view-switch" id="insightViewSwitch" role="tablist" aria-label="Report view" attrs={{ "aria-label": { zh: "报表视图", en: "Report view", de: "Berichtansicht" } }}>
-      {INSIGHT_VIEWS.map(([key, id, label, fallback], i) => (
-        <React.Fragment key={key}>
-          {i > 0 && " "}
-          <button type="button" className={view === key ? "active" : undefined} role="tab" data-insight-view={key} aria-selected={String(view === key)} id={id} onClick={() => setView(key)}><T k={label}>{fallback}</T></button>
-        </React.Fragment>
-      ))}
-    </Tx>
+    <Tabs as={Tx} selected={view} onSelect={setView}
+      boxProps={{ className: "insight-view-switch", id: "insightViewSwitch", attrs: { "aria-label": { zh: "报表视图", en: "Report view", de: "Berichtansicht" } } }}
+      items={INSIGHT_VIEWS.map(([key, id, label, fallback]) => ({ key, id, "data-insight-view": key, content: <T k={label}>{fallback}</T> }))} />
   );
 }
 

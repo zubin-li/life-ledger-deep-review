@@ -16,6 +16,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
+import { Tabs } from "../kit/Tabs.jsx";
 
 const restart = (el, cls, ms) => el && globalThis.LifeLedgerInteraction?.restartClass(el, cls, ms);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -139,11 +140,6 @@ export function DailyToolCard() {
   useLang();
   const frame = useRef(0);
   const s = (key, fallback) => (live ? tr(key) : fallback);
-  const tab = (id, label) => ({
-    className: page === id ? "active" : undefined, "aria-selected": String(page === id),
-    "aria-label": live ? tr(id === "journal" ? "journal.showReflection" : "journal.showFocus") : undefined,
-    onClick: () => setDailyToolPage(id),
-  });
   const dot = id => ({
     className: page === id ? "active" : undefined, "aria-current": live ? String(page === id) : undefined,
     "aria-label": s(id === "journal" ? "journal.showReflection" : "journal.showFocus", id === "journal" ? "Show reflection" : "Show focus"),
@@ -152,19 +148,11 @@ export function DailyToolCard() {
   return (
     <article className="daily-goals-card daily-tool-card" data-tool-page={live ? page : undefined}>
       <header className="daily-tool-header">
-        <div className="daily-tool-tabs" id="dailyToolTabs" role="tablist" aria-label={s("journal.switchAria", "Reflection and focus")}>
-          <button id="journalToolTab" type="button" role="tab" aria-controls="journalToolPanel" data-daily-tool="journal" {...tab("journal")}>
-            {ICON_JOURNAL}
-            {" "}
-            <span><T k="journal.tabReflection">{"Reflection"}</T></span>
-          </button>
-          {" "}
-          <button id="focusToolTab" type="button" role="tab" aria-controls="focusToolPanel" data-daily-tool="focus" {...tab("focus")}>
-            {ICON_FOCUS}
-            {" "}
-            <span><T k="journal.tabFocus">{"Focus"}</T></span>
-          </button>
-        </div>
+        <Tabs label={s("journal.switchAria", "Reflection and focus")} selected={page} onSelect={setDailyToolPage} boxProps={{ className: "daily-tool-tabs", id: "dailyToolTabs" }}
+          items={[["journal", "journalToolTab", "journalToolPanel", ICON_JOURNAL, "journal.tabReflection", "Reflection", "journal.showReflection"],
+            ["focus", "focusToolTab", "focusToolPanel", ICON_FOCUS, "journal.tabFocus", "Focus", "journal.showFocus"]].map(([key, id, controls, icon, k, label, aria]) => ({
+            key, id, controls, "data-daily-tool": key, "aria-label": live ? tr(aria) : undefined,
+            content: <>{icon}{" "}<span><T k={k}>{label}</T></span></> }))} />
         {" "}
         <FocusMiniStatus />
       </header>

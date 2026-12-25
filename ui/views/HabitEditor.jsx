@@ -4,7 +4,7 @@
 // renderHabitSettings(); deleting with undo is ui/habit-edits.js.
 
 import { pageState } from "../page.js";
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dataReady, notifyData, readData, updateData, useData } from "../data-store.js";
 import { Icon } from "../kit/Icon.jsx";
 import { T, useLang } from "../kit/T.jsx";
@@ -19,6 +19,7 @@ import { renderAll } from "../page-render.js";
 import { showToast } from "../toast-store.js";
 import { colors, iconLabels, iconCatalog } from "../runtime.js";
 import { habitStreak } from "../week-journal.js";
+import { MenuFocus, useDismiss } from "../kit/Popover.jsx";
 
 const today = () => isoDate(new Date());
 const L = (zh, en, de) => languageText(zh, en, de);
@@ -117,26 +118,15 @@ export function HabitDialog() {
     setPicker("");
     if (!ref.current.open) ref.current.showModal();
   }, [opened]);
-  // Clicking or tabbing outside a picker closes it; Escape closes the picker first, not the dialog.
-  useEffect(() => {
-    if (!picker) return undefined;
-    const outside = event => { if (!event.target.closest?.(".icon-picker-field, .color-picker-field")) setPicker(""); };
-    const escape = event => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      document.querySelector(`#${picker}PickerTrigger`)?.focus({ preventScroll: true });
-      setPicker("");
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    window.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      window.removeEventListener("keydown", escape, true);
-    };
-  }, [picker]);
+  // Clicking or tabbing outside a picker closes it; Escape closes the picker first, not the dialog, and puts focus
+  // back on its trigger.
+  const iconField = useRef(null), colorField = useRef(null);
+  const closePicker = key => () => {
+    if (document.activeElement?.closest?.(`#${key}PickerPopover`)) document.querySelector(`#${key}PickerTrigger`)?.focus({ preventScroll: true });
+    setPicker("");
+  };
+  const iconDismiss = useDismiss(iconField, picker === "icon", closePicker("icon"), { closeOnBlur: true });
+  const colorDismiss = useDismiss(colorField, picker === "color", closePicker("color"), { closeOnBlur: true });
 
   const habit = live ? findHabit(habitId) : null;
   const measured = d.trackingMode === "measured";
@@ -185,7 +175,7 @@ export function HabitDialog() {
             <textarea maxLength="500" rows="3" placeholder={live ? tr("dialog.notePlaceholder") : "这项习惯具体意味着什么？"} {...field("note")} />
           </label>
           {" "}
-          <div role="group" aria-labelledby="habitIconLabel" className="icon-picker-field">
+          <div {...iconDismiss} ref={iconField} role="group" aria-labelledby="habitIconLabel" className="icon-picker-field">
             <span id="habitIconLabel"><T k="dialog.icon">{"图标"}</T></span>
             <input name="icon" type="hidden" required value={d.icon} />
             <button className="icon-picker-trigger" id="iconPickerTrigger" type="button" aria-expanded={String(picker === "icon")} aria-haspopup="dialog" aria-controls="iconPickerPopover" onClick={() => toggle("icon")}>
@@ -202,7 +192,7 @@ export function HabitDialog() {
               ))}
             </div>
           </div>
-          <div role="group" aria-labelledby="habitColorLabel" className="color-picker-field">
+          <div {...colorDismiss} ref={colorField} role="group" aria-labelledby="habitColorLabel" className="color-picker-field">
             <span id="habitColorLabel"><T k="dialog.color">{"强调色"}</T></span>
             <input name="color" type="hidden" value={d.color} />
             <button className="color-picker-trigger" id="colorPickerTrigger" type="button" aria-expanded={String(picker === "color")} aria-haspopup="dialog" aria-controls="colorPickerPopover" onClick={() => toggle("color")}>
@@ -563,26 +553,13 @@ export function HabitContextMenu() {
   const ref = useRef(null);
   const live = dataReady() && m.habitId;
   const habit = live ? findHabit(m.habitId) : null;
-  useLayoutEffect(() => { if (m.open) ref.current.querySelector("[data-habit-context]")?.focus(); }, [m]);
-  useEffect(() => {
-    if (!m.open) return undefined;
-    const click = event => { if (!event.target.closest("#habitContextMenu")) closeMenu(); };
-    const keys = event => {
-      const items = [...ref.current.querySelectorAll("[role='menuitem']")];
-      const index = items.indexOf(document.activeElement);
-      if (event.key === "Escape") { event.preventDefault(); closeMenu(); }
-      if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length]?.focus(); }
-      if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); }
-    };
-    document.addEventListener("click", click);
-    document.addEventListener("keydown", keys);
-    return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", keys); };
-  }, [m.open]);
+  const dismiss = useDismiss(ref, m.open, closeMenu);
   const done = live ? getLog(m.date).completed.includes(m.habitId) : false;
   const item = (action, id, text) => <button type="button" role="menuitem" data-habit-context={action} id={id} onClick={() => act(action)}>{text}</button>;
   return (
-    <div className="habit-context-menu" id="habitContextMenu" role="menu" hidden={!m.open} ref={ref}
+    <div {...dismiss} className="habit-context-menu" id="habitContextMenu" role="menu" hidden={!m.open} ref={ref}
       style={m.x == null ? undefined : { left: `${m.x}px`, top: `${m.y}px` }}>
+      <MenuFocus open={m.open} key={`${m.habitId}|${m.x}|${m.y}`}>
       {item("toggle", "habitContextToggle", live ? tr(done ? "drawer.undoComplete" : "drawer.markComplete") : "Mark done")}
       {" "}
       {item("edit", "habitContextEdit", live ? tr("habits.editLabel", { habit: displayHabitName(habit || { name: "" }) }) : "Edit")}
@@ -590,6 +567,7 @@ export function HabitContextMenu() {
       {item("disable", "habitContextDisable", live ? tr(habit?.active ? "habits.inactive" : "habits.active") : "Disable")}
       {" "}
       {item("delete", "habitContextDelete", <T k="dialog.delete">{"Delete"}</T>)}
+      </MenuFocus>
     </div>
   );
 }

@@ -65,7 +65,8 @@ test("weekly goals card switches to the long-range page for longer-term goals", 
   assert.match(html, /id="goalHorizonSwitch"/);
   assert.match(html, /id="weeklyGoalsPane"/);
   assert.match(app, /longTermGoals:\s*\[\]/);
-  assert.match(app, /data-goal-horizon="long" aria-selected="false" onClick=\{\(\) => openLongTermWorkspace\(\)\}/);
+  assert.match(app, /"data-goal-horizon": "long"/);
+  assert.match(app, /onSelect=\{key => key === "long" && openLongTermWorkspace\(\)\}/);
 });
 
 test("mobile Day Plan keeps one responsive schedule without horizontal scrolling", () => {

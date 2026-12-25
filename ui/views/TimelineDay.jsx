@@ -23,6 +23,7 @@ import { moodCalendarIcons, calendarPhotosByDate } from "../runtime.js";
 import { setJournalMode, renderJournalCalendar } from "../journal.js";
 import { goTodayJournal, formatLocalizedDate, renderJournalComposer, applyTimelineFilter, timelineEntriesForMonth } from "../week-journal.js";
 import { calendarEventsForDate } from "../google-calendar.js";
+import { Tabs } from "../kit/Tabs.jsx";
 import { renderTimelineEntryList, renderTimelineDetail } from "../week-journal.js";
 
 const live = tick => tick > 0 && dataReady();
@@ -312,15 +313,9 @@ export function JournalModeTabs() {
   const text = useText();
   const mode = live(tick) ? pageState.journalMode : "timeline";
   return (
-    <div className="journal-mode-switch" id="journalModeSwitch" data-segment="" role="tablist" aria-label={text("时间轴内容", "Timeline content", "Zeitleisteninhalt", "Journal mode")}>
-      {MODES.map(([value, id, zh, en, de], i) => (
-        <React.Fragment key={value}>
-          {i > 0 && " "}
-          <button type="button" className={mode === value ? "active" : undefined} role="tab" data-journal-mode={value} aria-selected={String(mode === value)} id={id}
-            onClick={() => setJournalMode(value)}><L zh={zh} en={en} de={de}>{en}</L></button>
-        </React.Fragment>
-      ))}
-    </div>
+    <Tabs label={text("时间轴内容", "Timeline content", "Zeitleisteninhalt", "Journal mode")} selected={mode} onSelect={setJournalMode}
+      boxProps={{ className: "journal-mode-switch", id: "journalModeSwitch", "data-segment": "" }}
+      items={MODES.map(([value, id, zh, en, de]) => ({ key: value, id, "data-journal-mode": value, content: <L zh={zh} en={en} de={de}>{en}</L> }))} />
   );
 }
 

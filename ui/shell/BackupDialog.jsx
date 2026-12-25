@@ -12,6 +12,7 @@ import { isoDate } from "../../core/model.js";
 import { pulseBackupTabSwitch } from "../page-render.js";
 import { undoLastRestore, restorePendingImport, clearImportSelection, chooseBackupFile, previewImportFile, dismissStoredConflictRecovery, downloadStoredConflictRecovery, exportBackup } from "../backup.js";
 import { syncConflictRecordOptions } from "../data-bridge.js";
+import { Tabs } from "../kit/Tabs.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
@@ -79,12 +80,6 @@ export function BackupDialog() {
   const undo = live && Boolean(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
   const view = live ? pageState.backupImportView : null;
   const preview = view && !view.error ? view : null;
-  const tabButton = (value, key, fallbackText) => (
-    <button id={value === "export" ? "backupExportTab" : "backupImportTab"} className={tab === value ? "active" : undefined} type="button" role="tab" aria-selected={String(tab === value)}
-      tabIndex={live ? (tab === value ? 0 : -1) : undefined} aria-controls={value === "export" ? "backupExportPanel" : "backupImportPanel"} data-backup-tab={value} onClick={() => pickTab(value)}>
-      <T k={key}>{fallbackText}</T>
-    </button>
-  );
   return (
     <dialog id="exportDialog" className="export-dialog">
       <form method="dialog" id="exportForm" onSubmit={async event => {
@@ -107,11 +102,10 @@ export function BackupDialog() {
             <small id="backupIntroHelp"><T k="backup.introHelp">{"定期导出完整备份，即可在换设备或换浏览器后恢复。"}</T></small>
           </div>
         </div>
-        <div className="backup-tabs" role="tablist" aria-label={text("backup.tabsAria", "选择数据操作")}>
-          {tabButton("export", "backup.tabExport", "导出")}
-          {" "}
-          {tabButton("import", "backup.tabImport", "导入")}
-        </div>
+        <Tabs label={text("backup.tabsAria", "选择数据操作")} selected={tab} onSelect={pickTab} boxProps={{ className: "backup-tabs" }}
+          items={[["export", "backup.tabExport", "导出"], ["import", "backup.tabImport", "导入"]].map(([value, key, fallback]) => ({
+            key: value, id: value === "export" ? "backupExportTab" : "backupImportTab", controls: value === "export" ? "backupExportPanel" : "backupImportPanel",
+            "data-backup-tab": value, content: <T k={key}>{fallback}</T> }))} />
         <section className="backup-section" id="backupExportPanel" role="tabpanel" aria-labelledby="backupExportTab" data-backup-panel="export" hidden={tab !== "export"}>
           <div className="backup-section-heading">
             <div>

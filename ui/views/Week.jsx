@@ -6,6 +6,7 @@ import { toggleWeekModule, useWeekCollapsed } from "../week-collapse.js";
 import { languageText } from "../i18n.js";
 import { openLongTermWorkspace } from "../page-render.js";
 import { openGoogleCalendarSettings } from "../google-calendar.js";
+import { Tabs } from "../kit/Tabs.jsx";
 
 const collapseLabel = collapsed => (collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
 export function WeekView() {
@@ -75,11 +76,10 @@ export function WeekView() {
             {" "}
             <h3 className="module-title" id="weeklyGoalsTitle">{"Weekly goals · 0 of 0"}</h3>
           </div>
-          <Tx as="div" className="goal-horizon-switch" id="goalHorizonSwitch" data-segment="" role="tablist" aria-label="Goal horizon" attrs={{ "aria-label": { zh: "目标周期", en: "Goal horizon", de: "Zielhorizont" } }}>
-            <button className="active" type="button" role="tab" data-goal-horizon="week" aria-selected="true"><T k="longTerm.tabWeek">{"This week"}</T></button>
-            {" "}
-            <button type="button" role="tab" data-goal-horizon="long" aria-selected="false" onClick={() => openLongTermWorkspace()}><T k="longTerm.tabLong">{"Longer term"}</T></button>
-          </Tx>
+          <Tabs as={Tx} manual selected="week" onSelect={key => key === "long" && openLongTermWorkspace()}
+            boxProps={{ className: "goal-horizon-switch", id: "goalHorizonSwitch", "data-segment": "", attrs: { "aria-label": { zh: "目标周期", en: "Goal horizon", de: "Zielhorizont" } } }}
+            items={[{ key: "week", "data-goal-horizon": "week", content: <T k="longTerm.tabWeek">{"This week"}</T> },
+              { key: "long", "data-goal-horizon": "long", content: <T k="longTerm.tabLong">{"Longer term"}</T> }]} />
           {" "}
           <button className="module-collapse-toggle icon-button" type="button" aria-expanded={String(!collapsed.includes("goals"))} aria-controls="module-body-goals" aria-label={collapseLabel(collapsed.includes("goals"))} onClick={() => toggleWeekModule("goals")}>
             <svg className="ui-icon" viewBox="0 0 24 24">
