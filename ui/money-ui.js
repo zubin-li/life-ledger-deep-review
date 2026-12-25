@@ -7,6 +7,7 @@ import { paintPage } from "./views/MoneyPage.jsx";
 import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
 import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet, PickerBody } from "./views/MoneySheets.jsx";
 import { afterRender } from "./motion.js";
+import { updateData } from "./data-store.js";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -230,15 +231,14 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     if (!repaired && root.LifeLedgerBankImport?.refreshImportedRows) {
       repaired = true; // once per session: old imports get today's category and card-repayment rules
       const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
-      if (fix.changed) { st.ledger = fix.ledger; ctx.save(); }
+      if (fix.changed) { updateData(data => { data.ledger = fix.ledger; }); st.ledger = fix.ledger; }
     }
     if (!autoTidyQueued && st.ledger.transactions.length) { autoTidyQueued = true; Promise.resolve().then(autoTidy); }
     return st.ledger;
   }
 
   function commit(ledger) {
-    ctx.state().ledger = ledger;
-    ctx.save();
+    updateData(data => { data.ledger = ledger; });
     ctx.changed?.();
   }
 

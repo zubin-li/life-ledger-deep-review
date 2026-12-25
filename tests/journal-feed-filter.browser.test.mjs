@@ -75,9 +75,13 @@ test(
       const optionCount = await select.locator("option").count();
       if (optionCount < 2) return;
       await select.selectOption({ index: optionCount > 2 ? 2 : 1 });
-      await page.waitForSelector("#journalFeed.ll-paint-host--ready", { timeout: 10000 });
-      const stale = await page.locator("#journalFeed.ll-paint-host--stale").count();
-      assert.equal(stale, 0, "stale class should clear after reload");
+      // The feed may still carry the previous "ready" class for a moment, so wait for the reload to settle
+      // (checking right after selectOption raced it in both old and new builds).
+      const settled = await page.waitForFunction(() => {
+        const feed = document.querySelector("#journalFeed");
+        return feed?.classList.contains("ll-paint-host--ready") && !feed.classList.contains("ll-paint-host--stale");
+      }, null, { timeout: 10000 }).then(() => true, () => false);
+      assert.equal(settled, true, "stale class should clear after reload");
       const veil = await page.locator("#journalFeed .ll-stale-veil").count();
       assert.equal(veil, 0, "stale veil should be removed when ready");
     } finally {

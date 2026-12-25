@@ -6,12 +6,60 @@ import { toggleWeekModule, useWeekCollapsed } from "../week-collapse.js";
 import { languageText } from "../i18n.js";
 import { openLongTermWorkspace } from "../page-render.js";
 import { openGoogleCalendarSettings } from "../google-calendar.js";
+import { weekCalendarModel, weekReviewEmptyState, startWeekReview, hydrateHairlineMounts } from "../week-journal.js";
+import { useViewTick } from "../data-store.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { PageArt } from "../kit/PageArt.jsx";
+import { useLayoutEffect, useRef } from "react";
 
 const collapseLabel = collapsed => (collapsed ? languageText("展开", "Expand", "Ausklappen") : languageText("收起", "Collapse", "Einklappen"));
+// Empty weekly reflection: art, a line and the button that opens the editor (keyed by the sync, as the old redraw).
+function WeekReviewEmpty() {
+  const tick = useViewTick("weekReviewEmpty");
+  const lang = useLang();
+  const empty = weekReviewEmptyState(), art = useRef(null);
+  useLayoutEffect(() => {
+    if (!empty || !art.current) return;
+    hydrateHairlineMounts(art.current.parentElement);
+  }, [empty, tick, lang]);
+  if (empty === null) return null;
+  if (!empty) return <div id="weekReviewEmptyHint" hidden className="" />;
+  return <div key={tick} id="weekReviewEmptyHint" className="week-review-empty-hint ll-polished">
+    <div className="hairline-empty ll-empty-enter ll-empty">
+      <div ref={art} className="hairline-mount is-empty" data-hairline-src="./assets/hairline/week-review-empty.svg" aria-hidden="true" />
+      <strong>{languageText("本周复盘还是空白", "Weekly reflection is empty", "Wochenrückblick ist leer")}</strong>
+      <p>{languageText("有什么值得记住？什么想继续或改变？", "What is worth remembering? What to keep or change?", "Was bleibt? Was ändern?")}</p>
+    </div>
+    <button type="button" className="primary-button" id="weekEmptyStartReview" onClick={startWeekReview}>{languageText("开始写本周复盘", "Start weekly reflection", "Wochenrückblick beginnen")}</button>
+  </div>;
+}
+
+// Read-only week calendar. Painted once the week workspace has committed (tick 0 = the page before its first render).
+function WeekCalendar() {
+  const tick = useViewTick("weekCalendar");
+  useLang();
+  const m = tick ? weekCalendarModel() : null;
+  return <>
+    <div className="week-calendar-heading">
+      <p id="weekCalendarStatus" role="status">{m?.status}</p>
+      <button className="secondary-button" id="weekCalendarConnect" type="button" hidden={m ? !m.available : undefined} onClick={() => openGoogleCalendarSettings()}>{m ? m.connectLabel : "Connect calendar"}</button>
+    </div>
+    <Tx as="div" className="week-calendar" id="weekCalendar" role="list" aria-label="Week calendar" data-connected={m ? String(m.connected) : undefined} attrs={{ "aria-label": { zh: "周日历", en: "Week calendar", de: "Wochenkalender" } }}>
+      {/* Keyed by the repaint so the day cards replay their entry motion, as the old full redraw did. */}
+      {m?.days.map(day => <section key={`${tick}:${day.key}`} className={`week-calendar-day ${day.today ? "is-today" : ""}`} role="listitem">
+        <header><span>{day.weekday}</span><strong>{day.date}</strong></header>
+        <div>{day.events.length ? day.events.map((event, index) => <article key={event.id || index} className="week-calendar-event">
+          <time>{event.time}</time><strong>{event.title}</strong>{event.calendarName ? <small>{event.calendarName}</small> : null}
+        </article>) : <p className="week-calendar-empty ll-empty-enter">{m.empty}</p>}</div>
+      </section>)}
+    </Tx>
+  </>;
+}
+
 export function WeekView() {
   useLang();
+  useViewTick("weekReviewEmpty");
+  const reviewEmpty = weekReviewEmptyState();
   const collapsed = useWeekCollapsed();
   return (
     <section className="view week-board" id="weekView" data-module-board="week">
@@ -46,7 +94,8 @@ export function WeekView() {
           </button>
         </header>
         <div className="module-body" id="module-body-review" hidden={collapsed.includes("review")}>
-          <div className="week-review-promoted-card">
+          <WeekReviewEmpty />
+          <div className="week-review-promoted-card" hidden={reviewEmpty === true}>
             <div className="week-review-art hairline-mount" id="weekReviewHairline" aria-hidden="true"></div>
             <div className="week-review-content">
               <p className="inspector-week-range" id="inspectorWeekRange"></p>
@@ -117,11 +166,7 @@ export function WeekView() {
           </button>
         </header>
         <div className="module-body" id="module-body-completed" hidden={collapsed.includes("completed")}>
-          <div className="week-calendar-heading">
-            <p id="weekCalendarStatus" role="status"></p>
-            <button className="secondary-button" id="weekCalendarConnect" type="button" onClick={() => openGoogleCalendarSettings()}>{"Connect calendar"}</button>
-          </div>
-          <Tx as="div" className="week-calendar" id="weekCalendar" role="list" aria-label="Week calendar" attrs={{ "aria-label": { zh: "周日历", en: "Week calendar", de: "Wochenkalender" } }} />
+          <WeekCalendar />
           <div hidden>
             <div className="week-all-done hairline-mount is-inline" id="weekAllDoneArt" hidden aria-hidden="true"></div>
             <div className="week-split">

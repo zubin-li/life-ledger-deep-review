@@ -1,11 +1,9 @@
 // Display language: names, units, quotes and icons in the current language, and the page-wide effects of a
 // language, theme or font change. Display helpers are called by bare name from the page code.
-
-import { tr, languageText } from "./i18n.js";
+import { tr } from "./i18n.js";
 import { pageState } from "./page.js";
 import { setSaveMode } from "./data-bridge.js";
 import { iconCatalog, defaultHabitIcons, $, $$ } from "./runtime.js";
-import { syncJournalMonthOptions } from "./week-journal.js";
 import { applyCalendarLanguage } from "./google-calendar.js";
 import { demoWorkspaceApi, isDemoWorkspaceActive } from "./demo.js";
 import { renderDeviceProfile } from "./profile-settings.js";
@@ -102,6 +100,5 @@ export function applyLanguage() {
   applyTheme();
   setSaveMode(pageState.cloudMode ? "cloud" : "", pageState.cloudMode ? tr("save.cloudSaved") : tr("save.localPreview"));
   relocalizeDemo();
-  syncJournalMonthOptions();
 }
 

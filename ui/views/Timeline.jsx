@@ -1,13 +1,29 @@
 // Converted 1:1 from the static markup of public/index.html (2026-12-23); the DOM is identical, so the
 // existing styles and page scripts keep working while each part becomes a live React component.
 import { pageState } from "../page.js";
-import { T, L, Tx } from "../kit/T.jsx";
+import { T, Tx, useLang } from "../kit/T.jsx";
 import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendarEmptyArt, JournalModeTabs, TimelineFilter, JournalComposer } from "./TimelineDay.jsx";
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 import { renderTimeline } from "../page-render.js";
-import { pulseJournalFeedFilter } from "../week-journal.js";
+import { pulseJournalFeedFilter, journalMonths, formatLocalizedDate } from "../week-journal.js";
+import { useData, dataReady } from "../data-store.js";
+import { languageText } from "../i18n.js";
 import { PageArt } from "../kit/PageArt.jsx";
+// Options follow the saved entries and the language; a month that disappears falls back to "All months".
+function JournalMonthOptions() {
+  useData();
+  useLang();
+  if (!dataReady()) return <option value="">{"All months"}</option>;
+  // A chosen month whose last entry was just removed stays until the feed reloads (loadJournalFeed resets it).
+  const months = journalMonths(), chosen = document.getElementById("journalMonthFilter")?.value;
+  if (chosen && !months.includes(chosen)) months.push(chosen), months.sort().reverse();
+  return <>
+    <option value="">{languageText("全部月份", "All months", "Alle Monate")}</option>
+    {months.map(m => <option key={m} value={m}>{formatLocalizedDate(new Date(`${m}-01T12:00:00`), { year: "numeric", month: "long" })}</option>)}
+  </>;
+}
+
 export function TimelineView() {
   return (
     <section className="view timeline-journal" id="timelineView" data-journal-layout="weeks">
@@ -26,7 +42,7 @@ export function TimelineView() {
           <div className="journal-feed-filter">
             <JournalMonthFilterLabel />
             <select id="journalMonthFilter" onChange={() => { pageState.journalVisibleCount = 24; pulseJournalFeedFilter(); void renderTimeline(); }}>
-              <option value="">{"All months"}</option>
+              <JournalMonthOptions />
             </select>
             <JournalAllMonths />
           </div>

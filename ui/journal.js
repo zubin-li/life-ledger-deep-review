@@ -1,15 +1,11 @@
 // Review-page helpers moved to ui/review-helpers.js; the insights and long-range pages render through React (renderView).
 import { readData, renderView } from "./data-store.js";
 import { $$, $ } from "./runtime.js";
-import { renderTimeline, escapeHtml, renderWeeklyWorkspace } from "./page-render.js";
+import { renderTimeline, escapeHtml } from "./page-render.js";
 import { pageState } from "./page.js";
-import { hydrateHairlineMounts, hairlineEmptyMarkup, syncJournalMonthOptions, formatLocalizedDate, dateLocale } from "./week-journal.js";
-import { switchToView } from "./boot.js";
-import { bindReviewScatterDotTips, openReviewScatterForMonth, buildLedgerMonthDailyRows } from "./review-helpers.js";
 import { showToast } from "./toast-store.js";
-import { isoDate, parseDate, isoWeekKey } from "../core/model.js";
-import { languageText, tr } from "./i18n.js";
-import { renderIcon } from "./page-language.js";
+import { isoDate } from "../core/model.js";
+import { languageText } from "./i18n.js";
 import { afterRender, motionTravelDisabled } from "./motion.js";
 import { renderLedgerPage } from "./ledger-ui.jsx";
 export function analyticsApi() {
@@ -26,7 +22,6 @@ export function renderLongRange() {
 export function renderLedger() {
   renderLedgerPage({
     state: readData,
-    save: () => window.LifeLedgerCore.store.save(),
     text: languageText,
     escape: escapeHtml,
     iso: isoDate,
@@ -34,12 +29,6 @@ export function renderLedger() {
     locale: () => pageState.i18n[pageState.currentLang]?.locale || "de-DE",
     monthName: date => new Intl.DateTimeFormat(pageState.i18n[pageState.currentLang].locale, { month: "long", year: "numeric" }).format(date),
     toast: (message, options) => showToast(message, options),
-    monthDailyRows: buildLedgerMonthDailyRows,
-    openReviewScatter: openReviewScatterForMonth,
-    bindScatterDotTips: bindReviewScatterDotTips,
-    switchView: switchToView,
-    hairlineEmpty: hairlineEmptyMarkup,
-    hydrateHairline: scope => hydrateHairlineMounts(scope || document),
     changed: () => {
       window.LifeLedgerTodayWidgets?.render?.();
     },

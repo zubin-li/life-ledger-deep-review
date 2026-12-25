@@ -104,11 +104,9 @@ test("Batch 12 r1 — Money wellness mini scatters + shared daily rows", () => {
 
 test("Batch 12 r3 — Money wellness scatter empty checklist", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  const app = `${appSource()}\n${uiSource()}`;
   assert.match(css, /Batch 12 r3 — Money wellness scatter empty/);
   assert.match(css, /#reviewView \.review-scatter-empty/);
   assert.match(uiSource(), /review-scatter-empty-step/);
-  assert.match(app, /switchView: switchToView/);
 });
 
 test("Batch 12 r4 — Money section polished empties", () => {

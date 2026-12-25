@@ -31,26 +31,30 @@ export function finishJournalFeedFilterMotion() {
 
 pageState.journalSaveTimer = 0;
 
-export function renderWeekCalendar() {
-  const host = $('#weekCalendar');
-  if (!host) return;
+// The week page's read-only calendar (views/Week.jsx WeekCalendar draws it; repainted by renderView("weekCalendar")).
+export function weekCalendarModel() {
   const {monday} = weekDatesFromKey(pageState.selectedWorkspaceWeek);
   const range = calendarMonthRange(monday), loading = googleCalendarLoadingMonths.has(range.key);
+  const connected = pageState.googleCalendar.connected;
   const available = pageState.cloudProvider === 'cloudflare' && pageState.googleCalendar.configured;
+  const demo = !connected && demoWorkspaceApi()?.isDemoActive(readData());
+  const today = isoDate(new Date());
   let count = 0;
-  host.innerHTML = Array.from({length:7},(_,index)=>{
+  const days = Array.from({length:7},(_,index)=>{
     const day = new Date(monday);day.setDate(monday.getDate()+index);const key = isoDate(day);
-    const demo = !pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
-    const events = pageState.googleCalendar.connected || demo ? calendarEventsForDate(key) : [];
+    const events = (connected || demo ? calendarEventsForDate(key) : []).map(event => ({
+      id: event.id,
+      time: event.allDay ? languageText('全天','All day','Ganztägig') : [event.start,event.end].filter(Boolean).join('–'),
+      title: event.title || languageText('未命名日程','Untitled event','Unbenannter Termin'),
+      calendarName: event.calendarName || '',
+    }));
     count += events.length;
-    return `<section class="week-calendar-day ${key === isoDate(new Date()) ? 'is-today' : ''}" role="listitem"><header><span>${escapeHtml(formatLocalizedDate(day,{weekday:'short'}))}</span><strong>${escapeHtml(formatLocalizedDate(day,{month:'short',day:'numeric'}))}</strong></header><div>${events.length ? events.map(event=>`<article class="week-calendar-event"><time>${escapeHtml(event.allDay ? languageText('全天','All day','Ganztägig') : [event.start,event.end].filter(Boolean).join('–'))}</time><strong>${escapeHtml(event.title || languageText('未命名日程','Untitled event','Unbenannter Termin'))}</strong>${event.calendarName ? `<small>${escapeHtml(event.calendarName)}</small>` : ''}</article>`).join('') : `<p class="week-calendar-empty ll-empty-enter">${escapeHtml(pageState.googleCalendar.connected ? loading ? languageText('读取中…','Loading…','Wird geladen…') : languageText('留一点空白','Room to breathe','Raum für dich') : '—')}</p>`}</div></section>`;
-  }).join('');
-  const status = $('#weekCalendarStatus'), connect = $('#weekCalendarConnect');
-  const demoCalendar = !pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData());
-  status.textContent = demoCalendar ? languageText('示例日程','Sample schedule','Beispieltermine') : !pageState.googleCalendar.connected ? available ? languageText('连接后，这一周的日程会显示在这里。','Connect to see this week’s schedule here.','Verbinde deinen Kalender für die Termine dieser Woche.') : languageText('在线连接版可读取 Google 日历；纯本地模式尚未连接。','Google Calendar is available in the connected edition; local mode is not connected.','Google Kalender ist in der verbundenen Ausgabe verfügbar; lokal nicht verbunden.') : loading ? languageText('正在读取本周日程…','Reading this week’s events…','Wochentermine werden geladen…') : pageState.weekCalendarReadError || pageState.googleCalendar.stale ? languageText('暂时无法更新，保留已缓存日程。','Cannot refresh. Showing any cached events.','Aktualisierung nicht möglich. Vorhandene Termine bleiben sichtbar.') : languageText(`${count} 项日程 · 只读`,`${count} events · Read only`,`${count} Termine · Nur lesen`);
-  connect.hidden = !available;
-  connect.textContent = pageState.googleCalendar.connected ? languageText('选择日历','Calendars','Kalender wählen') : tr('calendarSync.trigger');
-  host.dataset.connected = String(pageState.googleCalendar.connected);
+    return { key, today: key === today, weekday: formatLocalizedDate(day,{weekday:'short'}), date: formatLocalizedDate(day,{month:'short',day:'numeric'}), events };
+  });
+  const empty = connected ? loading ? languageText('读取中…','Loading…','Wird geladen…') : languageText('留一点空白','Room to breathe','Raum für dich') : '—';
+  const status = demo ? languageText('示例日程','Sample schedule','Beispieltermine') : !connected ? available ? languageText('连接后，这一周的日程会显示在这里。','Connect to see this week’s schedule here.','Verbinde deinen Kalender für die Termine dieser Woche.') : languageText('在线连接版可读取 Google 日历；纯本地模式尚未连接。','Google Calendar is available in the connected edition; local mode is not connected.','Google Kalender ist in der verbundenen Ausgabe verfügbar; lokal nicht verbunden.') : loading ? languageText('正在读取本周日程…','Reading this week’s events…','Wochentermine werden geladen…') : pageState.weekCalendarReadError || pageState.googleCalendar.stale ? languageText('暂时无法更新，保留已缓存日程。','Cannot refresh. Showing any cached events.','Aktualisierung nicht möglich. Vorhandene Termine bleiben sichtbar.') : languageText(`${count} 项日程 · 只读`,`${count} events · Read only`,`${count} Termine · Nur lesen`);
+  const connectLabel = connected ? languageText('选择日历','Calendars','Kalender wählen') : tr('calendarSync.trigger');
+  return { connected, available, status, connectLabel, empty, days };
 }
 
 export function formatLocalizedDate(date, options = {}) {
@@ -134,13 +138,9 @@ export function weekDaysWithCompletion(key) {
 }
 
 // Month filter: a native menu of the months that have entries (was an empty <input type=month> "---- --").
-export function syncJournalMonthOptions() {
-  const select = $('#journalMonthFilter');
-  if (!select || select.tagName !== 'SELECT') return;
-  const months = [...new Set(Object.keys(readData().logs).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key) && !isFutureDate(key)).map(key => key.slice(0, 7)))].sort().reverse();
-  const current = select.value;
-  select.innerHTML = `<option value="">${escapeHtml(languageText('全部月份', 'All months', 'Alle Monate'))}</option>` + months.map(m => `<option value="${m}">${escapeHtml(formatLocalizedDate(new Date(`${m}-01T12:00:00`), { year: 'numeric', month: 'long' }))}</option>`).join('');
-  select.value = months.includes(current) ? current : '';
+// views/Timeline.jsx renders these as the select's options.
+export function journalMonths() {
+  return [...new Set(Object.keys(readData().logs).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key) && !isFutureDate(key)).map(key => key.slice(0, 7)))].sort().reverse();
 }
 
 export function dominantMoodBetween(fromIso, toIso) {
@@ -166,55 +166,25 @@ export function goTodayJournal() {
   requestAnimationFrame(() => ($("#homeDayNote") || $("#dayNote"))?.focus({ preventScroll: true }));
 }
 
-export function wirePolishedEmptyCtas() {
-  const bind = (selector, handler) => {
-    const button = $(selector);
-    if (!button || button.dataset.emptyCtaBound) return;
-    button.dataset.emptyCtaBound = "1";
-    button.addEventListener("click", handler);
-  };
-  bind("#weekEmptyStartReview", () => {
-    const body = $("#module-body-review");
-    if (body) body.dataset.writing = "1";
-    syncWeekReviewEmptyHint("");
-    requestAnimationFrame(() => {
-      $("#weeklyOutputText")?.scrollIntoView({ block: "center" });
-      $("#weeklyOutputText")?.focus({ preventScroll: true });
-    });
+// Weekly reflection: the empty card XOR the editor. null until the week first syncs (no card yet), then
+// views/Week.jsx WeekReviewEmpty draws it; "writing" keeps the editor open after its empty card was clicked.
+let weekReviewEmpty = null, weekReviewWriting = false;
+export const weekReviewEmptyState = () => weekReviewEmpty;
+
+export function startWeekReview() {
+  weekReviewWriting = true;
+  syncWeekReviewEmptyHint("");
+  requestAnimationFrame(() => {
+    $("#weeklyOutputText")?.scrollIntoView({ block: "center" });
+    $("#weeklyOutputText")?.focus({ preventScroll: true });
   });
 }
 
-export function syncWeekReviewEmptyHint(output) {
-  const body = $("#module-body-review");
-  if (!body) return;
-  let hint = $("#weekReviewEmptyHint");
-  if (!hint) {
-    hint = document.createElement("div");
-    hint.id = "weekReviewEmptyHint";
-    const promoted = body.querySelector(".week-review-promoted-card");
-    if (promoted) body.insertBefore(hint, promoted);
-    else body.prepend(hint);
-  }
-  // Empty state XOR editor: the empty card's button opens the editor (it was shown under the empty card too).
-  const promoted = body.querySelector(".week-review-promoted-card");
-  if (output.trim() || body.dataset.writing || document.activeElement?.id === "weeklyOutputText") {
-    if (promoted) promoted.hidden = false;
-    hint.hidden = true;
-    hint.className = "";
-    hint.innerHTML = "";
-    return;
-  }
-  if (promoted) promoted.hidden = true;
-  hint.hidden = false;
-  hint.className = "week-review-empty-hint ll-polished";
-  const cta = languageText("开始写本周复盘", "Start weekly reflection", "Wochenrückblick beginnen");
-  hint.innerHTML = `${hairlineEmptyMarkup(
-    "./assets/hairline/week-review-empty.svg",
-    languageText("本周复盘还是空白", "Weekly reflection is empty", "Wochenrückblick ist leer"),
-    languageText("有什么值得记住？什么想继续或改变？", "What is worth remembering? What to keep or change?", "Was bleibt? Was ändern?"),
-  )}<button type="button" class="primary-button" id="weekEmptyStartReview">${escapeHtml(cta)}</button>`;
-  hydrateHairlineMounts(hint);
-  hint.querySelector(".hairline-empty")?.classList.add("ll-empty");
+export function syncWeekReviewEmptyHint(output, reset = false) {
+  if (!$("#module-body-review")) return;
+  if (reset) weekReviewWriting = false;
+  weekReviewEmpty = !(output.trim() || weekReviewWriting || document.activeElement?.id === "weeklyOutputText");
+  window.LifeLedgerViews.render("weekReviewEmpty");
 }
 
 export function openWeekFromTimeline(key) {

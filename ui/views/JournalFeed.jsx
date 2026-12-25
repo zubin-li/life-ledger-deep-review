@@ -15,7 +15,7 @@ import { moodCalendarIcon, moodCalendarClass } from "../calendar-review.js";
 import { moodLabel } from "../page-language.js";
 import { renderAll, renderTimeline } from "../page-render.js";
 import { formatWeekRange } from "../habit-model.js";
-import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimeline, finishJournalFeedFilterMotion, pulseJournalFeedFilter, syncJournalMonthOptions, dominantMoodBetween } from "../week-journal.js";
+import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimeline, finishJournalFeedFilterMotion, pulseJournalFeedFilter, dominantMoodBetween, journalMonths } from "../week-journal.js";
 import { mergeDemoTimelinePhotos } from "../demo.js";
 import { writtenReview } from "../../core/reviews.js";
 import { observeScrollReveal } from "../motion.js";
@@ -62,7 +62,8 @@ function collectEntries(mode, month) {
 }
 
 export async function loadJournalFeed(version) {
-  syncJournalMonthOptions();
+  const select = document.querySelector("#journalMonthFilter");
+  if (select.value && !journalMonths().includes(select.value)) select.value = "";
   const mode = pageState.journalMode, month = document.querySelector("#journalMonthFilter").value;
   const daily = mode === "timeline";
   const streak = daily ? (window.LifeLedgerAnalytics?.reflectionStreak?.(readData().logs, isoDate(new Date())) || 0) : 0;

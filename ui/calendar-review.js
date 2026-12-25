@@ -1,13 +1,11 @@
 // Month calendar and review page glue: the calendar's mood/heat view choice, the review page repaint order and
 // the small mood/heat helpers the React calendar, journal and day views share.
 import { pageState } from "./page.js";
-import { writtenReview } from "../core/reviews.js";
-import { readData } from "./data-store.js";
+
 import { isoDate, monthKey } from "../core/model.js";
 import { tryFocusPendingReviewScatter, pulseReviewInsightMotion } from "./review-helpers.js";
 import { fitReviewText } from "./boot.js";
 import { moodCalendarIcons, $ } from "./runtime.js";
-import { wirePolishedEmptyCtas } from "./week-journal.js";
 import { effectiveDemoTodayIso, syncDemoCalendarPhotos } from "./demo.js";
 import { syncSegments } from "./motion.js";
 
@@ -64,7 +62,6 @@ function renderReviewBody() {
   globalThis.LifeLedgerUI?.notify();
   fitReviewText();
   syncSegments($("#reviewView"));
-  wirePolishedEmptyCtas();
   if (pageState.pendingReviewScatterFocus) {
     requestAnimationFrame(() => tryFocusPendingReviewScatter());
     requestAnimationFrame(() => requestAnimationFrame(() => tryFocusPendingReviewScatter()));

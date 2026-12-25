@@ -9,7 +9,6 @@ import { weekdayShortName, renderIcon, displayHabitName } from "./page-language.
 import { colors } from "./runtime.js";
 import { switchToView } from "./boot.js";
 import { mergeDemoTimelinePhotos } from "./demo.js";
-import { wirePolishedEmptyCtas } from "./week-journal.js";
 import { openDrawer } from "./views/DayDrawer.jsx";
 import { isFutureDate, selectPlanningDate, renderToday } from "./today-actions.js";
 import { handleFocusQuickPrimary } from "./views/Focus.jsx";
@@ -27,7 +26,7 @@ export function publishPageApi() {
   globalThis.LifeLedgerPage = {
     page: pageState, colors, tr, isoDate, parseDate, monthKey, versionFor, periodTargetFor, getLog, activeHabits,
     dailyHabits, focusTodayStats, escapeHtml, renderAll, renderWeeklyWorkspace, weekdayShortName, renderIcon,
-    displayHabitName, switchToView, mergeDemoTimelinePhotos, wirePolishedEmptyCtas, openDrawer, isFutureDate,
+    displayHabitName, switchToView, mergeDemoTimelinePhotos, openDrawer, isFutureDate,
     selectPlanningDate, renderToday, handleFocusQuickPrimary, setDailyToolPage, renderReview, setCalendarViewMode,
     changeLanguage, showToast, triggerFileDownload, healthText, healthPartial, sleepNote, twText, observeScrollReveal,
     openLedgerDay,

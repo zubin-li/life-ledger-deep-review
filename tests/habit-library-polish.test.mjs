@@ -49,7 +49,7 @@ test("journal feed empty markup wires CTAs", () => {
 
 test("week and review empty states wire polished CTAs", () => {
   const app = `${appSource()}\n${uiSource()}`;
-  assert.match(app, /function wirePolishedEmptyCtas\(/);
+  assert.match(readFileSync(new URL("../ui/views/Week.jsx", import.meta.url), "utf8"), /id="weekEmptyStartReview" onClick=\{startWeekReview\}/);
   const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
   assert.match(week, /id="weekEmptyAddFirstGoal"/);
   const review = readFileSync(new URL("../ui/review.jsx", import.meta.url), "utf8");

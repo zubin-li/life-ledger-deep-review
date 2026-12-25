@@ -4,7 +4,7 @@ import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, renderWeeklyWorkspace
 import { $, colors } from "./runtime.js";
 import { toggleHabit, attachVoiceInput, isFutureDate } from "./today-actions.js";
 import { tr, languageText } from "./i18n.js";
-import { weekDaysWithCompletion, hydrateHairlineMounts, wirePolishedEmptyCtas, syncWeekReviewEmptyHint, renderWeekPromotedReview, renderWeekCalendar, syncJournalMonthOptions } from "./week-journal.js";
+import { weekDaysWithCompletion, hydrateHairlineMounts, syncWeekReviewEmptyHint, renderWeekPromotedReview } from "./week-journal.js";
 import { pageState } from "./page.js";
 import { weekDatesFromKey, isoDate, shiftWeekKey, isoWeekKey, weekDistance, countsTowardDaily, versionFor, monthKey } from "../core/model.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
@@ -79,21 +79,15 @@ export function init() {
         if (next === pageState.selectedWorkspaceWeek) return;
         pageState.selectedWorkspaceWeek = next; pageState.weekNavPulse = true; renderWeeklyWorkspace();
       },
-      archive() { pageState.selectedArchiveWeek=pageState.selectedWorkspaceWeek; syncJournalMonthOptions(); $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
+      archive() { pageState.selectedArchiveWeek=pageState.selectedWorkspaceWeek; $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
       afterCommit() {
         if (document.body.dataset.activeView !== "week") return;
-        renderWeekCalendar();
+        window.LifeLedgerViews.render("weekCalendar");
         if (pageState.googleCalendar.connected) void loadGoogleCalendarMonth(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday);
         window.LifeLedgerViews.render("weekInsights"); renderWeekPromotedReview();
         if (pageState.weekNavPulse) { pageState.weekNavPulse = false; pulseWeekWorkspaceMotion(); }
-        wirePolishedEmptyCtas();
       },
-      syncEmpty(output, reset = false) {
-        const body = $("#module-body-review");
-        if (reset && body) delete body.dataset.writing;
-        syncWeekReviewEmptyHint(output);
-        wirePolishedEmptyCtas();
-      },
+      syncEmpty: (output, reset = false) => syncWeekReviewEmptyHint(output, reset),
       syncOutput() {
         const field = $("#weeklyOutputText");
         if (!field || !field.getClientRects().length) return;

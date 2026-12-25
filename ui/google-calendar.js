@@ -154,6 +154,7 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
   if (!options.force && (googleCalendarLoadedMonths.has(range.key) || googleCalendarLoadingMonths.has(range.key))) return;
   googleCalendarLoadingMonths.add(range.key);
   renderDaySchedule();
+  globalThis.LifeLedgerViews.render("weekCalendar");
   try {
     const query = new URLSearchParams({ timeMin: range.start.toISOString(), timeMax: range.end.toISOString() });
     const payload = await calendarApi(`events?${query}`);
@@ -187,6 +188,7 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
   } finally {
     googleCalendarLoadingMonths.delete(range.key);
     renderDaySchedule();
+    globalThis.LifeLedgerViews.render("weekCalendar");
   }
 }
 

@@ -80,24 +80,18 @@ test("long reflection grows after mounting on a hidden view", { skip: !hasPlaywr
   assert.equal(box.fits || box.scrolls, true, "long reflection clipped without scrolling");
 }));
 
-test("typing and repeated empty-CTA wiring open one dialog per click", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
+test("typing works and the empty CTA still opens the editor after repeated week renders", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {
   await openView(page, "week");
   if (await page.locator("#weekEmptyStartReview").isVisible()) await page.locator("#weekEmptyStartReview").click();
   await page.locator('#weeklyOutputText').fill('Several fictional keystrokes');
-  // Page code calls its own functions directly (ES modules), so count the click handlers the wiring attaches.
-  const result = await page.evaluate(() => {
-    let calls = 0;
-    const button = document.createElement("button");
-    button.id = "weekEmptyStartReview";
-    const add = button.addEventListener.bind(button);
-    button.addEventListener = (type, ...rest) => { if (type === "click") calls++; return add(type, ...rest); };
-    document.body.prepend(button);
-    try {
-      LifeLedgerPage.wirePolishedEmptyCtas(); LifeLedgerPage.wirePolishedEmptyCtas();
-      return { found: true, calls };
-    } finally { button.remove(); }
-  });
-  assert.deepEqual(result, { found: true, calls: 1 });
+  // The empty card's button is a React onClick now (no wiring to repeat); renders must leave one working button.
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.evaluate(() => { LifeLedgerPage.renderWeeklyWorkspace(); LifeLedgerPage.renderWeeklyWorkspace(); });
+  assert.equal(await page.locator("#weekEmptyStartReview").count(), 1);
+  await page.locator("#weekEmptyStartReview").click();
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator("#weeklyOutputText").isVisible(), true);
+  assert.equal(await page.locator("#weekEmptyStartReview").isVisible(), false);
 }));
 
 // ChatGPT review of S7/S8 (2026-12-22): a sync landing while typing must show up once editing ends,
