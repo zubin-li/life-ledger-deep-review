@@ -10,7 +10,8 @@ import { MAX_PER_DAY } from "../photo-media.js";
 import { frameOf, frameStyle, photoActions, photoText, usePhotoView } from "../photo-memories.js";
 import { L, T, useLang } from "../kit/T.jsx";
 import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
-import { isFutureDate, dictateInto } from "../today-actions.js";
+import { isFutureDate, dictateInto, openVoiceReflection } from "../today-actions.js";
+import { useVoiceView, voiceText } from "../voice-checkin.js";
 import { tr, languageText } from "../i18n.js";
 import { parseDate, isoDate } from "../../core/model.js";
 import { formatDateChip, moodLabel } from "../page-language.js";
@@ -104,14 +105,7 @@ function JournalPage({ page, live }) {
           <small id="journalPlanDate">{live ? formatDateChip(parseDate(date)) : ""}</small>
         </CardHead>
         <div className="journal-heading-actions">
-          <button className="voice-reflection-button" id="voiceReflectionButton" type="button" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="8" y="3" width="8" height="12" rx="4" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
-            </svg>
-            {" "}
-            <span>{"Quick record"}</span>
-          </button>
+          <VoiceButton />
           {" "}
           <button className="journal-icon-button" id="journalDictate" type="button" ref={dictate} hidden={hostedVoice || undefined}
             aria-label={dictateLabel} title={live ? dictateLabel : undefined} onClick={() => dictateInto(note.current, dictate.current)}>
@@ -278,6 +272,21 @@ function closeMoodReasonDialog() {
 }
 
 const PHOTO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m5 18 5-4 3 2 3-3 3 5" /></svg>;
+// Quick record: the hosted edition's voice reflection for the selected day (ui/voice-checkin.js).
+function VoiceButton() {
+  const v = useVoiceView(), t = voiceText;
+  return (
+    <button className="voice-reflection-button" id="voiceReflectionButton" type="button" hidden={!v.enabled} disabled={v.enabled && !v.available} aria-label={v.enabled ? t("button") : undefined} title={v.enabled ? t(v.available ? "button" : "unavailable") : undefined} onClick={openVoiceReflection}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="8" y="3" width="8" height="12" rx="4" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+      </svg>
+      {" "}
+      <span>{t("button")}</span>
+    </button>
+  );
+}
+
 // Drag inside a thumbnail to move what the frame shows (same model as the Today photo wall's focus point).
 function dragFocus(event, photo) {
   const img = event.currentTarget;

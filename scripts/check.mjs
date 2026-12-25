@@ -6,7 +6,6 @@ const required = [
   "public/index.html",
   "public/ui/index.js",
   "public/core.js",
-  "public/voice-checkin.js",
   "core/media-backup.js",
   "public/deployment-mode.js",
   "public/cloudbase-sync.js",

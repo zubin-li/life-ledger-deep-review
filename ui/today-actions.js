@@ -18,6 +18,7 @@ import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { pullCloudState, pushCloudState } from "./data-bridge.js";
 import { restartClass, retarget } from "./motion.js";
 import { create as createPhotoMemories } from "./photo-memories.js";
+import { appendReflection, create as createVoiceReflection } from "./voice-checkin.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drawerOpen = () => drawerIsOpen();
@@ -184,37 +185,25 @@ async function saveVoiceReflection({ date, text }) {
   let pullResult = null;
   if (pageState.cloudMode && !pageState.coreCloud.authExpired) pullResult = await pullCloudState();
   if (pageState.cloudMode && (!pageState.coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
-  const note = window.LifeLedgerVoiceCheckin.appendReflection(getLog(date).note || "", text);
+  const note = appendReflection(getLog(date).note || "", text);
   updateData(data => { data.logs[date] = { ...getLog(date), note }; }, { skipCloud: true, bumpUpdatedAt: true });
   renderHomeJournal();
   if (pageState.cloudMode) await pushCloudState({ force: true });
 }
 
 export function initVoiceReflection() {
-  const button = document.querySelector("#voiceReflectionButton");
-  const dialog = document.querySelector("#voiceReflectionDialog");
-  if (!button) return;
-  button.hidden = !pageState.hostedCloudMode;
-  button.addEventListener("click", () => { voiceTarget = null; }, true); // Today's own voice button always writes the day note
   if (!pageState.hostedCloudMode) return;
-  if (!window.LifeLedgerVoiceCheckin || !dialog) {
-    button.disabled = true;
-    button.querySelector("span").textContent = languageText("语音服务正在载入", "Voice service loading", "Sprachdienst wird geladen");
-    console.warn("Voice reflection UI could not initialize");
-    return;
-  }
-  try {
-    pageState.voiceReflection = window.LifeLedgerVoiceCheckin.create({
-      button, dialog, enabled: true, language: pageState.currentLang,
-      context: voiceContext(),
-      onSave: saveVoiceReflection,
-      onToast: showToast,
-    });
-  } catch (error) {
-    button.hidden = false;
-    button.disabled = true;
-    console.warn("Voice reflection UI could not initialize", error);
-  }
+  pageState.voiceReflection = createVoiceReflection({
+    enabled: true, language: pageState.currentLang,
+    context: voiceContext(),
+    onSave: saveVoiceReflection,
+    onToast: showToast,
+  });
+}
+// Today's own Quick record button always writes the day note.
+export function openVoiceReflection() {
+  voiceTarget = null;
+  pageState.voiceReflection?.open();
 }
 
 export function initPhotoMemories() {

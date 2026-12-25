@@ -4,6 +4,7 @@ import { BackupDialog } from "./BackupDialog.jsx";
 import { ModeDialog, ProfileDialog, SettingsDialog } from "./SettingsDialogs.jsx";
 import { JournalPopout, MoodReasonDialog } from "../views/DailyToolCard.jsx";
 import { FocusDialog } from "../views/Focus.jsx";
+import { useVoiceView, voiceActions, voiceText } from "../voice-checkin.js";
 import { HabitContextMenu, HabitDialog } from "../views/HabitEditor.jsx";
 import { T, L, useLang, Tx } from "../kit/T.jsx";
 import { reminderStatus, saveReminder, testReminder, useReminder } from "../reminders.js";
@@ -117,19 +118,22 @@ function CalendarSettingsDialog() {
 }
 
 function VoiceReflectionDialog() {
+  const v = useVoiceView(), t = voiceText, act = voiceActions();
+  const ph = v.phase;
+  const orb = ["voice-orb", v.metering && "metering", v.quiet && "quiet", ph === "recording" && "active", ["transcribing", "refining"].includes(ph) && "processing"].filter(Boolean).join(" ");
   return (
-    <dialog id="voiceReflectionDialog" className="voice-reflection-dialog" aria-labelledby="voiceTitle">
+    <dialog id="voiceReflectionDialog" className="voice-reflection-dialog" aria-labelledby="voiceTitle" data-voice-phase={v.enabled ? ph : undefined} onCancel={event => { event.preventDefault(); act.close?.(); }}>
       <div className="voice-dialog-shell">
         <header>
           <div>
-            <span className="kicker" id="voiceKicker">{"VOICE REFLECTION"}</span>
-            <h2 id="voiceTitle">{"Speak freely. Keep what matters."}</h2>
+            <span className="kicker" id="voiceKicker">{t("kicker")}</span>
+            <h2 id="voiceTitle">{t("title")}</h2>
           </div>
           {" "}
-          <button className="icon-button" id="voiceClose" type="button" aria-label="Close voice reflection">{"×"}</button>
+          <button className="icon-button" id="voiceClose" type="button" aria-label={t("close")} onClick={() => act.close?.()}>{"×"}</button>
         </header>
         <section className="voice-capture-panel">
-          <div className="voice-orb" id="voiceOrb" style={{ "--voice-progress": "0" }} aria-hidden="true">
+          <div className={orb} id="voiceOrb" style={{ "--voice-progress": String(v.progress) }} aria-hidden="true">
             <span className="voice-orb-ring"></span>
             {" "}
             <svg viewBox="0 0 24 24">
@@ -137,46 +141,42 @@ function VoiceReflectionDialog() {
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
             </svg>
             {" "}
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
+            {v.bars.map((height, index) => <i key={index} style={height ? { height: `${height}px` } : undefined}></i>)}
           </div>
           {" "}
-          <strong className="voice-time" id="voiceTime">{"00:00"}</strong>
+          <strong className="voice-time" id="voiceTime">{v.time}</strong>
           {" "}
-          <h3 id="voiceStatus" aria-live="polite">{"Ready when you are"}</h3>
-          <p id="voiceHelp">{"Up to 10 minutes. Your audio is discarded after processing."}</p>
-          <p className="voice-error" id="voiceError" role="alert" hidden></p>
+          <h3 id="voiceStatus" aria-live="polite">{v.status}</h3>
+          <p id="voiceHelp">{v.help}</p>
+          <p className="voice-error" id="voiceError" role="alert" hidden={!v.error}>{v.error}</p>
           <div className="voice-capture-actions">
-            <button className="secondary-button" id="voiceCancel" type="button">{"Cancel"}</button>
+            <button className="secondary-button" id="voiceCancel" type="button" hidden={ph === "draft"} onClick={() => act.close?.()}>{t("cancel")}</button>
             {" "}
-            <button className="secondary-button" id="voicePause" type="button" hidden>{"Pause"}</button>
+            <button className="secondary-button" id="voicePause" type="button" hidden={!["recording", "paused"].includes(ph)} onClick={() => act.togglePause?.()}>{t(v.pause)}</button>
             {" "}
-            <button className="primary-button" id="voicePrimary" type="button">{"Start recording"}</button>
+            <button className="primary-button" id="voicePrimary" type="button" hidden={!["ready", "recording"].includes(ph)} onClick={() => act.primary?.()}>{t(v.primary)}</button>
             {" "}
-            <button className="secondary-button" id="voiceRetry" type="button" hidden>{"Try again"}</button>
+            <button className="secondary-button" id="voiceRetry" type="button" hidden={ph !== "error" || !v.hasBlob} onClick={() => act.retry?.()}>{t("retry")}</button>
           </div>
         </section>
-        <section className="voice-draft-panel" hidden>
+        <section className="voice-draft-panel" hidden={ph !== "draft"}>
           <div className="voice-draft-heading">
             <div>
-              <span className="kicker" id="voiceDraftKicker">{"YOUR DRAFT"}</span>
-              <h3 id="voiceDraftTitle">{"A clearer version of your day"}</h3>
+              <span className="kicker" id="voiceDraftKicker">{t("draftKicker")}</span>
+              <h3 id="voiceDraftTitle">{t("draftTitle")}</h3>
             </div>
-            <small id="voiceAllowance"></small>
+            <small id="voiceAllowance">{v.allowance}</small>
           </div>
           {" "}
-          <textarea id="voiceDraft" maxLength="12000" placeholder="Your refined reflection will appear here." />
+          <textarea id="voiceDraft" maxLength="12000" placeholder={t("draftPlaceholder")} value={v.draft} onChange={event => act.setDraft?.(event.target.value)} />
           {" "}
-          <details className="voice-transcript">
-            <summary id="voiceTranscriptSummary">{"View original transcript"}</summary>
-            <p id="voiceTranscript"></p>
+          <details className="voice-transcript" open={v.transcriptOpen} onToggle={event => act.setTranscriptOpen?.(event.currentTarget.open)}>
+            <summary id="voiceTranscriptSummary">{t("transcript")}</summary>
+            <p id="voiceTranscript">{v.transcript}</p>
           </details>
           <div className="voice-draft-actions">
-            <button className="secondary-button" id="voiceAgain" type="button">{"Record again"}</button>
-            <button className="primary-button" id="voiceSave" type="button">{"Add to today’s reflection"}</button>
+            <button className="secondary-button" id="voiceAgain" type="button" hidden={ph !== "draft"} onClick={() => act.again?.()}>{t("again")}</button>
+            <button className="primary-button" id="voiceSave" type="button" hidden={ph !== "draft"} disabled={v.saving} onClick={() => act.save?.()}>{t(v.saving ? "saving" : "save")}</button>
           </div>
         </section>
       </div>
