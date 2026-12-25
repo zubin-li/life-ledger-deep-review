@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const read = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
+const read = p => fs.readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(p) ? "core" : "public"}/${p}`, import.meta.url), "utf8");
 
 test("money page assets are loaded on demand and precached by the service worker", () => {
   const html = read("index.html"), loader = read("state-store.js"), sw = read("sw.js");

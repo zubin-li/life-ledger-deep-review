@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const app = appSource();
-const ledgerCore = readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+const ledgerCore = readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
 
 function extractFunctionSource(signature) {
   const start = app.indexOf(signature);

@@ -85,7 +85,7 @@ function amexXlsx(options) {
 function loadSandbox() {
   const root = {};
   let n = 0;
-  const code = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
+  const code = p => fs.readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(p) ? "core" : "public"}/${p}`, import.meta.url), "utf8");
   vm.runInNewContext(code("ledger-core.js"), { window: root, globalThis: root, crypto: { randomUUID: () => `id-${++n}` } });
   vm.runInNewContext(code("bank-import.js"), { window: root, globalThis: root, module: { exports: {} }, TextDecoder, Blob, DecompressionStream });
   const plain = v => {
@@ -352,14 +352,17 @@ test("10k synthetic rows plan+commit under 2s", () => {
       accountId: acc.sparkasse,
     });
   }
-  const t0 = performance.now();
+  // CPU time of this test process, not wall clock: node --test runs ~70 files at once, so wall time measured the
+  // neighbours (565 ms alone, 2.2-2.8 s inside the full run, 2026-12-25).
+  const t0 = process.cpuUsage();
   const plan = B.planImport(ledger, acc.sparkasse, rows, { skipPending: true });
   const { ledger: next } = B.commitImport(ledger, plan, {
     accountId: acc.sparkasse,
     includeNew: true,
     newIndices: (plan.new || []).map(x => x.index),
   });
-  const ms = performance.now() - t0;
+  const used = process.cpuUsage(t0);
+  const ms = (used.user + used.system) / 1000;
   assert.equal(next.transactions.length, 10000);
   // ~340 ms locally (main and branch alike, 2026-12-22); shared CI runners measured 2,088 ms once, so CI gets headroom.
   const budget = process.env.CI ? 5000 : 2000;

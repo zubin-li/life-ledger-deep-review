@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const coreRoot = {};
-vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
+vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
 const L = coreRoot.LifeLedgerLedger;
 const source = fs.readFileSync(new URL('../public/money-ui.js', import.meta.url), 'utf8');
 

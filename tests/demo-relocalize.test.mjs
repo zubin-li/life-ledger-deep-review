@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import "../public/ledger-core.js";
+import "../core/ledger-core.js";
 
 const L = globalThis.LifeLedgerLedger;
 

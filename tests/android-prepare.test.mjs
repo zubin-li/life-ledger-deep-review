@@ -37,7 +37,7 @@ const CORE_FILES = [
   "index.html",
   "ui/index.js",
   "styles.css",
-  "ledger-core.js",
+  "core.js",
   "ledger-ui.js",
   "deployment-mode.js",
   "manifest.webmanifest",

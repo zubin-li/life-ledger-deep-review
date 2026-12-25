@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const code = fs.readFileSync(new URL("../public/habit-analytics.js", import.meta.url), "utf8");
+const code = fs.readFileSync(new URL("../core/habit-analytics.js", import.meta.url), "utf8");
 const root = {};
 vm.runInNewContext(code, { window: root, globalThis: root });
 const { reflectionStreak } = root.LifeLedgerAnalytics;

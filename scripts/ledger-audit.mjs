@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import '../public/ledger-core.js';
+import '../core/ledger-core.js';
 import '../public/bank-import.js';
 
 const L = globalThis.LifeLedgerLedger;

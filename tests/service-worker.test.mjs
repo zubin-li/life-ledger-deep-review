@@ -138,9 +138,9 @@ test("service worker activation claims clients without reloading them", async ()
   assert.doesNotMatch(swSource, /client\.navigate/);
 });
 
-test("NETWORK_FIRST_SUFFIXES includes ledger scripts for offline PWA", () => {
+test("NETWORK_FIRST_SUFFIXES includes ledger scripts for offline PWA (bookkeeping core ships inside core.js)", () => {
   const suffixes = parseStringArray(swSource, "NETWORK_FIRST_SUFFIXES");
-  assert.ok(suffixes.includes("/ledger-core.js"), "ledger-core.js must be network-first managed");
+  assert.ok(suffixes.includes("/core.js"), "core.js must be network-first managed");
   assert.ok(suffixes.includes("/ledger-ui.js"), "ledger-ui.js must be network-first managed");
 });
 
@@ -153,7 +153,7 @@ test("service worker bypasses API, Cloudflare Access, and unrelated same-origin 
   assert.equal(dispatchFetch(new Request(`${origin}/random/download.bin`)), 0);
 
   assert.equal(dispatchFetch(new Request(`${origin}/ui/index.js?v=2.0.6`)), 1);
-  assert.equal(dispatchFetch(new Request(`${origin}/ledger-core.js?v=2.2.0`)), 1);
+  assert.equal(dispatchFetch(new Request(`${origin}/core.js?v=2.2.0`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/ledger-ui.js?v=2.2.0`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/assets/hairline/empty-journal.svg`)), 1);
   assert.equal(dispatchFetch(new Request(`${origin}/life-ledger-deep-review/vendor/heic2any.min.js?v=0.0.4`)), 1);

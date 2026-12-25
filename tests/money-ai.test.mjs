@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createPartCodec } from '../core/parts.js';
 const root = {};
-vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout, URL });
+vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root, AbortController, setTimeout, clearTimeout, URL });
 const L = root.LifeLedgerLedger;
 const plain = v => JSON.parse(JSON.stringify(v));
 function fixture() {

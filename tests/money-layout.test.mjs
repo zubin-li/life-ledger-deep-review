@@ -9,7 +9,7 @@ function setup() {
   const host = { innerHTML: '', classList: { add() {} }, querySelector() { return null; }, querySelectorAll() { return []; } };
   const root = { crypto: { randomUUID: () => `sample-${++serial}` }, document: { querySelector: () => host, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, CustomEvent: class {}, localStorage: { getItem() { return null; } } };
   root.globalThis = root;
-  for (const path of ['ledger-core.js', 'money-ui.js']) vm.runInNewContext(readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'), root);
+  for (const path of ['ledger-core.js', 'money-ui.js']) vm.runInNewContext(readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(path) ? "core" : "public"}/${path}`, import.meta.url), 'utf8'), root);
   const L = root.LifeLedgerLedger, UI = root.LifeLedgerMoneyUI;
   UI._testRoot = root;
   const ledger = L.normalize(null, { lang: 'en' });

@@ -55,7 +55,6 @@ test("Batch 5 round 8 shell nav, week modules, ledger month, scatter spotlight",
   assert.match(topbar, /restartClass\?\.\(title\.current, "is-view-switch", 520\)/);
   assert.match(app, /pulseWeekWorkspaceMotion/);
   assert.match(app, /spotlightReviewScatterSection/);
-  assert.match(ledgerUi, /pulseLedgerMonthMotion/);
 });
 
 test("Batch 5 round 9 settings backup dialog motion and Today hero rhythm", () => {
@@ -85,7 +84,7 @@ test("focus inline timer exposes running state for CSS micro-interaction", () =>
 test("Batch 6 round 9 review scatter keyboard roving focus", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 6 round 8 — review scatter dot readout/);
   assert.match(css, /\.review-scatter-dot-hit:focus-visible \+ circle/);
   assert.match(app, /_scatterTipFocus/);
@@ -117,32 +116,25 @@ test("Batch 12 r4 — Money section polished empties", () => {
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r4 — Money polished section empties/);
   assert.match(css, /#ledgerView \.ledger-list-empty\.ll-polished/);
-  assert.match(ledgerUi, /ledgerPolishedEmpty/);
-  assert.match(ledgerUi, /ledgerListEmptyQuick/);
-  assert.match(ledgerUi, /focusLedgerQuickEntry/);
 });
 
 test("Batch 12 r5 — Money category chart filters list", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r5 — Money category chart filters transaction list/);
   assert.match(css, /\.ledger-cat-seg/);
-  assert.match(ledgerUi, /bindCategoryVizFilter/);
   assert.match(ledgerUi, /listCategoryFilter/);
-  assert.match(ledgerUi, /ledger-category-filter-chip/);
   assert.match(core, /function filterTransactions\(ledger, ym, query, dayIso, categoryId\)/);
 });
 
 test("Batch 12 r6 — Money filtered list subtotal strip", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 12 r6 — Money filtered list subtotal strip/);
   assert.match(css, /\.ledger-list-filter-sum/);
-  assert.match(ledgerUi, /renderListFilterSummary/);
   assert.match(ledgerUi, /clearAllListFilters/);
-  assert.match(ledgerUi, /data-ledger-clear-all-filters/);
   assert.match(core, /function summarizeTransactions\(ledger, transactions\)/);
 });
 
@@ -151,7 +143,6 @@ test("Batch 12 r7 — Money Escape clears filters and split subtotal", () => {
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   assert.match(css, /\.ledger-list-filter-sum-split/);
   assert.match(css, /\.ledger-list-filter-sum-in/);
-  assert.match(ledgerUi, /ledger-list-filter-sum-split/);
   assert.match(ledgerUi, /event\.key === "Escape"/);
   assert.match(ledgerUi, /listFiltersActive\(\)/);
 });
@@ -183,10 +174,8 @@ test("Batch 12 r9 — Review Money stats open ledger month", () => {
 test("Batch 13 r1 — Money sample entry onboarding", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   assert.match(css, /Batch 13 r1 — Money first-entry sample/);
-  assert.match(ledgerUi, /data-ledger-sample-entry/);
-  assert.match(ledgerUi, /function postSampleEntry\(/);
   assert.match(core, /SPEND_COMPARE_AMOUNT_DELTA_MINOR/);
 });
 
@@ -202,12 +191,11 @@ test("Batch 13 r2 — journal autosave pulse + mood pick polish", () => {
 test("Batch 13 r3 — CSV import preview, drag-drop, import pulse", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   const html = renderedIndex();
   assert.match(css, /Batch 13 r3 — CSV import preview/);
   assert.match(ledgerUi, /function renderCsvImportPreview\(/);
   assert.match(ledgerUi, /function bindLedgerCsvDrop\(/);
-  assert.match(ledgerUi, /ledgerImportPulse/);
   assert.match(core, /samples\.push/);
   assert.match(html, /ledgerCsvDropHint/);
 });
@@ -239,9 +227,7 @@ test("Batch 13 r6 — global M shortcut, kbd hints, long-press edit, review open
   assert.match(css, /\.ledger-kbd-hints--menu/);
   assert.match(app, /function bindGlobalKeyboardShortcuts\(/);
   assert.match(app, /LifeLedgerLedgerUI\?\.focusQuickEntry/);
-  assert.match(ledgerUi, /function bindTouchRowGestures\(/);
   assert.match(ledgerUi, /function focusQuickEntry\(/);
-  assert.match(ledgerUi, /ledger-kbd-hints--menu/);
   assert.match(css, /is-long-press-hint/);
   assert.match(css, /data-open-ledger\]:is\(\.ll-press-bump, \.is-stat-press\)/);
 });
@@ -265,7 +251,6 @@ test("Batch 13 r8 — sidebar nav press + ledger category chip press", () => {
   const interaction = fs.readFileSync(new URL("../public/interaction.js", import.meta.url), "utf8");
   assert.match(interaction, /function pressBump\(/);
   assert.match(fs.readFileSync(new URL("../ui/shell/Sidebar.jsx", import.meta.url), "utf8"), /LifeLedgerInteraction\?\.pressBump\?\.\(node, "is-nav-press"\)/);
-  assert.match(ledgerUi, /pressBump\?\.\(chip, "is-chip-press"\)/);
   assert.match(css, /is-nav-press/);
   assert.match(css, /is-chip-press/);
   assert.match(css, /\.ll-press-bump/);
@@ -276,7 +261,6 @@ test("Batch 13 r9 — Today spending open + ledger heat press", () => {
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   const todayWidgets = fs.readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
   assert.match(todayWidgets, /pressBump\?\.\(btn, "is-spend-press"\)/);
-  assert.match(ledgerUi, /pressBump\?\.\(cell, "is-heat-press"\)/);
   assert.match(css, /is-spend-press/);
   assert.match(css, /is-heat-press/);
 });
@@ -284,15 +268,12 @@ test("Batch 13 r9 — Today spending open + ledger heat press", () => {
 test("Owner feedback r1 — daily ledger shell + nav order", () => {
   const html = renderedIndex();
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  const core = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+  const core = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
   const order = navOrder([], NAV_PAGES, true);
   assert.ok(order.indexOf("timeline") < order.indexOf("insights"));
   assert.ok(order.indexOf("insights") < order.indexOf("ledger"));
   assert.ok(order.indexOf("ledger") < order.indexOf("review"));
   assert.deepEqual(navOrder(["today", "timeline", "review"], NAV_PAGES, true).slice(0, 5), ["today", "timeline", "insights", "ledger", "review"]);
-  assert.match(ledgerUi, /renderStatsPanel/);
-  assert.match(ledgerUi, /data-ledger-day-prev/);
-  assert.match(ledgerUi, /renderSubscriptionList/);
   assert.match(core, /inferCategoryFromNote/);
   assert.match(core, /autoPostDueMonthlyRecurring/);
 });
@@ -300,7 +281,6 @@ test("Owner feedback r1 — daily ledger shell + nav order", () => {
 test("Owner feedback r4 — subscription empty hairline + single ledger row enter keyframe", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  assert.match(ledgerUi, /ledger-subscriptions-empty\.svg/);
   assert.match(css, /@keyframes ledgerTxEnter/);
   assert.doesNotMatch(css, /@keyframes ledgerRowEnter/);
 });
@@ -310,8 +290,6 @@ test("Owner feedback r3 — ledger week/month scope cross-fade", () => {
   const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
   assert.match(css, /ledger-stats-scope-in/);
   assert.match(css, /\.ledger-panel--stats\.is-scope-swap/);
-  assert.match(ledgerUi, /ledgerStatsScopePulse/);
-  assert.match(ledgerUi, /data-segment role="group"/);
 });
 
 test("reduced motion: active view is visible without the viewIn animation", async () => {

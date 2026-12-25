@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { focusSessionsIn } from '../core/model.js';
 
-const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+const read = file => readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(file) ? "core" : "public"}/${file}`, import.meta.url), 'utf8');
 const app = `${appSource()}\n${uiSource().replace(/^export /gm, '')}`;
 const fn = name => {
   const start = app.indexOf(`function ${name}(`);

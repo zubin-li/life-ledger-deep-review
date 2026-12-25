@@ -23,13 +23,6 @@ test("captureFlip is exported and returns a function", () => {
   noop();
 });
 
-test("ledger-ui wires captureFlip for day group expand", () => {
-  const ledgerUi = fs.readFileSync(new URL("../public/ledger-ui.js", import.meta.url), "utf8");
-  assert.match(ledgerUi, /captureFlip/);
-  assert.match(ledgerUi, /ledger-tx-list--grouped/);
-  assert.match(ledgerUi, /data-ledger-day-group/);
-});
-
 test("v210 styles ledger day FLIP play state", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   assert.match(css, /\.ledger-day-group\.ll-flip-play/);

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const code = fs.readFileSync(new URL("../public/media-backup.js", import.meta.url), "utf8");
+const code = fs.readFileSync(new URL("../core/media-backup.js", import.meta.url), "utf8");
 const root = {};
 vm.runInNewContext(code, {
   window: root, TextEncoder, TextDecoder, Blob, Uint8Array, DataView, JSON, Error, Date,

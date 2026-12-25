@@ -8,7 +8,7 @@ const app = appSource();
 const cardsSource = readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
 const widgetsSource = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
 const indexHtml = renderedIndex();
-const mediaSource = readFileSync(new URL("../public/media-backup.js", import.meta.url), "utf8");
+const mediaSource = readFileSync(new URL("../core/media-backup.js", import.meta.url), "utf8");
 
 const START = "/* life-ledger-backup-preferences-start */";
 const END = "/* life-ledger-backup-preferences-end */";

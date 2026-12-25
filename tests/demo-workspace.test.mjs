@@ -296,7 +296,7 @@ test("hasMeaningfulUserData detects non-empty workspace", () => {
 test("realignDemoInsights patches stale active demo without full re-seed", () => {
   const ledgerRoot = {};
   vm.runInNewContext(
-    readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8"),
+    readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8"),
     { window: ledgerRoot, globalThis: ledgerRoot, crypto: { randomUUID: () => "22222222-2222-4222-8222-222222222222" } },
   );
   const L = ledgerRoot.LifeLedgerLedger;
