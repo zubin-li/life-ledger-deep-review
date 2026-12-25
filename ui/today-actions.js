@@ -17,6 +17,7 @@ import { renderJournalCalendar } from "./journal.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { pullCloudState, pushCloudState } from "./data-bridge.js";
 import { restartClass, retarget } from "./motion.js";
+import { create as createPhotoMemories } from "./photo-memories.js";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drawerOpen = () => drawerIsOpen();
@@ -217,9 +218,7 @@ export function initVoiceReflection() {
 }
 
 export function initPhotoMemories() {
-  if (!window.LifeLedgerPhotoMemories) return;
-  pageState.photoMemories = window.LifeLedgerPhotoMemories.create({
-    section: document.querySelector("#moodPhotoSection"),
+  pageState.photoMemories = createPhotoMemories({
     enabled: pageState.photosEnabled,
     storage: pageState.hostedCloudMode ? "cloud" : "local",
     language: pageState.currentLang,

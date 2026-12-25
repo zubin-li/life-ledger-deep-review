@@ -2,12 +2,11 @@ import { appSource, renderedIndex, styleSource, uiSource } from "./helpers/app-s
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
 
 const html = renderedIndex();
 const css = styleSource();
 const app = appSource();
-const photos = readFileSync(new URL("../public/photo-memories.js", import.meta.url), "utf8");
+const photos = ["../ui/photo-media.js", "../ui/photo-memories.js"].map(f => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 
 test("photo memories live inside the mood note in every edition", () => {
   const moodDialog = html.match(/id="moodReasonDialog"([\s\S]*?)<\/dialog>/);
@@ -63,36 +62,23 @@ test("photo compression falls back from false WebP support and reduces dimension
       callback(new Blob([new Uint8Array(size)], { type: "image/jpeg" }));
     }
   }
-  const window = { createImageBitmap: async () => ({ width: 4000, height: 3000, close() {} }) };
-  const context = {
-    window,
-    document: { createElement: tag => tag === "canvas" ? new FakeCanvas() : {}, head: { append() {} } },
-    Blob,
-    File,
-    URL,
-    Image: class {},
-  };
-  vm.runInNewContext(photos, context);
+  globalThis.createImageBitmap = async () => ({ width: 4000, height: 3000, close() {} });
+  globalThis.document = { createElement: tag => tag === "canvas" ? new FakeCanvas() : {}, head: { append() {} } };
+  const { compressPhoto } = await import("../ui/photo-media.js");
   const file = new File([new Uint8Array(32)], "apple-photo.jpg", { type: "image/jpeg" });
-  const result = await window.LifeLedgerPhotoMemories.compressPhoto(file);
+  const result = await compressPhoto(file);
+  delete globalThis.createImageBitmap; delete globalThis.document;
   assert.equal(result.blob.type, "image/jpeg");
   assert.ok(result.blob.size <= 1_200_000);
   assert.ok(Math.max(result.width, result.height) < 1600);
 });
 
 test("photo compression rejects an unavailable Photos-library placeholder", async () => {
-  const window = {};
-  vm.runInNewContext(photos, {
-    window,
-    document: { createElement() { return {}; }, head: { append() {} } },
-    Blob,
-    File,
-    URL,
-    Image: class {},
-  });
+  globalThis.document = { createElement() { return {}; }, head: { append() {} } };
+  const { compressPhoto } = await import("../ui/photo-media.js");
   const placeholder = new File([], "IMG_0001.HEIC", { type: "image/heic" });
   await assert.rejects(
-    window.LifeLedgerPhotoMemories.compressPhoto(placeholder),
+    compressPhoto(placeholder).finally(() => { delete globalThis.document; }),
     error => error.code === "PHOTO_SOURCE_UNAVAILABLE",
   );
 });

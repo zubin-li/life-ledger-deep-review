@@ -26,6 +26,7 @@ import { calendarEventsForDate } from "../google-calendar.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { renderTimelineEntryList, renderTimelineDetail } from "../week-journal.js";
 import { glideTo, restartClass, retarget } from "../motion.js";
+import { frameStyle } from "../photo-memories.js";
 
 const live = tick => tick > 0 && dataReady();
 // Interface text in the current language; `fallback` is the static markup text (server renders, before boot).
@@ -33,7 +34,7 @@ function useText() {
   const lang = useLang();
   return (zh, en, de, fallback = en) => (globalThis.LifeLedgerCore ? (lang === "zh" ? zh : lang === "de" ? de : en) : fallback);
 }
-const frame = photo => cssVars(globalThis.LifeLedgerPhotoMemories?.frameStyle?.(photo) || "");
+const frame = photo => cssVars(frameStyle(photo));
 const PHOTO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m5 18 5-4 3 2 3-3 3 5" /></svg>;
 const refreshList = () => {
   const month = timelineEntriesForMonth(pageState.timelineCursor);

@@ -19,6 +19,7 @@ import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimelin
 import { mergeDemoTimelinePhotos } from "../demo.js";
 import { writtenReview } from "../../core/reviews.js";
 import { observeScrollReveal } from "../motion.js";
+import { frameStyle } from "../photo-memories.js";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).
@@ -206,7 +207,7 @@ function FeedEntry({ entry, mode, appended, images }) {
           <div className="feed-photo-list">
             {images.map(photo => (
               <button type="button" data-feed-day={photo.date} aria-label={entry.label} key={photo.id || photo.url} onClick={() => openDrawer(photo.date)}>
-                <img style={cssVars(window.LifeLedgerPhotoMemories?.frameStyle?.(photo))} src={photo.url} loading="lazy" alt="" />
+                <img style={cssVars(frameStyle(photo))} src={photo.url} loading="lazy" alt="" />
               </button>
             ))}
           </div>

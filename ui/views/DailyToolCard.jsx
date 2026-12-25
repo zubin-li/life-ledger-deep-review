@@ -5,7 +5,9 @@
 import { CardHead } from "./TodayWidgetShells.jsx";
 import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { dataReady, updateData, useViewTick } from "../data-store.js";
+import { cssVars, dataReady, updateData, useViewTick } from "../data-store.js";
+import { MAX_PER_DAY } from "../photo-media.js";
+import { frameOf, frameStyle, photoActions, photoText, usePhotoView } from "../photo-memories.js";
 import { L, T, useLang } from "../kit/T.jsx";
 import { FocusMiniStatus, FocusOverview } from "./Focus.jsx";
 import { isFutureDate, dictateInto } from "../today-actions.js";
@@ -276,27 +278,66 @@ function closeMoodReasonDialog() {
 }
 
 const PHOTO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m5 18 5-4 3 2 3-3 3 5" /></svg>;
-// Static: public/photo-memories.js fills and shows it.
+// Drag inside a thumbnail to move what the frame shows (same model as the Today photo wall's focus point).
+function dragFocus(event, photo) {
+  const img = event.currentTarget;
+  if (event.button !== 0) return;
+  event.preventDefault();
+  img.setPointerCapture?.(event.pointerId);
+  const start = { cx: event.clientX, cy: event.clientY, ...frameOf(photo) };
+  const box = img.getBoundingClientRect();
+  let moved = false, x = start.x, y = start.y;
+  const move = e => {
+    // dragging right reveals more of the left side, like moving the photo under the frame
+    x = Math.min(100, Math.max(0, start.x - (e.clientX - start.cx) / box.width * 100));
+    y = Math.min(100, Math.max(0, start.y - (e.clientY - start.cy) / box.height * 100));
+    moved = true;
+    img.style.objectPosition = `${x}% ${y}%`;
+  };
+  const up = () => {
+    img.removeEventListener("pointermove", move);
+    img.removeEventListener("pointerup", up);
+    img.removeEventListener("pointercancel", up);
+    if (moved) photoActions()?.reframe(photo, { x, y });
+  };
+  img.addEventListener("pointermove", move);
+  img.addEventListener("pointerup", up);
+  img.addEventListener("pointercancel", up);
+}
+
 function MoodPhotos() {
+  const v = usePhotoView(), t = photoText;
+  const input = useRef(null);
   return (
-    <section className="mood-photo-section" id="moodPhotoSection" hidden>
+    <section className="mood-photo-section" id="moodPhotoSection" hidden={!v.enabled}>
       <div className="mood-photo-heading">
         <div>
-          <strong id="moodPhotoTitle">{"照片记忆"}</strong>
-          <small id="moodPhotoHelp">{"为这一天留下最多三张私人照片。"}</small>
+          <strong id="moodPhotoTitle">{t("title")}</strong>
+          <small id="moodPhotoHelp">{v.enabled ? t(v.local ? "helpLocal" : "help") : t("unavailable")}</small>
         </div>
-        <span id="moodPhotoCount">{"0 / 3"}</span>
+        <span id="moodPhotoCount">{t("count", { count: v.photos.length })}</span>
       </div>
-      <div className="mood-photo-list" id="moodPhotoList"></div>
+      <div className="mood-photo-list" id="moodPhotoList">
+        {v.photos.map(photo => {
+          const f = frameOf(photo), fit = f.fit === "contain" ? "fitFill" : "fitWhole";
+          return (
+            <figure key={`${photo.id}:${f.x}:${f.y}:${f.fit}`} className={`mood-photo-thumb${f.fit === "contain" ? " is-fit" : ""}`} data-photo-id={photo.id} title={t("frameHint")}>
+              <img src={photo.url} alt="" width={photo.width || 720} height={photo.height || 720} loading="lazy" draggable="false" style={cssVars(frameStyle(photo))} onPointerDown={event => dragFocus(event, photo)} />
+              <button type="button" className="mood-photo-fit" aria-label={t(fit)} title={t(fit)} onClick={() => photoActions()?.reframe(photo, { fit: f.fit === "contain" ? "cover" : "contain" })}>{f.fit === "contain" ? "⤢" : "⤡"}</button>
+              <button type="button" className="mood-photo-remove" aria-label={t("delete")} title={t("delete")} onClick={() => photoActions()?.removePhoto(photo.id)}>×</button>
+            </figure>
+          );
+        })}
+      </div>
       {" "}
-      <button className="mood-photo-add" id="moodPhotoAdd" type="button">
+      <button className="mood-photo-add" id="moodPhotoAdd" type="button" disabled={v.busy || v.photos.length >= MAX_PER_DAY} onClick={() => input.current.click()}>
         {PHOTO_ICON}
-        <span>{"添加照片"}</span>
+        <span>{t("add")}</span>
       </button>
       {" "}
-      <input id="moodPhotoInput" type="file" accept="image/*" hidden />
+      <input id="moodPhotoInput" type="file" accept="image/*" hidden ref={input} onChange={async event => { const file = event.target.files?.[0]; if (!file) return; await photoActions()?.upload(file); event.target.value = ""; }} />
       {" "}
-      <p className="mood-photo-status" id="moodPhotoStatus" role="status" hidden></p>
+      <p className={`mood-photo-status${v.error ? " error" : ""}`} id="moodPhotoStatus" role="status" hidden={!v.status}>{v.status}</p>
     </section>
   );
 }
