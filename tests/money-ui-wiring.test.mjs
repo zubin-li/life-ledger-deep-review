@@ -153,6 +153,7 @@ test("merchant rows prefer PNG, then SVG, then category icons and remember names
   const L = sandbox.LifeLedgerLedger, UI = { ...sandbox.LifeLedgerMoneyModule };
   UI.txRow = (ledger, tx) => UI.html(UI.TxRow({ ledger, tx }));
   UI.fixedHtml = (ledger, reconciliation) => UI.html(UI.FixedCards({ ledger, reconciliation }));
+  UI.merchantIcon = (ledger, brand, categoryId) => UI.html(UI.createElement(UI.MerchantIcon, { ledger, brand, categoryId }));
   const ledger = L.normalize(null);
   UI.setContext({ state: () => ({ ledger }), text: (zh, en) => en, escape: s => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
     iso: () => "2026-11-15", locale: () => "en-GB", lang: () => "en" });
@@ -167,7 +168,7 @@ test("merchant rows prefer PNG, then SVG, then category icons and remember names
   const note = "Example terminal — Purchase";
   ledger.meta.merchantNames[L.aiMerchantKey(note)] = "Fressnapf";
   const row = { id: "sample", accountId: ledger.accounts[0].id, note, categoryId, amountMinor: -1500, currency: "EUR", source: "import", displayName: "Stale AI name" };
-  assert.equal(UI.merchantOf(ledger, note, categoryId, true, row.displayName).name, "Fressnapf");
+  assert.equal(UI.merchant(ledger, note, categoryId, true, row.displayName).name, "Fressnapf");
   assert.match(UI.txRow(ledger, row), /is-logo/);
   assert.match(UI.txRow(ledger, row), /<strong>Fressnapf<\/strong>/);
   ledger.transactions = ["09", "10", "11"].map(month => ({ ...row, id: month, date: `2026-${month}-03` }));

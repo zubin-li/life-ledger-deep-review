@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
-  openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
+  openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate, dayLabel, categoryReasonText, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
   openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick,
   editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick, catToggleFixed, catArchive, catDelete, ruleSetCategory, ruleDelete, catColor, reviewApplyPeers, monthLabel, reviewLabel, setIconChoice, CAT_ICONS,
@@ -218,7 +218,7 @@ export function EditSheet({ ledger, tx }) {
           <label className="money-field"><span>{t("金额", "Amount", "Betrag")}</span><input name="amount" inputMode="decimal" defaultValue={amountDisplay} required /></label>
           <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={tx.date} /></label>
           <label className="money-field"><span>{t("备注", "Note", "Notiz")}</span><input name="note" defaultValue={tx.note || ""} /></label>
-          <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchantOf(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
+          <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchant(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
           <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
           {tx.categoryReason && !picked ? <p className="sub" data-category-reason="">{t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason)}</p> : null}
           {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
@@ -271,7 +271,7 @@ export function RecurringSheet({ ledger, rec }) {
     <>
       <div className="money-scrim" data-close-sheet="" onClick={closeSheet}></div>
       <div className="money-sheet money-sheet--ios money-sheet--rec" role="dialog" aria-modal="true" aria-labelledby="moneyRecTitle">
-        <header className="money-sheet-head"><div><h3 id="moneyRecTitle"><IconButton ledger={live} note={rec.note || rec.label} categoryId={rec.categoryId} />{` ${merchantOf(live, rec.label || rec.note, rec.categoryId).name || catName(ledger, rec.categoryId)}`}</h3>
+        <header className="money-sheet-head"><div><h3 id="moneyRecTitle"><IconButton ledger={live} note={rec.note || rec.label} categoryId={rec.categoryId} />{` ${merchant(live, rec.label || rec.note, rec.categoryId).name || catName(ledger, rec.categoryId)}`}</h3>
           <p className="money-rec-amount money-num">{money(-rec.amountMinor, rec.currency)}<small> / {weekly ? t("周", "week", "Woche") : t("月", "month", "Monat")}</small></p></div>
         <button className="icon-button" type="button" data-close-sheet="" aria-label={t("关闭", "Close", "Schließen")} onClick={closeSheet}>×</button></header>
         <div className="money-ios-body">

@@ -345,17 +345,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     other: "ellipsis", salary: "briefcase", "side-income": "sparkles", "other-income": "plus" };
   const CAT_ICON_BY_ICON = { shopping: "shopping-bag", coffee: "utensils", car: "car", home: "house", heart: "heart-pulse",
     music: "ticket", sparkles: "sparkles", wallet: "wallet", more: "ellipsis", plus: "plus" };
-  function merchantIcon(ledger, brand, categoryId, choice = "", name = "") {
-    if (choice === "initials") return `<span class="money-ico" aria-hidden="true">${esc(name.split(/\s+/u).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toLocaleUpperCase())}</span>`;
-    if (choice.startsWith("brand:")) brand = choice.slice(6);
-    if (choice.startsWith("glyph:")) brand = "";
-    const logo = globalThis.BRAND_LOGOS?.[brand];
-    if (logo) return `<span class="money-ico is-logo" aria-hidden="true"><img src="${esc(logo)}" alt=""></span>`;
-    const b = BRAND_ICONS[brand];
-    if (b) return `<span class="money-ico is-brand" style="--b:${b[0]};--g:${b[1]}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${b[2]}"/></svg></span>`;
-    const key = glyphKey(choice, ledger.categories.find(c => c.id === categoryId) || {});
-    return `<span class="money-ico" style="--c:${catColor(ledger, categoryId)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CAT_ICONS[key]}</svg></span>`;
-  }
   function glyphKey(choice, cat) {
     return (choice.startsWith("glyph:") && CAT_ICONS[choice.slice(6)] ? choice.slice(6) : "") || CAT_ICON_BY_SLUG[cat.defaultSlug] || CAT_ICON_BY_ICON[cat.icon] || "ellipsis";
   }
@@ -366,11 +355,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return { name: title || (imported ? m.name : core().cleanNote(note)), brand: m.brand, choice: core().rememberedIcon(ledger, { note }), iconName: title || m.name };
   }
   merchantParts.glyphKey = glyphKey;
-  /** Display name + icon (HTML) for a bank-imported payee. */
-  function merchantOf(ledger, note, categoryId, imported = true, displayName = "") {
-    const m = merchantParts(ledger, note, imported, displayName);
-    return { name: m.name, icon: merchantIcon(ledger, m.brand, categoryId, m.choice, m.iconName) };
-  }
 
 
 
@@ -1515,7 +1499,7 @@ const ctxNow = () => ctx, navNow = () => nav;
 const setContext = value => { ctx = value; }, setNav = value => { nav = value; };
 export {
   ui, charts, ctxNow, navNow, setContext, setNav, pageModel, core, bank, t, money, catName, catColor, monthLabel, dayHeaderLabel, selectedAccounts,
-  kindLabel, merchantParts, merchantIcon, merchantOf, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
+  kindLabel, merchantParts, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
   ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate,
