@@ -49,7 +49,7 @@ test(
         (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
-      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
+      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
       await page.waitForSelector(".tw-card.tw-spending");
       const note = await page.locator(".tw-spend-empty").textContent();
       assert.match(note || "", /还没有支出/);
@@ -119,7 +119,7 @@ test(
         (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
       await page.reload({ waitUntil: "networkidle" });
-      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
+      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
       await page.waitForSelector(".tw-spend-amount", { timeout: 15000 });
       const amount = await page.locator(".tw-spend-amount").textContent();
       assert.match(amount || "", /500|500,00|500.00/);

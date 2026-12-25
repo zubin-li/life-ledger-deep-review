@@ -72,12 +72,6 @@ export async function prepare() {
   let widgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
   widgets = replaceExact(
     widgets,
-    '<a class="tw-caption" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a>',
-    '<span class="tw-caption">Offline</span>',
-    "weather credit",
-  );
-  widgets = replaceExact(
-    widgets,
     [
       "  async function json(url, signal) {",
       "    const ctl = new AbortController(), abort = () => ctl.abort(), timer = setTimeout(abort, 12000);",
@@ -112,23 +106,8 @@ export async function prepare() {
     "",
     "weather card registration",
   );
-  widgets = replaceExact(
-    widgets,
-    "  ];\n  // Another device changed the city or a card choice (cloud edition): read them again and redraw.",
-    "  ];\n  cards.weather.remove();\n  // Another device changed the city or a card choice (cloud edition): read them again and redraw.",
-    "weather card removal",
-  );
   await writeFile(resolve(dist, "today-widgets.js"), widgets);
 
-  let cards = await readFile(resolve(dist, "today-cards.js"), "utf8");
-  cards = replaceExact(cards, '    { id: "dayplan", el: wrap(planGrid, "dayplan"), sizes: ["L"] },\n', "", "online calendar card registration");
-  cards = replaceExact(
-    cards,
-    "  ];\n  const byId = Object.fromEntries(CARDS.map(c => [c.id, c]));",
-    "  ];\n  planGrid.remove();\n  const byId = Object.fromEntries(CARDS.map(c => [c.id, c]));",
-    "online calendar card removal",
-  );
-  await writeFile(resolve(dist, "today-cards.js"), cards);
 
   // The offline Android build has no cloud: the data core's API address is emptied.
   const core = await readFile(resolve(dist, "core.js"), "utf8");

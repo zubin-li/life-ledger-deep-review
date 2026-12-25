@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(`../public/${path}`, import.meta.url), "utf8");
-const app = appSource(), cards = read("today-cards.js"), html = renderedIndex(), photos = read("photo-memories.js");
+const app = appSource(), cards = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8"), html = renderedIndex(), photos = read("photo-memories.js");
 
 test("monthly review shows only what the user wrote (old machine drafts hidden)", () => {
   const old = "# October 2026 · Monthly Review\n\n## Facts\n- Recorded days: 3/27\n\n## Notes from the period\n- week text\n\n## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?\n";

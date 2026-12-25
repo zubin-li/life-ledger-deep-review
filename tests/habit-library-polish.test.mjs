@@ -66,11 +66,10 @@ test("v210 week and review empty polish styles", () => {
 });
 
 test("today cards onboarding and review scatter empty polish", () => {
-  const cards = readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
+  const cards = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
   assert.match(cards, /life-ledger-today-cards-onboarding-dismissed/);
-  assert.match(cards, /function syncOnboard\(/);
   assert.match(cards, /data-tc-onboard-library/);
-  assert.match(cards, /restartClass\(bar, "is-saved", 720\)/);
+  assert.match(cards, /restart\(ref\.current, "is-saved", 720\)/);
   assert.match(cards, /tc-edit-saved-flash/);
   const app = `${appSource()}\n${uiSource()}`;
   assert.match(uiSource(), /reviewScatterEmptyHint/);

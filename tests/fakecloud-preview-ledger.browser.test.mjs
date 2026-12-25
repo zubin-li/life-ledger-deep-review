@@ -64,7 +64,7 @@ test(
         });
         assert.ok(cloudLedgerTx > 5, `expected demo ledger on cloud, got ${cloudLedgerTx}`);
 
-        await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
+        await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
         const todaySpend = await page.locator(".tw-card.tw-spending .tw-spend-amount").textContent();
         assert.ok(todaySpend && todaySpend.trim().length > 0, "Today spending card should show an amount");
 

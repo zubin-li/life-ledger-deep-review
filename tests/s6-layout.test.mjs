@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
 
 test('no standalone offsetWidth animation flushes in first-party animation modules', () => {
-  for (const file of ['interaction.js', 'ledger-ui.js', 'hairline.js', 'today-cards.js']) {
+  for (const file of ['interaction.js', 'ledger-ui.js', 'hairline.js']) {
     // Widths used in real calculations remain allowed; standalone reads never are.
     assert.doesNotMatch(read(file), /(?:void\s+)?[\w.$]+(?:\?\.)?\.?offsetWidth\s*;/, file);
   }

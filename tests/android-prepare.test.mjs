@@ -111,11 +111,7 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   assert.doesNotMatch(await readFile(resolve(dist, "index.html"), "utf8"), /cloudbase-sync|_init_tcb-env/);
 
   const offlineWidgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
-  const offlineCards = await readFile(resolve(dist, "today-cards.js"), "utf8");
-  assert.match(offlineWidgets, /cards\.weather\.remove\(\)/);
   assert.doesNotMatch(offlineWidgets, /id: "weather", el: cards\.weather/);
-  assert.match(offlineCards, /planGrid\.remove\(\)/);
-  assert.doesNotMatch(offlineCards, /id: "dayplan", el: wrap\(planGrid/);
 
   const hits = [];
   for (const path of await textFiles(dist)) {

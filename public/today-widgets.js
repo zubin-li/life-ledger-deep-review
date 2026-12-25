@@ -63,36 +63,11 @@
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Line icons (24px, 1.8 stroke) for card chips — same drawing style as the habit icons.
-  const ICON = {
-    weather: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
-    rhythm: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-    heatmap: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    focus: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
-    sleep: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
-    vitals: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
-    steps: '<path d="M7 3c1.7 0 2.5 1.8 2.5 4.2S8.6 12 7 12 4.5 9.6 4.5 7.2 5.3 3 7 3Zm-1.8 11h3.6v2.3a1.8 1.8 0 0 1-3.6 0V14Zm11.8-6c1.7 0 2.5 1.8 2.5 4.2S18.6 17 17 17s-2.5-2.4-2.5-4.8S15.3 8 17 8Zm-1.8 11h3.6v.2a1.8 1.8 0 0 1-3.6 0V19Z"/>',
-    spending: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
-    photos: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
-    freq: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/>',
-    mood: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
-    habits: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
-    calendar: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
-    dayplan: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    tools: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  };
-  const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const chipHtml = id => `<span class="ll-chip" aria-hidden="true">${svg(ICON[id])}</span>`;
-  const tone = { vitals: "coral", steps: "sage", sleep: "violet", weather: "blue", rhythm: "sage", heatmap: "sage", focus: "violet", photos: "amber", freq: "coral", spending: "coral", mood: "amber", habits: "sage", calendar: "blue", dayplan: "cyan", tools: "violet" };
   const paint = (el, name) => { const c = colors[name] || colors.sage; el.style.setProperty("--w-solid", c.solid); el.style.setProperty("--w-soft", c.soft); };
-  // One card shell, styled by the original .daily-goals-card; chip + kicker + serif title like every card.
-  function shell(id, side = "", body = "", tappable = false) {
-    const card = document.createElement("div");
-    card.dataset.module = id;
-    const hit = tappable ? `<button type="button" class="tc-card-hit" aria-label="${escapeHtml(t(id))}"></button>` : "";
-    const chev = tappable ? `<span class="tc-card-chevron" aria-hidden="true">›</span>` : "";
-    card.innerHTML = `<article class="daily-goals-card tw-card tw-${id}">${hit}<div class="daily-goals-heading"><div class="ll-head">${chipHtml(id)}<span class="kicker" data-tw="${id}K"></span><h3 data-tw="${id}"></h3></div>${side}${chev}</div><div class="tw-body">${body}</div></article>`;
-    paint(card.firstElementChild, tone[id]);
-    view.append(card);
+  // The card shells are React (ui/views/TodayWidgetShells.jsx); this script fills them.
+  function shell(id) {
+    const card = window.LifeLedgerTodayCards.card(id);
+    card.querySelector(".tc-card-hit")?.setAttribute("aria-label", t(id));
     return card;
   }
   function setHit(card, parts) {
@@ -106,40 +81,7 @@
       fn(e);
     });
   }
-  // The original Today cards get the same chip in their heading (additive; their markup is untouched).
-  // Not the fixed top row (quote + mood): it stays exactly as approved (user 10/22).
-  for (const [id, sel] of [["habits", ".habits-heading > div"], ["calendar", ".calendar-toolbar > div:first-child"], ["dayplan", ".daily-planning-grid > :first-child .daily-goals-heading > div:first-child"], ["tools", ".daily-tool-card .daily-goals-heading > div:first-child"]]) {
-    const head = $(sel, view);
-    if (!head || head.querySelector(".ll-chip")) continue;
-    head.classList.add("ll-head"); head.insertAdjacentHTML("afterbegin", chipHtml(id)); paint(head, tone[id]);
-  }
-  function wallShell(id) { const c = document.createElement("div"); c.dataset.module = id;
-    c.innerHTML = `<article class="daily-goals-card tw-card tw-wall"><div class="tw-wall-stage" tabindex="0" role="group"></div><button type="button" class="tw-wall-nav" data-wall="prev"></button><button type="button" class="tw-wall-nav" data-wall="next"></button><div class="tw-wall-dots" aria-hidden="true"></div></article>`;
-    view.append(c); return c; }
-  const cards = {
-    weather: shell("weather", `<span class="tw-side" id="weatherCityName"></span>`,
-      `<div class="weather-empty" hidden><div class="tw-art" data-art="today-morning"></div><strong data-tw="weatherEmptyTitle"></strong><p data-tw="chooseCity"></p></div>
-       <div class="weather-current-line"><div id="weatherDetail"></div><span id="weatherDailyRange"></span></div>
-       <div id="weatherPlot" tabindex="0" role="group"></div>
-       <input id="weatherHour" class="sr-only" type="range" min="0" max="23" value="0" hidden>
-       <span id="weatherPrecipHint" class="weather-rain-hint"></span>
-       <div class="weather-footer"><span id="weatherStatus" class="tw-caption" role="status" hidden></span><a class="tw-caption" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a></div>`, true),
-    rhythm: shell("rhythm", `<strong class="tw-side tw-rhythm-pct"></strong>`, `<ol class="tw-rhythm-days"></ol><p class="tw-caption tw-rhythm-tomorrow"></p>`, true),
-    heatmap: shell("heatmap", `<span class="tw-side tw-heat-month"></span>`, `<div class="tw-heat-stats"></div><div class="tw-heat-box"><div class="tw-heat-weekdays" aria-hidden="true"></div><div class="tw-heat-grid"></div></div><p class="tw-heat-legend"></p>`),
-    // Photo wall = the photo itself (user 10/21): thin even frame, no visible buttons; all controls in settings.
-    wall: wallShell("wall"), wall2: wallShell("wall2"), wall3: wallShell("wall3"),
-    freq: shell("freq", `<span class="tw-side tw-freq-month"></span>`, `<div class="tw-freq-info"><div class="tw-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="on" cx="18" cy="18" r="15.5"/></svg><b class="tw-freq-count"></b></div><div class="tw-freq-tabs" role="tablist"></div></div><div class="tw-heat-box"><div class="tw-heat-weekdays" aria-hidden="true"></div><div class="tw-freq-grid tw-heat-grid"></div></div>`),
-    photos: shell("photos", `<button type="button" class="text-button tw-open-day" data-tw="openDay"></button>`, `<div class="tw-photo-list"></div><p class="tw-caption tw-photo-note"></p>`),
-    focus: shell("focus", "", `<div class="tw-art tw-focus-art"></div><div class="tw-focus-main"><div class="tw-ring tw-focus-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="on" cx="18" cy="18" r="15.5"/></svg><strong></strong></div><div class="tw-focus-meta"><span class="tw-focus-topic"></span><p class="tw-caption tw-focus-today"></p><button type="button" class="primary-button tw-focus-start"></button></div></div>`, true),
-    spending: shell("spending", `<button type="button" class="text-button tw-spend-open"><span data-tw="spendingQuickFull"></span> →</button>`, `<div class="tw-spend-main"><div class="tw-spend-total"><strong class="tw-spend-amount"></strong><span class="tw-spend-count"></span></div><p class="tw-caption tw-spend-empty" data-tw="spendingEmptyQuiet"></p><ol class="tw-spend-week-bars" aria-hidden="true"></ol></div>`, true),
-    sleep: shell("sleep", `<button type="button" class="text-button tw-sleep-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total"></strong><span class="tw-sleep-span"></span></div><div class="tw-sleep-bar" aria-hidden="true"></div><p class="tw-sleep-legend"></p><div class="tw-sleep-week"></div><p class="tw-caption tw-sleep-note"></p>`, true),
-    steps: shell("steps", `<button type="button" class="text-button tw-steps-import"></button>`, `<div class="tw-sleep-main"><strong class="tw-sleep-total tw-steps-total"></strong><span class="tw-sleep-span tw-steps-unit"></span></div><p class="tw-caption tw-steps-delta"></p><div class="tw-steps-week"></div><p class="tw-caption tw-steps-baseline"></p><p class="tw-caption tw-sleep-note tw-steps-note"></p>`, true),
-    vitals: shell("vitals", "", `<dl class="tw-vital-list"></dl><p class="tw-caption tw-vitals-note"></p>`, true),
-  };
-  // Hero gets the weather chip (weather-widget.js fills #heroWeather).
-  const chip = document.createElement("span");
-  chip.id = "heroWeather"; chip.className = "date-chip hero-weather"; chip.hidden = true;
-  $(".hero-copy #todayDateChip")?.after(chip);
+  const cards = Object.fromEntries(["weather", "rhythm", "heatmap", "wall", "wall2", "wall3", "freq", "photos", "focus", "spending", "sleep", "steps", "vitals"].map(id => [id, shell(id)]));
   const shown = id => !cards[id].hidden;
 
   // One-letter weekday ("日" / "S") for columns too narrow for "周日" / "Sun"; CSS swaps it in via data-n.
@@ -997,7 +939,7 @@
     s.addEventListener("change", () => { save("life-ledger-heatmap-palette", s.value); heatmap(); });
   };
   // Allowed sizes (S 1×1, M 2×1, L 2×2, X 4×2); first = default. hidden = only in the widget library at first.
-  window.LifeLedgerExtraCards = [
+  const extra = [
     { id: "weather", el: cards.weather, sizes: ["L", "M", "S"], hidden: false, settings: weatherSettings, relabel: box => { $(".tw-city-form span", box).textContent = t("city"); $(".tw-city-form button", box).textContent = t("search"); }, onShow: () => { drawWeather(); void loadWeather(); } },
     { id: "freq", el: cards.freq, sizes: ["L", "M"], hidden: false, onShow: freq },
     { id: "rhythm", el: cards.rhythm, sizes: ["M", "S"], hidden: false, onShow: rhythm },
@@ -1011,6 +953,7 @@
     { id: "steps", el: cards.steps, sizes: ["M", "S", "L"], hidden: true, onShow: steps },
     { id: "vitals", el: cards.vitals, sizes: ["M", "L"], hidden: true, onShow: vitals },
   ];
+  window.LifeLedgerTodayCards.extend(Object.fromEntries(extra.map(({ id, settings, relabel, onShow }) => [id, { settings, relabel, onShow }])));
   // Another device changed the city or a card choice (cloud edition): read them again and redraw.
   function reload() {
     const next = read("life-ledger-weather-city");

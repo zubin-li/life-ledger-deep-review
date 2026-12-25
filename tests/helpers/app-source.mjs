@@ -33,7 +33,7 @@ export function renderedIndex() {
   const root = new URL("../../", import.meta.url).pathname;
   const out = buildSync({
     absWorkingDir: root, entryPoints: ["ui/app.jsx"], bundle: true, format: "cjs", platform: "node", jsx: "automatic",
-    write: false, external: ["react", "react-dom", "motion"],
+    write: false, external: ["react", "react-dom", "motion"], define: { __LL_OFFLINE__: "false" },
   });
   const dir = new URL("../../node_modules/.cache/", import.meta.url);
   mkdirSync(dir, { recursive: true });

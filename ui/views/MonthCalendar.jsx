@@ -3,6 +3,7 @@
 // The old renderers (renderCalendar / renderJournalCalendar) now only ask for a repaint; the grid is remounted per
 // repaint like the old innerHTML swap, so entrance motion keyed to fresh cells still runs.
 
+import { CardHead } from "./TodayWidgetShells.jsx";
 import { pageState } from "../page.js";
 import React, { useEffect } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
@@ -163,10 +164,11 @@ export function TodayCalendarTitle() {
   return <h2 id="calendarTitle">{model ? title(model.year, model.month) : "2026年 6月"}</h2>;
 }
 
-export function TodayCalendarCard() {
+export function TodayCalendarCard({ toolbar }) {
   const { tick, model } = useTodayModel(true);
   return (
     <div className="calendar-card">
+      {toolbar}
       <div className="calendar-atmosphere">
         <span id="calendarMonthMark">{model ? String(model.month + 1).padStart(2, "0") : "06"}</span>
         {" "}
@@ -187,12 +189,12 @@ export function TodayCalendarCard() {
 
 export function TodayCalendarToolbarText() {
   return (
-    <div>
+    <CardHead id="calendar">
       <span className="kicker"><T k="calendar.kicker">{"MONTH IN VIEW"}</T></span>
       {" "}
       <TodayCalendarTitle />
       <p><T k="calendar.desc">{"点开任意一天，完成打卡或补上一段记录。"}</T></p>
-    </div>
+    </CardHead>
   );
 }
 

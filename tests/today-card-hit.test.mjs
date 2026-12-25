@@ -33,20 +33,13 @@ function hits(html) {
   return [...html.matchAll(/<button\b[^>]*class="[^"]*\btc-card-hit\b[^>]*>/gi)];
 }
 
-const shellSrc = widgets.slice(widgets.indexOf("function shell("), widgets.indexOf("function setHit("));
-const hitLine = shellSrc.match(/const hit = [\s\S]*?;/)[0];
-const renderHit = new Function("tappable", "id", "t", "escapeHtml", `${hitLine}\nreturn hit;`);
-const titles = { weather: "Weather", rhythm: "Recent rhythm", focus: "Focus", spending: "Spending today" };
-const t = id => titles[id] || id;
-const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
-
 test("actionable Today cards render one hit with a name and no nested buttons", () => {
   assert.equal(nestedButton(today), "", "Today view nests a button");
 
   const regions = {
     hero: sliceBetween(today, 'class="hero-card"', 'class="mood-card"'),
     mood: sliceBetween(today, 'class="mood-card"', 'class="section-heading habits-heading"'),
-    foundations: sliceBetween(today, 'class="section-heading habits-heading"', 'class="daily-planning-grid"'),
+    foundations: sliceBetween(today, 'class="section-heading habits-heading"', 'data-card='),
   };
   assert.equal(hits(regions.hero).length, 0);
   for (const name of ["mood", "foundations"]) {
@@ -56,26 +49,14 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
     assert.equal(nestedButton(regions[name]), "", name);
   }
 
-  const callOf = id => {
-    const start = widgets.indexOf(`${id}: shell(`);
-    assert.ok(start > 0, id);
-    let end = widgets.length;
-    for (const mark of ["\n    rhythm:", "\n    heatmap:", "\n    wall:", "\n    freq:", "\n    photos:", "\n    focus:", "\n    spending:", "\n    sleep:", "\n    steps:", "\n    vitals:", "\n  };"]) {
-      const at = widgets.indexOf(mark, start + 1);
-      if (at > start && at < end) end = at;
-    }
-    return widgets.slice(start, end);
-  };
+  // Extra cards (ui/views/TodayWidgetShells.jsx): tappable ones carry one hit; today-widgets.js names it.
+  const card = id => sliceBetween(today, `data-module="${id}"`, "data-module=");
   for (const id of ["weather", "rhythm", "focus", "spending"]) {
-    const html = renderHit(true, id, t, escapeHtml);
-    assert.equal((html.match(/tc-card-hit/g) || []).length, 1, id);
-    assert.match(html, /aria-label="[^"]+"/, id);
-    assert.match(callOf(id), /, true\),?\s*$/, id);
+    assert.equal(hits(card(id)).length, 1, id);
+    assert.equal(nestedButton(card(id)), "", id);
   }
-  assert.equal(renderHit(false, "heatmap", t, escapeHtml), "");
-  assert.equal(callOf("heatmap").includes(", true"), false);
-  assert.equal(callOf("photos").includes(", true"), false);
-  assert.equal(callOf("freq").includes(", true"), false);
+  for (const id of ["heatmap", "photos", "freq"]) assert.equal(hits(card(id)).length, 0, id);
+  assert.match(widgets, /\.tc-card-hit"\)\?\.setAttribute\("aria-label", t\(id\)\)/);
 
   assert.match(uiSource(), /id="moodCardHit" onClick=\{openDay\}/);
   assert.match(uiSource(), /id="foundationsCardHit"[^>]*\n\s*onClick=\{\(\) => \{ if \(!editing\(\)\) switchToView\("habits"\)/);

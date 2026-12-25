@@ -31,14 +31,14 @@ test("v210 view enter stagger targets the active view element (not a phantom anc
 test("Batch 5 round 7 review metric motion and Today edit saved feedback", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
   const app = `${appSource()}\n${uiSource()}`;
-  const cards = fs.readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
+  const cards = fs.readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
   assert.match(css, /Batch 5 round 7 — review month\/metric motion/);
   assert.match(css, /#reviewInsights \.rv-metrics\.is-retargeting/);
   assert.match(css, /#weeklyResistance \.analytics-chart\.is-retargeting/);
   assert.match(css, /\.tc-bar\.is-saved/);
   assert.match(app, /pulseReviewInsightMotion/);
   assert.match(uiSource(), /querySelector\("\.analytics-chart"\)/);
-  assert.match(cards, /pulseEditSaved/);
+  assert.match(cards, /tc-edit-saved-flash/);
   assert.match(cards, /tc-drop-success/);
 });
 

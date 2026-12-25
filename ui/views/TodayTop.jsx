@@ -4,6 +4,7 @@
 // render("dayPlanDialog"). Classes that motion code adds at runtime (just-picked, is-progress-bump, pointer
 // aura…) are never overwritten: state classes are toggled in layout effects, not through className.
 
+import { CardHead } from "./TodayWidgetShells.jsx";
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
@@ -66,6 +67,8 @@ export function TodayHero() {
       data-daypart={day?.viewingToday ? daypart() : undefined} data-plan-date={day?.date}>
       <div className="hero-copy">
         <span className="date-chip" id="todayDateChip">{day ? formatDateChip(parseDate(day.date)) : ""}</span>
+        {/* weather-widget.js fills it */}
+        <span id="heroWeather" className="date-chip hero-weather" hidden></span>
         {" "}
         <h2>{quote ? quote.text : <>{"不积小流，"}<br />{"无以成江海。"}</>}</h2>
         {" "}
@@ -146,10 +149,10 @@ export function FoundationsHeading() {
       <button type="button" className="tc-card-hit" id="foundationsCardHit" aria-label={day ? `${title}, ${count}, ${tr("foundations.adjust")}` : "今日基础目标, 0/0, 调整目标"}
         onClick={() => { if (!editing()) switchToView("habits"); }}></button>
       {" "}
-      <div>
+      <CardHead id="habits">
         <span className="kicker"><T k="foundations.kicker">{"FOUNDATIONS"}</T></span>
         <h2>{title}</h2>
-      </div>
+      </CardHead>
       {" "}
       <span className="tc-core-wrap">
         <b className="tc-core" id="foundationsCount">{count}</b>
@@ -199,12 +202,12 @@ export function DayPlanCard() {
   return (
     <article className="daily-goals-card" data-plan="selected-day">
       <div className="daily-goals-heading">
-        <div>
+        <CardHead id="dayplan">
           <span className="kicker"><T k="todayGoals.kicker">{"CALENDAR"}</T></span>
           <h3><T k="todayGoals.title">{"Daily Calendar"}</T></h3>
           <p><T k="todayGoals.desc">{"Calendar events for the selected day."}</T></p>
           <small id="todayPlanDate">{day ? formatDateChip(parseDate(day.date)) : ""}</small>
-        </div>
+        </CardHead>
         <div className="day-plan-heading-actions">
           <button className="calendar-sync-trigger" id="calendarConnectionButton" type="button" hidden onClick={() => openGoogleCalendarSettings()}>
             <svg viewBox="0 0 24 24" aria-hidden="true">

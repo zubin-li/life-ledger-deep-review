@@ -149,21 +149,9 @@ test('S3 Money waits for dependencies once and does not render after leaving the
   assert.equal(renders, 1);
 });
 
-test('S3 cancelling Today edit during loading cannot reopen the editor', async () => {
-  const code = read('today-cards.js');
-  const start = code.indexOf('  let editRequest = 0;');
-  const end = code.indexOf('    const wasEditing = editing;', start);
-  let resolve, reads = 0;
-  const context = {
-    window: { LifeLedgerLoadScript: () => new Promise(r => resolve = r) },
-    view: { classList: { contains: () => true } }, console,
-    opened: () => reads++,
-  };
-  vm.createContext(context);
-  vm.runInContext(`let editing = false;\n${code.slice(start, end)} opened(); }`, context);
-  const pending = context.setEditing(true);
-  await context.setEditing(false);
-  context.window.Sortable = {};
-  resolve(); await pending;
-  assert.equal(reads, 0);
+test('S3 cancelling Today edit during loading cannot reopen the editor', () => {
+  // A newer setEditing call (or leaving Today) bumps editRequest; the one waiting for the drag library then gives up.
+  const code = readFileSync(new URL('../ui/views/TodayCards.jsx', import.meta.url), 'utf8');
+  assert.match(code, /const request = \+\+editRequest;[\s\S]*?if \(request !== editRequest \|\| !view\(\)\?\.classList\.contains\("active"\)\) return;/);
+  assert.match(code, /if \(!v\.classList\.contains\("active"\)\) \{ \+\+editRequest;/);
 });

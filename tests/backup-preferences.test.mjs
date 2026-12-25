@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const app = appSource();
-const cardsSource = readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
+const cardsSource = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
 const widgetsSource = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
 const indexHtml = renderedIndex();
 const mediaSource = readFileSync(new URL("../core/media-backup.js", import.meta.url), "utf8");
@@ -174,7 +174,7 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.match(app, /const NAV_ORDER_KEY = "life-ledger-nav-order";/);
   assert.match(app, /const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";/);
   assert.match(app, /function syncWeekCollapseState\(\) \{/, "restoring preferences re-applies collapsed Week modules");
-  assert.match(cardsSource, /const KEY = "life-ledger-web-today-cards-v4" \+ NS/);
+  assert.match(cardsSource, /"life-ledger-web-today-cards-v4" \+ NS/);
   for (const key of ["life-ledger-weather-city", "life-ledger-heatmap-palette", "life-ledger-freq-habit", "life-ledger-wall-prefs"]) {
     assert.ok(widgetsSource.includes(`"${key}"`), key);
   }
@@ -184,7 +184,7 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   const parse = list => list.split(",").map(item => item.replace(/["'\s]/g, ""));
   for (const id of ["habits", "calendar", "dayplan", "tools"]) {
     const match = cardsSource.match(new RegExp(`id: "${id}",[^\\n]*?sizes: \\[([^\\]]*)\\]`));
-    assert.ok(match, `today-cards.js card ${id}`);
+    assert.ok(match, `TodayCards.jsx card ${id}`);
     assert.deepEqual(plain(sizes[id]), parse(match[1]), id);
   }
   for (const id of ["weather", "freq", "rhythm", "heatmap", "photos", "focus", "spending", "sleep", "steps", "vitals"]) {

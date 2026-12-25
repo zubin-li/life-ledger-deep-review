@@ -2,6 +2,7 @@
 // keys or a horizontal swipe), the larger writing window for the day note, and the mood-note dialog.
 // The focus page is ./Focus.jsx. Old code switches pages through setDailyToolPage(page) and opens the mood note through
 // openMoodReasonDialog(date, mood); renderHomeJournal repaints "homeJournal".
+import { CardHead } from "./TodayWidgetShells.jsx";
 import { pageState } from "../page.js";
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { dataReady, updateData, useViewTick } from "../data-store.js";
@@ -93,12 +94,12 @@ function JournalPage({ page, live }) {
     <section className="daily-tool-page daily-journal-card" id="journalToolPanel" role="tabpanel" aria-labelledby="journalToolTab" ref={section}
       aria-hidden={String(page !== "journal")} inert={page !== "journal"}>
       <div className="daily-goals-heading">
-        <div>
+        <CardHead id="tools">
           <span className="kicker"><T k="journal.kicker">{"JOURNAL & EVENTS"}</T></span>
           <h3><T k="journal.title">{"Daily Reflection"}</T></h3>
           <p><T k="journal.desc">{"Capture what happened, what moved, and what matters."}</T></p>
           <small id="journalPlanDate">{live ? formatDateChip(parseDate(date)) : ""}</small>
-        </div>
+        </CardHead>
         <div className="journal-heading-actions">
           <button className="voice-reflection-button" id="voiceReflectionButton" type="button" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true">
