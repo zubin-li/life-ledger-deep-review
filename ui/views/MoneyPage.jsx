@@ -47,7 +47,7 @@ export function MerchantIcon({ ledger, brand, categoryId, choice = "", name = ""
   return <span className="money-ico" style={{ "--c": catColor(ledger, categoryId) }} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: CAT_ICONS[key] }} /></span>;
 }
 
-function merchant(ledger, note, categoryId, imported = true, displayName = "") {
+export function merchant(ledger, note, categoryId, imported = true, displayName = "") {
   const m = merchantParts(ledger, note, imported, displayName);
   return { name: m.name, icon: <MerchantIcon ledger={ledger} brand={m.brand} categoryId={categoryId} choice={m.choice} name={m.iconName} /> };
 }

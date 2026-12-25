@@ -1,9 +1,11 @@
 /* Money page (moved from public/money-ui.js into the UI bundle, 2026-12-25; HTML strings move to JSX next). Owns #ledgerView .ledger-page when loaded (see ledger-ui.js render()).
    Data helpers live in ledger-core.js (moneyMonth, budgetHint, filterMoneyRows, guessCategory, FX helpers). */
 import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { paintPage } from "./views/MoneyPage.jsx";
 import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
-import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet } from "./views/MoneySheets.jsx";
+import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog } from "./views/MoneySheets.jsx";
 const root = globalThis;
 const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
   const FX_API = "https://api.frankfurter.dev/v1/";
@@ -155,7 +157,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
   function openAiPreview(suggestions, namesOnly) {
     ui.sheetHost = "ai";
-    const ledger = ledgerState(), root_ = sheetEl();
+    const ledger = ledgerState();
     // One row per merchant and direction: ticking it applies to every matching transaction.
     const byKey = new Map();
     for (const item of suggestions) {
@@ -167,29 +169,19 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     }
     const groups = [...byKey.values()];
     beginPickers();
-    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div><div class="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyAiTitle" tabindex="-1"><header class="money-sheet-head"><h3 id="moneyAiTitle">${t("AI 建议预览", "AI suggestions preview", "KI-Vorschläge prüfen")}</h3><button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
-      <p class="money-hint">${t("勾选后应用；原始备注保留。名称会被记住，以后导入同一商户不再询问 AI。", "Apply checked rows; original notes are preserved. Names are remembered, so the same merchant is never sent again.", "Markierte Zeilen anwenden; Originalnotizen bleiben erhalten. Namen werden gemerkt und nicht erneut gesendet.")}${suggestions.usage ? ` ${t("本次用量", "Usage", "Verbrauch")}: ${suggestions.usage.toLocaleString()} tokens.` : ""}</p>
-      <ul class="money-review-rows">${groups.map((items, i) => {
-        const item = items[0], tx = ledger.transactions.find(tx => tx.id === item.id);
-        const kind = tx.amountMinor < 0 ? "expense" : "income";
-        if (!ledger.categories.some(c => c.id === item.categoryId && c.kind === kind)) items.forEach(x => { x.categoryId = ""; });
-        return `<li class="money-ai-row" data-ai-row="${esc(item.id)}"><label><input type="checkbox" data-ai-selected="${i}" checked><span>${esc(core().rememberedName(ledger, tx) || tx.displayName || core().merchantDisplay(tx.note).name || tx.note)} → <strong>${esc(item.displayName)}</strong>${items.length > 1 ? ` <span class="money-tx-sub">× ${items.length}</span>` : ""}</span></label>${!namesOnly ? categoryPicker({ value: item.categoryId, kind, ledger, token: `ai-${i}`, onPick: id => { items.forEach(x => { x.categoryId = id || ""; }); } }) : ""}</li>`;
-      }).join("")}</ul><div class="money-sheet-actions"><button class="secondary-button" type="button" data-close-sheet>${t("取消", "Cancel", "Abbrechen")}</button><button class="primary-button" type="button" data-ai-apply ${suggestions.length ? "" : "disabled"}>${t("应用所选", "Apply selected", "Auswahl anwenden")}</button></div></div>`;
-    bindCategoryPickers(root_);
-    root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
-    const applyButton = root_.querySelector("[data-ai-apply]");
-    applyButton.addEventListener("click", () => {
-      if (applyButton.disabled) return;
-      applyButton.disabled = true;
-      const ids = [...root_.querySelectorAll("[data-ai-selected]:checked")].flatMap(el => (groups[Number(el.dataset.aiSelected)] || []).map(x => x.id));
-      const result = core().applyAiTidy(ledgerState(), suggestions, ids);
-      if (!result.undo.rows.length) { applyButton.disabled = false; return; }
-      commit(result.ledger); closeSheet(); render();
-      ctx.toast?.(t("已应用 AI 建议", "AI suggestions applied", "KI-Vorschläge angewendet"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
-    });
+    const root_ = showSheet(createElement(AiPreviewSheet, { ledger, suggestions, groups, namesOnly }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
     root_.querySelector(".money-sheet").focus();
     requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+  /** Apply the ticked AI rows once; a second click while the sheet closes does nothing. */
+  function applyAiPreview(button, suggestions, ids) {
+    if (button.disabled) return;
+    button.disabled = true;
+    const result = core().applyAiTidy(ledgerState(), suggestions, ids);
+    if (!result.undo.rows.length) { button.disabled = false; return; }
+    commit(result.ledger); closeSheet(); render();
+    ctx.toast?.(t("已应用 AI 建议", "AI suggestions applied", "KI-Vorschläge angewendet"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
   }
   function selectedAccounts(ledger) {
     if (ui.accountIds === undefined) {
@@ -388,34 +380,15 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const overlay = document.createElement("div");
     overlay.id = "moneyIconPicker";
     overlay.className = "money-icon-overlay";
-    overlay.innerHTML = `<section class="money-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="moneyIconTitle"><header class="money-sheet-head"><h3 id="moneyIconTitle">${t("选择商户图标", "Choose merchant icon", "Händlersymbol wählen")}</h3><button type="button" class="secondary-button" data-icon-close>${t("关闭", "Close", "Schließen")}</button></header><label class="money-field"><span>${t("搜索品牌或图标", "Search brands or icons", "Marken oder Symbole suchen")}</span><input type="search" class="money-input" data-icon-search autocomplete="off"></label><p class="money-hint">${t("同一商户的所有记录会一起更新。", "Applies to every entry for this merchant.", "Gilt für alle Buchungen dieses Händlers.")}</p><div class="money-icon-options" data-icon-options></div><p role="status" aria-live="polite" data-icon-count></p><div class="money-sheet-actions"><button type="button" class="secondary-button" data-icon-value="initials">${t("首字母", "Initials", "Initialen")}</button><button type="button" class="secondary-button" data-icon-value="">${t("恢复默认", "Restore default", "Standard wiederherstellen")}</button></div></section>`;
     document.body.append(overlay);
+    const dialog = createRoot(overlay);
     const close = () => {
+      dialog.unmount();
       overlay.remove();
       const target = trigger.isConnected ? trigger : [...document.querySelectorAll("[data-icon-note]")].find(button => button.dataset.iconNote === note && button.dataset.iconCategory === categoryId);
       target?.focus();
     };
-    const choose = value => {
-      commit(core().setMerchantIcon(ledgerState(), note, value));
-      // Page and open sheet are React: re-rendering keeps a possibly unsaved entry form.
-      render(); repaintSheet(); close();
-    };
-    const options = overlay.querySelector("[data-icon-options]");
-    const choices = [...Object.keys(globalThis.BRAND_LOGOS || {}).sort().map(key => ({ value: `brand:${key}`, label: key })), ...Object.keys(CAT_ICONS).map(key => ({ value: `glyph:${key}`, label: key }))];
-    const paint = () => {
-      const search = overlay.querySelector("[data-icon-search]").value.trim().toLocaleLowerCase();
-      const visible = choices.filter(c => c.label.toLocaleLowerCase().includes(search));
-      const current = core().rememberedIcon(ledgerState(), { note });
-      options.innerHTML = visible.map(c => `<button type="button" class="money-icon-option" data-icon-value="${esc(c.value)}" aria-label="${esc(c.label)}" aria-pressed="${c.value === current}">${merchantIcon(ledgerState(), "", categoryId, c.value)}<span>${esc(c.label)}</span></button>`).join("");
-      overlay.querySelector("[data-icon-count]").textContent = t(`${visible.length} 个图标`, `${visible.length} icons`, `${visible.length} Symbole`);
-    };
-    paint();
-    overlay.querySelector("[data-icon-search]").addEventListener("input", paint);
-    overlay.addEventListener("click", e => {
-      const option = e.target.closest("[data-icon-value]");
-      if (option) choose(option.dataset.iconValue);
-      else if (e.target === overlay || e.target.closest("[data-icon-close]")) close();
-    });
+    overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
     overlay.addEventListener("keydown", e => {
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); close(); return; }
@@ -425,7 +398,13 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
+    flushSync(() => dialog.render(createElement(IconPickerDialog, { note, categoryId, close })));
     overlay.querySelector("[data-icon-search]").focus();
+  }
+  function setIconChoice(note, value, close) {
+    commit(core().setMerchantIcon(ledgerState(), note, value));
+    // Page and open sheet are React: re-rendering keeps a possibly unsaved entry form.
+    render(); repaintSheet(); close();
   }
 
   const TX_KIND_LABEL = {
@@ -573,34 +552,21 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const apply = ui.reviewApply;
     const peerIds = (apply?.ids || []).filter(id => visibleIds.has(id));
     beginPickers();
-    const monthHtml = g => `<section class="money-day-group"><h4>${esc(monthLabel(g.month))} <span class="money-num">${g.totals.map(total => esc(money(total.amountMinor, total.currency))).join(" · ")}</span></h4><ul class="money-review-rows">${g.rows.map(tx => `<li class="money-review-row" data-review-row="${esc(tx.id)}">${merchantOf(ledger, tx.note, tx.categoryId, true, tx.displayName).icon}<div><strong>${esc(merchantOf(ledger, tx.note, tx.categoryId, true, tx.displayName).name || catName(ledger, tx.categoryId))}</strong><small>${esc(tx.date)} · ${esc(ledger.accounts.find(a => a.id === tx.accountId)?.name || "")}</small><span class="money-num">${esc(money(tx.amountMinor, tx.currency))}</span></div>
-      ${categoryPicker({ value: tx.categoryId, kind: tx.amountMinor < 0 ? "expense" : "", ledger, token: `review-${tx.id}`, onPick: categoryId => {
-        const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
-        if (!result) return;
-        ui.reviewApply = { ids: result.peerIds, categoryId, label: String(tx.note || "").split(" — ")[0] };
-        commit(result.ledger); render(); openReviewSheet();
-      } })}</li>`).join("")}</ul></section>`;
-    const root_ = sheetEl();
-    root_.innerHTML = `<div class="money-scrim" data-close-sheet></div><div class="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyReviewTitle" tabindex="-1">
-      <header class="money-sheet-head"><h3 id="moneyReviewTitle">${esc(reviewLabel(n))}</h3><button class="icon-button" type="button" data-close-sheet aria-label="${esc(t("关闭", "Close", "Schließen"))}">×</button></header>
-      <p class="money-hint">${t("按月整理；选一次类别，以后这个商户自动归类。", "Month by month. Pick a category once and this merchant is sorted automatically from then on.", "Monat für Monat. Einmal gewählt, wird dieser Händler künftig automatisch einsortiert.")}</p>
-      ${aiKey() && groups.length ? `<button type="button" class="secondary-button" data-ai-suggest>${t("用 AI 建议", "Suggest with AI", "Mit KI vorschlagen")}</button>` : ""}
-      ${peerIds.length ? `<p class="money-review-apply"><button type="button" class="secondary-button" data-review-apply>${esc(t(`同样应用到 ${apply.label} 的另外 ${peerIds.length} 笔`, `Apply to ${peerIds.length} more from ${apply.label}`, `Auf ${peerIds.length} weitere von ${apply.label} anwenden`))}</button></p>` : ""}
-      ${groups.length ? groups.map(g => g.earlier ? `<details data-review-earlier ${ui.reviewEarlier ? "open" : ""}><summary>${esc(t(`更早 · ${g.count}`, `Earlier · ${g.count}`, `Früher · ${g.count}`))}</summary>${g.groups.map(monthHtml).join("")}</details>` : monthHtml(g)).join("") : `<p class="money-empty">${t("全部分类完成。", "All reviewed.", "Alles geprüft.")}</p>`}
-    </div>`;
-    bindCategoryPickers(root_);
-    root_.querySelector("[data-ai-suggest]")?.addEventListener("click", e => suggestAi(false, e.target));
-    root_.querySelector("[data-review-earlier]")?.addEventListener("toggle", e => { ui.reviewEarlier = e.target.open; });
-    root_.querySelectorAll("[data-review-row]").forEach(row => row.addEventListener("click", e => { if (!e.target.closest("button")) row.querySelector("[data-picker-btn]")?.click(); }));
-    root_.querySelectorAll("[data-close-sheet]").forEach(b => b.addEventListener("click", closeSheet));
-    root_.querySelector("[data-review-apply]")?.addEventListener("click", () => {
-      let next = ledgerState();
-      peerIds.forEach(id => { next = core().reviewCategory(next, id, apply.categoryId)?.ledger || next; });
-      ui.reviewApply = null; commit(next); render(); openReviewSheet();
-    });
+    const root_ = showSheet(createElement(ReviewSheet, { ledger, groups, n, peerIds, apply, ai: !!aiKey() }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
     root_.querySelector(".money-sheet").focus();
     requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+  function reviewPick(tx, categoryId) {
+    const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
+    if (!result) return;
+    ui.reviewApply = { ids: result.peerIds, categoryId, label: String(tx.note || "").split(" — ")[0] };
+    commit(result.ledger); render(); openReviewSheet();
+  }
+  function reviewApplyPeers(peerIds, apply) {
+    let next = ledgerState();
+    peerIds.forEach(id => { next = core().reviewCategory(next, id, apply.categoryId)?.ledger || next; });
+    ui.reviewApply = null; commit(next); render(); openReviewSheet();
   }
 
 
@@ -1718,5 +1684,5 @@ export {
   dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
   openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
   presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
-  importCopyPrompt, removeImportFile, ingestImportFiles, setImportAccount, setImportOwner, importNext,
+  importCopyPrompt, removeImportFile, ingestImportFiles, applyAiPreview, reviewPick, reviewApplyPeers, setIconChoice, setImportAccount, setImportOwner, importNext,
 };

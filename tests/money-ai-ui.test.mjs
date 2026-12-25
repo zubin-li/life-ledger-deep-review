@@ -39,11 +39,12 @@ function fixture() {
     beginPickers() {}, bindCategoryPickers() {}, categoryPicker: () => '', pickerOpen: false, closeCategoryPicker() {},
     document: { getElementById: () => host, querySelector: () => null },
     openSettingsSheet() { context.ui.sheetHost = 'settings'; },
+    createElement: () => null, showSheet: () => host, AiPreviewSheet: null,
   };
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('  const AI_KEY ='), source.indexOf('  function selectedAccounts('))
     + source.slice(source.indexOf('  function closeSheet()'), source.indexOf('  function openSettingsSheet()')), context);
-  const api = vm.runInContext('({ forgetAiKey, testAiConnection, suggestAi, openAiPreview, closeSheet, busy: () => aiBusy })', context);
+  const api = vm.runInContext('({ forgetAiKey, testAiConnection, suggestAi, openAiPreview, applyAiPreview, closeSheet, busy: () => aiBusy })', context);
   return { api, core, context, element, storage, toasts, ledger: () => ledger, commits: () => commits };
 }
 
@@ -52,11 +53,11 @@ test('AI Apply selected ignores a second click during sheet close and keeps the 
   const batch = L.aiTidyBatches(f.ledger(), f.ledger().transactions)[0];
   const suggestions = L.parseAiTidy({ choices: [{ finish_reason: 'stop', message: { content: '{"items":[{"id":0,"name":"Cafe","category":"dining"}]}' } }] }, batch);
   f.api.openAiPreview(suggestions, false);
-  const apply = f.element('[data-ai-apply]');
-  apply.click();
+  const apply = { disabled: false };
+  f.api.applyAiPreview(apply, suggestions, ['a']);
   assert.equal(apply.disabled, true);
-  // Dispatch directly as well: guard against an already queued click event.
-  apply.handlers.click({ target: apply });
+  // A second (already queued) click must not apply again.
+  f.api.applyAiPreview(apply, suggestions, ['a']);
   assert.equal(f.commits(), 1);
   assert.equal(f.toasts.length, 1);
   f.toasts[0][1].onAction();

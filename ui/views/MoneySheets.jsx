@@ -7,9 +7,9 @@ import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
   openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
-  openSettingsSheet, openImportWizard, bank,
+  openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick, reviewApplyPeers, monthLabel, reviewLabel, setIconChoice, CAT_ICONS,
 } from "../money-ui.js";
-import { IconButton } from "./MoneyPage.jsx";
+import { IconButton, MerchantIcon, merchant } from "./MoneyPage.jsx";
 
 let sheetRoot = null, shown = null, opened = 0;
 /** Renders a sheet into #moneySheetRoot (fresh state per open). */
@@ -458,5 +458,62 @@ export function SettingsSheet({ ledger }) {
         </div>
       </div>
     </>
+  );
+}
+
+export function AiPreviewSheet({ ledger, suggestions, groups, namesOnly }) {
+  return (
+    <>
+      <div className="money-scrim" data-close-sheet="" onClick={closeSheet}></div>
+      <div className="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyAiTitle" tabIndex={-1}><header className="money-sheet-head"><h3 id="moneyAiTitle">{t("AI 建议预览", "AI suggestions preview", "KI-Vorschläge prüfen")}</h3><button className="icon-button" type="button" data-close-sheet="" aria-label={t("关闭", "Close", "Schließen")} onClick={closeSheet}>×</button></header>
+        <p className="money-hint">{`${t("勾选后应用；原始备注保留。名称会被记住，以后导入同一商户不再询问 AI。", "Apply checked rows; original notes are preserved. Names are remembered, so the same merchant is never sent again.", "Markierte Zeilen anwenden; Originalnotizen bleiben erhalten. Namen werden gemerkt und nicht erneut gesendet.")}${suggestions.usage ? ` ${t("本次用量", "Usage", "Verbrauch")}: ${suggestions.usage.toLocaleString()} tokens.` : ""}`}</p>
+        <ul className="money-review-rows">{groups.map((items, i) => {
+          const item = items[0], tx = ledger.transactions.find(x => x.id === item.id);
+          const kind = tx.amountMinor < 0 ? "expense" : "income";
+          if (!ledger.categories.some(c => c.id === item.categoryId && c.kind === kind)) items.forEach(x => { x.categoryId = ""; });
+          return <li key={i} className="money-ai-row" data-ai-row={item.id}><label><input type="checkbox" data-ai-selected={i} defaultChecked /><span>{`${core().rememberedName(ledger, tx) || tx.displayName || core().merchantDisplay(tx.note).name || tx.note} → `}<strong>{item.displayName}</strong>{items.length > 1 ? <>{" "}<span className="money-tx-sub">{`× ${items.length}`}</span></> : null}</span></label>{!namesOnly ? <CategoryPicker value={item.categoryId} kind={kind} ledger={ledger} token={`ai-${i}`} onPick={id => { items.forEach(x => { x.categoryId = id || ""; }); repaintSheet(); }} /> : null}</li>;
+        })}</ul><div className="money-sheet-actions">{closeButtons()}<button className="primary-button" type="button" data-ai-apply="" disabled={!suggestions.length} onClick={e => {
+          const ids = [...e.currentTarget.closest(".money-sheet").querySelectorAll("[data-ai-selected]:checked")].flatMap(el => (groups[Number(el.dataset.aiSelected)] || []).map(x => x.id));
+          applyAiPreview(e.currentTarget, suggestions, ids);
+        }}>{t("应用所选", "Apply selected", "Auswahl anwenden")}</button></div></div>
+    </>
+  );
+}
+
+export function ReviewSheet({ ledger, groups, n, peerIds, apply, ai }) {
+  const Month = ({ g }) => (
+    <section className="money-day-group"><h4>{`${monthLabel(g.month)} `}<span className="money-num">{g.totals.map(total => money(total.amountMinor, total.currency)).join(" · ")}</span></h4><ul className="money-review-rows">{g.rows.map(tx => {
+      const m = merchant(ledger, tx.note, tx.categoryId, true, tx.displayName);
+      return <li key={tx.id} className="money-review-row" data-review-row={tx.id} onClick={e => { if (!e.target.closest("button")) e.currentTarget.querySelector("[data-picker-btn]")?.click(); }}>{m.icon}<div><strong>{m.name || catName(ledger, tx.categoryId)}</strong><small>{`${tx.date} · ${ledger.accounts.find(a => a.id === tx.accountId)?.name || ""}`}</small><span className="money-num">{money(tx.amountMinor, tx.currency)}</span></div>
+        <CategoryPicker value={tx.categoryId} kind={tx.amountMinor < 0 ? "expense" : ""} ledger={ledger} token={`review-${tx.id}`} onPick={id => reviewPick(tx, id)} /></li>;
+    })}</ul></section>
+  );
+  return (
+    <>
+      <div className="money-scrim" data-close-sheet="" onClick={closeSheet}></div>
+      <div className="money-sheet money-review-sheet" role="dialog" aria-modal="true" aria-labelledby="moneyReviewTitle" tabIndex={-1}>
+        <header className="money-sheet-head"><h3 id="moneyReviewTitle">{reviewLabel(n)}</h3><button className="icon-button" type="button" data-close-sheet="" aria-label={t("关闭", "Close", "Schließen")} onClick={closeSheet}>×</button></header>
+        <p className="money-hint">{t("按月整理；选一次类别，以后这个商户自动归类。", "Month by month. Pick a category once and this merchant is sorted automatically from then on.", "Monat für Monat. Einmal gewählt, wird dieser Händler künftig automatisch einsortiert.")}</p>
+        {ai && groups.length ? <button type="button" className="secondary-button" data-ai-suggest="" onClick={e => suggestAi(false, e.currentTarget)}>{t("用 AI 建议", "Suggest with AI", "Mit KI vorschlagen")}</button> : null}
+        {peerIds.length ? <p className="money-review-apply"><button type="button" className="secondary-button" data-review-apply="" onClick={() => reviewApplyPeers(peerIds, apply)}>{t(`同样应用到 ${apply.label} 的另外 ${peerIds.length} 笔`, `Apply to ${peerIds.length} more from ${apply.label}`, `Auf ${peerIds.length} weitere von ${apply.label} anwenden`)}</button></p> : null}
+        {groups.length ? groups.map((g, i) => g.earlier
+          ? <details key={i} data-review-earlier="" open={!!ui.reviewEarlier} onToggle={e => { ui.reviewEarlier = e.currentTarget.open; }}><summary>{t(`更早 · ${g.count}`, `Earlier · ${g.count}`, `Früher · ${g.count}`)}</summary>{g.groups.map(month => <Month key={month.month} g={month} />)}</details>
+          : <Month key={i} g={g} />) : <p className="money-empty">{t("全部分类完成。", "All reviewed.", "Alles geprüft.")}</p>}
+      </div>
+    </>
+  );
+}
+
+/** Merchant icon chooser (#moneyIconPicker overlay; the overlay owns close-on-backdrop and the focus trap). */
+export function IconPickerDialog({ note, categoryId, close }) {
+  const [search, setSearch] = useState("");
+  const choices = [...Object.keys(globalThis.BRAND_LOGOS || {}).sort().map(key => ({ value: `brand:${key}`, label: key })), ...Object.keys(CAT_ICONS).map(key => ({ value: `glyph:${key}`, label: key }))];
+  const q = search.trim().toLocaleLowerCase();
+  const visible = choices.filter(c => c.label.toLocaleLowerCase().includes(q));
+  const live = ledgerState();
+  const current = core().rememberedIcon(live, { note });
+  const choose = value => setIconChoice(note, value, close);
+  return (
+    <section className="money-icon-dialog" role="dialog" aria-modal="true" aria-labelledby="moneyIconTitle"><header className="money-sheet-head"><h3 id="moneyIconTitle">{t("选择商户图标", "Choose merchant icon", "Händlersymbol wählen")}</h3><button type="button" className="secondary-button" data-icon-close="" onClick={close}>{t("关闭", "Close", "Schließen")}</button></header><label className="money-field"><span>{t("搜索品牌或图标", "Search brands or icons", "Marken oder Symbole suchen")}</span><input type="search" className="money-input" data-icon-search="" autoComplete="off" autoFocus value={search} onChange={e => setSearch(e.target.value)} /></label><p className="money-hint">{t("同一商户的所有记录会一起更新。", "Applies to every entry for this merchant.", "Gilt für alle Buchungen dieses Händlers.")}</p><div className="money-icon-options" data-icon-options="">{visible.map(c => <button key={c.value} type="button" className="money-icon-option" data-icon-value={c.value} aria-label={c.label} aria-pressed={String(c.value === current)} onClick={() => choose(c.value)}><MerchantIcon ledger={live} brand="" categoryId={categoryId} choice={c.value} /><span>{c.label}</span></button>)}</div><p role="status" aria-live="polite" data-icon-count="">{t(`${visible.length} 个图标`, `${visible.length} icons`, `${visible.length} Symbole`)}</p><div className="money-sheet-actions"><button type="button" className="secondary-button" data-icon-value="initials" onClick={() => choose("initials")}>{t("首字母", "Initials", "Initialen")}</button><button type="button" className="secondary-button" data-icon-value="" onClick={() => choose("")}>{t("恢复默认", "Restore default", "Standard wiederherstellen")}</button></div></section>
   );
 }
