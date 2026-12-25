@@ -35,7 +35,7 @@ test("import wizard takes several files and pairs by source", () => {
   assert.match(money, /Interne Verrechnung/);
   assert.match(money, /可能是自己账户转账/);
   assert.match(money, /Possibly own transfer/);
-  assert.match(money, /data-setting="ownerNames"/);
+  assert.match(money, /"?data-setting"?[=:] ?"ownerNames"/);
   assert.match(money, /无法读取/);
   assert.match(money, /Unreadable/);
   assert.match(money, /Nicht lesbar/);

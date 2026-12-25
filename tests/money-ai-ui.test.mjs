@@ -43,8 +43,7 @@ function fixture() {
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('  const AI_KEY ='), source.indexOf('  function selectedAccounts('))
     + source.slice(source.indexOf('  function closeSheet()'), source.indexOf('  function openSettingsSheet()')), context);
-  const api = vm.runInContext('({ bindAiSettings, suggestAi, openAiPreview, closeSheet, busy: () => aiBusy })', context);
-  api.bindAiSettings(host);
+  const api = vm.runInContext('({ forgetAiKey, testAiConnection, suggestAi, openAiPreview, closeSheet, busy: () => aiBusy })', context);
   return { api, core, context, element, storage, toasts, ledger: () => ledger, commits: () => commits };
 }
 
@@ -80,7 +79,7 @@ test('AI close, forget and replacement runs abort immediately; old completions c
   requests[0].resolve([]); requests[1].resolve([]);
   await Promise.all([first, second]);
   assert.equal(f.api.busy(), true);
-  f.element('[data-ai-forget]').click();
+  f.api.forgetAiKey(f.element('[data-ai-key-form]'));
   assert.equal(requests[2].signal.aborted, true);
   assert.equal(f.api.busy(), false);
   requests[2].resolve([{ id: 'a', displayName: 'Cafe' }]);
@@ -97,7 +96,7 @@ test('AI close, forget and replacement runs abort immediately; old completions c
   assert.equal(f.context.ui.sheetHost, 'settings');
 
   f.storage.set('ll-device-deepseek-key', 'synthetic-key');
-  const connection = f.element('[data-ai-test]').click();
+  const connection = f.api.testAiConnection(f.element('[data-ai-key-form]'), f.element('[data-ai-test]'), () => {}, () => {});
   await new Promise(resolve => setImmediate(resolve));  // the provider's model list is fetched first
   f.api.closeSheet();
   assert.equal(requests[4].signal.aborted, true);

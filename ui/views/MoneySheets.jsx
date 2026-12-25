@@ -6,6 +6,8 @@ import { flushSync } from "react-dom";
 import {
   ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
   pickerBinds, openBoundPicker, learnText, lookupRate, dayLabel, categoryReasonText, merchantOf, nextDue, payeeOf,
+  aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
+  openSettingsSheet, openImportWizard, bank,
 } from "../money-ui.js";
 import { IconButton } from "./MoneyPage.jsx";
 
@@ -287,6 +289,171 @@ export function RecurringSheet({ ledger, rec }) {
               : <p className="money-ios-empty">{t("账单里还没有这笔扣款。", "No payment on your statements yet.", "Noch keine Zahlung in deinen Auszügen.")}</p>}</div>
           </div>
           <button type="button" className="money-link money-rec-remove" data-rec-delete="" onClick={remove}>{t("这不是固定开销", "Not a fixed cost", "Keine Fixkosten")}</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Text inputs commit on the native change event (blur / Enter), as before; React's onChange fires per keystroke.
+const onCommit = fn => el => { if (el) el.onchange = fn; };
+
+function AiSettings() {
+  const form = useRef(null);
+  const [status, setStatus] = useState("");
+  const [models, setModels] = useState([]);
+  const { endpoint, model } = aiProvider();
+  const has = !!aiKey();
+  const preset = presetFor(endpoint)?.id || (endpoint ? "custom" : "");
+  const onPreset = e => {
+    const f = form.current, p = core().AI_PROVIDERS.find(x => x.id === e.target.value);
+    if (p) { f.elements.aiEndpoint.value = p.endpoint; f.elements.aiModel.value = p.model; }
+    else if (e.target.value === "custom") { f.elements.aiEndpoint.value = ""; f.elements.aiModel.value = ""; f.elements.aiEndpoint.focus(); }
+  };
+  return (
+    <section className="money-ios-group"><h4 className="money-ios-cap">{t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div className="money-ios-card money-ai-settings">
+      <p>{aiSummary()}</p><p className="money-hint">{t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机；AI 的建议要你确认后才会生效。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device and suggestions need your confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <form ref={form} data-ai-key-form="" onSubmit={e => { e.preventDefault(); const msg = saveAiKey(form.current); if (msg) setStatus(msg); }}><label className="money-field"><span>{t("服务商", "Provider", "Anbieter")}</span><select className="money-input" name="aiPreset" data-ai-preset="" defaultValue={preset} onChange={onPreset}><option value="">{t("请选择…", "Choose…", "Auswählen…")}</option>{core().AI_PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="custom">{t("其他（自填地址）", "Other (enter address)", "Andere (Adresse eingeben)")}</option></select></label>
+      <label className="money-field"><span>{t("API 地址", "API address", "API-Adresse")}</span><input className="money-input" type="url" name="aiEndpoint" data-ai-endpoint="" autoComplete="off" spellCheck="false" maxLength={300} placeholder="https://…/v1" defaultValue={endpoint} /></label>
+      <label className="money-field"><span>{t("模型", "Model", "Modell")}</span><input className="money-input" type="text" name="aiModel" data-ai-model="" list="moneyAiModels" autoComplete="off" spellCheck="false" maxLength={120} defaultValue={model} /><datalist id="moneyAiModels" data-ai-models="">{models.map(id => <option key={id} value={id}></option>)}</datalist></label>
+      <label className="money-field"><span>{t("API 密钥", "API key", "API-Schlüssel")}</span><input className="money-input" type="password" name="aiKey" data-ai-key="" autoComplete="off" spellCheck="false" maxLength={256} placeholder={has ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("你自己的密钥", "Your own key", "Dein eigener Schlüssel")} /></label>
+      <div className="money-sheet-actions"><button className="secondary-button" type="submit">{t("保存密钥", "Save key", "Schlüssel speichern")}</button><button className="secondary-button" type="button" data-ai-test="" onClick={e => testAiConnection(form.current, e.currentTarget, setStatus, setModels)}>{t("测试连接", "Test connection", "Verbindung testen")}</button><button className="secondary-button" type="button" data-ai-forget="" disabled={!has} onClick={() => { const msg = forgetAiKey(form.current); if (msg) setStatus(msg); }}>{t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
+      <p data-ai-status="" role="status" aria-live="polite">{status}</p><button className="secondary-button" type="button" data-ai-tidy="" disabled={!has} onClick={e => suggestAi(true, e.currentTarget)}>{t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>
+  );
+}
+
+function MoneySources({ ledger }) {
+  const today = ctxNow().iso(new Date());
+  const income = core().fixedIncomeSources(ledger, { today });
+  const subscriptions = core().subscriptionSources(ledger).map(r => ({ ...r, merchantKey: r.merchantKey || core().recurringMerchantGroupKey(r.label || r.note) }));
+  const suggestions = core().detectRecurringCandidates(ledger, { months: 3, today }).map(c => ({ ...c, enabled: false, suggestion: true, transactionId: c.transactionIds.at(-1) }));
+  const configure = (source, kind, remove) => {
+    const next = core().configureMoneySource(ledgerState(), { kind, id: source.id || "", merchantKey: source.merchantKey, currency: source.currency,
+      transactionId: source.transactionId || "", remove, enabled: !source.enabled });
+    if (next) { commit(next); render(); openSettingsSheet(); }
+  };
+  const sourceRow = (source, kind, i) => {
+    const label = String(source.label || source.merchantKey || t("订阅", "Subscription", "Abo")).split(" — ")[0];
+    const attrs = { "data-source-kind": kind, "data-source-id": source.id || "", "data-source-key": source.merchantKey, "data-source-currency": source.currency, "data-source-tx": source.transactionId || "" };
+    return <div key={i} className="money-ios-row money-source-row"><div className="money-ios-label"><strong>{label}</strong><small>{source.currency}{kind === "subscription" ? ` · ${money(-source.amountMinor, source.currency)}` : ""}{source.suggestion ? ` · ${t("建议", "Suggested", "Vorschlag")}` : ""}</small></div><div className="money-ios-control"><button type="button" className="money-switch" role="switch" aria-label={label} aria-checked={String(!!source.enabled)} data-source-toggle="" {...attrs} onClick={() => configure(source, kind, false)}></button><button type="button" className="money-link" data-source-remove="" {...attrs} aria-label={t(`移除 ${label}`, `Remove ${label}`, `${label} entfernen`)} onClick={() => configure(source, kind, true)}>{source.suggestion ? t("忽略", "Dismiss", "Ignorieren") : t("移除", "Remove", "Entfernen")}</button></div></div>;
+  };
+  const merchants = new Map();
+  ledger.transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(tx => {
+    if (tx.transfer || tx.accountTransfer || !tx.note || (tx.amountMinor > 0 && core().isExpenseTx(ledger, tx))) return;
+    const kind = tx.amountMinor > 0 ? "income" : "subscription";
+    const key = kind === "income" ? core().reviewMerchantKey(tx.note) : core().recurringMerchantGroupKey(tx.note);
+    const id = kind === "income" ? `${kind}:${tx.currency}:${key}` : core().subscriptionKey({ merchantKey: key, currency: tx.currency, amountMinor: tx.amountMinor });
+    if (key && !merchants.has(id)) merchants.set(id, { tx, kind });
+  });
+  const none = <p className="money-ios-empty">{t("尚未检测到", "None detected yet", "Noch nichts erkannt")}</p>;
+  const subs = [...subscriptions, ...suggestions];
+  const add = e => {
+    e.preventDefault();
+    const select = e.currentTarget.elements.transaction;
+    const next = core().configureMoneySource(ledgerState(), { kind: select.selectedOptions[0]?.dataset.kind, transactionId: select.value });
+    if (next) { commit(next); render(); openSettingsSheet(); }
+  };
+  return (
+    <section className="money-ios-group"><h4 className="money-ios-cap">{t("固定收入与订阅", "Fixed income & subscriptions", "Feste Einnahmen & Abos")}</h4>
+      <p className="money-hint">{t("开关只改变归类，不会生成流水。固定收入按每笔入账前后各两个月判断，另有至少两个月金额相近（±10%）。这里只列最近四个账单月仍活跃的来源及手动添加项。其他收入仍计入总收入。", "Switches change classification only, never create entries. Fixed income needs similar credits (±10%) in two other months within two months before or after each credit. This list shows sources active in the latest four statement months and your additions. Other income stays in total income.", "Schalter ändern nur die Zuordnung, erzeugen keine Buchungen. Feste Einnahmen benötigen ähnliche Beträge (±10 %) in zwei weiteren Monaten innerhalb von je zwei Monaten davor oder danach. Die Liste zeigt in den letzten vier Auszugsmonaten aktive Quellen und eigene Ergänzungen. Sonstige Einnahmen bleiben im Gesamtbetrag.")}</p>
+      <h5>{t("固定收入", "Fixed income", "Feste Einnahmen")}</h5><div className="money-ios-card">{income.length ? income.map((s, i) => sourceRow(s, "income", i)) : none}</div>
+      <h5>{t("订阅", "Subscriptions", "Abos")}</h5><div className="money-ios-card">{subs.length ? subs.map((s, i) => sourceRow(s, "subscription", i)) : none}</div>
+      <form className="money-source-add" data-source-form="" onSubmit={add}><label className="money-field"><span>{t("从已有流水添加商户或付款方", "Add a merchant or payer from your entries", "Händler oder Zahler aus Buchungen hinzufügen")}</span><select className="money-select" name="transaction" required defaultValue=""><option value="">{t("选择商户或付款方", "Choose merchant or payer", "Händler oder Zahler wählen")}</option>{["income", "subscription"].map(kind => <optgroup key={kind} label={kind === "income" ? t("固定收入", "Fixed income", "Feste Einnahmen") : t("订阅", "Subscriptions", "Abos")}>{[...merchants.values()].filter(v => v.kind === kind).map(({ tx }) => <option key={tx.id} value={tx.id} data-kind={kind}>{`${String(tx.note).split(" — ")[0]} · ${kind === "subscription" ? money(-tx.amountMinor, tx.currency) : tx.currency}`}</option>)}</optgroup>)}</select></label><button type="submit" className="secondary-button">{t("添加", "Add", "Hinzufügen")}</button></form>
+    </section>
+  );
+}
+
+export function SettingsSheet({ ledger }) {
+  const ctx = ctxNow();
+  const s = ledger.settings;
+  const hint = core().budgetHint(ledger, navNow().month);
+  const kinds = { checking: t("活期", "Checking", "Girokonto"), credit: t("信用卡", "Credit card", "Kreditkarte"), savings: t("储蓄", "Savings", "Sparkonto"), cash: t("现金", "Cash", "Bargeld") };
+  const setRow = (label, control, sub) => <div className="money-ios-row">{sub ? <div className="money-ios-label"><span>{label}</span><small>{sub}</small></div> : <span className="money-ios-label">{label}</span>}<span className="money-ios-control">{control}</span></div>;
+  const batches = (ledger.meta.importBatches || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const B = bank();
+  const setSetting = (key, value) => { const l = ledgerState(); l.settings[key] = value; commit(l); openSettingsSheet(); };
+  const toggle = key => <button className="money-switch" type="button" role="switch" aria-checked={String(!!s[key])} data-setting-toggle={key} onClick={() => setSetting(key, !ledgerState().settings[key])}></button>;
+  const undoImport = id => {
+    const res = B?.undoImport(ledgerState(), id);
+    if (res?.undone) {
+      ui.importSummary = null;
+      commit(res.ledger);
+      ctx.toast?.(t("已撤销该次导入", "That import was undone", "Import rückgängig gemacht"));
+      render();
+    }
+  };
+  const addAccount = e => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const name = f.elements.name.value.trim();
+    if (!name) return;
+    const l = ledgerState();
+    l.accounts.push({ id: core().createId(), name: name.slice(0, 60), currency: l.settings.defaultCurrency, kind: f.elements.kind.value, icon: "wallet", color: "sage", archived: false, openingBalanceMinor: 0, openingDate: "" });
+    commit(core().normalize(l));
+    ui.settingsAddAccount = false;
+    openSettingsSheet();
+  };
+  return (
+    <>
+      <div className="money-scrim" data-close-sheet="" onClick={closeSheet}></div>
+      <div className="money-sheet money-sheet--settings money-sheet--ios" role="dialog" aria-modal="true" aria-labelledby="moneySettingsTitle">
+        <header className="money-sheet-head"><h3 id="moneySettingsTitle">{t("设置", "Settings", "Einstellungen")}</h3>
+        <button className="icon-button" type="button" data-close-sheet="" aria-label={t("关闭", "Close", "Schließen")} onClick={closeSheet}>×</button></header>
+        <div className="money-ios-body" id="moneySettings">
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("币种", "Currency", "Währung")}</h4>
+            <div className="money-ios-card">
+              {setRow(t("默认币种", "Default currency", "Standardwährung"), <select className="money-select" data-setting="defaultCurrency" defaultValue={s.defaultCurrency} onChange={e => setSetting("defaultCurrency", e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>)}
+              {setRow(t("每笔可选币种", "Currency per entry", "Währung pro Eintrag"), toggle("perEntryCurrency"))}
+              {setRow(t("自动获取汇率", "Fetch rates automatically", "Kurse automatisch holen"), toggle("autoFx"))}
+            </div>
+          </section>
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("预算", "Budget", "Budget")}</h4>
+            <div className="money-ios-card">
+              {setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), <span className="money-budget-wrap"><input className="money-input money-budget-input" inputMode="decimal" data-setting="monthlyBudgetMinor" defaultValue={s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : ""} placeholder={t("未设置", "Off", "Aus")} ref={onCommit(e => setSetting("monthlyBudgetMinor", core().parseMoneyInput(e.target.value) || 0))} /><span className="money-budget-suf">€</span></span>, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
+            </div>
+          </section>
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("类别", "Categories", "Kategorien")}</h4>
+            <div className="money-ios-card">
+              <button type="button" className="money-ios-nav" data-open-categories="" onClick={openCategorySheet}><span>{t("类别与规则", "Categories & rules", "Kategorien & Regeln")}</span><span aria-hidden="true">›</span></button>
+            </div>
+          </section>
+          <MoneySources ledger={ledger} />
+          <AiSettings />
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("账户", "Accounts", "Konten")}</h4>
+            <div className="money-ios-card">
+              {ledger.accounts.filter(a => !a.archived).map(a => {
+                const bal = B?.accountBalance ? B.accountBalance(ledger, a.id) : 0;
+                const clos = ledger.meta.bankStatementClosing?.[a.id];
+                let warn = null;
+                if (B?.checkClosingBalance && clos?.closingBalanceMinor != null) {
+                  const chk = B.checkClosingBalance(ledger, a.id, clos.closingBalanceMinor, clos.asOfDate || "");
+                  if (chk.warning) warn = <p className="money-ios-warn">{t(`余额与账单期末相差 ${money(Math.abs(chk.diff))}`, `Balance differs from statement by ${money(Math.abs(chk.diff))}`, `Saldo weicht um ${money(Math.abs(chk.diff))} ab`)}</p>;
+                }
+                return <div key={a.id} className="money-ios-row money-ios-row--acc"><div className="money-ios-label"><strong>{a.name}</strong><small>{kinds[a.kind] || a.kind}</small>{warn}</div><span className="money-ios-control money-num">{money(bal, a.currency)}</span></div>;
+              })}
+              <button type="button" className="money-ios-nav" data-settings-add-account="" onClick={() => { ui.settingsAddAccount = true; openSettingsSheet(); }}><span>{t("添加账户", "Add account", "Konto hinzufügen")}</span><span>＋</span></button>
+              {ui.settingsAddAccount ? <form className="money-account-form money-ios-account-form" data-account-form="" onSubmit={addAccount}>
+                <input className="money-input" name="name" required placeholder={t("账户名称", "Account name", "Kontoname")} />
+                <select className="money-select" name="kind">{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <button className="primary-button" type="submit">{t("保存", "Save", "Speichern")}</button></form> : null}
+            </div>
+          </section>
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("导入", "Import", "Import")}</h4>
+            <div className="money-ios-card">
+              <button type="button" className="money-ios-nav" data-money-import="" onClick={() => openImportWizard()}><span>{t("导入银行账单", "Import bank statement", "Kontoauszug importieren")}</span><span aria-hidden="true">›</span></button>
+              {batches.length ? batches.map(b => {
+                const acc = ledger.accounts.find(a => a.id === b.accountId);
+                const n = (b.newTxIds?.length || 0) + (b.merges?.length || 0);
+                const when = b.createdAt ? dayLabel(ctx.iso(new Date(b.createdAt)), false) : "—";
+                return <div key={b.id} className="money-ios-row money-ios-row--imp"><div className="money-ios-label"><strong>{when}</strong><small>{`${acc?.name || ""} · ${t(`${n} 笔`, `${n} entries`, `${n} Buchungen`)}`}</small></div><button className="secondary-button money-import-undo" type="button" data-import-undo={b.id} onClick={() => undoImport(b.id)}>{t("撤销", "Undo", "Rückgängig")}</button></div>;
+              }) : <p className="money-ios-empty">{t("还没有导入", "No imports yet", "Noch keine Importe")}</p>}
+            </div>
+          </section>
+          <section className="money-ios-group"><h4 className="money-ios-cap">{t("我的姓名", "Own names", "Eigene Namen")}</h4>
+            <div className="money-ios-card">
+              {setRow(t("姓名", "Name", "Name"), <input className="money-input money-ios-input" data-setting="ownerNames" defaultValue={(s.ownerNames || []).join(", ")} autoComplete="name" ref={onCommit(e => setSetting("ownerNames", e.target.value.split(/[,，]/).map(v => v.trim()).filter(Boolean)))} />, t("用于识别转给自己的转账", "Recognise transfers to yourself", "Eigene Umbuchungen erkennen"))}
+            </div>
+          </section>
         </div>
       </div>
     </>
