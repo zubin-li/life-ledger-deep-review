@@ -5,8 +5,9 @@ All notable changes are documented here.
 ## [Unreleased]
 
 - Guard rollback command generation across split/compressed state formats. Reject stale IndexedDB writes from other tabs, preserve wall media when clearing records, protect consecutive restores and retain undo archives.
-- Refuse bank-import undo after later edits or without a historical post-import image; preserve confirmed repayments and require matching purchase totals for automatic coverage. Separate AI key storage from explicit automatic-send/apply consent in English, Chinese and German.
+- Refuse bank-import undo after later edits or without a historical post-import image; never recompute confirmed or manually set card repayments. Separate AI key storage from explicit automatic-send/apply consent in English, Chinese and German.
 - Adapt restore tests to async persistence, retain duplicate-transfer undo coverage, reject ambiguous bank/manual merges, and protect editor caret/IME and foreign edits without reliable rates. Tests added for Actions; not run locally.
+- Diary drawer, timeline detail, journal pop-out and week/month reflections keep both texts when a sync changes the note while you type (another device's text first, then yours), instead of silently dropping one. Restore undo archives rotate at five instead of locking restores; import undo works after picking categories in the wizard.
 
 
 - Preserve unsent edits across first sync, authentication failures and conflict persistence; save merged records before advancing the sync baseline. Isolate demo cloud, focus and restore state and retain legacy demo records.
