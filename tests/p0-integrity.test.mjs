@@ -71,7 +71,7 @@ test("P0 M2-5: edits during conflict-copy flush survive adoption and retry", asy
 });
 
 test("P0 M2-2: cloud-hosted demo uses local transport and separate recovery/focus keys", () => {
-  const context = { location: { search: "?mode=cloudflare&local-preview=demo-showcase-v1" }, URLSearchParams,
+  const context = { location: { search: "?local-preview=demo-showcase-v1" }, URLSearchParams,
     LIFE_LEDGER_DEPLOYMENT_MODE: "cloudflare", LifeLedgerCloudBase: { deploymentConfig() { throw new Error("demo must not contact adapter"); } } };
   vm.createContext(context);
   vm.runInContext(source("core/config.js").replace(/^export /gm, "")

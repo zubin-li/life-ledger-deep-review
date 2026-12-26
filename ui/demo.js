@@ -95,8 +95,12 @@ export function maybeApplyDemoWorkspace() {
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
   // A device that still holds the sample drops it once at boot; the pre-sample backup in Settings stays.
   if (!showcase) {
-    // A legacy demo marker does not prove that the workspace contains only fictional records.
-    // Keep all records; the user can explicitly clear a sample in Settings.
+    // A demo marker alone does not prove the workspace is fictional (M2-9): drop it at boot only while
+    // nothing was saved since it was seeded; otherwise keep it until the user clears it in Settings.
+    // ponytail: "untouched" = updatedAt within a minute of seededAt; a per-record origin tag is the upgrade.
+    const meta = data().meta || {};
+    const untouched = Math.abs((Number(meta.updatedAt) || 0) - Date.parse(meta.demo?.seededAt || "")) < 60_000;
+    if (localEdition && api.isDemoActive(data()) && untouched) dropSampleWorkspace(api);
     return;
   }
   const eligible = true;

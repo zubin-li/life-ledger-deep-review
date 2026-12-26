@@ -72,10 +72,12 @@ export const CURRENT_STARTER_HABIT_IDS = new Set(seed.habits.map(habit => habit.
 export const requestedMode = params.get("mode");
 export const desktopMode = params.get("desktop");
 export const cloudBaseConfigured = !workspaceSuffix && Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
-export const deploymentMode = workspaceSuffix ? "local" : requestedMode === "local" || requestedMode === "cloudflare"
+// The sample preview never inherits the site's cloud mode (M2-2: it would overwrite real records);
+// only an explicit ?mode= (fakecloud tests, deliberate dev runs) connects it.
+export const deploymentMode = requestedMode === "local" || requestedMode === "cloudflare"
   ? requestedMode
-  : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
+  : workspaceSuffix ? "local" : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
 export const hostedCloudMode = deploymentMode === "cloudflare";
-export const cloudProvider = workspaceSuffix ? "local" : cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
+export const cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
 // Photos: cloud edition → private R2 storage; local web edition + Mac app → this device's IndexedDB (user 10/27).
 export const photosEnabled = hostedCloudMode || cloudProvider === "local";
