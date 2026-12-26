@@ -598,6 +598,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     constLine(/^const SIDEBAR_KEY = .*;$/m),
     constLine(/^const CALENDAR_VIEW_KEY = .*;$/m),
     constLine(/^const REMINDER_KEY = .*;$/m),
+    'const workspaceSuffix = "";', // core/config.js default outside the demo preview
     constLine(/^const RESTORE_SAFETY_KEY = .*;$/m),
     RESTORE_STUBS,
     PAGE_SHIM,
