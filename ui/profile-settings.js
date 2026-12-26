@@ -149,23 +149,33 @@ export function openSettingsDialog() {
   dialog.showModal();
 }
 export function loadSampleWorkspace() {
-  if (pageState.desktopMode === "tauri-local") { loadMacSample(); return; }
+  if (pageState.desktopMode === "tauri-local" && pageState.previewName !== "demo-showcase-v1") { loadMacSample(); return; }
   localStorage.removeItem(demoDismissedStorageKey());
   pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
   reloadAfterSave();
 }
 export async function restoreLocalRecords() {
+  if (pageState.previewName === "demo-showcase-v1") return;
   let backup;
   try { backup = JSON.parse(pageState.stateStorage.getItem(pageState.LOCAL_BACKUP_KEY) || "null"); } catch { backup = null; }
   if (!backup?.keys) return;
-  if (!(await window.appConfirm(languageText("用之前的记录替换当前的示例数据？", "Replace the sample data with your earlier records?", "Beispieldaten durch deine früheren Einträge ersetzen?")))) return;
-  if (pageState.desktopMode === "tauri-local") { removeLocalKeys(); await removeDemoWallPhotos(); } else wipeLocalRecords();
+  if (!(await window.appConfirm(languageText("用之前的记录替换当前记录？当前记录会保留为本机恢复副本，照片不会删除。", "Replace current records with earlier records? A local recovery copy will be kept; photos will be preserved.", "Aktuelle Einträge durch frühere ersetzen? Eine lokale Wiederherstellungskopie bleibt erhalten; Fotos bleiben bestehen.")))) return;
+  pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(readData()));
+  const error = await pageState.stateStorage.flush?.();
+  if (error) throw error;
   Object.entries(backup.keys).forEach(([key, value]) => pageState.stateStorage.setItem(key, value));
   setPref(demoDismissedStorageKey(), "1"); // never re-seed over restored records
   pageState.stateStorage.removeItem(pageState.LOCAL_BACKUP_KEY);
   reloadAfterSave();
 }
 export async function clearLocalRecords() {
+  if (pageState.previewName === "demo-showcase-v1") {
+    pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
+    pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
+    localStorage.removeItem("life-ledger-focus-active-demo-showcase-v1");
+    reloadAfterSave();
+    return;
+  }
   if (!(await window.appConfirm(languageText(
     "确定清除这台设备上的全部记录？此操作不能撤销。需要的话先用「导入与导出」备份。",
     "Clear every record on this device? This cannot be undone. Export a backup first if you need one.",

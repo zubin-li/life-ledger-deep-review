@@ -293,6 +293,7 @@
         date: cols.findIndex(c => /^buchungsdatum$/i.test(c)),
         bookingDate: cols.findIndex(c => /wertstellung/i.test(c)),
         payee: cols.findIndex(c => /zahlungsempf/i.test(c)),
+        payer: cols.findIndex(c => /zahlungspflicht/i.test(c)),
         text: cols.findIndex(c => /verwendungszweck/i.test(c)),
         amount: cols.findIndex(c => /betrag/i.test(c)),
         status: cols.findIndex(c => /^status$/i.test(c)),
@@ -778,7 +779,8 @@
         parsed.unreadable.push({ raw: cols.join(delim) });
         continue;
       }
-      const payee = colVal(cols, m.payee);
+      const payee = parsed.presetId === "dkb" && amountMinor > 0
+        ? colVal(cols, m.payer) : colVal(cols, m.payee);
       let text = colVal(cols, m.text);
       if (!text && Number.isInteger(m.text2) && m.text2 >= 0) text = colVal(cols, m.text2);
       const status = colVal(cols, m.status);
@@ -1317,8 +1319,9 @@
     };
 
     const mergeOps = [];
+    const mergedTxIds = new Set();
     for (const item of plan.matched || []) {
-      const txId = merges[item.index] ?? (item.auto ? item.txId : null);
+      const txId = Object.hasOwn(merges, item.index) ? merges[item.index] : (item.auto ? item.txId : null);
       if (txId) mergeOps.push({ item, txId });
     }
     for (const item of plan.new || []) {
@@ -1326,6 +1329,11 @@
         mergeOps.push({ item, txId: merges[item.index] });
         takeNew.delete(item.index);
       }
+    }
+    for (const op of mergeOps) {
+      // A manual record may absorb at most one bank row; reject an ambiguous commit atomically.
+      if (mergedTxIds.has(op.txId)) throw new Error("duplicate-merge-target");
+      mergedTxIds.add(op.txId);
     }
     for (const op of mergeOps) applyMerge(op.item, op.txId);
 

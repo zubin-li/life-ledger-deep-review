@@ -173,7 +173,9 @@
   }
 
   async function parseBundlePreview(source, fileSize) {
-    const { manifest } = await parseBundleHeader(source, fileSize);
+    const { manifest, entries } = await parseBundleStream(source, fileSize);
+    // Validate all advertised bytes before the restore can replace any records.
+    for (const entry of entries) await entry.readBlob();
     return manifest;
   }
 

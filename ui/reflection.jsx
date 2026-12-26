@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { reconcileTextEdit } from "../core/text-edit.js";
 
 // One editable reflection (week, month): every keystroke is saved, so the store is the truth.
 // While the field is focused or an IME is composing, outside updates (sync, voice, re-render) never
@@ -7,11 +8,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 export function useReflection({ scope, saved, lang, read, write, show }) {
   const [draft, setDraft] = useState(saved);
   const focused = useRef(false), composing = useRef(false), draftScope = useRef(scope), composeScope = useRef("");
+  const baseline = useRef(saved);
   useLayoutEffect(() => {
     if (draftScope.current !== scope || (!focused.current && !composing.current)) {
       draftScope.current = scope;
       composing.current = false;
       setDraft(saved);
+      baseline.current = saved;
     }
   }, [scope, saved]);
   const shownFor = useRef("");
@@ -29,7 +32,7 @@ export function useReflection({ scope, saved, lang, read, write, show }) {
       focused.current = false;
       if (composing.current) return;
       const latest = read();
-      if (latest.scope === draftScope.current) setDraft(latest.text);
+      if (latest.scope === draftScope.current) { setDraft(latest.text); baseline.current = latest.text; }
       // No reset: an empty card may hold buttons (Dictate, Timeline); collapsing it on blur ate their click.
       show(latest.text);
     },
@@ -43,13 +46,26 @@ export function useReflection({ scope, saved, lang, read, write, show }) {
         if (latest.scope === draftScope.current) event.currentTarget.value = latest.text;
         return;
       }
-      setDraft(event.currentTarget.value);
-      write(scope, event.currentTarget.value);
+      const latest = read();
+      if (latest.scope !== scope) return;
+      const text = reconcileTextEdit(baseline.current, event.currentTarget.value, latest.text);
+      baseline.current = text;
+      event.currentTarget.value = text;
+      setDraft(text);
+      write(scope, text);
       if (!focused.current) show(event.currentTarget.value);
     },
     onInput(event) {
       setDraft(event.currentTarget.value);
-      if (!composing.current && !event.nativeEvent.isComposing) write(scope, event.currentTarget.value);
+      if (!composing.current && !event.nativeEvent.isComposing) {
+        const latest = read();
+        if (latest.scope !== scope) return;
+        const text = reconcileTextEdit(baseline.current, event.currentTarget.value, latest.text);
+        baseline.current = text;
+        event.currentTarget.value = text;
+        setDraft(text);
+        write(scope, text);
+      }
       if (!focused.current && !composing.current) show(event.currentTarget.value);
     },
   };

@@ -96,7 +96,7 @@ export function DayDrawer() {
   const log = live ? getLog(date) : null;
 
   // The note follows the day each time the panel is (re)drawn, like the old renderer; typing doesn't redraw it.
-  useLayoutEffect(() => { if (live && note.current) note.current.value = log.note || ""; }, [tick]);
+  useLayoutEffect(() => { if (live && note.current) note.current.value = log.note || ""; }, [tick, date, log?.note]);
   useLayoutEffect(() => { if (live && open) void loadCalendarPhotoMonth(parseDate(date)); }, [tick]);
 
   if (!live) {

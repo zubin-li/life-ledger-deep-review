@@ -179,16 +179,23 @@ export function attachVoiceInput(field, existingButton) {
   if (!existingButton) field.after(button);
 }
 
+let pendingVoiceSave = null;
 async function saveVoiceReflection({ date, text }) {
   if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
   if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
   let pullResult = null;
   if (pageState.cloudMode && !pageState.coreCloud.authExpired) pullResult = await pullCloudState();
-  if (pageState.cloudMode && (!pageState.coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) return;
-  const note = appendReflection(getLog(date).note || "", text);
-  updateData(data => { data.logs[date] = { ...getLog(date), note }; }, { skipCloud: true, bumpUpdatedAt: true });
+  if (pageState.cloudMode && (!pageState.coreCloud.syncReady() || pullResult?.outcome === "auth" || pullResult?.outcome === "failure")) throw new Error("Voice reflection sync unavailable");
+  if (!(pendingVoiceSave?.date === date && pendingVoiceSave.text === text && String(getLog(date).note || "").includes(pendingVoiceSave.note))) {
+    const note = appendReflection(getLog(date).note || "", text);
+    updateData(data => { data.logs[date] = { ...getLog(date), note }; }, { skipCloud: true, bumpUpdatedAt: true });
+    pendingVoiceSave = { date, text, note };
+  }
   renderHomeJournal();
-  if (pageState.cloudMode) await pushCloudState({ force: true });
+  const persistenceError = await pageState.stateStorage.flush?.();
+  if (persistenceError) throw persistenceError;
+  if (pageState.cloudMode && !await pushCloudState({ force: true })) throw new Error("Voice reflection upload failed");
+  pendingVoiceSave = null;
 }
 
 export function initVoiceReflection() {

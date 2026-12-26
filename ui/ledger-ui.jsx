@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { updateData } from "./data-store.js";
 import { renderLedger } from "./journal.js";
+import { openImportWizard, ingestImportFiles } from "./money-ui.js";
 
 const core = () => globalThis.LifeLedgerLedger;
 let ctx = null;
@@ -224,9 +225,9 @@ function readLedgerCsvFile(file) {
     ctx.toast?.(t("请使用 .csv 银行导出文件", "Use a .csv bank export file", "Bitte eine .csv-Bankdatei verwenden"));
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => processGermanBankCsvText(String(reader.result || ""));
-  reader.readAsText(file);
+  // Use the same mapped, deduplicated and reversible import as the toolbar button.
+  openImportWizard();
+  ingestImportFiles([file]);
 }
 
 // A bank CSV dropped anywhere on the Money page opens the import confirm.

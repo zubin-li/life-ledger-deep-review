@@ -1690,3 +1690,44 @@ test('Round 3 private receipts use other income while merchant refunds and manua
   assert.equal(B.refreshImportedRows(saved).ledger.transactions[0].categoryId, cat('housing'));
   assert.equal(B.refreshImportedRows(refreshed).changed, 0);
 });
+
+test("P0 M3-2: explicit rejection defeats auto merge and duplicate targets reject atomically", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const tx = { id: "manual-p0", accountId: acc.sparkasse, categoryId: ledger.categories.find(c => c.kind === "expense").id,
+    amountMinor: -100, currency: "EUR", date: "2026-10-10", note: "coffee", source: "manual", createdAt: 1, updatedAt: 1 };
+  ledger.transactions.push(tx);
+  const row = { date: tx.date, bookingDate: tx.date, amountMinor: -120, currency: "EUR", payee: "coffee", accountId: acc.sparkasse };
+  const item = { index: 0, txId: tx.id, row, auto: true };
+  const plan = { matched: [item], new: [], possibleDuplicates: [], transfers: [] };
+  const result = B.commitImport(ledger, plan, { accountId: acc.sparkasse, merges: { 0: null } });
+  assert.equal(result.ledger.transactions.find(t => t.id === tx.id).amountMinor, -100);
+  const before = JSON.stringify(ledger);
+  assert.throws(() => B.commitImport(ledger, { ...plan, matched: [item, { ...item, index: 1 }] },
+    { accountId: acc.sparkasse, merges: { 0: tx.id, 1: tx.id } }), /duplicate-merge-target/);
+  assert.equal(JSON.stringify(ledger), before);
+});
+
+test("P0 M3-36: DKB income uses payer, expense uses recipient", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const csv = 'Buchungsdatum;Wertstellung;Status;Zahlungspflichtige*r;Zahlungsempfänger*in;Verwendungszweck;Betrag\n01.10.26;01.10.26;Gebucht;Example Employer;Alex Beispiel;Gehalt;2500,00\n02.10.26;02.10.26;Gebucht;Alex Beispiel;Example Store;Einkauf;-20,00';
+  const parsed = B.parseStatement(csv);
+  assert.equal(parsed.presetId, "dkb");
+  const rows = B.applyMapping(parsed, {}, acc.dkb, { ledger });
+  assert.equal(rows[0].payee, "Example Employer");
+  assert.equal(rows[1].payee, "Example Store");
+});
+
+test("P0 M4-1: foreign amount edits retain both booked and original amounts", () => {
+  const { L, ledger, acc } = ledgerWithAccounts();
+  const cat = ledger.categories.find(c => c.kind === "expense").id;
+  ledger.transactions.push({ id: "fx-p0", accountId: acc.sparkasse, categoryId: cat,
+    amountMinor: -1270, currency: "EUR", originalCurrency: "CNY", originalAmountMinor: -10000,
+    fxRate: 0.127, source: "manual", date: "2026-10-10", note: "before" });
+  const noteOnly = L.updateTransaction(ledger, "fx-p0", { note: "after" }).transaction;
+  assert.equal(noteOnly.amountMinor, -1270);
+  assert.equal(noteOnly.originalAmountMinor, -10000);
+  const edited = L.updateTransaction(ledger, "fx-p0", { amountMinor: -2540, originalAmountMinor: -20000 }).transaction;
+  assert.equal(edited.amountMinor, -2540);
+  assert.equal(edited.originalAmountMinor, -20000);
+  assert.equal(edited.currency, "EUR");
+});

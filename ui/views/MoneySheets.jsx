@@ -64,9 +64,11 @@ export function EntrySheet({ ledger, day, today }) {
   // Rate lookup follows currency and date changes (not the first paint, like the old change listeners).
   const asked = useRef("");
   const lookup = (cur, iso) => {
+    asked.current = `${cur}:${iso}`;
+    setRate("");
     if (cur === ledgerState().settings.defaultCurrency) { setFx({ loading: false, value: null, hidden: true, text: true }); return; }
     const key = asked.current = `${cur}:${iso}`;
-    setFx(f => ({ ...f, loading: true, hidden: false, text: true }));
+    setFx({ value: null, loading: true, hidden: false, text: true });
     lookupRate(cur, iso).then(value => { if (asked.current === key) setFx({ loading: false, value, hidden: false, text: true }); });
   };
 
@@ -117,7 +119,8 @@ export function EntrySheet({ ledger, day, today }) {
       categoryReason: ui.catTouched ? "" : (core().guessCategory(led, text, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
     };
     if (draft.currency !== led.settings.defaultCurrency) {
-      const r = manual ? { rate: manual, source: "manual", rateDate: draft.date } : fx.value;
+      const r = manual ? { rate: manual, source: "manual", rateDate: draft.date }
+        : !fx.loading && asked.current === `${draft.currency}:${draft.date}` ? fx.value : null;
       if (!r) { setError(t("没有汇率：请联网或手动填写汇率。", "No rate: go online or enter one.", "Kein Kurs: online gehen oder manuell eintragen.")); f.elements.rate.focus(); return; }
       draft = core().foreignEntryDraft(draft, r, led.settings.defaultCurrency);
     }
@@ -158,7 +161,7 @@ export function EntrySheet({ ledger, day, today }) {
           </div>
           <div className="money-fxline" data-fx="" hidden={fx.hidden}>
             <span data-fx-text="">{fxText}</span>
-            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
+            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
           </div>
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">
@@ -191,7 +194,11 @@ export function EditSheet({ ledger, tx }) {
     const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
       : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
     const res = core().updateTransaction(ledgerState(), tx.id, {
-      amountMinor, date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
+      amountMinor: tx.originalCurrency && tx.originalAmountMinor
+        ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Math.abs(tx.amountMinor / tx.originalAmountMinor))
+        : amountMinor,
+      ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
+      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
       accountId: form.elements.account?.value || tx.accountId,
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
@@ -221,7 +228,7 @@ export function EditSheet({ ledger, tx }) {
           <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchant(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
           <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
           {tx.categoryReason && !picked ? <p className="sub" data-category-reason="">{t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason)}</p> : null}
-          {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
+          {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" disabled defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
           {accounts.length > 1 ? <label className="money-field"><span>{t("账户", "Account", "Konto")}</span><select name="account" defaultValue={tx.accountId}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label> : null}
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">

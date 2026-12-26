@@ -20,6 +20,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
+import { reconcileTextEdit } from "../../core/text-edit.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { restartClass } from "../motion.js";
 
@@ -198,6 +199,8 @@ function FocusPage({ page }) {
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
   big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
+  big.dataset.date = pageState.selectedPlanningDate;
+  big.dataset.baseline = getLog(big.dataset.date).note || "";
   document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(pageState.selectedPlanningDate));
   dialog.showModal();
   if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
@@ -212,9 +215,13 @@ export function JournalPopout() {
   useEffect(() => {
     const field = big.current, node = dialog.current;
     const input = () => {
-      const note = document.querySelector("#homeDayNote");
-      note.value = field.value;
-      note.dispatchEvent(new Event("input", { bubbles: true }));
+      const date = field.dataset.date;
+      if (!date || isFutureDate(date)) return;
+      const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
+      field.value = text;
+      field.dataset.baseline = text;
+      updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
+      globalThis.LifeLedgerViews.render("homeJournal");
     };
     const close = () => { dictate.current.recognition?.stop(); globalThis.LifeLedgerViews.render("homeJournal"); };
     field.addEventListener("input", input);

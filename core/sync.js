@@ -32,12 +32,11 @@ export function createCloudSyncRuntime(deps) {
     if (options.preserveUpdatedAt) return false;
     if (options.bumpUpdatedAt) return true;
     if (!deps.getCloudMode()) return true;
-    if (!state.syncReady) return false;
     return true;
   }
 
   function noteDirtyAfterSave(options = {}) {
-    if (!deps.getCloudMode() || !state.syncReady) return;
+    if (!deps.getCloudMode()) return;
     const touch = shouldTouchUpdatedAt(options);
     if (touch && (!options.skipCloud || options.bumpUpdatedAt)) state.dirty = true;
   }
@@ -69,7 +68,6 @@ export function createCloudSyncRuntime(deps) {
 
   function onAuthFailure() {
     state.syncReady = false;
-    state.dirty = false;
     clearPendingPushTimer();
   }
 
@@ -267,7 +265,8 @@ export function mergeCloudStates(base, local, remote) {
   if (l === r) return local;
   const localAt = Number(local.meta?.updatedAt) || 0;
   const remoteAt = Number(remote.meta?.updatedAt) || 0;
-  if (!syncIsObject(base)) return remoteAt > localAt ? remote : local;
+  // No baseline means neither side can prove a deletion. Merge additions conservatively.
+  if (!syncIsObject(base)) base = {};
   const b = JSON.stringify(base);
   if (l === b) return remote;
   if (r === b) return local;

@@ -7,17 +7,18 @@ export const DEMO_PREVIEW_SLUG = params.get("local-preview");
 export const STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1"
   ? "life-ledger-preview-demo-showcase-v1"
   : "life-ledger-v1";
+const workspaceSuffix = DEMO_PREVIEW_SLUG === "demo-showcase-v1" ? "-demo-showcase-v1" : "";
 export const LANGUAGE_KEY = "life-ledger-language";
 export const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
 export const THEME_KEY = "life-ledger-theme";
 export const SIDEBAR_KEY = "life-ledger-sidebar-collapsed";
 export const CALENDAR_VIEW_KEY = "life-ledger-calendar-view";
 export const REMINDER_KEY = "life-ledger-reminder";
-export const RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
+export const RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1" + workspaceSuffix;
 export const LOCAL_EDITION_KEY = "life-ledger-local-edition", LOCAL_EDITION = "2026-10-sample-v6";
 export const LOCAL_BACKUP_KEY = "life-ledger-earlier-records"; // records found before the sample was shown, restorable in Settings
 export const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
-export const FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
+export const FOCUS_ACTIVE_KEY = "life-ledger-focus-active" + workspaceSuffix;
 export const BACKUP_FORMAT = "life-ledger-backup";
 export const BACKUP_SCHEMA_VERSION = 4;
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -70,11 +71,11 @@ export const CURRENT_STARTER_HABIT_IDS = new Set(seed.habits.map(habit => habit.
 // Where this copy runs. deployment-mode.js and cloudbase-sync.js load before the core.
 export const requestedMode = params.get("mode");
 export const desktopMode = params.get("desktop");
-export const cloudBaseConfigured = Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
-export const deploymentMode = requestedMode === "local" || requestedMode === "cloudflare"
+export const cloudBaseConfigured = !workspaceSuffix && Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
+export const deploymentMode = workspaceSuffix ? "local" : requestedMode === "local" || requestedMode === "cloudflare"
   ? requestedMode
   : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
 export const hostedCloudMode = deploymentMode === "cloudflare";
-export const cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
+export const cloudProvider = workspaceSuffix ? "local" : cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
 // Photos: cloud edition → private R2 storage; local web edition + Mac app → this device's IndexedDB (user 10/27).
 export const photosEnabled = hostedCloudMode || cloudProvider === "local";

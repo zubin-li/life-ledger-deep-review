@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Preserve unsent edits across first sync, authentication failures and conflict persistence; save merged records before advancing the sync baseline. Isolate demo cloud, focus and restore state and retain legacy demo records.
+- Respect rejected bank/manual merges, reject duplicate merge targets, read DKB income counterparties from the payer column, retain booked foreign amounts when editing, and discard stale exchange rates. CSV drops use the bank import wizard.
+- Report voice save and Android backup close failures, cancel pending microphone requests, save timeline notes immediately, and keep week navigation from retargeting the daily journal. Mac backup replacement uses a synced temporary file; media restore validates bytes before replacing records.
 - Full backups and restore undo carry long-range planning. Older full backups keep local planning. Reject unknown restore scopes and malformed nested records.
 - Date-limited ledger exports omit import undo history, learned merchant hints, owner names and account IBANs. Cash cleanup preserves manual entries and imports without matching bank references.
 

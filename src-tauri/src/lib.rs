@@ -771,6 +771,24 @@ fn validate_json_export_length(length: usize) -> Result<(), String> {
     Ok(())
 }
 
+// Keep an existing backup intact until the replacement is fully written on the same filesystem.
+fn write_backup_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?.as_nanos();
+    let temporary = path.with_file_name(format!(".life-ledger-backup-{}-{}.tmp", std::process::id(), nonce));
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)
+        .map_err(|e| e.to_string())?;
+    let result = (|| {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temporary, path)
+    })();
+    if result.is_err() { let _ = fs::remove_file(&temporary); }
+    result.map_err(|e: std::io::Error| e.to_string())
+}
+
 #[tauri::command]
 fn save_backup_json(payload: SaveBackupRequest) -> Result<SaveBackupResponse, String> {
     validate_json_export_length(payload.contents.len())?;
@@ -785,7 +803,7 @@ fn save_backup_json(payload: SaveBackupRequest) -> Result<SaveBackupResponse, St
             path: None,
         }),
         Some(path) => {
-            fs::write(&path, payload.contents).map_err(|e| e.to_string())?;
+            write_backup_atomic(&path, payload.contents.as_bytes())?;
             Ok(SaveBackupResponse {
                 cancelled: false,
                 path: Some(path.to_string_lossy().to_string()),
@@ -884,7 +902,7 @@ fn save_backup_binary(request: Request<'_>) -> Result<SaveBackupResponse, String
             path: None,
         }),
         Some(path) => {
-            fs::write(&path, bytes).map_err(|e| e.to_string())?;
+            write_backup_atomic(&path, &bytes)?;
             Ok(SaveBackupResponse {
                 cancelled: false,
                 path: Some(path.to_string_lossy().to_string()),
@@ -1398,6 +1416,24 @@ mod tests {
     #[test]
     fn backup_cancelled_error_is_stable() {
         assert_eq!(BACKUP_CANCELLED_ERROR, "backup-cancelled");
+    }
+
+    #[test]
+    fn backup_atomic_replacement_keeps_original_when_rename_fails() {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ll-backup-test-{}-{}", std::process::id(), nonce));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("backup.json");
+        std::fs::write(&file, b"old").unwrap();
+        super::write_backup_atomic(&file, b"new").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        let blocked = dir.join("blocked.json");
+        std::fs::create_dir(&blocked).unwrap();
+        std::fs::write(blocked.join("original"), b"keep").unwrap();
+        assert!(super::write_backup_atomic(&blocked, b"replacement").is_err());
+        assert_eq!(std::fs::read(blocked.join("original")).unwrap(), b"keep");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "temporary file is cleaned up");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 }

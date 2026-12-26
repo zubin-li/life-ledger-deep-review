@@ -29,7 +29,8 @@ function createFakeD1(seedRows = []) {
       const existing = rows.get(keyHash);
       let allowed;
       if (!existing) allowed = true;
-      else if (sql.includes("WHERE states.revision = ?")) allowed = existing.revision === args[3];
+      else if (sql.includes("WHERE states.revision = ?")) allowed = existing.revision === args[3]
+        && (!sql.includes("excluded.updated_at >= states.updated_at") || updatedAt >= existing.updated_at);
       else if (sql.includes("WHERE excluded.updated_at >= states.updated_at")) allowed = updatedAt >= existing.updated_at;
       else throw new Error(`Unexpected upsert guard: ${sql}`);
       if (!allowed) return null;
@@ -181,15 +182,17 @@ test("nonzero baseRevision against a missing row conflicts without inserting", a
   assert.equal(db.writes.length, 0);
 });
 
-test("legacy PUT without baseRevision applies by timestamp and increments the revision", async () => {
+test("legacy PUT can initialize but cannot overwrite revisioned data even with a newer timestamp", async () => {
   const db = createFakeD1();
   const created = await writeStateRow(db, KEY, { payload: statePayload("one", 100) });
   assert.equal(created.status, 200);
   assert.deepEqual(created.body, { ok: true, legacy: true, applied: true, updatedAt: 100, revision: 1 });
 
-  const updated = await writeStateRow(db, KEY, { payload: statePayload("two", 100) });
-  assert.deepEqual(updated.body, { ok: true, legacy: true, applied: true, updatedAt: 100, revision: 2 });
-  assert.equal(storedPayload(db).habits[0].id, "two");
+  const updated = await writeStateRow(db, KEY, { payload: statePayload("two", 900) });
+  assert.equal(updated.status, 409);
+  assert.equal(updated.body.code, "STATE_CONFLICT");
+  assert.equal(storedPayload(db).habits[0].id, "one");
+  assert.equal(db.rows.get(KEY).revision, 1);
 });
 
 test("legacy PUT onto a migrated revision 0 row moves it to revision 1", async () => {
@@ -198,14 +201,15 @@ test("legacy PUT onto a migrated revision 0 row moves it to revision 1", async (
   assert.deepEqual(result.body, { ok: true, legacy: true, applied: true, updatedAt: 200, revision: 1 });
 });
 
-test("legacy stale PUT returns applied:false and leaves stored state unchanged", async () => {
+test("legacy stale PUT conflicts and leaves stored state unchanged", async () => {
   const db = createFakeD1();
   const current = statePayload("current", 500);
   await writeStateRow(db, KEY, { payload: current, baseRevision: 0 });
 
   const result = await writeStateRow(db, KEY, { payload: statePayload("stale", 400) });
-  assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { ok: true, legacy: true, applied: false, updatedAt: 500, revision: 1 });
+  assert.equal(result.status, 409);
+  assert.equal(result.body.revision, 1);
+  assert.deepEqual(result.body.payload, current);
   assert.deepEqual(storedPayload(db), current);
   assert.equal(db.rows.get(KEY).revision, 1);
 });

@@ -1111,6 +1111,7 @@
       accountId: typeof patch.accountId === "string" ? patch.accountId : prev.accountId,
       categoryId: typeof patch.categoryId === "string" ? patch.categoryId : prev.categoryId,
       amountMinor: Number.isInteger(patch.amountMinor) ? patch.amountMinor : prev.amountMinor,
+      ...(prev.originalCurrency && Number.isInteger(patch.originalAmountMinor) ? { originalAmountMinor: patch.originalAmountMinor } : {}),
       currency: typeof patch.currency === "string" ? patch.currency : prev.currency,
       date: typeof patch.date === "string" && ISO_DATE.test(patch.date) ? patch.date : prev.date,
       note: typeof patch.note === "string" ? patch.note.slice(0, 500) : prev.note,

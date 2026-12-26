@@ -91,6 +91,7 @@ export async function exportAndroidJsonBackup(backup, filename) {
   const sink = await androidWriteSink(picked.uri);
   try {
     await sink.write(new TextEncoder().encode(JSON.stringify(backup, null, 2)));
+    await sink.close();
     showToast(tr("toast.exported"));
   } finally {
     await sink.close().catch(() => {});
@@ -103,6 +104,7 @@ export async function exportAndroidMediaBackup(backup, photos) {
   const sink = await androidWriteSink(picked.uri);
   try {
     await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos);
+    await sink.close();
     showToast(tr("toast.exported"));
   } finally {
     await sink.close().catch(() => {});
@@ -305,6 +307,19 @@ export async function restorePendingImport() {
   const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
   if (!(await window.appConfirm(warning))) return;
   const media = pageState.pendingMediaImport;
+  // Validate media first. A truncated/unreadable bundle must never replace the current records.
+  try {
+    if (media?.androidImport && media?.androidUri) {
+      const source = await androidReadSource(media.androidUri);
+      try {
+        await window.LifeLedgerMediaBackup.parseBundlePreview(source, source.length);
+      } finally { await source.close(); }
+    }
+  } catch (error) {
+    console.warn("Media backup validation failed", error);
+    void window.appAlert(tr("backup.mediaInvalid"));
+    return;
+  }
   const suffix = window.LifeLedgerStorageSuffix || "";
   pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
   const demoWasActive = isDemoWorkspaceActive();
@@ -315,15 +330,6 @@ export async function restorePendingImport() {
   if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
     restored.planning = pageState.cloneData(readData().planning);
   }
-  pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
-  if (demoWasActive) {
-    dismissDemoMetadataAfterRestore();
-    stripDemoCalendarPhotos();
-  }
-  if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
-    syncBackupPreferencesToRuntime();
-  }
-  pageState.coreStore.save();
   if (media?.androidImport && media?.androidUri) {
     pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
@@ -336,6 +342,8 @@ export async function restorePendingImport() {
     } catch (error) {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
+      pageState.backupRestoring = "";
+      return;
     } finally {
       await source.close().catch(() => {});
     }
@@ -347,8 +355,21 @@ export async function restorePendingImport() {
     } catch (error) {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
+      pageState.backupRestoring = "";
+      return;
     }
   }
+  pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
+  if (demoWasActive) {
+    dismissDemoMetadataAfterRestore();
+    stripDemoCalendarPhotos();
+  }
+  if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
+    syncBackupPreferencesToRuntime();
+  }
+  pageState.coreStore.save();
+  const persistenceError = await pageState.stateStorage.flush?.();
+  if (persistenceError) throw persistenceError;
   pageState.selectedAnalyticsHabitIds = [];
   pageState.backupRestoring = "";
   clearImportSelection();
@@ -357,7 +378,7 @@ export async function restorePendingImport() {
   if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
   showToast(tr("toast.restored"));
 }
-export function undoLastRestore() {
+export async function undoLastRestore() {
   try {
     const safety = JSON.parse(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
@@ -369,11 +390,24 @@ export function undoLastRestore() {
     }
     const previous = importedPayload(legacyRawState ? safety : safety.state).data;
     const suffix = window.LifeLedgerStorageSuffix || "";
+    // Keep the post-restore edits recoverable even though undo replaces the workspace.
+    const historyKey = `${pageState.RESTORE_SAFETY_KEY}-history`;
+    const beforeUndo = JSON.stringify(readData());
+    const history = JSON.parse(pageState.stateStorage.getItem(historyKey) || "[]");
+    if (!Array.isArray(history)) throw new Error("invalid-restore-history");
+    history.push(createRestoreSafetySnapshot(readData(), localStorage, { suffix }));
+    pageState.stateStorage.setItem(historyKey, JSON.stringify(history));
+    const historyError = await pageState.stateStorage.flush?.();
+    if (historyError) throw historyError;
+    if (JSON.stringify(readData()) !== beforeUndo) throw new Error("records-changed-during-undo");
     pageState.coreStore.replaceState(keepCloudWallMedia(previous, readData().wallMedia));
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
       syncBackupPreferencesToRuntime();
     }
     pageState.coreStore.save();
+    pageState.coreStore.writeLocal();
+    const persistenceError = await pageState.stateStorage.flush?.();
+    if (persistenceError) throw persistenceError;
     // Undo is single-use: drop the safety copy so no redo toggle is created.
     pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
@@ -383,7 +417,6 @@ export function undoLastRestore() {
     showToast(tr("toast.restoreUndone"));
   } catch (error) {
     console.warn("Restore safety copy is unavailable", error);
-    pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
   }
 }

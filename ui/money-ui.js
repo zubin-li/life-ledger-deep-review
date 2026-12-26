@@ -1077,12 +1077,12 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
     const merges = {};
     (plan.matched || []).forEach(m => {
-      if (picks[m.index]?.include === false) return;
+      if (picks[m.index]?.include === false) { merges[m.index] = null; return; }
       merges[m.index] = m.txId;
     });
     (plan.new || []).concat(plan.suggestions || []).forEach(item => {
       const mid = picks[item.index]?.mergeTxId;
-      if (mid) merges[item.index] = mid;
+      if (mid && picks[item.index]?.include !== false) merges[item.index] = mid;
     });
     const transfers = [];
     const possibleOwnIndices = [];

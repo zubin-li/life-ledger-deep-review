@@ -39,6 +39,8 @@
   const BIG_KEYS = new Set([
     "life-ledger-v1", "life-ledger-preview-demo-showcase-v1", "life-ledger-sync-conflict-v1",
     "life-ledger-restore-safety-v1", "life-ledger-earlier-records", "life-ledger-sync-base-v1",
+    "life-ledger-restore-safety-v1-demo-showcase-v1", "life-ledger-sync-base-v1-local",
+    "life-ledger-restore-safety-v1-history", "life-ledger-restore-safety-v1-demo-showcase-v1-history",
   ]);
   const memory = new Map();
   const pending = new Map();
