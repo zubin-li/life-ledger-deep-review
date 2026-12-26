@@ -1,3 +1,4 @@
+import { validPlanning } from "../core/planning.js";
 import { appSource, renderedIndex, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +42,7 @@ assert.ok(blockStart >= 0 && blockEnd > blockStart, "backup preferences block mu
 const block = app.slice(blockStart + START.length, blockEnd);
 
 function loadApp() {
-  const context = { window: { LifeLedgerStorageSuffix: "" }, localStorage: null };
+  const context = { validPlanning, window: { LifeLedgerStorageSuffix: "" }, localStorage: null };
   vm.createContext(context);
   vm.runInContext([
     constLine(/^const BACKUP_FORMAT = .*;$/m),
@@ -571,6 +572,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
   };
   const notification = { permission };
   const context = {
+    validPlanning,
     window: { appConfirm: async () => true, LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
     Notification: notification,
     localStorage: storage,
@@ -815,4 +817,15 @@ test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves
     assert.equal(calls.renders, 0, label);
     assert.equal(calls.warnings.length, 1, label);
   }
+});
+
+test("full restore, undo and older files keep the right planning notes", async () => {
+  const planning = { phases: [], currentPhaseId: "", note: "before", updatedAt: 12 };
+  const harness = loadRestoreHarness({ state: { ...OLD_STATE, planning } });
+  await restoreWith(harness, fullBackup({ data: { ...NEW_DATA, planning: { ...planning, note: "incoming" } } }));
+  assert.equal(harness.context.state.planning.note, "incoming");
+  harness.context.undoLastRestore();
+  assert.deepEqual(plain(harness.context.state.planning), planning);
+  await restoreWith(harness, fullBackup());
+  assert.deepEqual(plain(harness.context.state.planning), planning);
 });

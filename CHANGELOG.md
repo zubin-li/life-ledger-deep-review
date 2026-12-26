@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Full backups and restore undo carry long-range planning. Older full backups keep local planning. Reject unknown restore scopes and malformed nested records.
+- Date-limited ledger exports omit import undo history, learned merchant hints, owner names and account IBANs. Cash cleanup preserves manual entries and imports without matching bank references.
+
 ## [2.3.0] - 2026-12-26
 
 Mac 3.3.0. Same look, finished foundation: every screen is now a React component on the shared data core, so new features no longer have to be squeezed into old page scripts.

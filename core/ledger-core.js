@@ -452,19 +452,20 @@
   /**
    * Early builds filed a first bank import into the auto-created "Cash" placeholder. Once the
    * same statement is imported onto its real bank account, the placeholder holds only copies.
-   * Retire it only when every one of its entries has a same-date, same-amount twin there.
+   * Only retire matching bank imports. A manual entry or missing bank reference vetoes removal.
    */
   function retireDuplicatePlaceholder(ledger) {
     const isPlaceholder = a => !a.archived && a.name === "Cash" && a.kind === "checking"
       && a.icon === "wallet" && !a.iban && !a.openingBalanceMinor;
-    const key = t => `${t.date}|${t.amountMinor}`;
+    const identified = t => t.source === "import" && typeof t.bankId === "string" && t.bankId.trim();
+    const key = t => JSON.stringify([t.bankId, t.date, t.amountMinor, t.currency, t.note]);
     for (const p of ledger.accounts.filter(isPlaceholder)) {
       const own = ledger.transactions.filter(t => t.accountId === p.id);
-      if (!own.some(t => t.source === "import")) continue;
+      if (!own.length || !own.every(identified)) continue;
       const twin = ledger.accounts.find(y => {
         if (y.id === p.id || y.archived) return false;
         const pool = new Map();
-        for (const t of ledger.transactions) if (t.accountId === y.id) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
+        for (const t of ledger.transactions) if (t.accountId === y.id && identified(t)) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
         return own.every(t => {
           const n = pool.get(key(t)) || 0;
           pool.set(key(t), n - 1);
@@ -2718,6 +2719,12 @@
     };
     if (typeof withinRange === "function") {
       copy.transactions = copy.transactions.filter(tx => withinRange(tx.date));
+    }
+    if (options.partial) {
+      // Import undo snapshots contain whole transactions, even outside the requested range.
+      copy.meta = {};
+      copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
+      for (const account of copy.accounts) delete account.iban;
     }
     return copy;
   }

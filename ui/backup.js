@@ -311,6 +311,10 @@ export async function restorePendingImport() {
   const restored = isComplete
     ? pageState.cloneData(pageState.pendingImport.data)
     : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
+  // Older full exports omitted planning. Absence is not a request to erase local phases.
+  if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
+    restored.planning = pageState.cloneData(readData().planning);
+  }
   pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
   if (demoWasActive) {
     dismissDemoMetadataAfterRestore();
