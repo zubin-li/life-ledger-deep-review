@@ -57,3 +57,5 @@ Dashboard-managed Worker variables and secrets (`TEAM_DOMAIN`, `POLICY_AUD`, Goo
 | `deploy` | Same entry as `deploy:cloudflare` (requires `--confirm`) |
 
 Legacy one-liner `npm run db:migrations:apply && wrangler deploy` is replaced by the release tool; use explicit phases above.
+
+Storage compatibility gate: `rollback-command` refuses to print a command by default. D1 `state_parts` references and the `gz1:` envelope require a reader that understands both. Before attesting `--storage-compatible`, identify the target source/version, verify both readers, and keep a complete, verified portable backup. An arbitrary old deployment is not a recovery plan. Do not remove parts, overwrite live rows, or perform a speculative data migration. The flag only acknowledges an independently verified target; it neither checks remote data nor converts it. If compatibility is unknown, stop and use a forward fix with the current storage reader.

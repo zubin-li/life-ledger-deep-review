@@ -4,7 +4,7 @@ import { cloneElement, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
-  ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
+  aiAutoEnabled, ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
   openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate, dayLabel, categoryReasonText, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
   openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick,
@@ -193,9 +193,13 @@ export function EditSheet({ ledger, tx }) {
     const wasRefund = tx.amountMinor > 0 && ledgerState().categories.some(c => c.id === tx.categoryId && c.kind === "expense");
     const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
       : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
+    const foreign = tx.originalCurrency && Number.isInteger(tx.originalAmountMinor);
+    if (foreign && amountMinor !== tx.originalAmountMinor && !(Number(tx.fxRate) > 0)) {
+      setError(t("此记录缺少可靠汇率，请保留原金额。", "This entry has no reliable exchange rate. Keep its original amount.", "Diesem Eintrag fehlt ein verlässlicher Wechselkurs. Originalbetrag beibehalten.")); return;
+    }
     const res = core().updateTransaction(ledgerState(), tx.id, {
-      amountMinor: tx.originalCurrency && tx.originalAmountMinor
-        ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Math.abs(tx.amountMinor / tx.originalAmountMinor))
+      amountMinor: foreign
+        ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Number(tx.fxRate))
         : amountMinor,
       ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
       date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
@@ -321,11 +325,12 @@ function AiSettings() {
   };
   return (
     <section className="money-ios-group"><h4 className="money-ios-cap">{t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div className="money-ios-card money-ai-settings">
-      <p>{aiSummary()}</p><p className="money-hint">{t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机；AI 的建议要你确认后才会生效。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device and suggestions need your confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <p>{aiSummary()}</p><p className="money-hint">{t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机。手动建议需确认；可选自动整理会发送文字并直接应用名称和分类，无需逐次确认。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device. Manual suggestions need confirmation. Optional automation sends text and applies names/categories without another confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät. Manuelle Vorschläge brauchen Bestätigung. Optionale Automatik sendet Texte und übernimmt Namen/Kategorien ohne erneute Bestätigung.")}</p>
       <form ref={form} data-ai-key-form="" onSubmit={e => { e.preventDefault(); const msg = saveAiKey(form.current); if (msg) setStatus(msg); }}><label className="money-field"><span>{t("服务商", "Provider", "Anbieter")}</span><select className="money-input" name="aiPreset" data-ai-preset="" defaultValue={preset} onChange={onPreset}><option value="">{t("请选择…", "Choose…", "Auswählen…")}</option>{core().AI_PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="custom">{t("其他（自填地址）", "Other (enter address)", "Andere (Adresse eingeben)")}</option></select></label>
       <label className="money-field"><span>{t("API 地址", "API address", "API-Adresse")}</span><input className="money-input" type="url" name="aiEndpoint" data-ai-endpoint="" autoComplete="off" spellCheck="false" maxLength={300} placeholder="https://…/v1" defaultValue={endpoint} /></label>
       <label className="money-field"><span>{t("模型", "Model", "Modell")}</span><input className="money-input" type="text" name="aiModel" data-ai-model="" list="moneyAiModels" autoComplete="off" spellCheck="false" maxLength={120} defaultValue={model} /><datalist id="moneyAiModels" data-ai-models="">{models.map(id => <option key={id} value={id}></option>)}</datalist></label>
       <label className="money-field"><span>{t("API 密钥", "API key", "API-Schlüssel")}</span><input className="money-input" type="password" name="aiKey" data-ai-key="" autoComplete="off" spellCheck="false" maxLength={256} placeholder={has ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("你自己的密钥", "Your own key", "Dein eigener Schlüssel")} /></label>
+      <label><input type="checkbox" name="aiAuto" defaultChecked={aiAutoEnabled()} />{t("我同意打开账本及导入后，自动向所选服务发送商户和备注文字，并直接应用名称和分类（可撤销更改，无法撤回发送）。", "I consent to automatically send merchant and note text to the selected provider on opening Money and after import, and apply names/categories directly (edits can be undone; sending cannot).", "Ich stimme zu, beim Öffnen und nach Import Händler- und Notiztexte automatisch an den gewählten Anbieter zu senden und Namen/Kategorien direkt zu übernehmen (Änderungen sind rückgängig zu machen, das Senden nicht).")}</label>
       <div className="money-sheet-actions"><button className="secondary-button" type="submit">{t("保存密钥", "Save key", "Schlüssel speichern")}</button><button className="secondary-button" type="button" data-ai-test="" onClick={e => testAiConnection(form.current, e.currentTarget, setStatus, setModels)}>{t("测试连接", "Test connection", "Verbindung testen")}</button><button className="secondary-button" type="button" data-ai-forget="" disabled={!has} onClick={() => { const msg = forgetAiKey(form.current); if (msg) setStatus(msg); }}>{t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
       <p data-ai-status="" role="status" aria-live="polite">{status}</p><button className="secondary-button" type="button" data-ai-tidy="" disabled={!has} onClick={e => suggestAi(true, e.currentTarget)}>{t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>
   );

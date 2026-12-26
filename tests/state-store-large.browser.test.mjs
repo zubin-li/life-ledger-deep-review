@@ -114,3 +114,25 @@ test("bank import far beyond the old localStorage limit is saved and survives a 
     assert.ok(after.size > 5_500_000, `state should exceed the old cap, was ${after.size}`);
   });
 });
+
+test("P0 M2-4: a stale tab cannot overwrite another tab's committed records", { skip: !hasPlaywright }, async () => {
+  await withPage(async context => {
+    const first = await context.newPage(), second = await context.newPage();
+    const url = `${origin}?mode=local`;
+    await first.goto(url, { waitUntil: "load" }); await ready(first);
+    await second.goto(url, { waitUntil: "load" }); await ready(second);
+    const key = "life-ledger-restore-safety-v1";
+    assert.equal(await first.evaluate(async key => {
+      const s = window.LifeLedgerStateStore; s.setItem(key, "newer-copy"); return (await s.flush()) === null;
+    }, key), true);
+    assert.equal(await second.evaluate(async key => {
+      const s = window.LifeLedgerStateStore; s.setItem(key, "stale-copy"); return Boolean(await s.flush());
+    }, key), true);
+    // Read disk directly: a stale facade still holds its own unsaved edit for recovery.
+    assert.equal(await first.evaluate(key => new Promise((resolve, reject) => {
+      const open = indexedDB.open("life-ledger-store", 1);
+      open.onsuccess = () => { const db = open.result, read = db.transaction("kv").objectStore("kv").get(key);
+        read.onsuccess = () => { resolve(read.result); db.close(); }; read.onerror = () => reject(read.error); };
+    }), key), "newer-copy");
+  });
+});

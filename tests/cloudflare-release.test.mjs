@@ -227,7 +227,7 @@ test("preflight manifest stores projected remote inventory and rollback version"
   const result = runPreflight({ runner, manifestDir });
   assert.equal(result.manifest.previousDeployment?.versionId, WRANGLER_CURRENT);
   assert.equal(result.manifest.remoteInventory.deployments[0].author_email, undefined);
-  const command = runRollbackCommand({ manifest: result.path });
+  const command = runRollbackCommand({ manifest: result.path, "storage-compatible": true });
   assert.equal(command.ok, true);
   assert.match(command.command, new RegExp(`wrangler rollback ${WRANGLER_CURRENT}`));
   assert.equal(command.execute, false);
@@ -239,9 +239,17 @@ test("rollback-command prints wrangler rollback only", () => {
   assert.doesNotMatch(command, /DROP|ALTER/i);
 });
 
+test("rollback storage attestation is parsed explicitly", () => {
+  assert.equal(parseCli(["rollback-command", "--storage-compatible"]).flags["storage-compatible"], true);
+  assert.equal(parseCli(["rollback-command"]).flags["storage-compatible"], undefined);
+});
+
 test("rollback-command helper uses manifest previous version id", () => {
   const manifestPath = fileURLToPath(new URL("./fixtures/rollback-manifest.json", import.meta.url));
-  const result = runRollbackCommand({ manifest: manifestPath });
+  const blocked = runRollbackCommand({ manifest: manifestPath });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /state_parts.*gz1/);
+  const result = runRollbackCommand({ manifest: manifestPath, "storage-compatible": true });
   assert.equal(result.ok, true);
   assert.match(result.command, /wrangler rollback aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/);
 });

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { reconcileTextEdit } from "../core/text-edit.js";
+import { reconcileTextEdit, setEditorText } from "../core/text-edit.js";
 
 // One editable reflection (week, month): every keystroke is saved, so the store is the truth.
 // While the field is focused or an IME is composing, outside updates (sync, voice, re-render) never
@@ -50,7 +50,7 @@ export function useReflection({ scope, saved, lang, read, write, show }) {
       if (latest.scope !== scope) return;
       const text = reconcileTextEdit(baseline.current, event.currentTarget.value, latest.text);
       baseline.current = text;
-      event.currentTarget.value = text;
+      setEditorText(event.currentTarget, text);
       setDraft(text);
       write(scope, text);
       if (!focused.current) show(event.currentTarget.value);
@@ -62,7 +62,7 @@ export function useReflection({ scope, saved, lang, read, write, show }) {
         if (latest.scope !== scope) return;
         const text = reconcileTextEdit(baseline.current, event.currentTarget.value, latest.text);
         baseline.current = text;
-        event.currentTarget.value = text;
+        setEditorText(event.currentTarget, text);
         setDraft(text);
         write(scope, text);
       }

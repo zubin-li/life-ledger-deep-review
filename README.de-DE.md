@@ -113,3 +113,5 @@ Dir fehlt eine Karte oder eine Art Rückblick? Bau sie dir. Life Ledger soll mit
 [MIT-Lizenz](LICENSE) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Verwende bitte erfundene Beispiele. Hänge keine echten Kontoauszüge, Tagebücher oder Sicherungen an.
+
+Backup-Schutz: Fotos/Videos der Fotowände sind weder in JSON- noch in `.llmedia`-Backups enthalten. Das Löschen von Einträgen in der App bewahrt Wandmedien auf diesem Gerät; externes Löschen der Browser-/Websitedaten entfernt sie weiterhin. Vor einer weiteren Wiederherstellung muss die letzte rückgängig gemacht werden. Dabei bleibt ein lokales Archiv (höchstens fünf Kopien, danach wird gestoppt). Aktuelle Einträge vorher exportieren. Alte Bankimporte ohne Nachher-Schnappschuss sowie später bearbeitete/verknüpfte Importe werden nicht automatisch rückgängig gemacht. Ein gespeicherter KI-Schlüssel aktiviert keine Automatik: Senden von Händler-/Notiztexten und direkte Übernahme von Namen/Kategorien erfordern eine ausdrückliche Zustimmung. Manuelle Vorschläge brauchen weiterhin Bestätigung.

@@ -20,7 +20,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
-import { reconcileTextEdit } from "../../core/text-edit.js";
+import { reconcileTextEdit, setEditorText } from "../../core/text-edit.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { restartClass } from "../motion.js";
 
@@ -71,7 +71,8 @@ function JournalPage({ page, live }) {
       field.classList.toggle("is-overflowing", over);
       popout.current.classList.toggle("is-hinting", over);
     };
-    const input = () => {
+    const input = event => {
+      if (event?.isComposing || field.dataset.composing === "1") return;
       overflow();
       if (isFutureDate(pageState.selectedPlanningDate)) return;
       const day = pageState.selectedPlanningDate, text = field.value;
@@ -82,6 +83,10 @@ function JournalPage({ page, live }) {
     const blur = () => { field.scrollTop = 0; overflow(); };
     const observer = new ResizeObserver(overflow);
     observer.observe(field);
+    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
+    const end = () => { field.dataset.composing = ""; if (field.dataset.composeDate === field.dataset.date) input(); };
+    field.addEventListener("compositionstart", start);
+    field.addEventListener("compositionend", end);
     field.addEventListener("input", input);
     field.addEventListener("blur", blur);
     window.addEventListener("life-ledger-rendered", overflow);
@@ -214,19 +219,24 @@ export function JournalPopout() {
   const label = live ? languageText("语音记录", "Dictate", "Diktieren") : "Dictate";
   useEffect(() => {
     const field = big.current, node = dialog.current;
-    const input = () => {
+    const input = event => {
+      if (event?.isComposing || field.dataset.composing === "1") return;
       const date = field.dataset.date;
       if (!date || isFutureDate(date)) return;
       const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
-      field.value = text;
+      setEditorText(field, text);
       field.dataset.baseline = text;
       updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
       globalThis.LifeLedgerViews.render("homeJournal");
     };
     const close = () => { dictate.current.recognition?.stop(); globalThis.LifeLedgerViews.render("homeJournal"); };
+    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
+    const end = () => { field.dataset.composing = ""; if (field.dataset.composeDate === field.dataset.date) input(); };
+    field.addEventListener("compositionstart", start);
+    field.addEventListener("compositionend", end);
     field.addEventListener("input", input);
     node.addEventListener("close", close);
-    return () => { field.removeEventListener("input", input); node.removeEventListener("close", close); };
+    return () => { field.removeEventListener("compositionstart", start); field.removeEventListener("compositionend", end); field.removeEventListener("input", input); node.removeEventListener("close", close); };
   }, []);
   return (
     <dialog id="journalPopout" className="journal-popout" aria-labelledby="journalPopoutTitle" ref={dialog}

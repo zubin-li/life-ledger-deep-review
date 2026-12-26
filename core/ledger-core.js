@@ -412,6 +412,7 @@
             createdAt: Number(b.createdAt) || 0,
             newTxIds: Array.isArray(b.newTxIds) ? b.newTxIds.filter(id => typeof id === "string") : [],
             merges: Array.isArray(b.merges) ? b.merges.filter(m => m && typeof m.txId === "string" && m.before) : [],
+            ...(Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter(t => t && typeof t.id === "string") } : {}),
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter(id => typeof id === "string") : [],
           }))

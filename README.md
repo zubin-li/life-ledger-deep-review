@@ -113,3 +113,5 @@ Missing a card or a review you want? Build it. Life Ledger is meant to grow with
 [MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Please use fictional examples in reports. Never attach personal statements, journal entries or backups.
+
+Backup safety: photo/video walls are not included in JSON or `.llmedia` backups. The in-app clear-records action now preserves wall media on this device; clearing browser/site data externally still removes it. A pending restore must be undone before another restore. Undo keeps a local recovery archive (up to five snapshots, then stops); export current records before recovery. Old bank imports without a post-import snapshot, or imports with later edits/links, cannot be safely undone automatically. AI keys and automatic processing are separate settings: automation is off until you explicitly consent to sending merchant/note text and applying names/categories. Manual suggestions still require confirmation.

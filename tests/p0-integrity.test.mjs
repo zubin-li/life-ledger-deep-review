@@ -127,6 +127,7 @@ test("P0 M2-10: failed undo preserves safety copy and archives post-restore edit
     readData: () => current, localStorage: memory(), isRecord: value => value && typeof value === "object" && !Array.isArray(value),
     importedPayload: data => ({ data }), keepCloudWallMedia: data => data,
     createRestoreSafetySnapshot: state => ({ state: structuredClone(state) }),
+    languageText: (zh, en) => en,
     window: { LifeLedgerViews: { render() {} } }, console: { warn() {} },
     showToast: () => { toasted = true; },
   };
@@ -134,5 +135,77 @@ test("P0 M2-10: failed undo preserves safety copy and archives post-restore edit
   await context.undoLastRestore();
   assert.deepEqual(JSON.parse(storage.getItem("safety")), previous);
   assert.equal(JSON.parse(storage.getItem("safety-history"))[0].state.logs.b.note, "written after restore");
-  assert.equal(toasted, false);
+  assert.equal(toasted, true, "failed undo is visible");
+});
+
+test("P0 review: fresh starter habits do not resurrect cloud deletions", async () => {
+  const h = cloudHarness();
+  h.context.seed.habits = [{ id: "starter", versions: [] }];
+  h.set({ habits: structuredClone(h.context.seed.habits), logs: { a: { note: "offline note" } }, meta: { updatedAt: 0 } });
+  await h.api.mergeRemoteIntoLocal({ habits: [], logs: { b: { note: "cloud note" } }, meta: { updatedAt: 10 } });
+  assert.deepEqual(plain(h.get().habits), []);
+  assert.deepEqual(plain(h.get().logs), { a: { note: "offline note" }, b: { note: "cloud note" } });
+});
+
+test("P0 review: ordinary typing never reassigns the DOM value or moves its caret", async () => {
+  const { setEditorText } = await import("../core/text-edit.js");
+  let value = "a1b", writes = 0, selection;
+  const field = { get value() { return value; }, set value(text) { writes++; value = text; },
+    selectionStart: 2, selectionEnd: 2, selectionDirection: "none", setSelectionRange(...args) { selection = args; } };
+  setEditorText(field, "a1b");
+  assert.equal(writes, 0);
+  assert.equal(selection, undefined);
+  setEditorText(field, "remote a1b");
+  assert.deepEqual(selection, [9, 9, "none"]);
+});
+
+test("P0 M2-34: clearing records preserves wall databases and never schedules a media wipe", async () => {
+  const text = source("ui/profile-settings.js");
+  const start = text.indexOf("export async function clearLocalRecords");
+  const fn = text.slice(start, text.indexOf("\nexport ", start + 1)).replace(/^export /, "");
+  const storage = memory(), preferences = new Map();
+  storage.setItem("life-ledger-v1", "fictional-records");
+  let removedDatabases = 0, confirmation = "";
+  const context = {
+    pageState: { stateStorage: storage, KEEP_ON_CLEAR: new Set(), LOCAL_EDITION_KEY: "edition" },
+    languageText: (zh, en) => en, window: { appConfirm: async message => { confirmation = message; return true; } },
+    lifeLedgerStorageKeys: () => ["life-ledger-v1"], setPref: (key, value) => preferences.set(key, value),
+    demoDismissedStorageKey: () => "dismissed", reloadAfterSave() {},
+    indexedDB: { deleteDatabase() { removedDatabases++; } },
+  };
+  vm.createContext(context); vm.runInContext(fn, context);
+  await context.clearLocalRecords();
+  assert.equal(storage.getItem("life-ledger-v1"), null);
+  assert.equal(removedDatabases, 0);
+  assert.equal(preferences.get("edition"), "records-cleared");
+  assert.match(confirmation, /not included in backups/);
+});
+
+test("P0 review: actual edit handler uses stored FX and rejects missing-rate amount edits", () => {
+  const text = source("ui/views/MoneySheets.jsx");
+  const edit = text.slice(text.indexOf("export function EditSheet"));
+  const start = edit.indexOf("  const save = e => {");
+  assert.ok(start >= 0);
+  const fn = edit.slice(start, edit.indexOf("\n  const remove", start)).replace("const save =", "globalThis.editSave =");
+  const root = {};
+  vm.runInNewContext(source("core/ledger-core.js"), { globalThis: root });
+  let patch, error = "";
+  const ledger = { categories: [{ id: "expense", kind: "expense" }] };
+  const context = {
+    tx: { id: "small", amountMinor: 0, originalAmountMinor: -1, originalCurrency: "JPY", fxRate: 0.006, categoryId: "expense", date: "2026-10-01" },
+    category: "expense", core: () => ({ parseAmountToken: root.LifeLedgerLedger.parseAmountToken,
+      updateTransaction: (_ledger, _id, next) => { patch = next; return { ledger }; } }),
+    ledgerState: () => ledger, setError: text => { error = text; }, t: (zh, en) => en,
+    ctx: {}, commit() {}, closeSheet() {}, render() {},
+  };
+  vm.createContext(context); vm.runInContext(fn, context);
+  const form = amount => ({ elements: { amount: { value: amount }, date: { value: "2026-10-01" }, note: { value: "note only" }, merchantName: { value: "Cafe", defaultValue: "Cafe" } } });
+  context.editSave({ preventDefault() {}, currentTarget: form("0.01") });
+  assert.equal(patch.amountMinor, 0, "unchanged original preserves the exact booked zero");
+  context.editSave({ preventDefault() {}, currentTarget: form("100.00") });
+  assert.equal(patch.amountMinor, -60, "uses stored rate rather than a zero rounded ratio");
+  patch = undefined; context.tx.fxRate = 0;
+  context.editSave({ preventDefault() {}, currentTarget: form("100.00") });
+  assert.equal(patch, undefined);
+  assert.match(error, /no reliable exchange rate/);
 });

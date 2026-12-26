@@ -555,7 +555,11 @@
       const cat = ledger.categories.find(c => c.id === tx.categoryId);
       if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx;
       if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
-      const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
+      // Explicit pair confirmation is authoritative; partial purchases prove no statement total.
+      if (ledger.meta?.importBatches?.some(b => b.transferLinks?.some(link => link.txIds?.includes(tx.id)))) return tx;
+      if (tx.transfer) return tx; // Do not rewrite an existing confirmation or migrate old records.
+      const purchases = (cardRows.get(card.id) || []).filter(row => row.amountMinor < 0 && !row.transfer && moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
+      const covered = purchases.length > 0 && purchases.reduce((sum, row) => sum - row.amountMinor, 0) === -tx.amountMinor;
       const categoryId = covered ? "" : ledger.categories.find(c => !c.archived && c.defaultSlug === "credit-card")?.id;
       if (categoryId === undefined) return tx;
       const categoryReason = covered ? "issuer: card repayment transfer" : "issuer: card statement missing";
@@ -1235,6 +1239,9 @@
       }
       base.meta.importBatches.push(batch);
       if (L?.normalize) base = L.normalize(base);
+      const savedBatch = base.meta.importBatches.find(b => b.id === batchId);
+      const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
+      savedBatch.undoAfter = base.transactions.filter(t => affected.has(t.id)).map(clone);
       return { ledger: base, batchId };
     }
 
@@ -1488,6 +1495,9 @@
     batch.accountId = batch.accountId || selections.accountId;
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);
+    const savedBatch = base.meta.importBatches.find(b => b.id === batchId);
+    const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
+    savedBatch.undoAfter = base.transactions.filter(t => affected.has(t.id)).map(clone);
     return { ledger: base, batchId };
   }
 
@@ -1498,6 +1508,14 @@
     const idx = base.meta.importBatches.findIndex(b => b.id === batchId);
     if (idx < 0) return { ledger: base, undone: false };
     const batch = base.meta.importBatches[idx];
+    // Historical batches lack a trustworthy post-import image. Fail closed instead of
+    // guessing whether subsequent edits or links belong to this import.
+    if (!Array.isArray(batch.undoAfter)) return { ledger: base, undone: false, conflict: true };
+    const affectedIds = new Set(batch.undoAfter.map(t => t.id));
+    if (batch.undoAfter.some(after => JSON.stringify(base.transactions.find(t => t.id === after.id)) !== JSON.stringify(after))
+      || base.meta.importBatches.slice(idx + 1).some(b => (b.merges || []).some(m => affectedIds.has(m.txId)) || (b.transferLinks || []).some(l => l.txIds?.some(id => affectedIds.has(id))))) {
+      return { ledger: base, undone: false, conflict: true };
+    }
     const removeIds = new Set(batch.newTxIds || []);
     for (const m of batch.merges || []) {
       const txi = base.transactions.findIndex(t => t.id === m.txId);
