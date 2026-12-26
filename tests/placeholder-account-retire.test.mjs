@@ -45,3 +45,10 @@ test("a manual-only Cash account is never retired", () => {
   const out = L.normalize(ledger([tx("c1", "cash", "2026-09-03", -1790, "manual")], [tx("a1", "amex", "2026-09-03", -1790)]));
   assert.deepEqual(out.accounts.map(a => a.name), ["Cash", "American Express"]);
 });
+
+test("matching dates and amounts never justify discarding a cash purchase", () => {
+  const day = "2026-09-03";
+  const raw = ledger([tx("c", "cash", day, -100), { ...tx("m", "cash", day, -200, "manual"), note: "bakery" }],
+    [tx("a", "amex", day, -100), { ...tx("b", "amex", day, -200), note: "train" }]);
+  assert.equal(L.normalize(raw).transactions.length, 4);
+});
