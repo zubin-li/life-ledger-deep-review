@@ -1,0 +1,28 @@
+name: Backup pilot
+on:
+  push:
+    branches: [fix/backup-ledger-integrity]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-bundles
+          retention-days: 1
+          path: |
+            public/core.js
+            public/ui/index.js
+      - run: node --test tests/{backup-integrity,backup-preferences,placeholder-account-retire,core-model}.test.mjs
+      - run: npm run desktop:check

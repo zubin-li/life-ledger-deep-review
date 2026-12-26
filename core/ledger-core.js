@@ -2681,10 +2681,15 @@
     const base = normalize(current || null, options);
     if (!incoming) return base;
     const add = normalize(incoming, options);
+    // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
+    const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
+    for (const account of add.accounts) {
+      if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
+    }
     return {
       ...base,
       settings: { ...base.settings, ...add.settings,
-        ownerNames: base.settings.ownerNames,
+        ownerNames: [...new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
         fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
         subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
       },
@@ -2696,7 +2701,7 @@
         aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
       },
-      accounts: mergeById(add.accounts, base.accounts),
+      accounts: mergeById(base.accounts, add.accounts),
       categories: mergeById(base.categories, add.categories),
       transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
         const byDate = String(a.date).localeCompare(String(b.date));
@@ -2726,6 +2731,11 @@
       copy.meta = {};
       copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
       for (const account of copy.accounts) delete account.iban;
+      for (const tx of copy.transactions) {
+        delete tx.iban;
+        delete tx.counterpartyIban;
+        delete tx.ownerName;
+      }
     }
     return copy;
   }

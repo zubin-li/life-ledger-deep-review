@@ -37,14 +37,23 @@ test("partial ledger export excludes out-of-range undo data, personal hints and 
   ledger.meta.importBatches = [{ id: "b", merges: [{ txId: "t", before: { note: "PRIVATE" } }] }];
   ledger.transactions = ["03","04"].map(m => ({ id: m, accountId: ledger.accounts[0].id,
     categoryId: "", currency: "EUR", amountMinor: -100, source: "manual", date: "2026-"+m+"-01", note: m === "03" ? "ok" : "PRIVATE" }));
+  Object.assign(ledger.transactions[0], { iban: "PRIVATE", ownerName: "PRIVATE", counterpartyIban: "PRIVATE" });
   const partial = scopedState({ ...state, ledger }, month).ledger;
   assert.deepEqual(partial.transactions.map(t => t.id), ["03"]);
   assert.ok(!JSON.stringify(partial).includes("PRIVATE"));
   const all = scopedState({ ...state, ledger }, { scope: "all" }).ledger;
   assert.equal(all.meta.importBatches[0].merges[0].before.note, "PRIVATE");
   assert.equal(all.accounts[0].iban, "PRIVATE");
+  assert.equal(all.transactions[0].ownerName, "PRIVATE");
+  partial.accounts[0].name = "Updated name";
+  partial.accounts[0].openingBalanceMinor = 100;
   const merged = globalThis.LifeLedgerLedger.mergeLedgerForBackup(ledger, partial);
   assert.equal(merged.accounts[0].iban, "PRIVATE");
+  assert.equal(merged.accounts[0].name, "Updated name");
+  assert.equal(merged.accounts[0].openingBalanceMinor, 100);
+  const fromOlderExport = globalThis.LifeLedgerLedger.mergeLedgerForBackup(partial, ledger);
+  assert.deepEqual(fromOlderExport.settings.ownerNames, ["PRIVATE"]);
+  assert.equal(fromOlderExport.accounts[0].iban, "PRIVATE");
   assert.deepEqual(merged.settings.ownerNames, ["PRIVATE"]);
   assert.equal(ledger.transactions.length, 2);
 });
