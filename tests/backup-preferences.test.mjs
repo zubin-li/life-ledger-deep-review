@@ -867,17 +867,18 @@ test("restore flush failure rolls back state and preferences and retains safety"
   assert.equal(h.context.backupRestoring, "");
 });
 
-test("undo refuses a full recovery archive without deleting earlier snapshots", async () => {
+test("a full recovery archive rotates instead of locking undo and later restores", async () => {
   const history = Array.from({ length: 5 }, (_, i) => ({ state: OLD_STATE, savedAt: i }));
   const h = loadRestoreHarness({ state: NEW_DATA, stored: {
     [SAFETY_KEY]: JSON.stringify(OLD_STATE), [`${SAFETY_KEY}-history`]: JSON.stringify(history),
   } });
   await h.context.undoLastRestore();
-  assert.deepEqual(plain(h.context.state), NEW_DATA);
-  assert.deepEqual(JSON.parse(h.storage.getItem(`${SAFETY_KEY}-history`)), history);
-  assert.ok(h.storage.getItem(SAFETY_KEY));
-  assert.equal(h.calls.saved.length, 0);
-  assert.equal(h.calls.toasts.length, 1);
+  assert.deepEqual(plain(h.context.state), OLD_STATE);
+  const kept = JSON.parse(h.storage.getItem(`${SAFETY_KEY}-history`));
+  assert.equal(kept.length, 5);
+  assert.deepEqual(kept.slice(0, 4), history.slice(1), "only the oldest archive is dropped");
+  assert.deepEqual(kept[4].state, plain(NEW_DATA));
+  assert.equal(h.storage.getItem(SAFETY_KEY), null);
 });
 
 test("undo never rolls back newer input received while its archive is flushing", async () => {

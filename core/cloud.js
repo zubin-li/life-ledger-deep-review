@@ -68,7 +68,7 @@ export function writeSyncBase(text) {
 // Takes a cloud copy in without losing this device's edits that are not uploaded yet.
 export function mergeRemoteIntoLocal(remoteState) {
   const state = getState();
-  const baseline = readSyncBase() || (!(state.meta?.updatedAt) && JSON.stringify(state.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : undefined);
+  const baseline = readSyncBase() || (JSON.stringify(state.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : undefined);
   const merged = mergeCloudStates(baseline, state, remoteState);
   const remoteText = JSON.stringify(remoteState);
   if (merged !== state) {

@@ -1746,6 +1746,9 @@ test("P0 M3-3: undo refuses later edits and legacy batches without post-import e
   delete legacy.meta.importBatches[0].undoAfter;
   assert.equal(B.undoImport(legacy, result.batchId).undone, false);
   assert.equal(B.undoImport(result.ledger, result.batchId).undone, true);
+  // Categories picked in the wizard are written after commitImport; they belong to the import.
+  const picked = B.sealImportUndo(L.updateTransaction(structuredClone(result.ledger), result.ledger.transactions[0].id, { note: "wizard pick" }).ledger, result.batchId);
+  assert.equal(B.undoImport(picked, result.batchId).undone, true);
 });
 
 test("P0 M3-4: confirmed repayment pairs are never recomputed", () => {

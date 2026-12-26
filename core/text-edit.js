@@ -15,5 +15,6 @@ export function setEditorText(field, text) {
   const start = field.selectionStart, end = field.selectionEnd, direction = field.selectionDirection;
   const delta = text.length - field.value.length;
   field.value = text;
-  if (Number.isInteger(start)) field.setSelectionRange(Math.max(0, start + delta), Math.max(0, end + delta), direction);
+  // Only a focused field has a caret to keep; Safari can focus a field on setSelectionRange.
+  if (Number.isInteger(start) && field.ownerDocument?.activeElement === field) field.setSelectionRange(Math.max(0, start + delta), Math.max(0, end + delta), direction);
 }
