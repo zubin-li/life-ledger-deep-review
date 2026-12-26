@@ -2684,6 +2684,7 @@
     return {
       ...base,
       settings: { ...base.settings, ...add.settings,
+        ownerNames: base.settings.ownerNames,
         fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
         subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
       },
@@ -2695,7 +2696,7 @@
         aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
       },
-      accounts: mergeById(base.accounts, add.accounts),
+      accounts: mergeById(add.accounts, base.accounts),
       categories: mergeById(base.categories, add.categories),
       transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
         const byDate = String(a.date).localeCompare(String(b.date));

@@ -20,6 +20,8 @@ test("unknown scope and broken nested data cannot reach restore", () => {
     { exportMeta: { scope: "mont" } },
     { logs: { "2026-03-01": null } },
     { habits: [{ id: "h", versions: [null] }] },
+    { logs: { "2026-03-01": { completed: "bad" } } },
+    { habits: [{ id: "h", versions: [{ effectiveDate: 1 }] }] },
     { weeklyGoals: { "2026-W01": {} } },
     { focusSessions: [null] },
   ]) assert.throws(() => importedPayload({ habits: [], logs: {}, ...bad }), JSON.stringify(bad));
@@ -41,5 +43,8 @@ test("partial ledger export excludes out-of-range undo data, personal hints and 
   const all = scopedState({ ...state, ledger }, { scope: "all" }).ledger;
   assert.equal(all.meta.importBatches[0].merges[0].before.note, "PRIVATE");
   assert.equal(all.accounts[0].iban, "PRIVATE");
+  const merged = globalThis.LifeLedgerLedger.mergeLedgerForBackup(ledger, partial);
+  assert.equal(merged.accounts[0].iban, "PRIVATE");
+  assert.deepEqual(merged.settings.ownerNames, ["PRIVATE"]);
   assert.equal(ledger.transactions.length, 2);
 });

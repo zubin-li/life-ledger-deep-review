@@ -261,12 +261,15 @@ test("v1, v2 and legacy inputs stay importable and yield no preferences", () => 
   assert.equal(unversioned.preferences, null);
 });
 
-test("v3 preferences are only honoured on a full backup; partial scopes and unknown scopes are ignored", () => {
+test("v3 preferences are only honoured on a full backup; partial scopes ignore preferences and unknown scopes are rejected", () => {
   const data = { habits: [], logs: {} };
   const preferences = { version: 1, values: { theme: "dark" } };
   const full = api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope: "all", data, preferences });
   assert.deepEqual(plain(full.preferences), { version: 1, values: { theme: "dark" } });
-  for (const scope of ["month", "week", "day", "weird", undefined]) {
+  for (const scope of ["weird", undefined]) {
+    assert.throws(() => api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope, data, preferences }), /invalid-backup-scope/);
+  }
+  for (const scope of ["month", "week", "day"]) {
     const imported = api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope, data, preferences });
     assert.equal(imported.preferences, null, String(scope));
   }

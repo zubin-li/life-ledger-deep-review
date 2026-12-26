@@ -109,12 +109,12 @@ export function importedPayload(raw) {
   if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
   const payload = modern ? raw.data : raw;
   if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every(isRecord))) throw new Error("invalid-habits");
+  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every(v => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
   for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
     if (payload[key] !== undefined && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
   }
-  if (!Object.values(payload.logs).every(isRecord)) throw new Error("invalid-logs");
-  if (!Object.values(payload.weeklyGoals || {}).every(goals => Array.isArray(goals) && goals.every(isRecord))) throw new Error("invalid-weeklyGoals");
+  if (!Object.values(payload.logs).every(log => isRecord(log) && (log.completed === undefined || Array.isArray(log.completed)))) throw new Error("invalid-logs");
+  if (!Object.values(payload.weeklyGoals || {}).every(goals => Array.isArray(goals) && goals.every(goal => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
   if (payload.planning !== undefined && !validPlanning(payload.planning)) throw new Error("invalid-planning");
   if (payload.focusSessions !== undefined && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
   if (payload.longTermGoals !== undefined && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
