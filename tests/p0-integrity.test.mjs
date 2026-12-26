@@ -108,6 +108,30 @@ test("P0 M6-23/M5-32: stale editors keep remote changes and new input", async ()
   assert.equal(edit("before", "local replacement", "remote replacement"), "remote replacement\n\nlocal replacement");
   assert.equal(edit("before", "", "remote replacement"), "remote replacement");
   assert.equal(edit("before", "changed", "before"), "changed");
+  // The owner's browser case: typing "Typing now", a sync replaces it, then "!" — keep both, typed text intact.
+  assert.equal(edit("Typing now", "Typing now!", "Remote copy"), "Remote copy\n\nTyping now!");
+  // A sync echo of this editor's own earlier save is not a remote edit: nothing duplicated, nothing deleted.
+  assert.equal(edit("Typing now", "Typing now!", "Typing no", ["Typing n", "Typing no", "Typing now"]), "Typing now!");
+  // Phone appended a sentence to the same note while the Mac kept typing at the end.
+  assert.equal(edit("Day", "Day, Mac", "Day. Phone"), "Day. Phone, Mac");
+  assert.equal(edit("Day.", "Day. Mac", "Day. Phone"), "Day. Phone Mac");
+  assert.equal(edit("", "Mac", "Phone"), "Phone\n\nMac");
+});
+
+test("P0 M5-32: every diary editor shares one echo-aware input step", async () => {
+  const { syncEditorInput } = await import("../core/text-edit.js");
+  const field = { value: "Typing", dataset: { baseline: "" }, selectionStart: 6, selectionEnd: 6, setSelectionRange() {} };
+  assert.equal(syncEditorInput(field, ""), "Typing");
+  field.value = "Typing now";
+  assert.equal(syncEditorInput(field, "Typing"), "Typing now");
+  field.value = "Typing now!";
+  assert.equal(syncEditorInput(field, "Typing"), "Typing now!", "a late echo of an own older save is not a remote edit");
+  field.value = "Typing now!?";
+  assert.equal(syncEditorInput(field, "Remote copy"), "Remote copy\n\nTyping now!?");
+  assert.equal(field.value, "Remote copy\n\nTyping now!?");
+  for (const file of ["ui/views/DayDrawer.jsx", "ui/views/TimelineDay.jsx", "ui/views/DailyToolCard.jsx"]) {
+    assert.match(source(file), /syncEditorInput\(field, getLog\(date\)\.note\)/, file);
+  }
 });
 
 test("P0 M2-10: failed undo preserves safety copy and archives post-restore edits", async () => {
