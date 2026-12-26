@@ -45,7 +45,7 @@ async function openDevice(browser) {
   try {
     await page.waitForFunction(() => document.querySelector("#saveMode")?.classList.contains("cloud"), null, { timeout: 90_000 });
   } catch (error) {
-    const cls = await page.evaluate(() => fetchCloudRemoteOutcome().then(r => `ok ${r}`, e => `${e?.stack || e}`));
+    const cls = await page.evaluate(() => document.querySelector("#saveMode")?.className);
     throw new Error(`device never synced (${cls}):\n${log.join("\n")}`);
   }
   return { page, puts };
@@ -83,9 +83,9 @@ test(
             id: `${marker}-${i}`, accountId: "a1", categoryId: "c1", amountMinor: -(i + 1), currency: "EUR",
             date: "2026-11-02", note: `REWE Markt Kontoauszug Zeile ${i}`,
           }));
-          state.ledger = window.LifeLedgerLedger.normalize({ ...(state.ledger || {}), transactions });
-          saveState();
-          return JSON.stringify(state.ledger);
+          LifeLedgerData.read().ledger = window.LifeLedgerLedger.normalize({ ...(LifeLedgerData.read().ledger || {}), transactions });
+          LifeLedgerData.save();
+          return JSON.stringify(LifeLedgerData.read().ledger);
         }, ledgerMarker);
         assert.ok(ledgerText.length > 400_000, `ledger ${ledgerText.length} chars`);
         assert.ok(await cloudHas(mac.page, ledgerMarker), "ledger never reached the cloud");
@@ -97,20 +97,20 @@ test(
         const before = mac.puts.length;
         const noteMarker = `note-${Date.now()}`;
         await mac.page.evaluate(text => {
-          state.logs["2026-12-16"] = { ...getLog("2026-12-16"), note: text };
-          saveState();
+          LifeLedgerData.read().logs["2026-12-16"] = { ...LifeLedgerPage.getLog("2026-12-16"), note: text };
+          LifeLedgerData.save();
         }, noteMarker);
         assert.ok(await cloudHas(mac.page, noteMarker), "note never reached the cloud");
         const dailyPuts = mac.puts.slice(before);
         assert.ok(dailyPuts.length >= 1);
-        const sizes = await mac.page.evaluate(() => Object.fromEntries(Object.entries(state).map(([k, v]) => [k, JSON.stringify(v ?? null).length]).filter(([, n]) => n > 2000)));
-        const known = await mac.page.evaluate(() => JSON.stringify(cloudKnownParts));
+        const sizes = await mac.page.evaluate(() => Object.fromEntries(Object.entries(LifeLedgerData.read()).map(([k, v]) => [k, JSON.stringify(v ?? null).length]).filter(([, n]) => n > 2000)));
+        const known = await mac.page.evaluate(() => JSON.stringify(LifeLedgerCore.cloud.parts.known));
         assert.ok(Math.max(...dailyPuts) < 50_000, `daily upload ${Math.max(...dailyPuts)} chars; ${JSON.stringify(sizes)} known ${known}`);
 
         // A second device starts empty and must get everything.
         console.log(`upload sizes: ledger import ${bigPut} chars, daily edit ${Math.max(...dailyPuts)} chars`);
         const phone = await openDevice(browser);
-        const got = await phone.page.evaluate(() => ({ ledger: JSON.stringify(state.ledger), note: state.logs?.["2026-12-16"]?.note }));
+        const got = await phone.page.evaluate(() => ({ ledger: JSON.stringify(LifeLedgerData.read().ledger), note: LifeLedgerData.read().logs?.["2026-12-16"]?.note }));
         // Same transactions (normalize may add default account fields on the receiving side).
         assert.deepEqual(JSON.parse(got.ledger).transactions, JSON.parse(ledgerText).transactions);
         assert.equal(got.note, noteMarker);
@@ -118,8 +118,8 @@ test(
         // The phone edits after pulling: its copy of the ledger (normalized on arrival) is still known to the cloud.
         const phoneNote = `phone-${Date.now()}`;
         await phone.page.evaluate(text => {
-          state.logs["2026-12-15"] = { ...getLog("2026-12-15"), note: text };
-          saveState();
+          LifeLedgerData.read().logs["2026-12-15"] = { ...LifeLedgerPage.getLog("2026-12-15"), note: text };
+          LifeLedgerData.save();
         }, phoneNote);
         assert.ok(await cloudHas(phone.page, phoneNote), "phone note never reached the cloud");
         assert.ok(phone.puts.length > 0 && Math.max(...phone.puts) < 50_000, `phone uploads ${JSON.stringify(phone.puts)}`);

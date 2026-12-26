@@ -1,10 +1,11 @@
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const pages858 = readFileSync(new URL("../public/pages-858.css", import.meta.url), "utf8");
 const v210 = readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const html = renderedIndex();
 
 test("Review table keeps semantic cells without flex on tbody th", () => {
   assert.doesNotMatch(pages858, /#reviewView \.rv-table tbody th \{ display: flex/);

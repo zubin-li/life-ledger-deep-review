@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import "../public/health-import.js";
+import "../core/health-import.js";
 
 const H = globalThis.LifeLedgerHealth;
 const TZ = "Europe/Berlin";

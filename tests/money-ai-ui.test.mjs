@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const coreRoot = {};
-vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
+vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
 const L = coreRoot.LifeLedgerLedger;
-const source = fs.readFileSync(new URL('../public/money-ui.js', import.meta.url), 'utf8');
+// Slices of the module source run below (the AI block has no imports).
+const source = fs.readFileSync(new URL('../ui/money-ui.js', import.meta.url), 'utf8');
 
 // Run the actual sheet handlers with a minimal DOM; no browser launch or owner data.
 function fixture() {
@@ -30,19 +31,20 @@ function fixture() {
   const core = { ...L };
   const context = {
     AbortController, setTimeout: () => 0, requestAnimationFrame: fn => fn(),
+    setPref: (key, value) => { storage.set(key, value); return true; },
     core: () => core, root: { localStorage: { getItem: key => storage.get(key) || null, removeItem: key => storage.delete(key), setItem: (key, value) => storage.set(key, value) } },
     ui: { sheetHost: 'settings' }, ctx: { state: () => ({}), toast: (...args) => toasts.push(args) },
     t: (_zh, en) => en, esc: String, ledgerState: () => ledger, sheetEl: () => host,
     commit: next => { ledger = next; commits++; }, render() {}, selectedAccounts: () => null,
-    beginPickers() {}, bindCategoryPickers() {}, categoryPicker: () => '', pickerOpen: false, closeCategoryPicker() {},
+    beginPickers() {}, pickerOpen: false, closeCategoryPicker() {},
     document: { getElementById: () => host, querySelector: () => null },
     openSettingsSheet() { context.ui.sheetHost = 'settings'; },
+    createElement: () => null, showSheet: () => host, AiPreviewSheet: null,
   };
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('  const AI_KEY ='), source.indexOf('  function selectedAccounts('))
     + source.slice(source.indexOf('  function closeSheet()'), source.indexOf('  function openSettingsSheet()')), context);
-  const api = vm.runInContext('({ bindAiSettings, suggestAi, openAiPreview, closeSheet, busy: () => aiBusy })', context);
-  api.bindAiSettings(host);
+  const api = vm.runInContext('({ forgetAiKey, testAiConnection, suggestAi, openAiPreview, applyAiPreview, closeSheet, busy: () => aiBusy })', context);
   return { api, core, context, element, storage, toasts, ledger: () => ledger, commits: () => commits };
 }
 
@@ -51,11 +53,11 @@ test('AI Apply selected ignores a second click during sheet close and keeps the 
   const batch = L.aiTidyBatches(f.ledger(), f.ledger().transactions)[0];
   const suggestions = L.parseAiTidy({ choices: [{ finish_reason: 'stop', message: { content: '{"items":[{"id":0,"name":"Cafe","category":"dining"}]}' } }] }, batch);
   f.api.openAiPreview(suggestions, false);
-  const apply = f.element('[data-ai-apply]');
-  apply.click();
+  const apply = { disabled: false };
+  f.api.applyAiPreview(apply, suggestions, ['a']);
   assert.equal(apply.disabled, true);
-  // Dispatch directly as well: guard against an already queued click event.
-  apply.handlers.click({ target: apply });
+  // A second (already queued) click must not apply again.
+  f.api.applyAiPreview(apply, suggestions, ['a']);
   assert.equal(f.commits(), 1);
   assert.equal(f.toasts.length, 1);
   f.toasts[0][1].onAction();
@@ -78,7 +80,7 @@ test('AI close, forget and replacement runs abort immediately; old completions c
   requests[0].resolve([]); requests[1].resolve([]);
   await Promise.all([first, second]);
   assert.equal(f.api.busy(), true);
-  f.element('[data-ai-forget]').click();
+  f.api.forgetAiKey(f.element('[data-ai-key-form]'));
   assert.equal(requests[2].signal.aborted, true);
   assert.equal(f.api.busy(), false);
   requests[2].resolve([{ id: 'a', displayName: 'Cafe' }]);
@@ -95,7 +97,7 @@ test('AI close, forget and replacement runs abort immediately; old completions c
   assert.equal(f.context.ui.sheetHost, 'settings');
 
   f.storage.set('ll-device-deepseek-key', 'synthetic-key');
-  const connection = f.element('[data-ai-test]').click();
+  const connection = f.api.testAiConnection(f.element('[data-ai-key-form]'), f.element('[data-ai-test]'), () => {}, () => {});
   await new Promise(resolve => setImmediate(resolve));  // the provider's model list is fetched first
   f.api.closeSheet();
   assert.equal(requests[4].signal.aborted, true);

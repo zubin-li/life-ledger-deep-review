@@ -1,10 +1,9 @@
+import { renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const index = renderedIndex();
 
 const today = index.slice(index.indexOf('id="todayView"'), index.indexOf('id="weekView"'));
 
@@ -33,20 +32,13 @@ function hits(html) {
   return [...html.matchAll(/<button\b[^>]*class="[^"]*\btc-card-hit\b[^>]*>/gi)];
 }
 
-const shellSrc = widgets.slice(widgets.indexOf("function shell("), widgets.indexOf("function setHit("));
-const hitLine = shellSrc.match(/const hit = [\s\S]*?;/)[0];
-const renderHit = new Function("tappable", "id", "t", "escapeHtml", `${hitLine}\nreturn hit;`);
-const titles = { weather: "Weather", rhythm: "Recent rhythm", focus: "Focus", spending: "Spending today" };
-const t = id => titles[id] || id;
-const escapeHtml = text => String(text).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
-
 test("actionable Today cards render one hit with a name and no nested buttons", () => {
   assert.equal(nestedButton(today), "", "Today view nests a button");
 
   const regions = {
     hero: sliceBetween(today, 'class="hero-card"', 'class="mood-card"'),
     mood: sliceBetween(today, 'class="mood-card"', 'class="section-heading habits-heading"'),
-    foundations: sliceBetween(today, 'class="section-heading habits-heading"', 'class="daily-planning-grid"'),
+    foundations: sliceBetween(today, 'class="section-heading habits-heading"', 'data-card='),
   };
   assert.equal(hits(regions.hero).length, 0);
   for (const name of ["mood", "foundations"]) {
@@ -56,35 +48,23 @@ test("actionable Today cards render one hit with a name and no nested buttons", 
     assert.equal(nestedButton(regions[name]), "", name);
   }
 
-  const callOf = id => {
-    const start = widgets.indexOf(`${id}: shell(`);
-    assert.ok(start > 0, id);
-    let end = widgets.length;
-    for (const mark of ["\n    rhythm:", "\n    heatmap:", "\n    wall:", "\n    freq:", "\n    photos:", "\n    focus:", "\n    spending:", "\n    sleep:", "\n    steps:", "\n    vitals:", "\n  };"]) {
-      const at = widgets.indexOf(mark, start + 1);
-      if (at > start && at < end) end = at;
-    }
-    return widgets.slice(start, end);
-  };
+  // Extra cards (ui/views/Today*Card*.jsx): tappable ones carry one hit, named by the card (CardArticle).
+  const card = id => sliceBetween(today, `data-module="${id}"`, "data-module=");
   for (const id of ["weather", "rhythm", "focus", "spending"]) {
-    const html = renderHit(true, id, t, escapeHtml);
-    assert.equal((html.match(/tc-card-hit/g) || []).length, 1, id);
-    assert.match(html, /aria-label="[^"]+"/, id);
-    assert.match(callOf(id), /, true\),?\s*$/, id);
+    assert.equal(hits(card(id)).length, 1, id);
+    assert.equal(nestedButton(card(id)), "", id);
   }
-  assert.equal(renderHit(false, "heatmap", t, escapeHtml), "");
-  assert.equal(callOf("heatmap").includes(", true"), false);
-  assert.equal(callOf("photos").includes(", true"), false);
-  assert.equal(callOf("freq").includes(", true"), false);
+  for (const id of ["heatmap", "photos", "freq"]) assert.equal(hits(card(id)).length, 0, id);
+  assert.match(readFileSync(new URL("../ui/views/TodayWidgetShells.jsx", import.meta.url), "utf8"), /<button type="button" className="tc-card-hit" aria-label=\{hitLabel \|\| t\(id\)\} \/>/);
 
-  assert.match(app, /\$\("#moodCardHit"\)\?\.addEventListener\("click"/);
-  assert.match(app, /\$\("#foundationsCardHit"\)\?\.addEventListener\("click"/);
-  assert.match(widgets, /wireHit\(cards\.focus,/);
-  assert.match(widgets, /setDailyToolPage\("focus"\)/);
-  assert.doesNotMatch(widgets, /wireHit\(cards\.focus[\s\S]{0,180}handleFocusQuickPrimary/);
-  assert.match(widgets, /wireHit\(cards\.spending, openTodayLedgerSheet\)/);
-  assert.match(widgets, /openSettings\("weather"\)/);
-  assert.match(widgets, /switchToView\("review"\)/);
+  assert.match(uiSource(), /id="moodCardHit" onClick=\{openDay\}/);
+  assert.match(uiSource(), /id="foundationsCardHit"[^>]*\n\s*onClick=\{\(\) => \{ if \(!editing\(\)\) switchToView\("habits"\)/);
+  const tools = readFileSync(new URL("../ui/views/TodayToolCards.jsx", import.meta.url), "utf8");
+  assert.match(tools, /<CardArticle id="focus" onOpen=\{openFocusPage\}/);
+  assert.match(tools, /function openFocusPage\(\) \{\n\s*setDailyToolPage\("focus"\);/);
+  assert.doesNotMatch(tools.slice(tools.indexOf("function openFocusPage"), tools.indexOf("export function FocusCard")), /handleFocusQuickPrimary/);
+  assert.match(tools, /<CardArticle id="spending" onOpen=/);
+  assert.match(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8"), /openSettings\("weather"\)/);
+  for (const file of ["TodayHabitCards.jsx", "TodayHealthCards.jsx"]) assert.match(readFileSync(new URL(`../ui/views/${file}`, import.meta.url), "utf8"), /switchToView\("review"\)/, file);
   assert.doesNotMatch(index, /data-open-settings/);
-  assert.doesNotMatch(widgets, /tw-set-city|tw-spend-add/);
 });

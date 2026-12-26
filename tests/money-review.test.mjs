@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const root = {};
-vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root });
+vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: root });
 vm.runInNewContext(fs.readFileSync(new URL('../public/bank-import.js', import.meta.url), 'utf8'), { globalThis: root });
 const L = root.LifeLedgerLedger, B = root.LifeLedgerBankImport;
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -167,7 +167,7 @@ test('H1: historical salary is fixed around each credit, but a stopped stream is
   }
   assert.equal(L.fixedIncomeSources(ledger, { today: '2026-12-08' }).length, 0);
   const noClockRoot = {};
-  vm.runInNewContext(fs.readFileSync(new URL('../public/ledger-core.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), {
     globalThis: noClockRoot,
     Date: class extends Date { constructor(...args) { assert.ok(args.length, 'moneyMonth must not read the wall clock'); super(...args); } },
   });

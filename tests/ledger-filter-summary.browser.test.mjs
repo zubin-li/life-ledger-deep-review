@@ -43,7 +43,7 @@ test(
         for (let back = 0; back < 120; back++) {
           const d = new Date(); d.setDate(d.getDate() - back);
           const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          window.LifeLedgerLedgerUI.openToDay(iso);
+          window.LifeLedgerPage.openLedgerDay(iso);
           if (document.querySelectorAll("#ledgerView .money-tx").length) return iso;
         }
         return "";

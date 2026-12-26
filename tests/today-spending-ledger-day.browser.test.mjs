@@ -37,7 +37,7 @@ test(
       await page.goto(base, { waitUntil: "networkidle" });
       await page.evaluate(() => {
         localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1");
-        document.getElementById("tcOnboardHint")?.remove();
+        document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click();
         document.documentElement.classList.remove("tc-onboard-open");
         window.LifeLedgerTodayCards?.show?.("spending");
         const card = document.querySelector('[data-card="spending"]');

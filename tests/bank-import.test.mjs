@@ -1,3 +1,5 @@
+import { moneySource } from "./helpers/app-source.mjs";
+import { renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -84,7 +86,7 @@ function amexXlsx(options) {
 function loadSandbox() {
   const root = {};
   let n = 0;
-  const code = p => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
+  const code = p => fs.readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(p) ? "core" : "public"}/${p}`, import.meta.url), "utf8");
   vm.runInNewContext(code("ledger-core.js"), { window: root, globalThis: root, crypto: { randomUUID: () => `id-${++n}` } });
   vm.runInNewContext(code("bank-import.js"), { window: root, globalThis: root, module: { exports: {} }, TextDecoder, Blob, DecompressionStream });
   const plain = v => {
@@ -351,14 +353,17 @@ test("10k synthetic rows plan+commit under 2s", () => {
       accountId: acc.sparkasse,
     });
   }
-  const t0 = performance.now();
+  // CPU time of this test process, not wall clock: node --test runs ~70 files at once, so wall time measured the
+  // neighbours (565 ms alone, 2.2-2.8 s inside the full run, 2026-12-25).
+  const t0 = process.cpuUsage();
   const plan = B.planImport(ledger, acc.sparkasse, rows, { skipPending: true });
   const { ledger: next } = B.commitImport(ledger, plan, {
     accountId: acc.sparkasse,
     includeNew: true,
     newIndices: (plan.new || []).map(x => x.index),
   });
-  const ms = performance.now() - t0;
+  const used = process.cpuUsage(t0);
+  const ms = (used.user + used.system) / 1000;
   assert.equal(next.transactions.length, 10000);
   // ~340 ms locally (main and branch alike, 2026-12-22); shared CI runners measured 2,088 ms once, so CI gets headroom.
   const budget = process.env.CI ? 5000 : 2000;
@@ -842,7 +847,7 @@ test("n26 keeps the older Date/Payee header and maps Partner Iban", () => {
 });
 
 test("bank-import assets wired in lazy loader and sw.js", () => {
-  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = renderedIndex();
   const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.ok(!html.includes("./bank-import.js"));
   const loader = fs.readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8");
@@ -1146,7 +1151,7 @@ test("three banks use the UI rebuild's per-file accounts, pair repayments and un
   const { B, L, ledger, acc, root } = ledgerWithAccounts();
   const files = await multiBankFiles(B, ledger);
   // Exercise the real controller without opening a browser or adding production test APIs.
-  const source = fs.readFileSync(new URL("../public/money-ui.js", import.meta.url), "utf8")
+  const source = moneySource()
     .replace("root.LifeLedgerMoneyUI = {", "root.LifeLedgerMoneyUI = { setContext: value => { ctx = value; }, rebuildImportPlan,");
   vm.runInNewContext(source, { globalThis: root });
   const UI = root.LifeLedgerMoneyUI;

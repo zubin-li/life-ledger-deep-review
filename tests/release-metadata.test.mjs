@@ -19,7 +19,7 @@ test("stable release metadata stays aligned", async () => {
   assert.equal(packageLock.version, version);
   assert.equal(packageLock.packages[""].version, version);
   assert.match(index, new RegExp(`styles\\.css\\?v=${version.replaceAll(".", "\\.")}`));
-  assert.match(index, new RegExp(`app\\.js\\?v=${version.replaceAll(".", "\\.")}`));
+  assert.match(index, new RegExp(`ui/index\\.js\\?v=${version.replaceAll(".", "\\.")}`));
   assert.match(serviceWorker, new RegExp(`life-ledger-pwa-${version.replaceAll(".", "\\.")}`));
   assert.match(changelog, new RegExp(`## \\[${version.replaceAll(".", "\\.")}\\]`));
 });

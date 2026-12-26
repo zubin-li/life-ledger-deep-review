@@ -1,3 +1,4 @@
+import { appSource, renderedIndex } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -27,8 +28,8 @@ import {
 } from "../public/demo-workspace.js";
 import { demoScheduleFor } from "../public/demo-persona.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-const index = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const app = appSource();
+const index = renderedIndex();
 const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 const assetRoot = fileURLToPath(new URL("../public/assets/demo-memories/", import.meta.url));
 
@@ -258,8 +259,8 @@ test("app integration wires demo photos and controls", () => {
   assert.match(app, /syncDemoCalendarPhotos/);
   assert.match(app, /demoPhotoAnchorDate/);
   assert.match(app, /demoPhotosForRange\(from, to, demoPhotoAnchorDate\(\)\)/);
-  assert.match(app, /function renderCalendar\(\)[\s\S]*syncDemoCalendarPhotos\(cursor\);[\s\S]*calendarPhotosByDate\.get/);
-  assert.match(app, /demoWasActive[\s\S]*mergeBackupData\(demoWasActive \? cleanStarterWorkspaceBase\(\) : state/);
+  assert.match(app, /function renderCalendar\(\)[\s\S]*syncDemoCalendarPhotos\((?:pageState\.)?cursor\);[\s\S]*calendarPhotosByDate\.get/);
+  assert.match(app, /demoWasActive[\s\S]*mergeBackupData\(demoWasActive \? cleanStarterWorkspaceBase\(\) : (?:state|readData\(\))/);
   assert.match(app, /if \(demoWasActive\)[\s\S]*dismissDemoMetadataAfterRestore\(\)/);
   assert.match(app, /clearDemoWorkspace/);
   assert.match(app, /dismissDemoMetadataAfterRestore/);
@@ -295,7 +296,7 @@ test("hasMeaningfulUserData detects non-empty workspace", () => {
 test("realignDemoInsights patches stale active demo without full re-seed", () => {
   const ledgerRoot = {};
   vm.runInNewContext(
-    readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8"),
+    readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8"),
     { window: ledgerRoot, globalThis: ledgerRoot, crypto: { randomUUID: () => "22222222-2222-4222-8222-222222222222" } },
   );
   const L = ledgerRoot.LifeLedgerLedger;

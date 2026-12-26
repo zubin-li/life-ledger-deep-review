@@ -118,14 +118,14 @@ addEventListener("load", () => setTimeout(async () => {
   const report = {
     stage: back ? "after-sign-out" : "first-load",
     url: location.origin + location.pathname + location.search,
-    ua: navigator.userAgent, cloudMode: typeof cloudMode !== "undefined" && cloudMode,
-    desktop: typeof desktopMode !== "undefined" ? desktopMode : "", api,
+    ua: navigator.userAgent, cloudMode: Boolean(window.LifeLedgerPage?.page.cloudMode),
+    desktop: window.LifeLedgerPage?.page.desktopMode || "", api,
     saveMode: document.querySelector("#saveMode")?.textContent.trim(),
     exportIconHidden: getComputedStyle(document.querySelector("#exportButton")).display === "none",
     photosOn: !document.querySelector("#moodPhotoSection")?.hidden || null, shell: document.documentElement.classList.contains("ll-mac")
   };
   if (back) { report.done = true; await invoke("qa_report", { line: JSON.stringify(report) }); return; }
-  triggerFileDownload(new Blob(['{"qa":"mac cloud download"}'], { type: "application/json" }), "life-ledger-qa-download.json");
+  window.LifeLedgerPage.triggerFileDownload(new Blob(['{"qa":"mac cloud download"}'], { type: "application/json" }), "life-ledger-qa-download.json");
   await new Promise(r => setTimeout(r, 1500));
   await invoke("qa_report", { line: JSON.stringify(report) });
   sessionStorage.setItem("ll-qa-signed-out", "1");

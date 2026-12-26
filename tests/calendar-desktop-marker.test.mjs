@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import {
   safeCalendarRedirectPath,
 } from "../src/calendar.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("calendar connect stores desktop return path only for the whitelisted marker", () => {
   const webRequest = new Request("https://ledger.example/api/calendar/connect", { method: "POST" });

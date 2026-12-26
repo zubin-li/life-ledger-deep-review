@@ -7,7 +7,7 @@ const SHELL_JS = readFileSync(new URL("../../desktop/mac/shell.js", import.meta.
 const SHELL_CSS = readFileSync(new URL("../../desktop/mac/shell.css", import.meta.url), "utf8");
 const VIEWS = ["today", "week", "timeline", "review", "ledger", "habits", "longrange"];
 const SHELLS = { web: { width: 1440, height: 900 }, mac: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
-const DIALOGS = ["settingsDialog", "habitDialog", "dayPlanDialog", "focusDialog", "longTermGoalDialog", "profileDialog", "exportDialog", "moodReasonDialog"];
+const DIALOGS = ["settingsDialog", "habitDialog", "dayPlanDialog", "focusDialog", "profileDialog", "exportDialog", "moodReasonDialog"];
 
 async function open(browser, { shell, scheme, view }) {
   const phone = shell === "phone";
@@ -34,8 +34,8 @@ async function open(browser, { shell, scheme, view }) {
     }, { js: SHELL_JS, css: SHELL_CSS });
   }
   await page.goto("/index.html?mode=local&local-preview=demo-showcase-v1");
-  await page.waitForFunction(() => typeof switchToView === "function" && document.querySelector("#todayHabits .habit-card"));
-  await page.evaluate(v => switchToView(v), view);
+  await page.waitForFunction(() => typeof globalThis.LifeLedgerPage?.switchToView === "function" && document.querySelector("#todayHabits .habit-card"));
+  await page.evaluate(v => LifeLedgerPage.switchToView(v), view);
   await page.waitForTimeout(1200); // late-rendering pages (timeline feed, charts) settle
   return { context, page };
 }

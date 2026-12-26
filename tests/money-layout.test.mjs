@@ -1,3 +1,4 @@
+import { appSource, uiSource, moneySource, markupGlobals } from "./helpers/app-source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,8 +9,15 @@ function setup() {
   const host = { innerHTML: '', classList: { add() {} }, querySelector() { return null; }, querySelectorAll() { return []; } };
   const root = { crypto: { randomUUID: () => `sample-${++serial}` }, document: { querySelector: () => host, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, CustomEvent: class {}, localStorage: { getItem() { return null; } } };
   root.globalThis = root;
-  for (const path of ['ledger-core.js', 'money-ui.js']) vm.runInNewContext(readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'), root);
-  const L = root.LifeLedgerLedger, UI = root.LifeLedgerMoneyUI;
+  vm.runInNewContext(readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), root);
+  Object.assign(root, markupGlobals);
+  vm.runInNewContext(moneySource({ markup: true }), root);
+  const L = root.LifeLedgerLedger, M = root.LifeLedgerMoneyModule;
+  // The page body is React: render it to static markup in host.innerHTML (the old string renderer's output).
+  const UI = { ...root.LifeLedgerMoneyUI,
+    // Review "History analysis" (ui/views/MoneyPage.jsx ReviewAnalysis) as static markup.
+    renderReviewAnalysis(target, ledger, ym, { text, lang, locale, onMonth }) { target.innerHTML = M.html(M.createElement(M.ReviewAnalysis, { ledger, ym, text, lang, locale, onMonth })); },
+    render(target, ctx, nav) { if (ctx) M.setContext(ctx); if (nav) M.setNav(nav); target.innerHTML = M.html(M.MoneyPage(M.pageModel())); return true; } };
   UI._testRoot = root;
   const ledger = L.normalize(null, { lang: 'en' });
   const id = slug => ledger.categories.find(c => c.defaultSlug === slug).id;
@@ -288,12 +296,15 @@ test('Round 2 Review hides zero-current zero-average categories and uses the cor
   UI.renderReviewAnalysis(host, ledger, '2026-01', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10' });
   assert.doesNotMatch(host.innerHTML, new RegExp(`data-review-category="${id('health')}"`));
   assert.match(host.innerHTML, new RegExp(`data-review-category="${ledger.categories.find(c => c.id === id('groceries')).parentId}"`));
-  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  const expression = app.match(/const spendText = ([^;]+);/)[1];
-  assert.equal(vm.runInNewContext(expression, { L, summary: L.monthSummary(ledger, '2026-01'), cur: 'EUR', locale: 'en-GB' }), '€845.28');
-  const topExpression = app.match(/const topAmt = ([^;]+);/)[1];
-  assert.equal(vm.runInNewContext(topExpression, { L, topBreakdown: L.categoryBreakdown(ledger, '2026-01', 'expense'), cur: 'EUR', locale: 'en-GB' }), '€700.00');
-  assert.doesNotMatch(app, /formatMoney\(-(greatAvg|lowAvg|highFocusAvg|lowFocusAvg|highCompletionAvg|lowCompletionAvg|totalOver)/);
+  // Review panel (ui/views/ReviewLedgerSummary.jsx): money(minor) = L.formatMoney(minor, cur, locale).
+  const panel = uiSource();
+  const money = minor => L.formatMoney(minor, 'EUR', 'en-GB');
+  const spend = panel.match(/stats: \[money\(([^)]+)\)/)[1];
+  assert.equal(vm.runInNewContext(spend, { summary: L.monthSummary(ledger, '2026-01') }), -L.monthSummary(ledger, '2026-01').expenseMinor);
+  assert.equal(money(vm.runInNewContext(spend, { summary: L.monthSummary(ledger, '2026-01') })), '€845.28');
+  const top = panel.match(/amount: money\(([^)]+)\)/)[1];
+  assert.equal(money(vm.runInNewContext(top, { top: L.categoryBreakdown(ledger, '2026-01', 'expense')[0] })), '€700.00');
+  assert.doesNotMatch(panel, /money\(-(greatAvg|lowAvg|high|low|total)/);
 });
 
 test('Round 2 short category bars have a six-pixel floor without stretching their rounded ends', () => {

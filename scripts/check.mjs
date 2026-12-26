@@ -4,10 +4,9 @@ import { join } from "node:path";
 const root = new URL("../", import.meta.url);
 const required = [
   "public/index.html",
-  "public/app.js",
-  "public/voice-checkin.js",
-  "public/photo-memories.js",
-  "public/media-backup.js",
+  "public/ui/index.js",
+  "public/core.js",
+  "core/media-backup.js",
   "public/deployment-mode.js",
   "public/cloudbase-sync.js",
   "public/_init_tcb-env.js",
@@ -63,12 +62,16 @@ for (const name of ["app-icon-192.png", "app-icon-512.png", "apple-touch-icon.pn
   if (!assetNames.includes(name)) throw new Error(`Missing required asset: ${name}`);
 }
 
-const index = await readFile(new URL("public/index.html", root), "utf8");
-const app = await readFile(new URL("public/app.js", root), "utf8");
-if (/type=["']module["'][^>]*src=["']\.\/app\.js/.test(index)) {
-  throw new Error("Direct-file mode must load app.js as a classic script");
-}
-if (!app.includes('window.LIFE_LEDGER_DEPLOYMENT_MODE || "local"')) {
+// The page markup is rendered by React from ui/shell and ui/views.
+const markupFiles = [...(await readdir(new URL("ui/shell/", root))).map(name => `ui/shell/${name}`),
+  ...(await readdir(new URL("ui/views/", root))).map(name => `ui/views/${name}`)];
+const index = await readFile(new URL("public/index.html", root), "utf8")
+  + (await Promise.all(markupFiles.map(name => readFile(new URL(name, root), "utf8")))).join("\n");
+// The page modules (ui/*.js, which replaced the old public/app.js) and the data core.
+const app = (await Promise.all((await readdir(new URL("ui/", root))).filter(name => name.endsWith(".js"))
+  .map(name => readFile(new URL(`ui/${name}`, root), "utf8")))).join("\n")
+  + await readFile(new URL("public/core.js", root), "utf8");
+if (!/(?:window|globalThis)\.LIFE_LEDGER_DEPLOYMENT_MODE \|\| "local"/.test(app)) {
   throw new Error("Static HTTPS hosts must default to explicit local-only mode");
 }
 for (const marker of ["life-ledger-backup", "previewImportFile", "restorePendingImport", "undoLastRestore"]) {

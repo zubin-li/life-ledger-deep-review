@@ -1,10 +1,11 @@
+import { appSource, renderedIndex, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const html = renderedIndex();
 const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 test("Day Plan keeps the schedule and removes daily flexible goals", () => {
   const card = html.match(/<article class="daily-goals-card" data-plan="selected-day">([\s\S]*?)<\/article>/);
@@ -20,19 +21,19 @@ test("Day Plan keeps the schedule and removes daily flexible goals", () => {
   assert.doesNotMatch(card[1], /id="dailyGoalForm"/);
   assert.doesNotMatch(html, /id="dayPlanDialogGoals"/);
   assert.doesNotMatch(html, /id="focusGoalSelect"/);
-  assert.match(app, /calendarEventsForDate\(selectedPlanningDate\)/);
-  assert.match(app, /event\.routine/);
+  assert.match(uiSource(), /calendarEventsForDate\(day\.date\)/);
+  assert.match(uiSource(), /event\.routine/);
   assert.doesNotMatch(app, /function setDayPlanPane\(pane\)/);
   assert.doesNotMatch(app, /const dailyGoals = dates\.flatMap/);
 });
 
 test("the selected Day Plan date drives the complete Today workspace", () => {
-  assert.match(app, /function renderToday\(\)\s*\{\s*const date = selectedPlanningDate;/);
+  assert.match(uiSource(), /function useDay\(channel\) \{[\s\S]*?const date = (?:pageState\.)?selectedPlanningDate;/);
   assert.match(app, /date, locked: isFutureDate\(date\), completed: \[\.\.\.getLog\(date\)\.completed\]/);
-  assert.match(app, /setMood\(selectedPlanningDate, b\.dataset\.mood, true, b\)/);
-  assert.match(app, /const date = selectedPlanningDate;\s*const log = getLog\(date\);/);
-  assert.match(app, /selectedPlanningDate = isoDate\(cursor\);/);
-  assert.match(app, /cursor = new Date\(selected\);\s*setDailyToolPage\("journal"/);
+  assert.match(uiSource(), /setMood\((?:pageState\.)?selectedPlanningDate, mood, true, event\.currentTarget\)/);
+  assert.match(uiSource(), /const date = (?:pageState\.)?selectedPlanningDate;\s*const log = getLog\(date\);/);
+  assert.match(app, /(?:pageState\.)?selectedPlanningDate = isoDate\((?:pageState\.)?cursor\);/);
+  assert.match(app, /(?:pageState\.)?cursor = new Date\(selected\);\s*setDailyToolPage\("journal"/);
   assert.match(css, /\.habit-card\.future-locked\s*\{/);
 });
 
@@ -44,7 +45,7 @@ test("Google Calendar stays read-only and progressively disclosed inside Day Pla
   assert.match(app, /calendarApi\(`events\?\$\{query\}`\)/);
   assert.match(app, /method: "DELETE"/);
   assert.doesNotMatch(app, /calendarApi\("event"/);
-  assert.match(app, /day-calendar-status/);
+  assert.match(uiSource(), /day-calendar-status/);
 });
 
 test("calendar settings connect two accounts without adding another page", () => {
@@ -60,13 +61,12 @@ function cardMarkup() {
   return html.match(/<article class="daily-goals-card" data-plan="selected-day">([\s\S]*?)<\/article>/)?.[1] || "";
 }
 
-test("weekly goals and long-term goals use progressive disclosure in one card", () => {
+test("weekly goals card switches to the long-range page for longer-term goals", () => {
   assert.match(html, /id="goalHorizonSwitch"/);
   assert.match(html, /id="weeklyGoalsPane"/);
-  assert.match(html, /id="longTermGoalsPane" hidden/);
   assert.match(app, /longTermGoals:\s*\[\]/);
-  assert.match(app, /function applyGoalHorizon\(\)/);
-  assert.match(app, /function saveLongTermGoal\(event\)/);
+  assert.match(app, /"data-goal-horizon": "long"/);
+  assert.match(app, /onSelect=\{key => key === "long" && openLongTermWorkspace\(\)\}/);
 });
 
 test("mobile Day Plan keeps one responsive schedule without horizontal scrolling", () => {

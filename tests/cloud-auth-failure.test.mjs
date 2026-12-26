@@ -1,10 +1,11 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // 12/2026: a Cloudflare 503 (error 1102) was read as "sign-in expired" and the Mac app stopped syncing for days.
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const start = app.indexOf("/* life-ledger-cloud-auth-start */");
 const end = app.indexOf("/* life-ledger-cloud-auth-end */");
 assert.ok(start >= 0 && end > start, "cloud auth block must exist in app.js");

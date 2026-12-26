@@ -41,7 +41,7 @@ html[data-theme="dark"] .sidebar .sidebar-note small { color: rgba(255,255,255,.
 .tc-grid > [data-card="tools"] .daily-journal-card textarea::-webkit-scrollbar { display: none; }
 /* longer than the card: fade the last line and point to the pop-out instead of showing a scrollbar */
 .tc-grid > [data-card="tools"] .daily-journal-card textarea.is-overflowing:not(:focus) { mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
-.tc-grid > [data-card="tools"] .daily-tool-page { padding-top: 22px; }
+.tc-grid > [data-card="tools"] .daily-tool-page { overflow: auto; scrollbar-width: thin; padding-top: 22px; }
 .tc-grid > [data-card="tools"][data-size="M"] .daily-goals-heading p { display: none; }
 .journal-icon-button { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: transparent; color: var(--muted); cursor: pointer; transition: color 160ms ease, background-color 160ms ease, transform 140ms var(--ease-enter); }
 .journal-icon-button[hidden] { display: none; }
@@ -128,11 +128,8 @@ html[data-theme="dark"] .journal-popout { background: #1c2129; border-color: rgb
 .profile .profile-identity:focus-visible { outline: 2px solid rgba(255, 255, 255, .5); outline-offset: 1px; }
 .profile .profile-identity:active { transform: scale(.98); }
 .avatar { overflow: hidden; font: 650 15px/1 var(--font-body); }
-.avatar.has-photo { background: #e4edf4; }
-.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .profile-dialog { width: min(400px, calc(100vw - 24px)); }
 .profile-editor-row { display: flex; align-items: center; gap: 16px; padding: 16px 4px 10px; }
-.profile-dialog-avatar { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 20px; font-size: 24px; }
 .profile-dialog-avatar svg { width: 30px; height: 30px; }
 .profile-editor-actions { display: flex; align-items: center; align-self: center; gap: 8px; flex-wrap: wrap; }
 .profile-editor-actions .text-button { min-height: 36px; padding: 0 12px; border-radius: 10px; color: #b4532a; font-weight: 600; cursor: pointer; transition: background-color 160ms ease; }
@@ -156,18 +153,8 @@ html[data-workspace] :is(#weekView, #longrangeView, #timelineView, #reviewView, 
 :is(#weekView, #longrangeView, #timelineView, #reviewView, #habitsView).active { height: auto; overflow: visible; }
 .app-shell:has(#reviewView.active) { overflow: visible; }
 html[data-workspace] #timelineView.active:is([data-journal-layout], [data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]) { height: auto; overflow: visible; }
-
-/* Every remaining dropdown gets the same quiet field as Settings: no macOS pop-up gradient and stacked arrows. */
-:is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect) {
-  -webkit-appearance: none; appearance: none; box-sizing: border-box; min-height: 36px; padding: 0 32px 0 12px;
-  border: 1px solid var(--line); border-radius: 11px; color: var(--ink); font: 600 13px/1.2 var(--font-body);
-  font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease;
-  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8f98' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 6px;
-}
 :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect):hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect):focus-visible { outline: 2px solid color-mix(in srgb, var(--sage) 50%, transparent); outline-offset: 1px; }
-html[data-theme="dark"] :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect) { background-color: var(--surface-2); border-color: var(--edge-soft); }
-#horizonPhaseSelect { min-height: 34px; }
 
 /* Focus review header: period switch and picker on one line, same height, picker labelled by the switch itself. */
 html[data-workspace] #reviewDetailedMetrics .focus-review-controls,
@@ -193,7 +180,16 @@ html[data-workspace] .review-narrative textarea, .review-narrative textarea { ma
 
 /* 10/27 evening (C93): every dropdown wears the Today toolbar's glass pill (language / year-month),
    instead of a boxed field that looked out of place. */
+
+/* Every remaining dropdown gets the same quiet field as Settings: no macOS pop-up gradient and stacked arrows. */
 :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect) {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
   min-height: 40px; padding: 0 34px 0 14px; border: 1px solid rgba(255,255,255,.62); border-radius: 15px;
   font: 600 14px/1.2 var(--font-body); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
   background: rgba(255,255,255,.64) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8f98' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 8px 5px;
@@ -213,16 +209,16 @@ html[data-theme="dark"] :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #jo
 html.ll-mac #settingsInstallApp { display: none !important; }
 
 /* C96: frame the profile photo (drag to move, slider to zoom). */
-.profile-dialog-avatar { width: 96px; height: 96px; flex: 0 0 96px; border-radius: 28px; }
+.profile-dialog-avatar { font-size: 24px; width: 96px; height: 96px; flex: 0 0 96px; border-radius: 28px; }
 .profile-dialog-avatar.has-photo { cursor: grab; touch-action: none; }
 .profile-dialog-avatar.has-photo:active { cursor: grabbing; }
 .profile-dialog-avatar:focus-visible { outline: 2px solid color-mix(in srgb, var(--sage) 50%, transparent); outline-offset: 2px; }
-.avatar img { -webkit-user-drag: none; user-select: none; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; }
 .profile-zoom-field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 0 4px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .profile-zoom-field[hidden] { display: none; }
 .profile-zoom-field input { width: 100%; accent-color: var(--sage, #6aa287); }
 /* WebKit does not clip a scaled photo to the rounded corners without a mask. */
-.avatar.has-photo { -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
+.avatar.has-photo { background: #e4edf4; -webkit-mask-image: linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000); }
 .settings-version { margin: 18px 0 4px; text-align: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* Settings → switch local / sync mode (10/28) */
 .mode-dialog { width: min(460px, calc(100vw - 24px)); }
@@ -233,7 +229,5 @@ html.ll-mac #settingsInstallApp { display: none !important; }
 .mode-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 /* 2.1.0 — pickers are solid: the translucent card colour let the form below show through the icon grid. */
-:is(.icon-picker-popover, .color-picker-popover) { background: #fff; }
-html[data-theme="dark"] :is(.icon-picker-popover, .color-picker-popover) { background: #2d3037; }
 
 }

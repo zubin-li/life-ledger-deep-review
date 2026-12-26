@@ -1,10 +1,9 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-await import("../public/voice-checkin.js");
-
-const voice = globalThis.LifeLedgerVoiceCheckin;
+const voice = await import("../ui/voice-checkin.js");
 
 test("voice helper chooses the first supported recording format", () => {
   const supported = new Set(["audio/mp4", "audio/webm"]);
@@ -26,16 +25,16 @@ test("voice input level distinguishes silence from audible speech", () => {
 });
 
 test("voice entry is not restricted to today", () => {
-  const voiceSource = readFileSync(new URL("../public/voice-checkin.js", import.meta.url), "utf8");
-  const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const voiceSource = readFileSync(new URL("../ui/voice-checkin.js", import.meta.url), "utf8");
+  const appText = appSource();
   const stylesSource = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(voiceSource, /options\.enabled !== false && !currentContext\.disabled/);
   assert.match(voiceSource, /audioBitsPerSecond: 96000/);
   assert.match(voiceSource, /form\.append\("contextTerms"/);
   assert.doesNotMatch(voiceSource, /currentContext\.isToday &&/);
-  assert.match(appSource, /Voice reflection cannot be saved to a future date/);
-  assert.match(appSource, /button\.hidden = !hostedCloudMode/);
-  assert.match(appSource, /terms: voiceContextTerms\(selectedPlanningDate\)/);
+  assert.match(appText, /Voice reflection cannot be saved to a future date/);
+  assert.match(appText, /if \(!pageState\.hostedCloudMode\) return;\n  pageState\.voiceReflection = createVoiceReflection/);
+  assert.match(appText, /terms: voiceContextTerms\((?:pageState\.)?selectedPlanningDate\)/);
   assert.match(stylesSource, /\.daily-journal-card \.daily-goals-heading \{ width: 100%; align-items: stretch; flex-direction: column/);
   assert.match(stylesSource, /\.journal-heading-actions \{ width: 100%; flex-direction: row; align-items: center; justify-content: space-between/);
 });

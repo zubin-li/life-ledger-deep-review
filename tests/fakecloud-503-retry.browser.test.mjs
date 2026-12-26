@@ -63,8 +63,8 @@ test(
         const marker = `sync-503-${Date.now()}`;
         await page.evaluate(text => {
           const day = "2026-12-16";
-          state.logs[day] = { ...(state.logs[day] || {}), note: text };
-          saveState();
+          LifeLedgerData.read().logs[day] = { ...(LifeLedgerData.read().logs[day] || {}), note: text };
+          LifeLedgerData.save();
         }, marker);
 
         let inCloud = false;
@@ -77,7 +77,7 @@ test(
         }
         assert.equal(inCloud, true, "edit never reached the cloud");
         assert.equal(failedPuts, 1, methods.join("\n"));
-        const mode = await page.evaluate(() => ({ authExpired, cls: document.querySelector("#saveMode")?.className }));
+        const mode = await page.evaluate(() => ({ authExpired: LifeLedgerCore.cloud.authExpired, cls: document.querySelector("#saveMode")?.className }));
         assert.equal(mode.authExpired, false);
         assert.doesNotMatch(mode.cls, /auth/);
       } finally {
@@ -123,11 +123,11 @@ test(
           await route.continue();
         });
         await page.evaluate(() => {
-          state.logs["2026-12-16"] = { ...(state.logs["2026-12-16"] || {}), note: "storm" };
-          saveState();
+          LifeLedgerData.read().logs["2026-12-16"] = { ...(LifeLedgerData.read().logs["2026-12-16"] || {}), note: "storm" };
+          LifeLedgerData.save();
         });
         await page.waitForTimeout(26_000);
-        const after = await page.evaluate(() => ({ authExpired, delay: cloudRetryDelay, dirty: cloudSyncRuntime.state.dirty }));
+        const after = await page.evaluate(() => ({ authExpired: LifeLedgerCore.cloud.authExpired, delay: LifeLedgerCore.cloud.retryDelayMs(), dirty: LifeLedgerCore.cloud.runtime.state.dirty }));
         // Backoff 4 s, 8 s, 16 s → at most 4 uploads in 26 s (the bug reset to 4 s each time: 6+).
         assert.ok(puts >= 2 && puts <= 4, `PUT count ${puts}`);
         assert.ok(after.delay >= 16_000, `retry delay ${after.delay}`);

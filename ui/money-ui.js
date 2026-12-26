@@ -1,0 +1,1511 @@
+/* Money page (moved from public/money-ui.js into the UI bundle, 2026-12-25). Owns #ledgerView .ledger-page when loaded (see ledger-ui.jsx render()).
+   Data helpers live in ledger-core.js (moneyMonth, budgetHint, filterMoneyRows, guessCategory, FX helpers). */
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { paintPage } from "./views/MoneyPage.jsx";
+import { ImportSheet, showImport, dropImportRoot, paintImport } from "./views/MoneyImport.jsx";
+import { showSheet, dropSheetRoot, repaintSheet, EntrySheet, EditSheet, RecurringSheet, SettingsSheet, AiPreviewSheet, ReviewSheet, IconPickerDialog, CategorySheet, PickerBody } from "./views/MoneySheets.jsx";
+import { afterRender } from "./motion.js";
+import { updateData } from "./data-store.js";
+const root = globalThis;
+const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, value);
+  const FX_API = "https://api.frankfurter.dev/v1/";
+  const CURRENCIES = ["EUR", "CNY", "USD", "GBP", "CHF", "JPY"];
+  const ui = {
+    drill: "", chartDrill: "", pickedDay: "", listKind: "", categoryMode: "expense", showSettings: false, listExpanded: false,
+    filterOpen: false, settingsAddAccount: false, scrollList: false,
+    accountIds: undefined, reviewApply: null, reviewEarlier: false, importSummary: null,
+    filters: { categoryId: "", currency: "", source: "", search: "" },
+    sheet: null, sheetHost: "", editTxId: "", editRecId: "", catTouched: false, import: null,
+  };
+  const charts = {};
+  let ctx = null;
+  let nav = null;
+  let appliedNavDay = "";
+  let escapeBound = false;
+
+  const core = () => root.LifeLedgerLedger;
+  const bank = () => root.LifeLedgerBankImport;
+  const t = (zh, en, de) => ctx.text(zh, en, de);
+  const esc = s => ctx.escape(String(s ?? ""));
+  const css = name => getComputedStyle(document.querySelector("#ledgerView .money-page") || document.body).getPropertyValue(name).trim();
+
+  const ACCOUNT_FILTER_KEY = "life-ledger-money-accounts";
+  // Deliberately outside app-state and the life-ledger* sample/backup key namespace.
+  const AI_KEY = "ll-device-deepseek-key";
+  let aiBusy = false, aiRun = 0, aiController = null;
+  function cancelAi() {
+    ++aiRun; aiController?.abort(); aiController = null; aiBusy = false;
+  }
+  const AI_ENDPOINT = "ll-device-ai-endpoint", AI_MODEL = "ll-device-ai-model";
+  function aiKey() { try { return root.localStorage?.getItem(AI_KEY) || ""; } catch { return ""; } }
+  function aiProvider() {
+    try {
+      const store = root.localStorage;
+      // Keys saved before 3.1.7 could only be DeepSeek keys (blank address meant DeepSeek): record that choice once.
+      if (store?.getItem(AI_KEY) && !store.getItem(AI_ENDPOINT)) {
+        const legacy = core().AI_PROVIDERS.find(p => p.id === "deepseek");
+        store.setItem(AI_ENDPOINT, legacy.endpoint); if (!store.getItem(AI_MODEL)) store.setItem(AI_MODEL, legacy.model);
+      }
+      return { endpoint: store?.getItem(AI_ENDPOINT) || "", model: store?.getItem(AI_MODEL) || "" };
+    } catch { return { endpoint: "", model: "" }; }
+  }
+  const presetFor = endpoint => core().AI_PROVIDERS.find(p => core().aiEndpointUrl(p.endpoint) === core().aiEndpointUrl(endpoint));
+  function aiSummary() {
+    const { endpoint, model } = aiProvider(); if (!endpoint) return t("未设置", "Not set up", "Nicht eingerichtet");
+    let host = endpoint; try { host = new URL(endpoint).host; } catch { /* shown as typed */ }
+    return `${presetFor(endpoint)?.name || host} · ${model}`;
+  }
+  function aiError(code) {
+    if (code === "key") return t("密钥无效，请在设置中检查。", "Check your API key in Settings.", "Bitte API-Schlüssel in den Einstellungen prüfen.");
+    if (code === "endpoint") return t("请先选择服务商，或填写 https 开头的 API 地址。", "Choose a provider or enter an https API address.", "Wähle einen Anbieter oder gib eine https-API-Adresse ein.");
+    if (code === "model") return t("请选择或填写模型。", "Choose or enter a model.", "Wähle oder gib ein Modell ein.");
+    if (code === "rate") return t("请求太频繁，请稍后再试。", "Too many requests. Please try again later.", "Zu viele Anfragen. Bitte später erneut versuchen.");
+    if (code === "response") return t("AI 返回的建议无法使用，请重试。", "The AI suggestions could not be read. Please try again.", "Die KI-Vorschläge konnten nicht gelesen werden. Bitte erneut versuchen.");
+    return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
+  }
+  const aiFormProvider = form => ({ endpoint: form?.elements.aiEndpoint?.value.trim() || "", model: form?.elements.aiModel?.value.trim() || "" });
+  /** AI settings form (ui/views/MoneySheets.jsx): each action returns the status line to show, "" for none. */
+  function saveAiKey(form) {
+    const key = form.elements.aiKey.value.trim() || aiKey(), { endpoint, model } = aiFormProvider(form);
+    if (!key || /\s/.test(key)) return aiError("key");
+    if (!core().aiEndpointUrl(endpoint)) return aiError("endpoint");
+    if (!model) return aiError("model");
+    try {
+      // Device-only keys (not synced, not in backups): devicePrefs writes them to this browser's storage.
+      if (![[AI_KEY, key], [AI_ENDPOINT, endpoint], [AI_MODEL, model]].every(([name, value]) => setPref(name, value))) throw new Error("storage");
+      cancelAi(); form.reset(); openSettingsSheet(); return "";
+    }
+    catch { return t("无法在本机保存密钥。", "Could not save the key on this device.", "Schlüssel konnte nicht gespeichert werden."); }
+  }
+  function forgetAiKey(form) {
+    try { [AI_KEY, AI_ENDPOINT, AI_MODEL].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); return ""; } catch { return aiError("network"); }
+  }
+  async function testAiConnection(form, button, setStatus, setModels) {
+    const key = form.elements.aiKey.value.trim() || aiKey();
+    if (!key) { setStatus(aiError("key")); return; }
+    cancelAi();
+    const run = aiRun, controller = aiController = new AbortController();
+    aiBusy = true; button.disabled = true;
+    controller.signal.addEventListener("abort", () => { button.disabled = false; }, { once: true });
+    setStatus(t("正在连接…", "Connecting…", "Verbindung wird hergestellt…"));
+    try {
+      const models = await core().requestAiModels(key, aiFormProvider(form), undefined, controller.signal).catch(() => []);
+      if (run === aiRun) setModels(models);
+      const model = aiFormProvider(form).model;
+      if (run === aiRun && models.length && !models.includes(model)) { setStatus(t(`已连接，但这家没有模型“${model}”。请在模型栏从 ${models.length} 个可用模型里选一个。`, `Connected, but this provider has no model "${model}". Pick one of its ${models.length} models in the model field.`, `Verbunden, aber dieser Anbieter hat kein Modell „${model}“. Wähle eines der ${models.length} Modelle im Modellfeld.`)); return; }
+      await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, aiFormProvider(form));
+      if (run === aiRun) setStatus(models.length ? t(`连接成功。模型栏可选这家的 ${models.length} 个模型。`, `Connected. The model field now lists ${models.length} models from this provider.`, `Verbunden. Das Modellfeld zeigt jetzt ${models.length} Modelle dieses Anbieters.`) : t("连接成功。", "Connection successful.", "Verbindung erfolgreich."));
+    } catch (error) { if (run === aiRun) setStatus(aiError(error.message)); }
+    finally { if (run === aiRun) { aiBusy = false; aiController = null; button.disabled = false; } }
+  }
+  /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
+  async function autoTidy() {
+    const key = aiKey();
+    if (!key || aiBusy) return;
+    const ledger = ledgerState();
+    let deviceName = "";
+    try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }
+    const batches = core().aiTidyBatches(ledger, core().aiAutoRows(ledger), { holderNames: [ctx.state().profile?.name || "", deviceName] });
+    if (!batches.length) return;
+    const run = aiRun, controller = aiController = new AbortController();
+    aiBusy = true;
+    try {
+      const suggestions = [];
+      for (const batch of batches) {
+        if (run !== aiRun) return;
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider()));
+      }
+      if (run !== aiRun) return;
+      const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
+      const tried = core().markAiTried(result.ledger, batches.flatMap(b => b.items.map(item => item.key)));
+      commit(tried); render();
+      const merchants = new Set(result.undo.rows.map(r => core().merchantKey(String(r.before.note).split(" — ")[0]))).size;
+      if (result.undo.rows.length) ctx.toast?.(t(`AI 已整理 ${merchants} 个商户`, `AI tidied ${merchants} merchants`, `KI hat ${merchants} Händler aufgeräumt`), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
+    } catch (error) { if (run === aiRun && error?.name !== "AbortError") ctx.toast?.(aiError(error.message)); }
+    finally { if (run === aiRun) { aiBusy = false; aiController = null; } }
+  }
+  async function suggestAi(namesOnly, button) {
+    const key = aiKey();
+    if (!key) return;
+    cancelAi();
+    const ledger = ledgerState(), host = ui.sheetHost, run = aiRun;
+    const flatten = groups => groups.flatMap(g => g.earlier ? flatten(g.groups) : g.rows);
+    const rows = namesOnly ? ledger.transactions : flatten(core().reviewQueue(ledger, selectedAccounts(ledger)));
+    let deviceName = "";
+    try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }
+    const batches = core().aiTidyBatches(ledger, rows, { namesOnly, holderNames: [ctx.state().profile?.name || "", deviceName] });
+    if (!batches.length) { ctx.toast?.(t("没有可整理的文字。", "No text to tidy.", "Keine Texte zum Aufräumen.")); return; }
+    const controller = aiController = new AbortController();
+    aiBusy = true; button.disabled = true;
+    const label = button.textContent;
+    controller.signal.addEventListener("abort", () => { button.disabled = false; button.textContent = label; }, { once: true });
+    button.textContent = t("正在生成建议…", "Preparing suggestions…", "Vorschläge werden erstellt…");
+    try {
+      const suggestions = [];
+      suggestions.usage = 0;
+      for (const batch of batches) {
+        if (run !== aiRun) return;
+        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider());
+        suggestions.push(...rows); suggestions.usage += rows.usage || 0;
+      }
+      if (run === aiRun && ui.sheetHost === host && aiKey() === key) {
+        if (suggestions.length) openAiPreview(suggestions, namesOnly);
+        else ctx.toast?.(t("没有可应用的建议。", "No suggestions to apply.", "Keine Vorschläge zum Anwenden."));
+      }
+    } catch (error) { if (run === aiRun) ctx.toast?.(aiError(error.message)); }
+    finally { if (run === aiRun) { aiBusy = false; aiController = null; button.disabled = false; button.textContent = label; } }
+  }
+  function openAiPreview(suggestions, namesOnly) {
+    ui.sheetHost = "ai";
+    const ledger = ledgerState();
+    // One row per merchant and direction: ticking it applies to every matching transaction.
+    const byKey = new Map();
+    for (const item of suggestions) {
+      const tx = ledger.transactions.find(tx => tx.id === item.id);
+      if (!tx) continue;
+      const k = `${item.key || item.id}|${tx.amountMinor < 0 ? "e" : "i"}`;
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(item);
+    }
+    const groups = [...byKey.values()];
+    beginPickers();
+    const root_ = showSheet(createElement(AiPreviewSheet, { ledger, suggestions, groups, namesOnly }));
+    root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
+    root_.querySelector(".money-sheet").focus();
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+  /** Apply the ticked AI rows once; a second click while the sheet closes does nothing. */
+  function applyAiPreview(button, suggestions, ids) {
+    if (button.disabled) return;
+    button.disabled = true;
+    const result = core().applyAiTidy(ledgerState(), suggestions, ids);
+    if (!result.undo.rows.length) { button.disabled = false; return; }
+    commit(result.ledger); closeSheet(); render();
+    ctx.toast?.(t("已应用 AI 建议", "AI suggestions applied", "KI-Vorschläge angewendet"), { actionLabel: t("撤销", "Undo", "Rückgängig"), onAction: () => { commit(core().undoAiTidy(ledgerState(), result.undo)); render(); } });
+  }
+  function selectedAccounts(ledger) {
+    if (ui.accountIds === undefined) {
+      try {
+        const saved = JSON.parse(root.localStorage?.getItem(ACCOUNT_FILTER_KEY) || "null");
+        ui.accountIds = Array.isArray(saved) ? saved.filter(id => typeof id === "string") : null;
+      } catch { ui.accountIds = null; }
+    }
+    if (ui.accountIds) {
+      ui.accountIds = ui.accountIds.filter(id => core().moneyAccounts(ledger).some(a => a.id === id));
+      if (!ui.accountIds.length) ui.accountIds = null;
+    }
+    return ui.accountIds;
+  }
+
+
+  function categoryReasonText(reason) {
+    const keyword = /^matched '(.+)'$/.exec(reason);
+    if (keyword) return t(`匹配关键词“${keyword[1]}”`, `matched '${keyword[1]}'`, `Stichwort „${keyword[1]}“`);
+    if (reason === "saved category rule") return t("按已保存的分类规则", "saved category rule", "gespeicherte Kategorieregel");
+    if (reason.startsWith("fallback:")) return t("未匹配到分类规则", "no matching category rule", "keine passende Kategorieregel");
+    if (reason === "issuer: card bill") return t("识别为发卡行账单", "issuer: card bill", "Kartenanbieter: Abrechnung");
+    if (reason === "issuer: card statement missing") return t("信用卡还款（该卡账单未导入，按支出计）", "Card repayment (statement not imported; counted as spending)", "Kartenrückzahlung (Abrechnung nicht importiert; als Ausgabe gezählt)");
+    if (reason === "matched private income") return t("私人转入：其他收入", "Private receipt: other income", "Private Gutschrift: sonstige Einnahmen");
+    if (reason === "issuer: card repayment transfer") return t("信用卡还款：账户间转账", "card repayment: transfer", "Kartenrückzahlung: Umbuchung");
+    if (reason === "card payment received: transfer") return t("收到信用卡还款：转账", "card payment received: transfer", "Kartenrückzahlung erhalten: Umbuchung");
+    if (reason === "matched account owner: transfer") return t("匹配账户持有人：转账", "matched account owner: transfer", "Kontoinhaber erkannt: Umbuchung");
+    if (reason.startsWith("refund of ")) return t(`商户退款：${reason.slice(10)}`, reason, `Erstattung: ${reason.slice(10)}`);
+    if (reason.startsWith("refund:")) return t("退款：未匹配到商户", "refund: no matching merchant", "Erstattung: kein passender Händler");
+    if (reason === "statement category") return t("账单提供的类别", "statement category", "Kategorie aus dem Kontoauszug");
+    if (reason.startsWith("student services:")) return t("学生服务：按150欧元金额界限判断", "student services: amount threshold 150 EUR", "Studierendenwerk: Betragsschwelle 150 EUR");
+    if (reason === "matched insurance") return t("匹配保险关键词", "matched insurance", "Versicherung erkannt");
+    if (reason === "matched pet insurance") return t("匹配宠物保险关键词", "matched pet insurance", "Tierversicherung erkannt");
+    return reason;
+  }
+
+  function fxUrl(currency, iso, target = "EUR") {
+    return `${FX_API}${core().fxRequestDate(iso)}?base=${currency}&symbols=${target}`;
+  }
+
+  let repaired = false, autoTidyQueued = false;
+  function ledgerState() {
+    const st = ctx.state();
+    st.ledger = core().normalize(st.ledger || core().emptyLedger(), { lang: ctx.lang?.() || "en" });
+    if (!repaired && root.LifeLedgerBankImport?.refreshImportedRows) {
+      repaired = true; // once per session: old imports get today's category and card-repayment rules
+      const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
+      if (fix.changed) { updateData(data => { data.ledger = fix.ledger; }); st.ledger = fix.ledger; }
+    }
+    if (!autoTidyQueued && st.ledger.transactions.length) { autoTidyQueued = true; Promise.resolve().then(autoTidy); }
+    return st.ledger;
+  }
+
+  function commit(ledger) {
+    updateData(data => { data.ledger = ledger; });
+    ctx.changed?.();
+  }
+
+  const money = (minor, cur, digits) => {
+    const ledger = ctx.state().ledger || ledgerState();
+    const c = cur || ledger.settings.defaultCurrency;
+    if (digits === 0) {
+      return new Intl.NumberFormat(ctx.locale(), { style: "currency", currency: c, maximumFractionDigits: 0 }).format(Math.round(minor / 100));
+    }
+    return core().formatMoney(minor, c, ctx.locale());
+  };
+
+  function catName(ledger, id) {
+    if (id === "refunds") return t("退款", "Refunds", "Erstattungen");
+    if (!id) return t("未分类", "Uncategorised", "Ohne Kategorie");
+    return core().localizedCategoryName(ledger.categories.find(c => c.id === id), ctx.lang?.()) || t("未分类", "Uncategorised", "Ohne Kategorie");
+  }
+
+  const GROUP_COLOR = { "grp-food": 1, "grp-home": 2, "grp-health": 3, "grp-leisure": 4, "grp-finance": 5, transport: 6, shopping: 7, travel: 8, education: 4, other: 8 };
+
+  function catColor(ledger, id) {
+    const cat = ledger.categories.find(c => c.id === id);
+    if (!cat) return "var(--cat-8)";
+    if (!cat.isGroup && /^cat-[1-8]$/.test(cat.color || "")) return `var(--${cat.color})`;
+    const group = cat.isGroup ? cat : ledger.categories.find(c => c.id === cat.parentId && c.isGroup);
+    const slot = GROUP_COLOR[(group || cat).defaultSlug];
+    if (slot) return `var(--cat-${slot})`;
+    const leaves = ledger.categories.filter(c => !c.isGroup);
+    const i = Math.max(0, leaves.findIndex(c => c.id === id));
+    return `var(--cat-${(i % 8) + 1})`;
+  }
+
+  /** Leaf rows rolled up to their group. A leaf with no group stays itself. */
+  function spendRollup(ledger, leafRows, fields = ["amountMinor"]) {
+    if (fields.length === 1 && fields[0] === "amountMinor") return core().spendingBreakdown(ledger, leafRows || []).categories;
+    const map = new Map();
+    for (const row of leafRows || []) {
+      const cat = ledger.categories.find(c => c.id === row.categoryId);
+      const parent = cat?.parentId ? ledger.categories.find(c => c.id === cat.parentId && c.isGroup) : null;
+      const id = parent ? parent.id : row.categoryId;
+      if (!map.has(id)) map.set(id, { categoryId: id, ...Object.fromEntries(fields.map(key => [key, 0])) });
+      const group = map.get(id);
+      for (const key of fields) group[key] = group[key] === null || row[key] === null ? null : group[key] + row[key];
+    }
+    return [...map.values()].sort((a, b) => b.amountMinor - a.amountMinor);
+  }
+
+  /** Filter bar keeps a native select. Groups are optgroup labels; leaves are the options. */
+
+  function monthLabel(ym) {
+    const [y, m] = ym.split("-").map(Number);
+    return ctx.monthName(new Date(y, m - 1, 1, 12));
+  }
+
+  function dayLabel(iso, withWeekday = true) {
+    const d = new Date(`${iso}T12:00:00`);
+    const opts = withWeekday ? { day: "numeric", month: "short", weekday: "short" } : { day: "numeric", month: "short" };
+    return new Intl.DateTimeFormat(ctx.locale(), opts).format(d);
+  }
+
+  function dayHeaderLabel(iso) {
+    const today = ctx.iso(new Date());
+    const yest = ctx.iso(new Date(Date.now() - 86400000));
+    if (iso === today) return t("今天", "Today", "Heute");
+    if (iso === yest) return t("昨天", "Yesterday", "Gestern");
+    return dayLabel(iso, false);
+  }
+
+  function listFilterOpts(ledger) {
+    const f = { ...ui.filters, hideTransfers: ledger.settings.hideTransfers };
+    if (ui.drill && ui.drill !== "refunds") f.categoryId = ui.drill;
+    if (ui.pickedDay) f.date = ui.pickedDay;
+    if (ui.listKind) f.txKind = ui.listKind;
+    if (ui.drill === "refunds") f.txKind = "refund";
+    return f;
+  }
+
+  function listFilterChips(ledger) {
+    const chips = [];
+    const push = (key, label, clear) => chips.push({ key, label, clear });
+    if (ui.drill) push("drill", catName(ledger, ui.drill), () => { ui.drill = ""; ui.chartDrill = ""; });
+    if (ui.pickedDay) push("day", dayHeaderLabel(ui.pickedDay), () => { ui.pickedDay = ""; });
+    if (ui.listKind === "income" || ui.listKind === "receipts") push("kind", t("收入", "Income", "Einnahmen"), () => { ui.listKind = ""; });
+    if (ui.listKind === "expense") push("kind", t("支出", "Spending", "Ausgaben"), () => { ui.listKind = ""; });
+    if (ui.filters.categoryId && ui.filters.categoryId !== ui.drill) {
+      push("fcat", catName(ledger, ui.filters.categoryId), () => { ui.filters.categoryId = ""; });
+    }
+    if (ui.filters.currency) push("cur", ui.filters.currency, () => { ui.filters.currency = ""; });
+    if (ui.filters.source) {
+      const src = ui.filters.source === "import" ? t("导入", "Imported", "Importiert") : t("手记", "Manual", "Manuell");
+      push("src", src, () => { ui.filters.source = ""; });
+    }
+    return chips;
+  }
+
+
+  /* ---------- merchant icons ----------
+     Brands: Simple Icons (CC0, simpleicons.org) glyph on the brand colour. Categories: Lucide (ISC, lucide.dev).
+     Bundled so they work offline; add a brand = one entry here + one row in ledger-core MERCHANT_BRANDS. */
+  const BRAND_ICONS = {"openai":["#000000","#fff","M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"],"claude":["#D97757","#fff","m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"],"cursor":["#000000","#fff","M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23"],"google":["#4285F4","#fff","M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"],"lidl":["#0050AA","#fff","M0 0v24h24V0zm.209.209h23.582v23.582H.209zm11.789.625C5.83.834.83 5.834.83 12.002c0 6.168 5 11.168 11.168 11.168 6.167 0 11.167-5 11.168-11.166C23.165 5.837 18.166.837 12 .834zm.002.709c5.777 0 10.46 4.682 10.46 10.459v.004c-.004 5.773-4.686 10.452-10.46 10.453-5.777 0-10.46-4.68-10.46-10.457C1.54 6.225 6.222 1.543 12 1.543zM9.229 7.85c-.645 0-1.166.521-1.166 1.166v.004c0 1.044 1.261 1.567 1.999.829.738-.738.215-2-.829-1.999zM2.73 10.059v.71h.551v2.465h-.55v.713h4.644v-.65l.537-.54 1.486 1.491-.55.547.357.36 2.973-2.977v-.713l-.826.83-1.848-1.848-2.129 2.133v-.576l-1.904 1.06V10.77h.549v-.711zm8.905 0v.71h.549v2.465h-.555v.713h3.129c2.325 0 2.355-3.888.008-3.888zm4.963 0v.71h.55v2.465h-.55v.713h4.648v-1.943l-1.906 1.06V10.77h.55v-.711zm-2.43 1.21h.133c.687 0 .685 1.461.023 1.461h-.156v-1.46z"],"netto":["#FFE500","#1d1d1f","M1.878 6.859a.708.708 0 0 0-.434.157.638.638 0 0 0-.228.397L.01 13.625a.633.633 0 0 0 .12.506.62.62 0 0 0 .47.217h20.24v.012c.18 0 .373-.012.553-.036a2.735 2.735 0 0 0 1.084-.35 2.66 2.66 0 0 0 .843-.794c.144-.217.265-.446.361-.686.096-.23.168-.47.217-.723.048-.24.084-.481.096-.734.012-.241 0-.494-.012-.747a2.32 2.32 0 0 0-.145-.602 1.554 1.554 0 0 0-.313-.505 2.07 2.07 0 0 0-.47-.374 2.123 2.123 0 0 0-.565-.216 5.148 5.148 0 0 0-.458-.085 6.125 6.125 0 0 0-.47-.024h-.192a4.234 4.234 0 0 0-.41.049c-.131.024-.264.048-.384.084a1.997 1.997 0 0 0-.374.143c-.12.06-.228.12-.337.194a3.082 3.082 0 0 0-.313.24c-.06.06-.132.12-.18.192l.024-.107a.633.633 0 0 0-.12-.507.62.62 0 0 0-.47-.216h-.602l.096-.53a.633.633 0 0 0-.12-.505.62.62 0 0 0-.47-.217h-.963a.708.708 0 0 0-.433.157.638.638 0 0 0-.23.397l-.133.699h-1.08l.095-.53a.633.633 0 0 0-.12-.506.62.62 0 0 0-.47-.217h-.963a.707.707 0 0 0-.433.157.639.639 0 0 0-.23.397l-.132.699h-.313a.707.707 0 0 0-.433.156.638.638 0 0 0-.229.397l-.036.205a1.803 1.803 0 0 0-.518-.481 2.168 2.168 0 0 0-.674-.253 3.455 3.455 0 0 0-.807-.085c-.096 0-.18 0-.277.011a3.202 3.202 0 0 0-.819.146 2.114 2.114 0 0 0-.385.143c-.12.06-.24.12-.348.194a2.98 2.98 0 0 0-.326.252 8.369 8.368 0 0 0-.29.3 3.58 3.58 0 0 0-.24.35c-.024.037-.036.073-.06.109 0 0 0 .012-.012 0-.012 0 0-.012 0-.012l.47-2.409a.633.633 0 0 0-.12-.505.62.62 0 0 0-.47-.216H5.658a.707.707 0 0 0-.433.157.638.638 0 0 0-.23.396l-.408 2.13-.494-2.141a.502.502 0 0 0-.096-.217.633.633 0 0 0-.145-.168.707.707 0 0 0-.433-.157zm-.012.458h1.469c.108 0 .217.084.24.192l.952 4.118c0 .011.024.011.024 0l.806-4.119a.243.243 0 0 1 .23-.192h1.07c.12 0 .18.084.17.192l-1.193 6.128a.243.243 0 0 1-.228.194H3.9a.257.257 0 0 1-.241-.194l-.94-4.056c0-.013-.022-.013-.022 0l-.795 4.056a.243.243 0 0 1-.23.194H.603c-.11 0-.18-.085-.158-.194L1.637 7.51a.243.243 0 0 1 .229-.192zm14.846.42h.963c.108 0 .18.085.157.194l-.205 1.035c0 .012 0 .012.012.012h1.132c.108 0 .18.084.156.193l-.132.674a.243.243 0 0 1-.23.192h-1.131c-.012 0-.012 0-.012.012l-.41 2.144c-.06.324.085.552.314.59.325.06.674.01.95 0 .013 0 .013.011.013.011l-.144.746c-.012.06-.036.109-.097.133-.132.072-.445.192-1.06.192-1.3 0-1.469-.95-1.3-1.842l.385-1.986c0-.013 0-.012-.012-.012h-1.963v.047c-.012 0-.012 0-.012.013l-.409 2.143c-.06.325.084.554.313.59.325.06.674.012.951 0 .012 0 .012.012.012.012l-.144.746c-.012.06-.036.11-.097.133-.132.072-.445.192-1.06.192-1.3 0-1.456-.95-1.3-1.842l.386-1.987c0-.012 0-.01-.012-.01h-.674c-.109 0-.18-.086-.157-.194l.132-.674a.243.243 0 0 1 .23-.193h.673c.012 0 .012 0 .012-.011l.205-1.048a.243.243 0 0 1 .23-.193h.962c.11 0 .18.085.157.194l-.205 1.035c0 .011 0 .011.012.011h1.964c.012 0 .012 0 .012-.012l.204-1.047a.243.243 0 0 1 .229-.193zm4.919 1.21c.25.003.508.037.752.09.674.157 1.095.614 1.155 1.3.073.917-.072 1.819-.577 2.602-.374.566-.94.879-1.602.95-.373.037-.758.049-1.132-.023-.915-.17-1.348-.734-1.348-1.818.024-.494.12-1.095.36-1.65.41-.938 1.157-1.396 2.144-1.444a2.91 2.91 0 0 1 .248-.007zm-12.086.008c.241-.004.49.016.725.07.818.145 1.252.77 1.155 1.674-.12.95-.77 1.276-1.54 1.312-.494.024-1.626.012-1.783.012 0 0-.011 0-.011.012-.025.47.096.855 1.035.867.855.013 1.24-.083 1.722-.216.012-.013.024 0 .024.011l-.169.844c-.012.071-.06.12-.132.143a5.77 5.77 0 0 1-2.12.23c-1.312-.084-1.745-.831-1.733-1.673a4.65 4.65 0 0 1 .36-1.758c.423-.987 1.205-1.457 2.228-1.517a3.14 3.14 0 0 1 .24-.01zM9.36 9.998a1.036 1.036 0 0 0-.884.472c-.157.24-.205.433-.23.554 0 0 .001.012.013.012h1.348c.314.012.47-.097.506-.373.048-.325-.12-.553-.397-.625a1.513 1.513 0 0 0-.356-.04zm12.043.05c-.372.007-.706.185-.85.628-.145.42-.23.879-.265 1.336-.05.506.24.759.794.747.35.012.638-.157.807-.53.217-.482.289-1 .289-1.517 0-.337-.145-.542-.397-.614a1.416 1.416 0 0 0-.378-.05zm-13.361 5.47c-.096 0-.144.072-.18.156l-.241.747-.253-.76c-.024-.071-.084-.131-.168-.131-.097 0-.157.06-.17.156l-.276 1.168a.334.334 0 0 0-.012.108c0 .097.084.169.18.169.12 0 .17-.096.193-.193l.145-.662.204.71c.024.073.073.157.157.157a.166.166 0 0 0 .157-.12c0-.012.012-.025.012-.037l.216-.71.157.662c.024.109.06.193.192.193a.208.208 0 0 0 .157-.193c0-.036-.012-.072-.024-.108l-.277-1.156c-.024-.084-.084-.156-.169-.156zm8.85.012a.19.19 0 0 0-.192.192c0 .109.084.18.193.18.096 0 .18-.083.18-.18 0-.108-.084-.192-.18-.192zm-1.517.012c-.133 0-.205.072-.205.204V16.9c0 .133.072.205.205.205h.35c.24 0 .433-.048.614-.23a.757.757 0 0 0 .24-.553.79.79 0 0 0-.47-.722c-.132-.06-.229-.06-.385-.06zm-4.443.012c-.096 0-.157.084-.157.168v1.24c0 .097.06.169.157.169.096 0 .156-.084.156-.17v-.3l.374.398c.048.048.084.084.144.084.096-.024.17-.096.17-.18 0-.06-.049-.11-.086-.145l-.325-.313.301-.217c.06-.036.11-.084.11-.156a.16.16 0 0 0-.158-.157c-.06 0-.096.036-.144.072l-.386.3v-.625c0-.096-.048-.168-.156-.168zm12.245.06c-.096 0-.156.072-.156.168v.204c-.096 0-.18.036-.18.145 0 .108.084.144.18.144v.674c0 .097.06.169.156.169.097 0 .157-.084.157-.17v-.673h.06c.084 0 .157-.06.157-.144 0-.097-.073-.145-.157-.145h-.06v-.205c0-.096-.06-.168-.157-.168zm-7.426.265c.256.008.467.163.467.445 0 .193-.12.373-.3.434a.667.667 0 0 1-.218.024h-.157v-.903zm1.888.072c-.205 0-.41.108-.41.337 0 .12.073.229.17.277.083.048.18.06.276.096.048.012.097.024.097.085 0 .048-.06.096-.11.096-.18 0-.192-.133-.336-.157-.084-.012-.17.049-.17.133 0 .204.302.3.47.3.24 0 .447-.132.447-.384.036-.23-.145-.301-.301-.338l-.157-.036c-.036-.012-.096-.024-.096-.072 0-.048.036-.084.084-.084.156-.012.18.084.313.084a.128.128 0 0 0 .108-.108c.012-.157-.253-.23-.385-.23zm1.144 0a.586.586 0 0 0-.578.578c0 .325.265.59.59.59.132.012.457-.096.457-.277a.16.16 0 0 0-.156-.157c-.108 0-.145.12-.301.12a.267.267 0 0 1-.265-.264c0-.156.12-.265.277-.265.144 0 .18.108.277.108a.16.16 0 0 0 .156-.156c0-.18-.313-.277-.457-.277zm-8.694.012a.143.143 0 0 0-.144.12.206.206 0 0 0-.013.085v.77c0 .097.06.169.157.169.096 0 .157-.085.157-.17v-.516c0-.05 0-.145.072-.145.06 0 .096.06.168.06.097.012.193-.072.193-.18 0-.11-.096-.193-.205-.193a.358.358 0 0 0-.24.096.156.156 0 0 0-.145-.096zm2.312 0a.586.586 0 0 0-.578.578c0 .313.265.59.59.59.06 0 .108-.012.168-.024.11-.024.277-.12.277-.253-.012-.084-.048-.12-.144-.12h-.024c-.012 0-.012 0-.024.012-.024.012-.036.024-.06.036a.195.195 0 0 1-.085.048c-.024.012-.06.012-.108.012H12.4a.34.34 0 0 1-.193-.084l-.012-.012.566-.253c.072-.036.12-.072.12-.145 0-.24-.277-.385-.48-.385zm1.107 0c-.313 0-.505.253-.505.542v.433c0 .097.06.169.156.169.097 0 .157-.085.157-.17v-.468c0-.11.072-.205.192-.205.073 0 .145.048.17.108a.404.404 0 0 1 .023.169v.396c0 .097.06.169.157.169.12.012.168-.072.168-.157v-.421a.534.534 0 0 0-.518-.566zm6.406 0a.591.591 0 0 0-.59.59c0 .325.277.566.59.566a.56.56 0 0 0 .578-.566.589.589 0 0 0-.578-.59zm2.336 0c-.313 0-.505.253-.505.542v.433c0 .097.06.169.156.169s.157-.085.157-.17v-.468c0-.11.072-.205.192-.205a.19.19 0 0 1 .169.108c.024.049.024.109.024.169v.396c0 .097.06.169.156.169.109.012.169-.072.169-.157v-.421a.534.534 0 0 0-.157-.41.522.522 0 0 0-.36-.156zm-13.136.012c-.325 0-.542.265-.542.578 0 .313.229.59.542.59.12 0 .23-.048.325-.132.024.072.072.12.156.12.11-.012.17-.084.17-.18v-.807c0-.097-.06-.17-.17-.17-.084 0-.132.037-.156.12a.454.454 0 0 0-.325-.12zm11.655 0c-.096 0-.156.084-.156.169v.42c0 .158.036.29.144.41a.522.522 0 0 0 .36.157c.314 0 .507-.253.507-.554v-.433c0-.097-.06-.17-.156-.17-.097 0-.157.085-.157.17v.456c0 .109-.072.205-.193.205a.189.189 0 0 1-.168-.11c-.024-.048-.024-.108-.024-.156v-.397c0-.096-.06-.168-.157-.168zm-3.876.012c-.097 0-.157.084-.157.169v.794c0 .097.06.169.157.169.096 0 .156-.084.156-.17v-.793c0-.097-.06-.17-.156-.17zm-4.468.24c.084 0 .144.037.18.097l.012.012-.517.217v-.024c0-.156.144-.301.325-.301zm-3.25.037a.287.287 0 0 1 .264.277c0 .145-.12.265-.265.265-.156 0-.265-.12-.265-.277 0-.144.12-.265.265-.265zm10.756.024c.143.005.248.13.248.265 0 .145-.12.265-.265.265-.144 0-.276-.108-.276-.253a.27.27 0 0 1 .264-.277h.03zm-5.496.036c-.096 0-.168.06-.168.157 0 .096.072.156.168.156h.313c.085 0 .17-.06.17-.156s-.073-.157-.17-.157z"],"kaufland":["#E10915","#fff","M0 24h24V0H0zm23.008-.989H.989V.989h22.022zM3.773 3.776h7.651v7.65H3.773zm8.801 0v7.652l7.653-7.652zm-8.801 8.8h7.651v7.651H3.773zm8.801-.004v7.652h7.653z"],"edeka":["#1B66B3","#fff","M10.901 18.997h2.688v.699h-1.857v.297h1.857v.699h-1.857v.295h1.857v.698h-2.688zm-6.476 0h2.686v.699H5.253v.297h1.858v.699H5.253v.295h1.858v.698H4.425ZM17.996 19l-.92 2.685h.827l.182-.552h1.066l.172.552h.834L19.233 19Zm.617.593.319.91h-.635ZM14.076 19h.827v1.024L15.839 19h1.089l-1.055 1.144 1.144 1.541h-1.053l-.673-.914-.387.402v.512h-.828zm-6.459 0v2.685h1.59a1.344 1.344 0 0 0 0-2.685zm.827.71h.652a.6335.6335 0 1 1 0 1.267h-.65ZM4.432 2.318h15.136V6.32H9.104v1.563h10.463v4.004H9.104v1.56h10.463v4.004H4.432ZM2.116 0v24h19.768V0Zm.176.177h19.413v23.647H2.291Zm2.1364 18.8206h2.6852v.6988H5.2564v.2967h1.8572v.6989H5.2564v.2943h1.8572v.6988H4.4284Zm6.4758 0h2.6876v.6988h-1.857v.2967h1.857v.6989h-1.857v.2943h1.857v.6988h-2.6876zM17.998 19l-.9199 2.6855h.8281l.1817-.5527h1.0644l.172.5527h.8359l-.9239-2.6855zm.6172.5937.3184.9082h-.6348ZM14.078 19h.828v1.0243L15.8417 19h1.0889l-1.0554 1.144 1.144 1.5412H15.966l-.6725-.9142-.3877.402v.5122h-.828zM7.621 19v2.6855H9.209c.7395-.0023 1.3384-.6081 1.336-1.3476-.0025-.7347-.599-1.3355-1.336-1.3379Zm.8262.711h.6504c.3494 0 .6347.2814.6347.6308 0 .3494-.2853.6348-.6347.6348h-.6504ZM4.4345 2.317h15.1347v4.004H9.106v1.5627h10.463v4.0039H9.1062v1.5604h10.463v4.0039H4.4346Z"],"rewe":["#CC071E","#fff","M16.597 12.45h.025l.579-3.166c.066-.36.214-.488.63-.488h.58c.307 0 .481.118.481.395 0 .064-.009.135-.026.216l-1.278 5.285c-.078.357-.195.512-.635.512h-.696c-.396 0-.51-.138-.598-.495l-.799-3.449h-.015l-.807 3.455c-.081.363-.195.49-.588.49h-.697c-.449 0-.56-.145-.642-.497l-1.269-5.3c-.016-.082-.036-.153-.036-.216 0-.278.18-.396.49-.396h.69c.417 0 .57.126.635.488l.575 3.167h.015l.738-3.167c.085-.362.233-.488.63-.488h.653c.391 0 .543.126.63.488l.735 3.167zM.498 15.205c-.349 0-.498-.144-.498-.496V9.3c0-.355.15-.503.498-.503h1.835c1.984 0 2.736.747 2.736 2.02 0 .776-.42 1.425-1.35 1.75l1.467 2.025c.089.124.125.22.125.306 0 .205-.24.307-.508.307H3.72c-.32 0-.444-.126-.669-.49l-1.206-1.931h-.019v1.926c0 .353-.15.495-.51.495H.498zm19.479 0c-.35 0-.485-.127-.485-.478V9.285c0-.362.136-.49.485-.49h3.251c.356 0 .486.127.486.489v.462c0 .347-.13.478-.486.478h-1.867v1.061h1.583c.358 0 .484.13.484.49v.426c0 .348-.126.477-.485.477H21.36v1.095h2.143c.363 0 .497.133.497.49v.463c0 .351-.134.478-.497.478h-3.526zm-13.411 0c-.351 0-.498-.144-.498-.496V9.3c0-.355.147-.503.498-.503h3.211c.354 0 .504.149.504.503v.429c0 .347-.15.496-.504.496H7.928v1.06H9.49c.36 0 .511.146.511.507v.388c0 .35-.15.499-.51.499H7.927v1.094h2.131c.356 0 .51.146.51.512v.423c0 .352-.154.495-.51.495H6.566zM2.351 11.68c.557 0 .793-.234.793-.743s-.236-.745-.793-.745h-.526v1.488h.526Z"],"aldinord":["#00005F","#fff","M13.812 2.057 6.086 13.73c-.349.523-.581.89-.592 1.461-.01.541.128 1.027.395 1.495h1.46a2.11 2.11 0 0 1-.546-1.531c.007-.125.03-.28.067-.405h9.833a1.933 1.933 0 0 0-.297-.583H7.145a11.3 11.3 0 0 1 .379-.604l.507-.76h7.47l-.408-.614H8.44l6.702-10.132zm-3.502 0L3.092 12.963c-.549.823-.806 1.304-.806 2.068 0 .871.232 1.255.409 1.655h1.153a4.007 4.007 0 0 1-.096-.232 3.327 3.327 0 0 1-.233-1.23c.02-.811.302-1.356.772-2.058l7.381-11.109zm6.34 14.629c.338-.352.58-.927.547-1.532-.028-.517-.343-1.026-.72-1.591l-4.234-6.35.648-.974 4.993 7.491c.348.523.58.89.592 1.461a2.833 2.833 0 0 1-.395 1.495h-1.43zm3.508 0c.041-.09.062-.144.094-.23.123-.324.27-.768.26-1.231-.02-.812-.302-1.357-.773-2.059l-5.745-8.58.665-.996 6.25 9.373c.548.824.805 1.303.805 2.068 0 .871-.232 1.255-.409 1.655zm-17.53.457v4.8h18.743v-4.8zm3.588.571h1.672l1.873 3.658H8.104l-.176-.385H6.177L6 21.372H4.343zm3.761 0h1.67v2.601h1.435v1.057H9.977zm3.422 0h2.43c1.002 0 1.814.82 1.814 1.83a1.822 1.822 0 0 1-1.815 1.828h-2.43zm4.614 0h1.644v3.658h-1.644zm-2.974 1.034v1.59h.352c.41 0 .743-.356.743-.795 0-.44-.332-.795-.743-.795zm-7.996.465-.374.811h.767zm.84-6.189h7.767l.614.922H7.276c.088-.145.607-.922.607-.922m4.035-10.967L4.488 13.24c-.465.695-.731 1.214-.75 1.99-.01.452.128 1.013.337 1.457h1.576a2.942 2.942 0 0 1-.376-1.497c.012-.615.266-1.01.614-1.531l7.678-11.6zm6.431 14.629a2.94 2.94 0 0 0 .376-1.497c-.012-.615-.266-1.01-.613-1.532l-5.079-7.625.827-1.247 5.652 8.454c.465.695.732 1.214.75 1.99.011.452-.128 1.013-.338 1.457H18.35zM23.429 0H.57v24h22.86zm-.915 23.086H1.486V.914h21.028z"],"dm":["#002878","#fff","M12.142 15.057c-.556-.281-1.02-.54-1.32-.755 2.364.36 5.9.71 11.603-.18 0 0 .415.638.648 1.624-.046.034-.087.064-.14.1-.718.472-1.948 1.035-3.738 1.035-.755 0-1.554-.1-2.373-.301-.307-.077-.6-.154-.885-.237a39.766 39.766 0 0 1-2.608-.868c-.394-.142-.79-.281-1.187-.417zm-5.67 1.192a11.45 11.45 0 0 0-1.414.28c-1.927.497-3.377 1.107-3.392 1.113l-.402.17L.9 16.757l-.9.309s1.134 1.313 1.333 1.746l.28.745s3.6-1.926 8.836-1.635c1.188.066 2.231.4 2.231.4s-2.133-1.352-2.561-1.483c-1.2-.285-2.42-.482-3.649-.589zm17.487-.735s-.264.3-.8.653c-1.056.695-3.172 1.588-6.438.789-.3-.075-.6-.155-.897-.24-2.978-.85-4.748-1.949-8.743-2.425-2.707.064-5.276.324-6.726.821 0 0 .41.409.531.578.06.127.203.392.336.775.147.42.284.822.284.822s1.465-.622 3.448-1.133c.93-.243 1.928-.403 2.841-.351 3.047.185 5.507 1.717 8.233 2.962 1.891.513 6.506.903 7.807.333 0 0 .264-1.214.124-3.584zM8.11 8.784c.25 0 .443.04.615.078l-.061.315c-.234 1.218-1.415 3.17-2.115 3.17-.264 0-.39-.216-.39-.703 0-1.18.724-2.86 1.951-2.86zm3.294-4.33c-1.094-.038-2.031.029-2.946.116l-.253 1.196c.384.026.819.077 1.11.129v.012L9.021 7.38a3.696 3.696 0 0 0-.565-.05c-2.892 0-4.183 2.21-4.183 4.623 0 1.372.525 2.026 1.568 2.026 1.02 0 1.824-.885 2.39-1.807h.028c-.251.68-.407 1.193-.486 1.652H9.57l1.833-9.37zm9.738 4.968c.238-1.193-.023-2.091-1.304-2.091-1.16 0-1.895.782-2.502 1.846l-.014-.012c.066-.257.106-.421.106-.577 0-.86-.506-1.257-1.285-1.257-1.161 0-1.796.759-2.39 1.747l-.027-.001c.225-.565.398-1.142.502-1.641a18.892 18.892 0 0 0-2.839.115l-.251 1.195c.384.026.819.078 1.11.129v.037l-.965 4.913 1.783.002.343-1.75c.293-1.513 1.36-3.053 1.969-3.053.303 0 .394.243.262.884l-.667 3.917h1.785l.285-1.711c.25-1.529 1.349-3.09 1.957-3.09.301 0 .396.243.263.884l-.649 3.917h1.788z"],"rossmann":["#C3002D","#fff","M12 0C5.391 0 0 5.391 0 12s5.391 12 12 12 12-5.391 12-12S18.609 0 12 0m0 2.088a9.93 9.93 0 0 1 7.477 3.39H16l.348-.607c.347-.783-.958-1.392-1.393-.61l-.607 1.218H4.52C6.435 3.392 9.131 2.088 12 2.088m8.434 4.695A10.07 10.07 0 0 1 21.912 12c0 4.087-2.522 7.653-6.174 9.13l-3.912-3.911q-.13-.131 0-.262l1.39-2.783c.088-.087.174-.174.26-.174h2.436c.087 0 .088.087.088.174l-.697 1.478s0 .174.088.174l.869.61c.087.087.175-.001.261-.088l.956-2.26c.087-.087.174-.174.261-.174h.87s.087 0 .087.174L18 15.652s-.001.174.086.174l.957.61c.087.087.173-.001.26-.088 0-.087 1.045-2.26 1.045-2.434.26-.609.172-1.652-1.045-1.652h-1.39a.19.19 0 0 1-.175-.174v-4.61q0-.26.262-.26zm-16.782.088s9.13.434 9.217.434.26 0 .26.174c.087.173.87 2.174.957 2.261s.087.348-.348.348H4.87a1.15 1.15 0 0 0-1.13 1.13v3.305c0 .261.086.522.173.696.261.26.696.433.783.433.087.087.174.001.174-.086v-4.261c0-.087.087-.174.174-.174H6s.173 0 .086.088c-.348.435-.434.87-.434 1.652 0 1.217.87 1.999 1.217 2.26 0 0 .087.087 0 .174S6 17.044 6 17.13q-.13.131 0 .262l4.348 4.26c-4.696-.87-8.174-4.87-8.174-9.653 0-1.913.522-3.65 1.478-5.129M9.912 14h.957s.173 0 .086.174-1.39 2.696-1.39 2.783v.174l4.52 4.435c-.52.174-1.042.173-1.564.26l-4.435-4.433c-.087-.087 0-.175 0-.262s1.48-2.87 1.566-2.957c0-.087.086-.174.26-.174"],"amazon":["#FF9900","#1d1d1f","M.045 18.02c.072-.116.187-.124.348-.022 3.636 2.11 7.594 3.166 11.87 3.166 2.852 0 5.668-.533 8.447-1.595l.315-.14c.138-.06.234-.1.293-.13.226-.088.39-.046.525.13.12.174.09.336-.12.48-.256.19-.6.41-1.006.654-1.244.743-2.64 1.316-4.185 1.726a17.617 17.617 0 01-10.951-.577 17.88 17.88 0 01-5.43-3.35c-.1-.074-.151-.15-.151-.22 0-.047.021-.09.051-.13zm6.565-6.218c0-1.005.247-1.863.743-2.577.495-.71 1.17-1.25 2.04-1.615.796-.335 1.756-.575 2.912-.72.39-.046 1.033-.103 1.92-.174v-.37c0-.93-.105-1.558-.3-1.875-.302-.43-.78-.65-1.44-.65h-.182c-.48.046-.896.196-1.246.46-.35.27-.575.63-.675 1.096-.06.3-.206.465-.435.51l-2.52-.315c-.248-.06-.372-.18-.372-.39 0-.046.007-.09.022-.15.247-1.29.855-2.25 1.82-2.88.976-.616 2.1-.975 3.39-1.05h.54c1.65 0 2.957.434 3.888 1.29.135.15.27.3.405.48.12.165.224.314.283.45.075.134.15.33.195.57.06.254.105.42.135.51.03.104.062.3.076.615.01.313.02.493.02.553v5.28c0 .376.06.72.165 1.036.105.313.21.54.315.674l.51.674c.09.136.136.256.136.36 0 .12-.06.226-.18.314-1.2 1.05-1.86 1.62-1.963 1.71-.165.135-.375.15-.63.045a6.062 6.062 0 01-.526-.496l-.31-.347a9.391 9.391 0 01-.317-.42l-.3-.435c-.81.886-1.603 1.44-2.4 1.665-.494.15-1.093.227-1.83.227-1.11 0-2.04-.343-2.76-1.034-.72-.69-1.08-1.665-1.08-2.94l-.05-.076zm3.753-.438c0 .566.14 1.02.425 1.364.285.34.675.512 1.155.512.045 0 .106-.007.195-.02.09-.016.134-.023.166-.023.614-.16 1.08-.553 1.424-1.178.165-.28.285-.58.36-.91.09-.32.12-.59.135-.8.015-.195.015-.54.015-1.005v-.54c-.84 0-1.484.06-1.92.18-1.275.36-1.92 1.17-1.92 2.43l-.035-.02zm9.162 7.027c.03-.06.075-.11.132-.17.362-.243.714-.41 1.05-.5a8.094 8.094 0 011.612-.24c.14-.012.28 0 .41.03.65.06 1.05.168 1.172.33.063.09.099.228.099.39v.15c0 .51-.149 1.11-.424 1.8-.278.69-.664 1.248-1.156 1.68-.073.06-.14.09-.197.09-.03 0-.06 0-.09-.012-.09-.044-.107-.12-.064-.24.54-1.26.806-2.143.806-2.64 0-.15-.03-.27-.087-.344-.145-.166-.55-.257-1.224-.257-.243 0-.533.016-.87.046-.363.045-.7.09-1 .135-.09 0-.148-.014-.18-.044-.03-.03-.036-.047-.02-.077 0-.017.006-.03.02-.063v-.06z"],"spotify":["#1ED760","#1d1d1f","M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"],"netflix":["#E50914","#fff","m5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z"],"apple":["#000000","#fff","M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"],"deutschebahn":["#F01414","#fff","M21.6 3.6H2.4C1.08 3.6 0 4.68 0 6v12c0 1.32 1.08 2.4 2.4 2.4h19.2c1.32 0 2.4-1.08 2.4-2.424V6c0-1.32-1.08-2.4-2.4-2.4zm.648 14.376c.024.36-.264.672-.648.696H2.4c-.36 0-.648-.312-.648-.672V6a.667.667 0 0 1 .624-.696H21.6c.36 0 .648.312.648.672v12zM7.344 6.504H3.312v10.992h4.032c3.336-.024 4.416-2.376 4.416-5.544 0-3.672-1.56-5.448-4.416-5.448zm-.456 9.216h-.936V8.232h.528c2.376 0 2.616 1.728 2.616 3.936 0 2.424-.816 3.552-2.208 3.552zm11.832-3.984c1.128-.336 1.896-1.368 1.92-2.568 0-.24-.048-2.688-3.144-2.688h-4.584v10.992H16.8c1.032 0 4.248 0 4.248-3.096 0-.744-.336-2.208-2.328-2.64zm-2.352-3.528c1.176 0 1.656.408 1.656 1.32 0 .72-.528 1.32-1.44 1.32h-1.032v-2.64h.816zm.24 7.512h-1.08v-2.832h1.152c1.368 0 1.704.792 1.704 1.416 0 1.416-1.344 1.416-1.776 1.416z"],"paypal":["#002991","#fff","M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686M9.653 5.546h6.408c.907 0 1.942.222 2.363.541-.195 2.741-2.655 5.483-6.441 5.483H8.714Z"]};
+  const CAT_ICONS = {"shopping-basket":"<path d=\"m15 11-1 9\"/><path d=\"m19 11-4-7\"/><path d=\"M2 11h20\"/><path d=\"m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4\"/><path d=\"M4.5 15.5h15\"/><path d=\"m5 11 4-7\"/><path d=\"m9 11 1 9\"/>","utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>","car":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","heart-pulse":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","smartphone":"<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","repeat":"<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\"/><path d=\"m7 22-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","landmark":"<path d=\"M10 18v-7\"/><path d=\"M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z\"/><path d=\"M14 18v-7\"/><path d=\"M18 18v-7\"/><path d=\"M3 22h18\"/><path d=\"M6 18v-7\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/><path d=\"M6 14h2\"/>","shopping-bag":"<path d=\"M16 10a4 4 0 0 1-8 0\"/><path d=\"M3.103 6.034h17.794\"/><path d=\"M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z\"/>","ticket":"<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","sparkles":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>"};
+  const CAT_ICON_BY_SLUG = { groceries: "shopping-basket", dining: "utensils", transport: "car", housing: "house", health: "heart-pulse",
+    "health-insurance": "shield", insurance: "shield", telecom: "smartphone", subscriptions: "repeat", travel: "plane",
+    education: "graduation-cap", fees: "landmark", "credit-card": "credit-card", shopping: "shopping-bag", entertainment: "ticket",
+    other: "ellipsis", salary: "briefcase", "side-income": "sparkles", "other-income": "plus" };
+  const CAT_ICON_BY_ICON = { shopping: "shopping-bag", coffee: "utensils", car: "car", home: "house", heart: "heart-pulse",
+    music: "ticket", sparkles: "sparkles", wallet: "wallet", more: "ellipsis", plus: "plus" };
+  function glyphKey(choice, cat) {
+    return (choice.startsWith("glyph:") && CAT_ICONS[choice.slice(6)] ? choice.slice(6) : "") || CAT_ICON_BY_SLUG[cat.defaultSlug] || CAT_ICON_BY_ICON[cat.icon] || "ellipsis";
+  }
+  /** Display name, brand, remembered icon choice for a payee; manual notes keep the user's words. */
+  function merchantParts(ledger, note, imported = true, displayName = "") {
+    const title = core().rememberedName(ledger, { note }) || displayName;
+    const m = core().merchantDisplay(note, title);
+    return { name: title || (imported ? m.name : core().cleanNote(note)), brand: m.brand, choice: core().rememberedIcon(ledger, { note }), iconName: title || m.name };
+  }
+  merchantParts.glyphKey = glyphKey;
+
+
+
+  function openIconPicker(trigger) {
+    if (document.getElementById("moneyIconPicker")) return;
+    const note = trigger.dataset.iconNote, categoryId = trigger.dataset.iconCategory;
+    const overlay = document.createElement("div");
+    overlay.id = "moneyIconPicker";
+    overlay.className = "money-icon-overlay";
+    document.body.append(overlay);
+    const dialog = createRoot(overlay);
+    const close = () => {
+      dialog.unmount();
+      overlay.remove();
+      const target = trigger.isConnected ? trigger : [...document.querySelectorAll("[data-icon-note]")].find(button => button.dataset.iconNote === note && button.dataset.iconCategory === categoryId);
+      target?.focus();
+    };
+    overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
+    overlay.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;
+      const focusable = [...overlay.querySelectorAll("button, input")];
+      const first = focusable[0], last = focusable.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    flushSync(() => dialog.render(createElement(IconPickerDialog, { note, categoryId, close })));
+    overlay.querySelector("[data-icon-search]").focus();
+  }
+  function setIconChoice(note, value, close) {
+    commit(core().setMerchantIcon(ledgerState(), note, value));
+    // Page and open sheet are React: re-rendering keeps a possibly unsaved entry form.
+    render(); repaintSheet(); close();
+  }
+
+  const TX_KIND_LABEL = {
+    "legal-insurance": ["律师险", "Legal insurance", "Rechtsschutz"],
+    "pet-insurance": ["宠物险", "Pet insurance", "Tierversicherung"],
+    "dental-insurance": ["牙齿附加险", "Dental insurance", "Zahnzusatz"],
+    "liability-insurance": ["责任险", "Liability insurance", "Haftpflicht"],
+    "contents-insurance": ["家财险", "Contents insurance", "Hausrat"],
+    "car-insurance": ["车险", "Car insurance", "Kfz-Versicherung"],
+    "disability-insurance": ["失能险", "Disability insurance", "Berufsunfähigkeit"],
+    "health-refund": ["医保报销", "Health refund", "Erstattung"],
+    "statutory-health": ["公保", "Statutory health insurance", "Gesetzliche KV"],
+    "supplementary-health": ["医疗附加险", "Supplementary health", "Zusatzversicherung"],
+    "private-health": ["私保", "Private health insurance", "Private KV"],
+    "tenant-association": ["租客协会", "Tenants' association", "Mieterverein"],
+    "deposit": ["押金", "Deposit", "Kaution"],
+    "utilities": ["水电能源", "Utilities", "Nebenkosten"],
+    "broadcast-fee": ["广播费", "Broadcast fee", "Rundfunkbeitrag"],
+    "rent": ["房租", "Rent", "Miete"],
+  };
+  function kindLabel(tx, ledger) {
+    // Candidates / templates carry a short label; the original bank text holds the insurance type.
+    if (tx.categoryReason === "issuer: card statement missing") return categoryReasonText(tx.categoryReason);
+    const src = ledger && tx.transactionIds ? ledger.transactions.find(x => x.id === tx.transactionIds.at(-1)) : null;
+    const amount = src?.amountMinor ?? (tx.amountMinor > 0 && !src && tx.transactionIds ? -tx.amountMinor : tx.amountMinor);
+    const l = TX_KIND_LABEL[core().txKind(src?.note || tx.note || tx.label, amount)];
+    return l ? t(...l) : "";
+  }
+  /* ---------- rows ---------- */
+
+  /* ---------- sections ---------- */
+
+
+
+
+
+
+  const HISTORY_YEAR_KEY = "life-ledger-history-year";
+  function historyYear() {
+    let saved = "";
+    try { saved = root.localStorage?.getItem(HISTORY_YEAR_KEY) || ""; } catch {}
+    return /^(\d{4}|12)$/.test(saved) ? saved : ctx.iso(new Date()).slice(0, 4);
+  }
+
+  // Review analysis range, kept for the session (ui/views/MoneyPage.jsx ReviewAnalysis).
+  const reviewAnalysis = { range: "12" };
+
+
+  function nextDue(rec, todayIso) {
+    const d = new Date(`${todayIso}T12:00:00`);
+    if (rec.cadence === "weekly") {
+      const add = ((rec.weekday ?? 1) - d.getDay() + 7) % 7;
+      d.setDate(d.getDate() + add);
+    } else {
+      const dom = rec.dayOfMonth || 1;
+      if (d.getDate() > dom) d.setMonth(d.getMonth() + 1, dom);
+      else d.setDate(dom);
+    }
+    return ctx.iso(d);
+  }
+
+
+
+  function reviewCount(ledger) {
+    return core().reviewQueue(ledger, selectedAccounts(ledger)).reduce((n, group) => n + group.rows.length, 0);
+  }
+
+  function reviewLabel(n) { return t(`待分类 · ${n}`, `To review · ${n}`, `Zu prüfen · ${n}`); }
+
+
+  function openReviewSheet() {
+    closeImportWizard();
+    ui.sheetHost = "review";
+    const ledger = ledgerState();
+    const groups = core().reviewQueue(ledger, selectedAccounts(ledger));
+    const n = groups.reduce((sum, g) => sum + g.rows.length, 0);
+    const visibleIds = new Set(groups.flatMap(g => (g.earlier ? g.groups.flatMap(month => month.rows) : g.rows).map(tx => tx.id)));
+    const apply = ui.reviewApply;
+    const peerIds = (apply?.ids || []).filter(id => visibleIds.has(id));
+    beginPickers();
+    const root_ = showSheet(createElement(ReviewSheet, { ledger, groups, n, peerIds, apply, ai: !!aiKey() }));
+    root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
+    root_.querySelector(".money-sheet").focus();
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+  function reviewPick(tx, categoryId) {
+    const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
+    if (!result) return;
+    ui.reviewApply = { ids: result.peerIds, categoryId, label: String(tx.note || "").split(" — ")[0] };
+    commit(result.ledger); render(); openReviewSheet();
+  }
+  function reviewApplyPeers(peerIds, apply) {
+    let next = ledgerState();
+    peerIds.forEach(id => { next = core().reviewCategory(next, id, apply.categoryId)?.ledger || next; });
+    ui.reviewApply = null; commit(next); render(); openReviewSheet();
+  }
+
+
+
+  /* ---------- charts ---------- */
+  let chartDrawToken = 0;
+  function disposeCharts() {
+    chartDrawToken++;
+    Object.keys(charts).forEach(k => { charts[k]?.dispose?.(); delete charts[k]; });
+  }
+
+  function chartBase() {
+    return {
+      animationDuration: document.documentElement.classList.contains("motion-reduced") ? 0 : 500,
+      textStyle: { fontFamily: css("--font-body") || "sans-serif" },
+      tooltip: { backgroundColor: css("--ll-surface-float") || "#fff", borderColor: css("--desk-border") || "#ccc", textStyle: { color: css("--desk-text"), fontSize: 12 }, extraCssText: "border-radius:12px;box-shadow:0 10px 30px #1d2a3a22;" },
+    };
+  }
+
+  const resolveColor = v => (v.startsWith("var(") ? css(v.slice(4, -1)) : v);
+
+  function drawCharts(host, ledger, mm) {
+    const ec = root.echarts;
+    if (!ec) return;
+    for (const mode of ["expense", "income"]) {
+      const donutEl = host.querySelector(`#moneyDonut-${mode}`);
+      if (!donutEl) continue;
+      const chart = charts[mode] = ec.init(donutEl);
+      const slices = mode === "income" ? core().incomeBreakdown(ledger, mm.ym) : core().spendingBreakdown(ledger, mm.categories).positive;
+      const total = mode === "income" ? mm.incomeMinor : core().spendingBreakdown(ledger, mm.categories).totalMinor;
+      const validShares = total > 0 && slices.every(c => c.amountMinor >= 0);
+      chart.setOption({
+        ...chartBase(),
+        graphic: slices.length ? [] : [{ type: "text", left: "center", top: "middle", style: { text: `${mode === "income" ? t("收入", "Income", "Einnahmen") : total < 0 ? t("净退款", "Net refunds", "Nettoerstattungen") : t("总支出", "Spending", "Ausgaben")}\n${money(Math.abs(total))}`, textAlign: "center", fill: css("--desk-text"), fontSize: 16, lineHeight: 26 } }],
+        tooltip: { ...chartBase().tooltip, trigger: "item", formatter: p => `<b>${esc(p.name)}</b><br>${esc(money(slices[p.dataIndex].amountMinor))} · ${validShares ? `${Math.round(p.percent)}%` : "—"}` },
+        series: [{
+          type: "pie", stillShowZeroSum: false, radius: ["58%", "86%"], padAngle: slices.length > 1 ? 2 : 0, itemStyle: { borderRadius: 6 },
+          label: { show: true, position: "center", formatter: () => `{a|${mode === "income" ? t("收入", "Income", "Einnahmen") : total < 0 ? t("净退款", "Net refunds", "Nettoerstattungen") : t("总支出", "Spending", "Ausgaben")}}\n{b|${money(Math.abs(total))}}`, rich: { a: { color: css("--desk-muted"), fontSize: 12, lineHeight: 20 }, b: { color: css("--desk-text"), fontSize: 22, fontWeight: 650, lineHeight: 30 } } },
+          emphasis: { scale: true, scaleSize: 6, label: { show: true } }, labelLine: { show: false },
+          data: slices.map(c => ({ name: catName(ledger, c.categoryId), value: Math.max(0, c.amountMinor) / 100, itemStyle: { color: resolveColor(catColor(ledger, c.categoryId)) }, categoryId: c.categoryId })),
+        }],
+      });
+      chart.on("click", p => { ui.categoryMode = mode; ui.listKind = mode === "income" ? "income" : "expense"; ui.drill = p.data.categoryId; ui.chartDrill = ""; ui.scrollList = window.matchMedia("(max-width: 650px)").matches; render(); });
+      host.querySelectorAll(`[data-category-face="${mode}"] .money-cat-row[data-idx]`).forEach(b => {
+        const i = Number(b.dataset.idx);
+        b.addEventListener("mouseenter", () => chart.dispatchAction({ type: "highlight", dataIndex: i }));
+        b.addEventListener("mouseleave", () => chart.dispatchAction({ type: "downplay", dataIndex: i }));
+      });
+    }
+  }
+
+  /* ---------- bank import wizard ---------- */
+  const IMPORT_FIELDS = ["date", "bookingDate", "payee", "text", "amount", "soll", "haben", "status", "currency", "bankId"];
+
+  function fieldLabel(key) {
+    const m = {
+      date: t("日期", "Date", "Datum"), bookingDate: t("记账日", "Booking date", "Buchungstag"),
+      payee: t("对方", "Payee", "Partner"), text: t("用途说明", "Description", "Verwendungszweck"),
+      amount: t("金额", "Amount", "Betrag"), soll: t("支出列", "Debit column", "Soll"), haben: t("收入列", "Credit column", "Haben"),
+      status: t("状态", "Status", "Status"), currency: t("币种", "Currency", "Währung"), bankId: t("银行参考号", "Bank reference", "Bankreferenz"),
+    };
+    return m[key] || key;
+  }
+  function presetLabel(id) {
+    if (id && id !== "generic" && bank().BANK_LABELS[id]) return bank().BANK_LABELS[id];
+    return id === "generic" ? t("未识别的银行", "Unrecognised bank", "Unbekannte Bank") : (id || t("未识别的银行", "Unrecognised bank", "Unbekannte Bank"));
+  }
+  function mappingReady(m) {
+    if (!m || !Number.isInteger(m.date) || m.date < 0) return false;
+    if (Number.isInteger(m.amount) && m.amount >= 0) return true;
+    return (Number.isInteger(m.soll) && m.soll >= 0) || (Number.isInteger(m.haben) && m.haben >= 0);
+  }
+  function guessImportCategory(ledger, row) {
+    if (row.categoryId) return row.categoryId;
+    const B = bank();
+    if (B?.guessCategory) return B.guessCategory(ledger, row).categoryId || "";
+    const note = [row.payee, row.text].filter(Boolean).join(" — ") || row.payee || row.text || "";
+    return core().guessCategory(ledger, note, row.amountMinor).categoryId || "";
+  }
+  function importRowNote(row) {
+    return [row.payee, row.text].filter(Boolean).join(" — ") || row.payee || row.text || "";
+  }
+  function countUncategorized(imp, ledger = ledgerState()) {
+    const plan = imp?.plan;
+    if (!plan) return 0;
+    const pick = ix => imp.picks?.[ix];
+    const active = (item, defaultInclude) => {
+      const p = pick(item.index);
+      if (!p) return defaultInclude;
+      return p.include !== false && !p.mergeTxId;
+    };
+    const unknown = item => {
+      const id = pick(item.index)?.categoryId || guessImportCategory(ledger, item.row);
+      const cat = ledger.categories.find(c => c.id === id);
+      return !id || ["other", "other-income"].includes(cat?.defaultSlug);
+    };
+    let n = 0;
+    (plan.new || []).forEach(item => { if (active(item, true) && unknown(item)) n++; });
+    (plan.possibleDuplicates || []).forEach(item => { if (active(item, false) && unknown(item)) n++; });
+    (plan.matched || []).forEach(item => { if (active(item, true) && unknown(item)) n++; });
+    return n;
+  }
+  async function copyImportPrompt(text) {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else throw new Error("no clipboard");
+      return true;
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+  }
+  function importSheetEl() {
+    let el = document.getElementById("moneyImportSheetRoot");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "moneyImportSheetRoot";
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function closeImportWizard() {
+    closeCategoryPicker(false);
+    const el = document.getElementById("moneyImportSheetRoot");
+    if (!el) return;
+    el.classList.remove("money-open");
+    ui.import = null;
+    setTimeout(() => { if (!ui.import) { dropImportRoot(); el.innerHTML = ""; } }, 220);
+  }
+  function defaultAccountId(ledger) {
+    return (ledger.accounts || []).find(a => !a.archived)?.id || "";
+  }
+  function openImportWizard(opts = {}) {
+    if (ui.sheetHost === "cats") closeCategorySheet();
+    else closeSheet();
+    const ledger = ledgerState();
+    ui.import = {
+      open: true, step: 1,
+      accountId: opts.accountId || defaultAccountId(ledger),
+      files: [], pasteText: "", ownerName: "",
+      parsedFiles: [], pasteParsed: null, mapQueue: [], mapAt: 0, mapLabel: "",
+      parsed: null, mapping: {}, rows: [], plan: null, sourceChecks: [], unreadable: [],
+      mappingOpen: false, skipPending: true,
+      picks: {}, transferPicks: {},
+      aiPromptOpen: false, promptCopied: false,
+      error: "",
+    };
+    mountImportSheet();
+  }
+  function showMapFile() {
+    const imp = ui.import;
+    const file = imp?.mapQueue?.[imp.mapAt];
+    if (!file) return;
+    imp.parsed = file.parsed;
+    imp.mapping = file.mapping;
+    imp.mapLabel = file.name;
+    imp.mappingOpen = true;
+  }
+  function rebuildImportPlan() {
+    const imp = ui.import;
+    const B = bank();
+    if (!imp || !B) return;
+    const ledger = core().normalize(ledgerState());
+    if (!imp.accountId) imp.accountId = defaultAccountId(ledger);
+    if (!ledger.settings.ownerNames.length && (imp.ownerName || "").trim()) ledger.settings.ownerNames = [(imp.ownerName || "").trim()];
+    const lang = ctx.lang?.() || "en";
+    const rows = [];
+    const sourceChecks = [];
+    const unreadable = [];
+    for (const f of imp.parsedFiles || []) {
+      const part = B.applyMapping(f.parsed, f.mapping, f.accountId, { ledger, lang, sourceId: f.sourceId });
+      rows.push(...part);
+      (f.parsed.unreadable || []).forEach(u => unreadable.push({ ...u, source: f.name }));
+      sourceChecks.push({ name: f.name, parsed: part.filter(r => !r.pending).length, total: B.sumBookedRows(part) });
+    }
+    if (imp.pasteParsed?.unified) {
+      const part = B.applyMapping(imp.pasteParsed, {}, imp.accountId, { ledger, lang, sourceId: "ai" });
+      rows.push(...part);
+      sourceChecks.push({
+        name: t("AI 粘贴", "AI paste", "KI-Einfügen"),
+        parsed: part.filter(r => !r.pending).length,
+        total: B.sumBookedRows(part),
+        aiReport: imp.pasteParsed.meta?.aiReport || null,
+      });
+    }
+    imp.rows = rows;
+    imp.unreadable = unreadable;
+    imp.sourceChecks = sourceChecks;
+    const accounts = (imp.parsedFiles || []).filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => f.proposal);
+    imp.plan = B.planImport(ledger, imp.accountId, rows, { skipPending: imp.skipPending, accounts });
+    imp.picks = {};
+    imp.transferPicks = {};
+    const pickBase = (item, extra) => ({ categoryId: guessImportCategory(ledger, item.row), merchantKey: core().merchantKey(importRowNote(item.row)), ...extra });
+    (imp.plan.matched || []).forEach(item => {
+      imp.picks[item.index] = pickBase(item, { kind: "matched", include: true, mergeTxId: item.txId });
+    });
+    (imp.plan.new || []).forEach(item => {
+      imp.picks[item.index] = pickBase(item, { kind: "new", include: true });
+    });
+    (imp.plan.possibleDuplicates || []).forEach(item => {
+      imp.picks[item.index] = pickBase(item, { kind: "duplicate", include: false });
+    });
+    (imp.plan.suggestions || []).forEach(item => {
+      if (!imp.picks[item.index]) imp.picks[item.index] = pickBase(item, { kind: "new", include: true });
+      imp.picks[item.index].suggest = true;
+      imp.picks[item.index].suggestTxId = item.candidates?.[0]?.txId || item.candidates?.[0] || "";
+    });
+    (imp.plan.transfers || []).forEach((tr, i) => { imp.transferPicks[i] = true; });
+  }
+  function importCounts() {
+    const imp = ui.import;
+    const plan = imp?.plan;
+    if (!plan) return { new: 0, duplicate: 0, offset: 0, skipped: 0, uncategorized: 0, unreadable: 0 };
+    const picks = imp.picks || {};
+    return {
+      new: (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).length,
+      duplicate: (plan.possibleDuplicates || []).length,
+      offset: (plan.transfers || []).filter(t => t.kind === "withinFile" || t.kind === "ledger").length,
+      skipped: (plan.skipped || []).length,
+      uncategorized: countUncategorized(imp),
+      unreadable: (imp.unreadable || []).length,
+    };
+  }
+  function importCommitCount() {
+    const imp = ui.import;
+    const plan = imp?.plan;
+    if (!plan) return 0;
+    const picks = imp.picks || {};
+    let n = (plan.matched || []).filter(m => picks[m.index]?.include !== false).length;
+    n += (plan.new || []).filter(x => picks[x.index]?.include && !picks[x.index]?.mergeTxId).length;
+    n += (plan.possibleDuplicates || []).filter(x => picks[x.index]?.include).length;
+    n += Object.values(picks).filter(p => p.mergeTxId && p.kind !== "matched").length;
+    for (const tr of plan.transfers || []) if (!(tr.kind === "possible-own" && tr.txId)) n += tr.kind === "withinFile" ? 2 : 1;
+    return n;
+  }
+  function previewCells(parsed, mapping, limit = 5) {
+    const cols = parsed.columns || [];
+    const rows = (parsed.rows || []).slice(0, limit);
+    return rows.map(r => IMPORT_FIELDS.map(f => {
+      const ix = mapping[f];
+      return Number.isInteger(ix) && ix >= 0 ? (r[ix] ?? "") : "";
+    }));
+  }
+  function txLabel(ledger, txId) {
+    const tx = ledger.transactions.find(t => t.id === txId);
+    if (!tx) return "";
+    return `${dayLabel(tx.date, false)} · ${core().cleanNote(tx.note) || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}`;
+  }
+  /* ---------- one category picker ---------- */
+  let pickerOpen = null, pickerRoot = null, pickerOpens = 0;
+
+  function beginPickers() {
+    closeCategoryPicker(false);
+  }
+
+  function categoryPickerRows(categories, opts = {}) {
+    const query = String(opts.query || "").trim().toLowerCase();
+    const kind = opts.kind || "";
+    const leaves = (categories || []).filter(c => c && !c.archived && !c.isGroup && (!kind || c.kind === kind));
+    const blob = c => `${c.name || ""} ${c.nameZh || ""} ${c.nameDe || ""}`.toLowerCase();
+    const match = c => !query || blob(c).includes(query);
+    const shown = new Set();
+    const sections = [];
+    if (!query) {
+      const items = [];
+      for (const id of opts.recentIds || []) {
+        if (items.length >= 5) break;
+        const c = leaves.find(x => x.id === id);
+        if (!c || shown.has(c.id)) continue;
+        shown.add(c.id);
+        items.push(c);
+      }
+      if (items.length) sections.push({ id: "recent", items });
+    }
+    for (const g of (categories || []).filter(c => c && c.isGroup && !c.archived && (!kind || c.kind === kind))) {
+      const items = leaves.filter(c => c.parentId === g.id && match(c) && !shown.has(c.id));
+      items.forEach(c => shown.add(c.id));
+      if (items.length) sections.push({ id: g.id, label: g, items });
+    }
+    const expenseTop = leaves.filter(c => c.kind !== "income" && !c.parentId && match(c) && !shown.has(c.id));
+    expenseTop.forEach(c => shown.add(c.id));
+    if (expenseTop.length) sections.push({ id: "top", items: expenseTop });
+    const income = leaves.filter(c => c.kind === "income" && match(c) && !shown.has(c.id));
+    if (income.length) sections.push({ id: "income", items: income });
+    return sections;
+  }
+
+  function recentCategoryIds(ledger) {
+    const ids = [];
+    const txs = [...(ledger.transactions || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || String(b.date).localeCompare(String(a.date)));
+    for (const tx of txs) {
+      if (ids.includes(tx.categoryId)) continue;
+      const c = ledger.categories.find(x => x.id === tx.categoryId);
+      if (!c || c.archived || c.isGroup) continue;
+      ids.push(c.id);
+      if (ids.length >= 5) break;
+    }
+    return ids;
+  }
+
+  function learnText(key, categoryId) {
+    const name = catName(ledgerState(), categoryId);
+    return t(`以后「${key}」都归为 ${name}`, `Always use ${name} for “${key}”`, `„${key}“ immer als ${name}`);
+  }
+
+  /* Floating category chooser (#moneyPickerPanel): positioned and wired here, contents rendered by PickerBody. */
+  function pickerPanel() {
+    let el = document.getElementById("moneyPickerPanel");
+    if (el && pickerRoot) return el;
+    el = document.createElement("div");
+    el.id = "moneyPickerPanel";
+    el.className = "money-picker-panel";
+    el.hidden = true;
+    document.body.appendChild(el);
+    pickerRoot = createRoot(el);
+    el.addEventListener("keydown", onPickerKey);
+    document.addEventListener("pointerdown", e => {
+      if (!pickerOpen) return;
+      const panel = document.getElementById("moneyPickerPanel");
+      if (panel?.contains(e.target) || pickerOpen.btn?.contains(e.target)) return;
+      closeCategoryPicker(false);
+    });
+    return el;
+  }
+
+  function openBoundPicker(btn, spec) {
+    if (!spec) return;
+    closeCategoryPicker(false);
+    pickerOpen = { btn, spec, query: "", active: 0, flat: [], n: ++pickerOpens };
+    const panel = pickerPanel();
+    panel.hidden = false;
+    paintPickerList();
+    const wide = window.innerWidth >= 640;
+    panel.classList.toggle("is-sheet", !wide);
+    if (wide) {
+      const r = btn.getBoundingClientRect();
+      const width = 280;
+      panel.style.width = `${width}px`;
+      panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+      panel.style.top = `${r.bottom + 6}px`;
+    } else {
+      panel.style.width = "";
+      panel.style.left = "";
+      panel.style.top = "";
+    }
+    panel.querySelector("[data-picker-search]").focus();
+  }
+  function pickerQuery(value) {
+    if (!pickerOpen) return;
+    pickerOpen.query = value;
+    pickerOpen.active = 0;
+    paintPickerList();
+  }
+
+  function paintPickerList() {
+    if (!pickerOpen) return;
+    const ledger = pickerOpen.spec.ledger || ledgerState();
+    const sections = categoryPickerRows(ledger.categories, {
+      query: pickerOpen.query, kind: pickerOpen.spec.kind, recentIds: recentCategoryIds(ledger),
+    });
+    const head = sec => {
+      if (sec.id === "recent") return t("最近", "Recent", "Zuletzt");
+      if (sec.id === "income") return t("收入", "Income", "Einnahmen");
+      if (sec.label) return core().localizedCategoryName(sec.label, ctx.lang?.()) || sec.label.name;
+      return t("其他", "Other", "Weitere");
+    };
+    pickerOpen.flat = sections.flatMap(sec => sec.items);
+    const panel = pickerPanel();
+    flushSync(() => pickerRoot.render(createElement(PickerBody, { key: pickerOpen.n, ledger, sections, head, active: pickerOpen.active })));
+    panel.querySelector("[data-picker-list] .is-active")?.scrollIntoView({ block: "nearest" });
+  }
+
+  function pickPicker(i) {
+    const c = pickerOpen?.flat?.[i];
+    if (!c) return;
+    const onPick = pickerOpen.spec.onPick;
+    closeCategoryPicker(true);
+    onPick?.(c.id);
+  }
+
+  function onPickerKey(e) {
+    if (!pickerOpen) return;
+    const n = pickerOpen.flat?.length || 0;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCategoryPicker(true); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!n) return;
+      pickerOpen.active = (pickerOpen.active + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+      paintPickerList();
+      return;
+    }
+    if (e.key === "Enter") { e.preventDefault(); pickPicker(pickerOpen.active); }
+  }
+
+  function closeCategoryPicker(returnFocus) {
+    const btn = pickerOpen?.btn;
+    pickerOpen = null;
+    const panel = document.getElementById("moneyPickerPanel");
+    if (panel) panel.hidden = true;
+    if (returnFocus && btn?.isConnected) btn.focus();
+  }
+
+  /** Checked rule copies its category onto other rows of the same merchant that the user has not set. */
+  function applySameMerchantCategory(picks, sourceIndex) {
+    const src = picks?.[sourceIndex] ?? picks?.[String(sourceIndex)];
+    if (!src?.learn || !src.learnKey || !src.categoryId) return picks;
+    const next = { ...picks };
+    for (const [k, p] of Object.entries(picks)) {
+      if (String(k) === String(sourceIndex) || !p || p.learn || p.userCat) continue;
+      if (p.merchantKey && p.merchantKey === src.learnKey) next[k] = { ...p, categoryId: src.categoryId };
+    }
+    return next;
+  }
+
+  function mountImportSheet() {
+    const imp = ui.import;
+    if (!imp?.open || !ctx || !bank()) return;
+    closeCategoryPicker(false);
+    const root_ = showImport(createElement(ImportSheet, { ledger: ledgerState() }));
+    root_.onkeydown = e => { if (e.key === "Escape") closeImportWizard(); };
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+
+  function setImportCategory(ix, categoryId) {
+    const imp = ui.import;
+    const pick = imp?.picks?.[ix];
+    if (!pick) return;
+    pick.categoryId = categoryId;
+    pick.userCat = true;
+    const item = [...(imp.plan?.new || []), ...(imp.plan?.matched || []), ...(imp.plan?.possibleDuplicates || [])].find(x => x.index === ix);
+    pick.learnKey = core().merchantKey(importRowNote(item?.row || {}));
+    pick.merchantKey = pick.learnKey || pick.merchantKey;
+    if (pick.learnKey && pick.learn) toggleImportLearn(ix, true);
+    else paintImport();
+  }
+
+  function toggleImportLearn(ix, checked) {
+    const imp = ui.import;
+    const pick = imp?.picks?.[ix];
+    if (!pick) return;
+    pick.learn = checked;
+    if (!checked) return;
+    imp.picks = applySameMerchantCategory(imp.picks, ix);
+    paintImport();
+  }
+
+  /* Import wizard actions (ui/views/MoneyImport.jsx renders the sheet from ui.import). */
+  function importBack() {
+    const imp = ui.import;
+    imp.error = "";
+    if (imp.step === 3) {
+      if (imp.mapQueue.length) { imp.mapAt = imp.mapQueue.length - 1; showMapFile(); imp.step = 2; }
+      else imp.step = 1;
+    } else if (imp.step === 2 && imp.mapAt > 0) {
+      imp.mapAt -= 1;
+      showMapFile();
+    } else imp.step = 1;
+    mountImportSheet();
+  }
+  async function importCopyPrompt() {
+    const imp = ui.import;
+    const text = bank().buildAiImportPrompt?.(ledgerState(), { lang: ctx.lang?.() || "en" }) || "";
+    imp.promptCopied = await copyImportPrompt(text);
+    mountImportSheet();
+  }
+  function ingestImportFiles(list) {
+    const imp = ui.import;
+    const files = [...(list || [])].filter(Boolean);
+    if (!files.length) return;
+    const entries = files.map(file => ({ name: file.name, bytes: null, error: false }));
+    imp.files.push(...entries);
+    files.forEach((file, i) => {
+      const reader = new FileReader();
+      reader.onload = () => { entries[i].bytes = new Uint8Array(reader.result); if (ui.import === imp) mountImportSheet(); };
+      reader.onerror = reader.onabort = () => { entries[i].error = true; if (ui.import === imp) mountImportSheet(); };
+      reader.readAsArrayBuffer(file);
+    });
+    mountImportSheet();
+  }
+  function removeImportFile(i) {
+    ui.import.files.splice(i, 1);
+    mountImportSheet();
+  }
+  function setImportAccount(i, accountId) {
+    ui.import.parsedFiles[i].accountId = accountId;
+    rebuildImportPlan();
+    mountImportSheet();
+  }
+  function setImportOwner(name) {
+    const imp = ui.import;
+    imp.ownerName = name.trim();
+    const picks = imp.picks;
+    rebuildImportPlan();
+    Object.assign(imp.picks, picks);
+    mountImportSheet();
+  }
+  async function importNext(nextButton) {
+    const imp = ui.import;
+    imp.error = "";
+    const B = bank();
+    if (imp.step === 1) {
+      if (!imp.files.length && !imp.pasteText?.trim()) {
+        imp.error = t("请选择 CSV / XLSX 或粘贴 AI 结果", "Choose CSV / XLSX or paste AI output", "CSV / XLSX wählen oder KI-Ergebnis einfügen");
+        mountImportSheet();
+        return;
+      }
+      if (imp.files.some(f => f.error)) {
+        imp.error = t("文件读取失败，请移除后重新选择", "File reading failed. Remove the file and select it again.", "Datei nicht lesbar. Bitte entfernen und erneut wählen.");
+        mountImportSheet();
+        return;
+      }
+      if (imp.files.some(f => !f.bytes)) {
+        imp.error = t("文件还在读取", "Still reading the files", "Dateien werden noch gelesen");
+        mountImportSheet();
+        return;
+      }
+      imp.parsedFiles = [];
+      imp.pasteParsed = null;
+      const pushParsed = (name, sourceId, parsed) => {
+        if (!parsed.unified && parsed.headerIndex < 0) return name;
+        if (parsed.unified && sourceId === "ai") { imp.pasteParsed = parsed; return ""; }
+        const suggestion = B.suggestAccount(ledgerState(), parsed, imp.parsedFiles.map(f => f.proposal).filter(Boolean));
+        imp.parsedFiles.push({
+          name, sourceId, parsed, ...suggestion,
+          mapping: { ...(parsed.guessedMapping || {}) },
+          needsMap: parsed.presetId === "generic",
+        });
+        return "";
+      };
+      nextButton.disabled = true;
+      try {
+        for (const [i, f] of imp.files.entries()) {
+          const parsed = await B.parseFile(f.bytes, f.name);
+          if (ui.import !== imp) return;
+          const bad = pushParsed(f.name, `file:${i}:${f.name}`, parsed);
+          if (bad) throw new Error("header");
+        }
+      } catch {
+        if (ui.import !== imp) return;
+        imp.error = t("无法读取账单。请使用含日期和金额列的 CSV，或未加密的 Amex XLSX（首个工作表）。", "Cannot read statement. Use CSV with date and amount columns, or an unencrypted Amex XLSX (first sheet).", "Auszug nicht lesbar. CSV mit Datum und Betrag oder unverschlüsselte Amex-XLSX (erstes Blatt) verwenden.");
+        mountImportSheet();
+        return;
+      }
+      if (imp.pasteText?.trim()) {
+        const bad = pushParsed(t("AI 粘贴", "AI paste", "KI-Einfügen"), "ai", B.parseStatement(imp.pasteText));
+        if (bad) {
+          imp.error = t("粘贴内容无法识别表头", "Could not find a header in the pasted text", "Keine Kopfzeile im eingefügten Text");
+          mountImportSheet();
+          return;
+        }
+      }
+      if (!ledgerState().settings.ownerNames.length && !imp.ownerName) {
+        imp.ownerName = imp.parsedFiles.find(f => f.parsed.meta?.ownerName)?.parsed.meta.ownerName || "";
+      }
+      imp.mapQueue = imp.parsedFiles.filter(f => f.needsMap);
+      imp.mapAt = 0;
+      if (imp.mapQueue.length) { showMapFile(); imp.step = 2; }
+      else { rebuildImportPlan(); imp.step = 3; }
+    } else if (imp.step === 2) {
+      if (!mappingReady(imp.mapping)) { imp.error = t("请至少指定日期和金额列", "Map at least date and amount", "Mindestens Datum und Betrag zuordnen"); mountImportSheet(); return; }
+      imp.mapAt += 1;
+      if (imp.mapAt < imp.mapQueue.length) showMapFile();
+      else { rebuildImportPlan(); imp.step = 3; }
+    }
+    mountImportSheet();
+  }
+  // Any failure here must be visible: a quota error once made this button silently do nothing.
+  function importCommitClick() {
+    try { runImportCommit(); }
+    catch (error) {
+      console.error("Life Ledger: import failed", error);
+      ctx.toast?.(t(`导入出错：${error?.message || error}`, `Import failed: ${error?.message || error}`, `Import fehlgeschlagen: ${error?.message || error}`));
+    }
+  }
+  function runImportCommit() {
+    const imp = ui.import;
+    const B = bank();
+    const plan = imp.plan;
+    const picks = imp.picks;
+    const newIndices = (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).map(n => n.index);
+    const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
+    const merges = {};
+    (plan.matched || []).forEach(m => {
+      if (picks[m.index]?.include === false) return;
+      merges[m.index] = m.txId;
+    });
+    (plan.new || []).concat(plan.suggestions || []).forEach(item => {
+      const mid = picks[item.index]?.mergeTxId;
+      if (mid) merges[item.index] = mid;
+    });
+    const transfers = [];
+    const possibleOwnIndices = [];
+    const categoryOverrides = {};
+    Object.entries(picks).forEach(([ix, p]) => { if (p?.categoryId && p.userCat) categoryOverrides[Number(ix)] = p.categoryId; });
+    (plan.transfers || []).forEach((tr, i) => {
+      if (!imp.transferPicks[i]) return;
+      if (tr.kind === "possible-own") possibleOwnIndices.push(tr.txId || tr.index);
+      else if (tr.kind === "withinFile") transfers.push({ rowAIndex: tr.rowA?._index, rowBIndex: tr.rowB?._index });
+      else if (tr.kind === "ledger") transfers.push({ rowIndex: tr.rowIndex, ledgerTxId: tr.txId });
+    });
+    const out = B.commitImport(ledgerState(), plan, {
+      accountId: imp.accountId || defaultAccountId(ledgerState()), includeNew: true, newIndices, duplicateIndices, merges, transfers,
+      possibleOwnIndices, categoryOverrides, ownerName: imp.ownerName,
+      accounts: [...new Map(imp.parsedFiles.filter(f => f.proposal && imp.parsedFiles.some(p => p.accountId === f.proposal.id)).map(f => [f.proposal.id, f.proposal])).values()],
+    });
+    let next = out.ledger;
+    const batchId = out.batchId;
+    const applyCat = item => {
+      const pick = picks[item.index];
+      if (!pick?.categoryId) return;
+      const fp = item.fingerprint || B.fingerprint(item.row);
+      const tx = next.transactions.find(x => x.importBatchId === batchId && x.bankFingerprint === fp);
+      if (tx && tx.categoryId !== pick.categoryId) {
+        const u = core().updateTransaction(next, tx.id, { categoryId: pick.categoryId });
+        if (u?.ledger) next = u.ledger;
+      }
+    };
+    (plan.new || []).filter(n => newIndices.includes(n.index)).forEach(applyCat);
+    (plan.possibleDuplicates || []).filter(d => duplicateIndices.includes(d.index)).forEach(applyCat);
+    const learned = new Set();
+    Object.values(picks).forEach(p => {
+      if (!p?.learn || !p.categoryId || !p.learnKey || learned.has(p.learnKey)) return;
+      learned.add(p.learnKey);
+      next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
+    });
+    commit(next);
+    const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
+      + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);
+    const batch = next.meta.importBatches?.find(b => b.id === batchId);
+    const importedIds = new Set([...(batch?.newTxIds || []), ...(batch?.merges || []).map(m => m.txId)]);
+    const latest = next.transactions.filter(tx => importedIds.has(tx.id)).map(tx => tx.date).sort().pop() || "";
+    ui.importSummary = { n, batchId };
+    closeImportWizard();
+    if (latest && !latest.startsWith(nav.month)) nav.setMonth(latest.slice(0, 7));
+    else render();
+    Promise.resolve().then(autoTidy);
+    ctx.toast?.(t(`已导入 ${n} 笔`, `Imported ${n} entries`, `${n} Buchungen importiert`), {
+      actionLabel: t("撤销", "Undo", "Rückgängig"),
+      onAction: () => {
+        const undone = B.undoImport(ledgerState(), batchId);
+        if (undone.undone) { commit(undone.ledger); render(); ctx.toast?.(t("已撤销导入", "Import undone", "Import rückgängig")); }
+      },
+    });
+  }
+
+  /* ---------- quick-entry sheet ---------- */
+  function sheetHost() {
+    let el = document.getElementById("moneySheetRoot");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "moneySheetRoot";
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  /** Host for the sheets still written as HTML strings. */
+  function sheetEl() {
+    dropSheetRoot();
+    return sheetHost();
+  }
+
+
+  function openSheet() {
+    closeImportWizard();
+    ui.catSheet = null;
+    ui.sheetHost = "entry";
+    const ledger = ledgerState();
+    const today = ctx.iso(new Date());
+    const day = today.startsWith(nav.month) ? today : (ui.pickedDay || `${nav.month}-01`);
+    ui.sheet = { currency: ledger.settings.defaultCurrency, date: day, fx: null };
+    ui.catTouched = false;
+    beginPickers();
+    const root_ = showSheet(createElement(EntrySheet, { ledger, day, today }));
+    root_.onkeydown = sheetEscape;
+    requestAnimationFrame(() => {
+      root_.classList.add("money-open");
+      root_.querySelector("form")?.elements.amount.focus();
+    });
+  }
+  function sheetEscape(e) {
+    if (e.key !== "Escape") return;
+    if (pickerOpen) { closeCategoryPicker(true); return; }
+    closeSheet();
+  }
+
+  function closeSheet() {
+    if (ui.sheetHost === "cats") return;
+    cancelAi();
+    closeCategoryPicker(false);
+    const el = document.getElementById("moneySheetRoot");
+    if (!el) return;
+    el.classList.remove("money-open");
+    ui.sheet = null;
+    const keepSettings = ui.sheetHost === "settings";
+    ui.sheetHost = "";
+    ui.editTxId = "";
+    ui.editRecId = "";
+    if (!keepSettings) ui.showSettings = false;
+    setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
+    document.querySelector("#ledgerView [data-money-add]")?.focus();
+  }
+
+  function openSettingsSheet() {
+    closeImportWizard();
+    ui.sheetHost = "settings";
+    ui.showSettings = true;
+    const root_ = showSheet(createElement(SettingsSheet, { ledger: ledgerState() }));
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+
+  async function lookupRate(currency, iso) {
+    const ledger = ledgerState();
+    const target = ledger.settings.defaultCurrency;
+    const reqDate = core().fxRequestDate(iso);
+    const cache = ledger.meta.fxCache || {};
+    const exact = cache[`${currency}:${reqDate}`];
+    if (exact) return { rate: exact, rateDate: reqDate, source: "ecb" };
+    if (ledger.settings.autoFx && root.fetch) {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 5000);
+        const res = await fetch(fxUrl(currency, iso, target), { signal: ctl.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const body = await res.json();
+          const rate = Number(body?.rates?.[target]);
+          if (rate > 0) {
+            const date = body.date || reqDate;
+            const next = ledgerState();
+            next.meta.fxCache[`${currency}:${date}`] = rate;
+            if (date !== reqDate) next.meta.fxCache[`${currency}:${reqDate}`] = rate;
+            commit(next);
+            return { rate, rateDate: date, source: "ecb" };
+          }
+        }
+      } catch { /* offline → cached estimate below */ }
+    }
+    return core().cachedFxRate(ledgerState().meta.fxCache, currency, reqDate);
+  }
+
+
+
+
+  function openEditSheet(txId) {
+    closeImportWizard();
+    const ledger = ledgerState();
+    const tx = ledger.transactions.find(x => x.id === txId);
+    if (!tx) return;
+    ui.editTxId = txId;
+    ui.sheetHost = "edit";
+    ui.catSheet = null;
+    beginPickers();
+    const root_ = showSheet(createElement(EditSheet, { ledger, tx }));
+    // Same Escape contract as the entry sheet; focus moves into the dialog so the key reaches it.
+    root_.onkeydown = sheetEscape;
+    root_.querySelector(".money-sheet").focus(); // dialog, not the amount field: no keyboard pop-up on phones
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+
+
+  // Subscriptions / fixed costs come from bank data: the sheet shows facts (payee, amount, every payment), no editing.
+  function payeeOf(tx) {
+    const note = (tx?.note || "").trim();
+    return note.includes(" — ") ? note.split(" — ")[0].trim() : "";
+  }
+
+  function openRecurringSheet(recId) {
+    closeImportWizard();
+    const ledger = ledgerState();
+    const rec = core().subscriptionSources(ledger).find(r => r.id === recId);
+    if (!rec) return;
+    ui.sheetHost = "recurring";
+    const root_ = showSheet(createElement(RecurringSheet, { ledger, rec }));
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+  }
+
+  function addRecurringFromCandidate(key) {
+    const ledger = ledgerState();
+    const cand = core().detectRecurringCandidates(ledger, { months: 3, today: ctx.iso(new Date()) }).find(c => c.id === key);
+    if (!cand) return;
+    const next = core().configureMoneySource(ledger, { kind: "subscription", transactionId: cand.transactionIds.at(-1) });
+    if (!next) return;
+    commit(next);
+    render();
+    ctx.toast?.(t("已确认固定项目", "Recurring item confirmed", "Wiederkehrender Posten bestätigt"));
+  }
+
+
+  /* ---------- category manager ---------- */
+  function editLabel(edit) {
+    const code = String(ctx.lang?.() || "en").slice(0, 2);
+    if (code === "zh") return edit.nameZh || edit.name || "";
+    if (code === "de") return edit.nameDe || edit.name || "";
+    return edit.name || "";
+  }
+
+  function renderCatSheet() {
+    if (!ui.catSheet || !ctx) return;
+    beginPickers();
+    ui.sheetHost = "cats";
+    ui.sheet = null;
+    const root_ = showSheet(createElement(CategorySheet, { ledger: ledgerState(), edit: ui.catSheet.edit }));
+    root_.onkeydown = e => {
+      if (e.key !== "Escape") return;
+      if (pickerOpen) { closeCategoryPicker(true); return; }
+      if (ui.catSheet?.edit) { ui.catSheet.edit = null; renderCatSheet(); return; }
+      closeCategorySheet();
+    };
+    requestAnimationFrame(() => root_.classList.add("money-open"));
+    return root_;
+  }
+  /* Category manager actions (ui/views/MoneySheets.jsx renders the list and editor). */
+  function catNew() {
+    const g = ledgerState().categories.find(c => c.isGroup && !c.archived);
+    ui.catSheet.edit = { id: "", name: "", color: "cat-6", parentId: g?.id || "", fixed: false, archived: false };
+    renderCatSheet()?.querySelector("[name=name]")?.focus();
+  }
+  function catEdit(id) {
+    const ledger = ledgerState();
+    const c = ledger.categories.find(x => x.id === id);
+    if (!c || c.isGroup) return;
+    ui.catSheet.edit = { id: c.id, name: c.name, nameZh: c.nameZh || "", nameDe: c.nameDe || "", kind: c.kind, color: /^cat-[1-8]$/.test(c.color) ? c.color : "cat-6", parentId: c.parentId || "", fixed: ledger.settings.fixedCategoryIds.includes(c.id), archived: c.archived === true };
+    renderCatSheet();
+  }
+  function catBack() { ui.catSheet.edit = null; renderCatSheet(); }
+  function catColorPick(color, typed) {
+    const code = String(ctx.lang?.() || "en").slice(0, 2);
+    if (typed != null) {
+      if (!ui.catSheet.edit.id || code === "en") ui.catSheet.edit.name = typed;
+      else if (code === "zh") ui.catSheet.edit.nameZh = typed;
+      else ui.catSheet.edit.nameDe = typed;
+    }
+    ui.catSheet.edit.color = color;
+    renderCatSheet();
+  }
+  function catToggleFixed() { ui.catSheet.edit.fixed = !ui.catSheet.edit.fixed; repaintSheet(); }
+  function catArchive(form) {
+    ui.catSheet.edit.archived = !ui.catSheet.edit.archived;
+    if (form) saveCatEditor(form);
+  }
+  function catDelete() {
+    const next = core().deleteCategory(ledgerState(), ui.catSheet.edit.id);
+    if (!next) return;
+    commit(next);
+    ui.catSheet.edit = null;
+    render();
+    renderCatSheet();
+  }
+  function ruleSetCategory(key, catId) { const l = ledgerState(); l.meta.noteCategoryHints[key] = catId; commit(l); renderCatSheet(); }
+  function ruleDelete(key) { commit(core().forgetCategoryRule(ledgerState(), key)); renderCatSheet(); }
+
+  function saveCatEditor(form) {
+    const edit = ui.catSheet?.edit;
+    if (!edit) return;
+    const text = form.elements.name.value.trim();
+    const err = form.querySelector("[data-cat-error]");
+    if (!text) { if (err) err.textContent = t("请填写名称", "Enter a name", "Name eingeben"); return; }
+    edit.parentId = form.elements.parent?.value || "";
+    const code = String(ctx.lang?.() || "en").slice(0, 2);
+    const draft = { id: edit.id, name: edit.name || text, color: edit.color, parentId: edit.parentId, kind: "expense", archived: edit.archived === true };
+    if (!edit.id || code === "en") draft.name = text;
+    else if (code === "zh") draft.nameZh = text;
+    else if (code === "de") draft.nameDe = text;
+    const res = core().upsertCategory(ledgerState(), draft);
+    if (!res?.category) { if (err) err.textContent = t("无法保存", "Could not save", "Speichern fehlgeschlagen"); return; }
+    const set = new Set(res.ledger.settings.fixedCategoryIds);
+    if (edit.fixed) set.add(res.category.id); else set.delete(res.category.id);
+    res.ledger.settings.fixedCategoryIds = [...set];
+    commit(res.ledger);
+    ui.catSheet.edit = null;
+    render();
+    renderCatSheet();
+  }
+
+  function openCategorySheet() {
+    closeImportWizard();
+    closeCategoryPicker(false);
+    ui.sheet = null;
+    ui.catSheet = { edit: null };
+    ui.sheetHost = "cats";
+    renderCatSheet();
+  }
+
+  function closeCategorySheet() {
+    closeCategoryPicker(false);
+    ui.catSheet = null;
+    ui.sheetHost = "";
+    const el = document.getElementById("moneySheetRoot");
+    if (!el) return;
+    el.classList.remove("money-open");
+    setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
+    document.querySelector("[data-open-categories]")?.focus();
+  }
+
+  /* ---------- events ---------- */
+  /** Settings sheet handlers (the page body is React now: ui/views/MoneyPage.jsx). */
+
+  let resizeBound = false;
+  function render(host_, ctx_, nav_) {
+    return core().withReadCache(() => renderBody(host_, ctx_, nav_));
+  }
+
+  /** What the page shows for the current context and month (also drops drills that no longer match). */
+  function pageModel() {
+    const storedLedger = ledgerState();
+    const ledger = core().scopeMoneyAccounts(storedLedger, selectedAccounts(storedLedger));
+    const ym = nav.month;
+    const today = ctx.iso(new Date());
+    if ((nav.day || "") !== appliedNavDay) {
+      appliedNavDay = nav.day || "";
+      ui.pickedDay = appliedNavDay;
+    }
+    const mm = core().moneyMonth(ledger, ym, { today });
+    const prev = core().moneyMonth(ledger, core().shiftYm(ym, -1), { today });
+    const history = core().moneyHistory(ledger, historyYear());
+    if (ui.drill && ui.categoryMode !== "income") {
+      const drillCat = ledger.categories.find(c => c.id === ui.drill);
+      const leafHit = mm.categories.some(c => c.categoryId === ui.drill);
+      const groupHit = drillCat?.isGroup && core().categoryFilterIds(ledger, ui.drill);
+      const groupRows = groupHit ? core().filterMoneyRows(ledger, ym, { categoryId: ui.drill }).flatMap(g => g.rows).length : 0;
+      if (!drillCat || (!leafHit && !groupRows)) ui.drill = "";
+    }
+    if (ui.chartDrill && !ledger.categories.find(c => c.id === ui.chartDrill && c.isGroup)) ui.chartDrill = "";
+    return { ym, isCurrent: ym >= today.slice(0, 7), storedLedger, ledger, mm, prev, history };
+  }
+
+  function renderBody(host_, ctx_, nav_) {
+    if (ctx_) ctx = ctx_;
+    if (nav_) nav = nav_;
+    const host = host_ || document.querySelector("#ledgerView .ledger-page");
+    if (!host || !ctx || !nav) return false;
+    const model = pageModel(), { ledger, mm } = model;
+    disposeCharts();
+    host.classList.add("money-page");
+    paintPage(host, model);
+    const strip = host.querySelector(".money-history-months");
+    if (strip) afterRender(() => {
+      if (!strip.isConnected) return;
+      const cur = strip.querySelector('[aria-current="true"]');
+      const left = cur ? cur.offsetLeft - strip.clientWidth / 2 : strip.scrollWidth;
+      return () => { strip.scrollLeft = left; };
+    });
+    // Donuts draw right after the page paints: ECharts' first init/setOption cost ~100 ms (4x CPU)
+    // and blocked the switch. They animate in anyway, so one frame later is not visible.
+    const drawToken = ++chartDrawToken;
+    if (root.echarts) root.requestAnimationFrame(() => root.setTimeout(() => {
+      if (drawToken === chartDrawToken && host.isConnected && host.closest?.(".view.active") !== null) drawCharts(host, ledger, mm);
+    }, 0));
+    if (ui.scrollList) {
+      ui.scrollList = false;
+      requestAnimationFrame(() => document.getElementById("moneyListCard")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+    root.dispatchEvent?.(new CustomEvent("money-rendered"));
+    if (ui.import?.open) mountImportSheet();
+    if (!resizeBound) {
+      resizeBound = true;
+      root.addEventListener?.("resize", () => Object.values(charts).forEach(c => c?.resize?.()));
+    }
+    bindFilterEscape();
+    return true;
+  }
+
+  function bindFilterEscape() {
+    if (escapeBound) return;
+    escapeBound = true;
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      if (pickerOpen) return;
+      if (ui.import?.open) {
+        e.preventDefault();
+        closeImportWizard();
+        return;
+      }
+      if (document.body.dataset.activeView !== "ledger") return;
+      if (ui.sheetHost) return;
+      const active = listFilterChips(ledgerState()).length || ui.filters.search || ui.filterOpen;
+      if (!active) return;
+      e.preventDefault();
+      ui.drill = "";
+
+      ui.chartDrill = "";
+      ui.pickedDay = "";
+      ui.listKind = "";
+      ui.filterOpen = false;
+      ui.filters = { categoryId: "", currency: "", source: "", search: "" };
+      render();
+    });
+  }
+
+  root.LifeLedgerMoneyUI = {
+    render,
+    openSheet: () => { if (ctx && nav) openSheet(); },
+    openImport: opts => { if (ctx && nav) openImportWizard(opts); },
+    fxUrl,
+    categoryPickerRows,
+    countUncategorized,
+    applySameMerchantCategory,
+    _ui: ui,
+  };
+
+// For ui/views/MoneyPage.jsx (the page body) and the vm tests.
+const ctxNow = () => ctx, navNow = () => nav;
+const setContext = value => { ctx = value; }, setNav = value => { nav = value; };
+export {
+  ui, charts, ctxNow, navNow, setContext, setNav, pageModel, core, bank, t, money, catName, catColor, monthLabel, dayHeaderLabel, selectedAccounts,
+  kindLabel, merchantParts, listFilterOpts, listFilterChips, historyYear, reviewCount, reviewLabel, nextDue,
+  ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
+  openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
+  addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate,
+  dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
+  openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
+  presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
+  importCopyPrompt, removeImportFile, ingestImportFiles, applyAiPreview, reviewPick, reviewApplyPeers, setIconChoice, editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick,
+  catToggleFixed, catArchive, catDelete, ruleSetCategory, ruleDelete, setImportAccount, setImportOwner, importNext,
+};

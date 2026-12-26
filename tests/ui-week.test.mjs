@@ -1,22 +1,27 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createStore, sameToday } from "../ui/store.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 const week = readFileSync(new URL("../ui/week.jsx", import.meta.url), "utf8");
 function setup() {
   const state = { weeklyGoals: {}, weeklyOutputs: {} };
   let saved, saves = 0;
-  const context = { state, selectedWorkspaceWeek: "one", emptyWeekGoals: [], weekRevision: 0,
+  const context = { state, readData: () => state, selectedWorkspaceWeek: "one", emptyWeekGoals: [], weekRevision: 0,
     currentLang: "en", tr: key => key, languageText() {}, formatWeekRange() {}, attachVoiceInput() {},
     createId: () => "goal", showToast() {}, saveState() { saved = structuredClone(state); saves++; },
     isoWeekKey: () => "one", shiftWeekKey: (_, delta) => delta > 0 ? "two" : "one",
     renderWeeklyWorkspace() { context.weekRevision++; context.LifeLedgerUI.notify(); },
+    currentWeekRevision: () => context.weekRevision,
     // Same contract as the real data API: change, save (which notifies mounted views).
-    updateState(change) { const result = change(state); context.saveState(); context.LifeLedgerUI.notify(); return result; },
+    LifeLedgerData: { update(change) { const result = change(state); context.saveState(); context.LifeLedgerUI.notify(); return result; } },
+    updateData: change => context.LifeLedgerData.update(change),
   };
+  // Page state is a module object in the app; here it reads and writes the same fake context.
+  context.pageState = new Proxy({}, { get: (_, key) => context[key], set: (_, key, value) => { context[key] = value; return true; } });
   vm.createContext(context);
   const source = app.slice(app.indexOf("  week: {", app.indexOf("globalThis.LifeLedgerFoundation")) + 8, app.indexOf("  pageLabel: (page, total)"));
   const bridge = vm.runInContext(`(${source.trim().replace(/,$/, "")})`, context);

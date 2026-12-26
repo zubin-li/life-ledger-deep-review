@@ -1,13 +1,16 @@
+import { appSource, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { validAvatar, profileFrame } from "../core/preferences.js";
+import * as profile from "../core/profile.js";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const app = appSource();
 
 function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
-  const start = app.indexOf('var PROFILE_KEY = "life-ledger-device-profile"');
-  const end = app.indexOf("function placeAvatar", start);
+  const start = app.indexOf("\npageState.deviceProfileCache = null;");
+  const end = app.indexOf("function renderDeviceProfile", start);
   assert.ok(start >= 0 && end > start, "cloud profile block must exist");
 
   const saved = [];
@@ -18,10 +21,13 @@ function loadProfileHarness({ stateProfile, deviceProfile } = {}) {
       getItem() { return deviceProfile ? JSON.stringify(deviceProfile) : null; },
     },
     cloneData: structuredClone,
+    profileFrame,
+    LifeLedgerCore: { preferences: { validAvatar, profileFrame }, profile },
+    coreCloud: { markSeedPending() {} },
     saveState(options) { saved.push(structuredClone(options)); },
   };
   vm.createContext(context);
-  vm.runInContext(app.slice(start, end), context);
+  vm.runInContext(`${PAGE_SHIM}\nvar coreProfile = LifeLedgerCore.profile, PROFILE_KEY = coreProfile.PROFILE_KEY, deviceProfileCache;\n${app.slice(start, end)}`, context);
   return { context, saved };
 }
 
@@ -72,6 +78,14 @@ test("legacy profiles without their own timestamp adopt the remote copy once", (
 test("saving a profile assigns a dedicated profile timestamp", () => {
   assert.match(
     app,
-    /next = \{ name: next\.name \|\| "", avatar: next\.avatar \|\| "", frame: profileFrame\(next\.frame\), updatedAt: Date\.now\(\) \};/,
+    /next = \{ name: next\.name \|\| "", avatar: next\.avatar \|\| "", frame: (?:pageState\.)?profileFrame\(next\.frame\), updatedAt: Date\.now\(\) \};/,
   );
+});
+
+test("switch-to-sync accepts only a full https address (or this computer over http)", () => {
+  assert.equal(profile.cloudEditionUrl("https://me.pages.dev/app")?.href, "https://me.pages.dev/app");
+  assert.equal(profile.cloudEditionUrl("  http://localhost:8787 ")?.origin, "http://localhost:8787");
+  for (const bad of ["", "me.pages.dev", "http://me.pages.dev", "ftp://x", "https://user:pw@me.pages.dev"]) {
+    assert.equal(profile.cloudEditionUrl(bad), null, bad);
+  }
 });

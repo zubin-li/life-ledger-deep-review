@@ -1,12 +1,12 @@
+import { appSource, renderedIndex, styleSource, uiSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
 
-const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-const photos = readFileSync(new URL("../public/photo-memories.js", import.meta.url), "utf8");
+const html = renderedIndex();
+const css = styleSource();
+const app = appSource();
+const photos = ["../ui/photo-media.js", "../ui/photo-memories.js"].map(f => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 
 test("photo memories live inside the mood note in every edition", () => {
   const moodDialog = html.match(/id="moodReasonDialog"([\s\S]*?)<\/dialog>/);
@@ -15,7 +15,7 @@ test("photo memories live inside the mood note in every edition", () => {
   assert.match(moodDialog[1], /id="moodPhotoInput"/);
   // cloud edition → private R2; local web edition + Mac app → this device (user 10/27)
   assert.match(app, /const photosEnabled = hostedCloudMode \|\| cloudProvider === "local"/);
-  assert.match(app, /enabled: photosEnabled,\s*storage: hostedCloudMode \? "cloud" : "local"/);
+  assert.match(app, /enabled: (?:pageState\.)?photosEnabled,\s*storage: (?:pageState\.)?hostedCloudMode \? "cloud" : "local"/);
   assert.match(photos, /function localStore\(\)/);
   assert.match(photos, /bytes: await blob\.arrayBuffer\(\)/);
   assert.match(app, /indexedDB\.deleteDatabase\(`life-ledger-photos/);
@@ -30,7 +30,7 @@ test("photo memories live inside the mood note in every edition", () => {
   assert.match(css, /\.mood-photo-list/);
   assert.match(css, /\.memory-entry-photos\[data-count="1"\]/);
   assert.match(css, /\.memory-entry-photo img \{ width: 100%; height: 100%/);
-  assert.match(app, /memory-entry-photos" data-count=/);
+  assert.match(uiSource(), /className="memory-entry-photos" data-count=/);
   assert.match(html, /id="drawerMemoryPhotos"/);
   assert.match(app, /loadCalendarPhotoMonth/);
   assert.match(css, /#moodReasonForm \{[^}]*grid-template-rows: auto minmax\(0, 1fr\) auto/);
@@ -62,36 +62,23 @@ test("photo compression falls back from false WebP support and reduces dimension
       callback(new Blob([new Uint8Array(size)], { type: "image/jpeg" }));
     }
   }
-  const window = { createImageBitmap: async () => ({ width: 4000, height: 3000, close() {} }) };
-  const context = {
-    window,
-    document: { createElement: tag => tag === "canvas" ? new FakeCanvas() : {}, head: { append() {} } },
-    Blob,
-    File,
-    URL,
-    Image: class {},
-  };
-  vm.runInNewContext(photos, context);
+  globalThis.createImageBitmap = async () => ({ width: 4000, height: 3000, close() {} });
+  globalThis.document = { createElement: tag => tag === "canvas" ? new FakeCanvas() : {}, head: { append() {} } };
+  const { compressPhoto } = await import("../ui/photo-media.js");
   const file = new File([new Uint8Array(32)], "apple-photo.jpg", { type: "image/jpeg" });
-  const result = await window.LifeLedgerPhotoMemories.compressPhoto(file);
+  const result = await compressPhoto(file);
+  delete globalThis.createImageBitmap; delete globalThis.document;
   assert.equal(result.blob.type, "image/jpeg");
   assert.ok(result.blob.size <= 1_200_000);
   assert.ok(Math.max(result.width, result.height) < 1600);
 });
 
 test("photo compression rejects an unavailable Photos-library placeholder", async () => {
-  const window = {};
-  vm.runInNewContext(photos, {
-    window,
-    document: { createElement() { return {}; }, head: { append() {} } },
-    Blob,
-    File,
-    URL,
-    Image: class {},
-  });
+  globalThis.document = { createElement() { return {}; }, head: { append() {} } };
+  const { compressPhoto } = await import("../ui/photo-media.js");
   const placeholder = new File([], "IMG_0001.HEIC", { type: "image/heic" });
   await assert.rejects(
-    window.LifeLedgerPhotoMemories.compressPhoto(placeholder),
+    compressPhoto(placeholder).finally(() => { delete globalThis.document; }),
     error => error.code === "PHOTO_SOURCE_UNAVAILABLE",
   );
 });

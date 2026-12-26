@@ -4,6 +4,15 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-26
+
+Mac 3.3.0. Same look, finished foundation: every screen is now a React component on the shared data core, so new features no longer have to be squeezed into old page scripts.
+
+- Foundation: the 22 classic page scripts (about 26,000 lines, most of them building screens from HTML strings) are gone; their data logic moved into `core/`. Today, Week, Long-range, Timeline, Money (all sheets, import wizard, category manager, pickers), Review, Insights, Habits, settings, backup, Google Calendar, voice reflection and photo memories render as React components; buttons, menus and tabs use React Aria; design values come from one token file.
+- Data core (`core/`, shared by web, Mac and Android) now also holds bookkeeping, analytics, planning rules, focus timer, media backup and Health parsing. UI writes go through `LifeLedgerData.update`; the page-global runtime is gone and modules import each other.
+- Fixes found while converting: Today's quick spend works before Money has been opened; the week calendar refreshes once Google events have loaded; ISO week keys are right at year boundaries; full backup restore no longer stops halfway; the Calendar button reads "connected" to screen readers once connected.
+- Styles: removed about 2,100 lines of overridden or unused rules; the look is unchanged (screenshot gate 60/60).
+
 ## [2.2.0] - 2026-12-22
 
 Mac 3.2.0. Same look, new foundation: the app is smoother, and future features have a defined place instead of being added to one huge script.

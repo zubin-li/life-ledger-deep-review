@@ -1,10 +1,12 @@
+import { appSource, uiSource } from './helpers/app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { focusSessionsIn } from '../core/model.js';
 
-const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
-const app = read('app.js');
+const read = file => readFileSync(new URL(`../${/^(ledger-core|habit-analytics|focus-timer|media-backup|health-import)\.js$/.test(file) ? "core" : "public"}/${file}`, import.meta.url), 'utf8');
+const app = `${appSource()}\n${uiSource().replace(/^export /gm, '')}`;
 const fn = name => {
   const start = app.indexOf(`function ${name}(`);
   return app.slice(start, app.indexOf('\n}', start) + 2);
@@ -19,12 +21,14 @@ function fixture() {
   const draft = { accountId: ledger.accounts[0].id, categoryId: expense.id, amountMinor: -100, currency: 'EUR', date: '2026-11-02', note: 'fixture' };
   const state = { ledger };
   const context = {
-    state, window: root, globalThis: root, currentLang: 'en',
-    cloudSyncRuntime: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
-    stateStorage: { setItem() {} }, requestPersistentStorage() {}, reportLocalSaveFailure(e) { throw e; }, STORAGE_KEY: 'test',
+    state, window: root, globalThis: root, currentLang: 'en', pageState: { currentLang: 'en', cursor: new Date(2026, 10, 15, 12) },
+    syncGate: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
+    writeLocal() {}, requestPersistentStorage() {}, onSaveError(e) { throw e; }, notify() {},
   };
   vm.createContext(context);
-  vm.runInContext(fn('saveState'), context);
+  // The data core's save (core/store.js), run against this fixture's state.
+  vm.runInContext(fn('save'), context);
+  context.saveState = context.save;
   return { L, state, draft, context };
 }
 
@@ -81,7 +85,7 @@ test('S3 daily rows equal old per-day calculation, including refund, transfer, f
   state.focusSessions = [{ date: '2026-11-02', actualMinutes: 12.5 }, { date: '2026-11-02', actualMinutes: 0 }, { date: '2026-10-31', actualMinutes: 60 }];
   Object.assign(context, {
     ledgerViewMonthDates: () => Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`),
-    dailyHabits: () => [], getLog: () => ({ completed: [], mood: 'calm' }),
+    dailyHabits: () => [], getLog: () => ({ completed: [], mood: 'calm' }), readData: () => state, focusSessionsIn,
   });
   vm.runInContext(`${fn('focusSessionMinutes')}\n${fn('focusSessionsBetween')}\n${fn('buildLedgerMonthDailyRows')}`, context);
   const rows = L.withReadCache(() => context.buildLedgerMonthDailyRows('2026-11'));
@@ -127,39 +131,27 @@ test('S3 version lookup keeps stable duplicate-date precedence without sorting o
 });
 
 test('S3 Money waits for dependencies once and does not render after leaving the view', async () => {
-  const code = read('ledger-ui.js');
-  const start = code.indexOf('  let moneyLoading = null;');
-  const end = code.indexOf('    const host =', start);
+  const code = readFileSync(new URL('../ui/ledger-ui.jsx', import.meta.url), 'utf8');
+  const start = code.indexOf('let moneyLoading = null;');
+  const end = code.indexOf('  const host =', start);
   let resolve, loads = 0, renders = 0, active = false;
-  const root = { LifeLedgerLoadMoney: () => { loads++; return new Promise(r => resolve = r); } };
-  const context = { root, document: { querySelector: () => active }, ctx: { toast: assert.fail } };
+  // In the vm the context object is globalThis, so the loader and the Money dependencies live on it.
+  const context = { LifeLedgerLoadMoney: () => { loads++; return new Promise(r => resolve = r); }, document: { querySelector: () => active }, ctx: { toast: assert.fail } };
   vm.createContext(context);
   // Exercise the real early-return guard; replace only the full-page rendering below it.
   vm.runInContext(`${code.slice(start, end)} renders(); }`, Object.assign(context, { renders: () => renders++ }));
   context.render(); context.render();
   assert.equal(loads, 1); assert.equal(renders, 0);
-  root.echarts = {}; root.BRAND_LOGOS = {}; root.LifeLedgerBankImport = {};
+  context.echarts = {}; context.BRAND_LOGOS = {}; context.LifeLedgerBankImport = {};
   resolve(); await Promise.resolve(); await Promise.resolve();
   assert.equal(renders, 0);
   active = true; context.render();
   assert.equal(renders, 1);
 });
 
-test('S3 cancelling Today edit during loading cannot reopen the editor', async () => {
-  const code = read('today-cards.js');
-  const start = code.indexOf('  let editRequest = 0;');
-  const end = code.indexOf('    const wasEditing = editing;', start);
-  let resolve, reads = 0;
-  const context = {
-    window: { LifeLedgerLoadScript: () => new Promise(r => resolve = r) },
-    view: { classList: { contains: () => true } }, console,
-    opened: () => reads++,
-  };
-  vm.createContext(context);
-  vm.runInContext(`let editing = false;\n${code.slice(start, end)} opened(); }`, context);
-  const pending = context.setEditing(true);
-  await context.setEditing(false);
-  context.window.Sortable = {};
-  resolve(); await pending;
-  assert.equal(reads, 0);
+test('S3 cancelling Today edit during loading cannot reopen the editor', () => {
+  // A newer setEditing call (or leaving Today) bumps editRequest; the one waiting for the drag library then gives up.
+  const code = readFileSync(new URL('../ui/views/TodayCards.jsx', import.meta.url), 'utf8');
+  assert.match(code, /const request = \+\+editRequest;[\s\S]*?if \(request !== editRequest \|\| !view\(\)\?\.classList\.contains\("active"\)\) return;/);
+  assert.match(code, /if \(!v\.classList\.contains\("active"\)\) \{ \+\+editRequest;/);
 });

@@ -1,0 +1,276 @@
+// Life Ledger data core: backup files. Builds an export (whole workspace or one month/week/day), validates and
+// normalises an imported file, merges a partial restore into the current data, and reads/writes the native file
+// bridges (Mac: Tauri frame, Android: chunked document handles). No page code; the backup dialog calls these.
+import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
+import { backupPreferencesForScope, importedBackupPreferences } from "./preferences.js";
+import { merge as mergeInsights } from "./insights.js";
+
+const pad = value => String(value).padStart(2, "0");
+const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const noon = key => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+
+// ISO week "2026-W43" -> local Monday/Sunday at noon (same rule as the week page).
+export function weekBounds(key) {
+  const [yearText, weekText] = key.split("-W");
+  const jan4 = new Date(+yearText, 0, 4, 12);
+  const monday = new Date(jan4);
+  monday.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7) + (+weekText - 1) * 7);
+  const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+  return { monday, sunday };
+}
+function mondayOf(date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+// The date span a backup covers. `month` is "YYYY-MM", `date` is "YYYY-MM-DD" (defaults: now).
+export function exportRange(scope, { month, date } = {}) {
+  const now = new Date();
+  const selected = date || dayKey(now);
+  let start = null, end = null;
+  if (scope === "month") {
+    const value = month || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+    const [year, m] = value.split("-").map(Number);
+    start = `${value}-01`;
+    end = dayKey(new Date(year, m, 0, 12));
+  } else if (scope === "week") {
+    const monday = mondayOf(noon(selected));
+    const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+    start = dayKey(monday);
+    end = dayKey(sunday);
+  } else if (scope === "day") {
+    start = end = selected;
+  }
+  return { scope, start, end };
+}
+
+export function withinRange(date, range) { return range.scope === "all" || (date >= range.start && date <= range.end); }
+
+// The part of `state` inside `range` (habits, goals, settings always travel whole).
+export function scopedState(state, range, lang) {
+  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
+  const weekOverlaps = key => {
+    if (range.scope === "all") return true;
+    const { monday, sunday } = weekBounds(key);
+    return dayKey(sunday) >= range.start && dayKey(monday) <= range.end;
+  };
+  Object.entries(state.logs || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.logs[key] = value; });
+  Object.entries(state.dailyGoals || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.dailyGoals[key] = value; });
+  Object.entries(state.reviews || {}).forEach(([key, value]) => {
+    if (range.scope === "all" || (range.start.slice(0, 7) <= key && key <= range.end.slice(0, 7))) result.reviews[key] = value;
+  });
+  for (const part of ["weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
+    Object.entries(state[part] || {}).forEach(([key, value]) => { if (weekOverlaps(key)) result[part][key] = value; });
+  }
+  result.focusSessions = (state.focusSessions || []).filter(session => withinRange(session.date, range)).map(cloneData);
+  const ledger = globalThis.LifeLedgerLedger;
+  if (state.ledger && ledger?.scopeLedgerForBackup) {
+    result.ledger = ledger.scopeLedgerForBackup(
+      state.ledger,
+      date => withinRange(date, range),
+      { lang },
+    );
+  } else if (state.ledger) {
+    result.ledger = cloneData(state.ledger);
+  }
+  return result;
+}
+
+// A complete backup file. options: { state, month, date, lang, storage, suffix }.
+export function createBackup(scope, options = {}) {
+  const range = exportRange(scope, options);
+  const storage = options.storage || globalThis.localStorage;
+  const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
+  const preferences = backupPreferencesForScope(scope, storage, { suffix });
+  return {
+    format: BACKUP_FORMAT,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    app: "Life Ledger · Deep Review",
+    exportedAt: new Date().toISOString(),
+    scope,
+    range,
+    data: scopedState(options.state, range, options.lang),
+    ...(preferences ? { preferences } : {}),
+  };
+}
+
+export function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Validates a parsed backup (current format or the older bare state) and returns { modern, scope, exportedAt,
+// preferences, data } with every part normalised; throws on anything malformed.
+export function importedPayload(raw) {
+  const modern = raw?.format === BACKUP_FORMAT && isRecord(raw.data);
+  if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
+  const payload = modern ? raw.data : raw;
+  if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
+  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions))) throw new Error("invalid-habits");
+  for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
+    if (payload[key] !== undefined && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
+  }
+  if (payload.focusSessions !== undefined && !Array.isArray(payload.focusSessions)) throw new Error("invalid-focusSessions");
+  if (payload.longTermGoals !== undefined && !Array.isArray(payload.longTermGoals)) throw new Error("invalid-longTermGoals");
+  if (payload.focusSettings !== undefined && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
+  const scope = modern ? raw.scope : payload.exportMeta?.scope || "all";
+  return {
+    modern,
+    scope: ["all", "month", "week", "day"].includes(scope) ? scope : "all",
+    exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
+    preferences: modern ? importedBackupPreferences(raw) : null,
+    data: {
+      ...cloneData(seed),
+      habits: cloneData(payload.habits),
+      logs: cloneData(payload.logs),
+      reviews: cloneData(payload.reviews || {}),
+      dailyGoals: cloneData(payload.dailyGoals || {}),
+      weeklyGoals: cloneData(payload.weeklyGoals || {}),
+      longTermGoals: cloneData(payload.longTermGoals || []),
+      weeklyOutputs: cloneData(payload.weeklyOutputs || {}),
+      weeklyReviews: cloneData(payload.weeklyReviews || {}),
+      focusSessions: cloneData(payload.focusSessions || []),
+      focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
+      ...(isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {}),
+      ...(isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {}),
+      ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {}),
+      ...(isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}),
+    },
+  };
+}
+
+// Days with a log or a daily goal, for the import preview.
+export function importDayCount(candidate) {
+  return new Set([...Object.keys(candidate.data.logs || {}), ...Object.keys(candidate.data.dailyGoals || {})]).size;
+}
+
+// Partial restore: the backup's records are added; the current copy wins where both have the same record.
+export function mergeBackupData(current, incoming, lang) {
+  const habits = new Map((current.habits || []).map(habit => [habit.id, cloneData(habit)]));
+  (incoming.habits || []).forEach(habit => {
+    const existing = habits.get(habit.id);
+    if (!existing) {
+      habits.set(habit.id, cloneData(habit));
+      return;
+    }
+    const versions = new Map((habit.versions || []).map(version => [version.effectiveDate || JSON.stringify(version), cloneData(version)]));
+    (existing.versions || []).forEach(version => versions.set(version.effectiveDate || JSON.stringify(version), cloneData(version)));
+    habits.set(habit.id, { ...cloneData(habit), ...cloneData(existing), versions: [...versions.values()].sort((a, b) => String(a.effectiveDate).localeCompare(String(b.effectiveDate))) });
+  });
+  const focusSessions = new Map((current.focusSessions || []).map(session => [session.id, cloneData(session)]));
+  (incoming.focusSessions || []).forEach(session => focusSessions.set(session.id, cloneData(session)));
+  const ledger = globalThis.LifeLedgerLedger?.mergeLedgerForBackup
+    ? globalThis.LifeLedgerLedger.mergeLedgerForBackup(current.ledger, incoming.ledger, { lang })
+    : (incoming.ledger ? cloneData(incoming.ledger) : current.ledger ? cloneData(current.ledger) : undefined);
+  return {
+    ...cloneData(current),
+    habits: [...habits.values()],
+    logs: { ...(current.logs || {}), ...(incoming.logs || {}) },
+    reviews: { ...(current.reviews || {}), ...(incoming.reviews || {}) },
+    dailyGoals: { ...(current.dailyGoals || {}), ...(incoming.dailyGoals || {}) },
+    weeklyGoals: { ...(current.weeklyGoals || {}), ...(incoming.weeklyGoals || {}) },
+    longTermGoals: [...new Map([...(current.longTermGoals || []), ...(incoming.longTermGoals || [])].map(goal => [goal.id, cloneData(goal)])).values()],
+    weeklyOutputs: { ...(current.weeklyOutputs || {}), ...(incoming.weeklyOutputs || {}) },
+    weeklyReviews: { ...(current.weeklyReviews || {}), ...(incoming.weeklyReviews || {}) },
+    focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
+    focusSettings: { ...(current.focusSettings || seed.focusSettings) },
+    ...(ledger ? { ledger } : {}),
+    ...(current.insights || incoming.insights ? { insights: mergeInsights(current.insights, incoming.insights) } : {}),
+  };
+}
+
+// ——— Native file bridges ———
+export function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+export function base64ToBytes(base64) {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+// Mac (Tauri) "open backup" frame: [1][name length, u16 LE][name utf-8][file bytes].
+export function decodeNativeOpenBackupPayload(buffer) {
+  const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
+  if (bytes.length < 3 || bytes[0] !== 1) throw new Error("invalid-bridge-frame");
+  const nameLength = bytes[1] | (bytes[2] << 8);
+  const nameStart = 3;
+  const nameEnd = nameStart + nameLength;
+  if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
+  const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
+  const data = bytes.subarray(nameEnd);
+  const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
+  return { name, file: new File([data], name, { type }) };
+}
+
+// Android: a picked document as a byte sink / source over the bridge's base64 chunk calls.
+export async function androidWriteSink(bridge, uri, chunkSize) {
+  const { handle } = await bridge.openWrite(uri);
+  let closed = false;
+  return {
+    async write(chunk) {
+      let offset = 0;
+      while (offset < chunk.byteLength) {
+        const slice = chunk.subarray(offset, offset + chunkSize);
+        await bridge.writeChunk(handle, bytesToBase64(slice));
+        offset += slice.byteLength;
+      }
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      await bridge.closeWrite(handle);
+    },
+  };
+}
+export async function androidReadSource(bridge, uri) {
+  const { length } = await bridge.documentLength(uri);
+  const { handle } = await bridge.openRead(uri);
+  let pending = new Uint8Array(0);
+  let closed = false;
+  return {
+    length,
+    async read(maxLength) {
+      while (pending.byteLength < maxLength) {
+        const chunk = await bridge.readChunk(handle, maxLength);
+        if (chunk.done) break;
+        const bytes = base64ToBytes(chunk.data);
+        if (!bytes.byteLength) break;
+        const next = new Uint8Array(pending.byteLength + bytes.byteLength);
+        next.set(pending);
+        next.set(bytes, pending.byteLength);
+        pending = next;
+      }
+      const take = pending.subarray(0, Math.min(maxLength, pending.byteLength));
+      pending = pending.subarray(take.byteLength);
+      return take;
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      await bridge.closeRead(handle);
+    },
+  };
+}
+// Whole text of a source (JSON backups), refusing files over MAX_IMPORT_BYTES.
+export async function readTextSource(source) {
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await source.read(65_536);
+    if (!part.byteLength) break;
+    chunks.push(part);
+    total += part.byteLength;
+    if (total > MAX_IMPORT_BYTES) throw new Error("too-large");
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}

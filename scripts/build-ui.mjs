@@ -4,12 +4,21 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export async function buildUI() {
+// offline: the Android build (no cloud, no updater, no service worker); those branches are compiled out.
+export async function buildUI({ offline = false, outdir = "public/ui" } = {}) {
   // One shared file preserves the existing service-worker precache contract.
   return build({
-    absWorkingDir: root, entryPoints: { index: "ui/bootstrap.jsx" }, outdir: "public/ui",
-    bundle: true, splitting: false, format: "esm", minify: true, target: "es2022",
-    define: { "process.env.NODE_ENV": '"production"' }, legalComments: "linked", write: false,
+    absWorkingDir: root, entryPoints: { index: "ui/bootstrap.jsx" }, outdir,
+    bundle: true, splitting: false, format: "esm", minify: true, target: "es2022", jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"production"', __LL_OFFLINE__: String(offline) }, legalComments: "linked", write: false,
+  });
+}
+// The data core (core/): one classic script, global LifeLedgerCore, loaded before the old page scripts.
+export function buildCore() {
+  return build({
+    absWorkingDir: root, entryPoints: ["core/index.js"], outfile: "public/core.js",
+    bundle: true, format: "iife", globalName: "LifeLedgerCore", minify: false, target: "es2022",
+    legalComments: "none", write: false,
   });
 }
 // Money's charts: classic script loaded on demand (window.echarts), only the parts the donuts use.
@@ -19,23 +28,16 @@ export function buildCharts() {
     bundle: true, format: "iife", minify: true, target: "es2020", legalComments: "none", write: false,
   });
 }
-// The classic app script is assembled from ui/legacy/NN-*.js in file-name order (one script, so the
-// runtime is unchanged: same hoisting, same globals). Edit those files, never public/app.js.
-export async function buildLegacyApp() {
-  const dir = resolve(root, "ui/legacy");
-  const names = (await readdir(dir)).filter(name => /^\d\d-[\w-]+\.js$/.test(name)).sort();
-  const parts = await Promise.all(names.map(name => readFile(resolve(dir, name), "utf8")));
-  parts.slice(0, -1).forEach((text, i) => { if (!text.endsWith("\n")) throw new Error(`ui/legacy/${names[i]} must end with a newline`); });
-  return parts.join("");
-}
-// Packaging scripts copy public/ as is; stop them if public/app.js is older than ui/legacy.
-export async function assertLegacyAppBuilt() {
-  if (await readFile(resolve(root, "public/app.js"), "utf8") !== await buildLegacyApp()) {
-    throw new Error("public/app.js is out of date with ui/legacy — run npm run build:ui");
+// Packaging scripts copy public/ as is; stop them if the built page code is older than core/ and ui/.
+export async function assertUIBuilt() {
+  for (const file of [...(await buildCore()).outputFiles, ...(await buildUI()).outputFiles]) {
+    if (await readFile(file.path, "utf8").catch(() => "") !== file.text) {
+      throw new Error(`${file.path.slice(root.length)} is out of date with core/ and ui/ — run npm run build:ui`);
+    }
   }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await writeFile(resolve(root, "public/app.js"), await buildLegacyApp());
+  for (const file of (await buildCore()).outputFiles) await writeFile(file.path, file.contents);
   for (const file of (await buildCharts()).outputFiles) {
     await writeFile(file.path, file.contents);
     // ponytail: same bundle under the pre-S7 name for pages opened before the update (they still request it);

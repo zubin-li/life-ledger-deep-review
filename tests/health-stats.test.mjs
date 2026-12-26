@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../public/health-stats.js';
-const S = globalThis.LifeLedgerHealthStats;
+import * as S from '../core/health-stats.js';
+import { barsModel, timingModel } from '../ui/health-charts.js';
 test('health windows skip missing, zero, invalid and nap-only observations', () => {
   assert.equal(S.windowMean({'2026-12-17':10,'2026-12-15':20,'2026-12-16':0},'2026-12-17',7),15);
   assert.equal(S.windowMean({'2026-12-17':{asleep:0,nap:60}},'2026-12-17',7,0,x=>x.asleep),0);
@@ -31,15 +31,13 @@ test('weekday/weekend bedtime difference needs two valid nights per group', () =
   assert.equal(S.sleepStats(data,'2026-12-13',7).jetlag,null);
 });
 
-test('shared chart renderer keeps gaps and escapes labels', async () => {
+test('chart models keep gaps and label every recorded value', () => {
   globalThis.document = {documentElement:{lang:'en'}};
-  await import('../public/health-review.js');
-  const R=globalThis.LifeLedgerHealthReview;
-  const chart=R.bars([{day:'2026-12-16',value:100},{day:'2026-12-17'}],50,'Steps <test>');
-  assert.equal((chart.match(/<rect /g)||[]).length,1);
-  assert.match(chart,/health-reference/); assert.match(chart,/Steps &lt;test&gt;/);
-  const sleep=R.timing({'2026-12-17':{asleep:420,bed:'23:30',wake:'07:00'}},'2026-12-17',7,'Sleep');
-  assert.equal((sleep.match(/<rect /g)||[]).length,1);
-  assert.doesNotMatch(sleep,/NaN|undefined/);
-  assert.match(sleep,/23:30–07:00/);
+  const chart=barsModel([{day:'2026-12-16',value:100},{day:'2026-12-17'}],50,'Steps <test>');
+  assert.equal(chart.rows.filter(r=>r.bar).length,1);
+  assert.ok(chart.reference); assert.match(chart.label,/^Steps <test>: 2026-12-16 100$/);
+  const sleep=timingModel({'2026-12-17':{asleep:420,bed:'23:30',wake:'07:00'}},'2026-12-17',7,'Sleep');
+  assert.equal(sleep.rows.filter(r=>r.bar).length,1);
+  assert.doesNotMatch(JSON.stringify(sleep),/NaN|null,"height"|undefined/);
+  assert.match(sleep.label,/23:30–07:00/);
 });

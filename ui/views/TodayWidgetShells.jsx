@@ -1,0 +1,93 @@
+// Shared pieces of the extra Today cards: chips, accent paint, hairline art, the card shell and the grid wrapper.
+// Converted from the HTML strings of public/today-widgets.js (htmltojsx, 2026-12-25).
+/* global __LL_OFFLINE__ */
+import React, { useLayoutEffect, useRef } from "react";
+import { colors } from "../runtime.js";
+import { useTw } from "./today-widget-text.js";
+import { mountArt } from "../motion.js";
+
+// The offline Android build (no network): build-ui.mjs defines the flag.
+export const OFFLINE = __LL_OFFLINE__;
+
+const ICON = {
+  weather: <><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></>,
+  rhythm: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
+  heatmap: <><rect x={3} y={3} width={7} height={7} rx="1.5" /><rect x={14} y={3} width={7} height={7} rx="1.5" /><rect x={3} y={14} width={7} height={7} rx="1.5" /><rect x={14} y={14} width={7} height={7} rx="1.5" /></>,
+  focus: <><circle cx={12} cy={13} r={8} /><path d="M12 9v4l2.5 2.5M9 2h6" /></>,
+  sleep: <><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></>,
+  vitals: <><path d="M3 12h4l2-5 4 10 2-5h6" /></>,
+  steps: <><path d="M7 3c1.7 0 2.5 1.8 2.5 4.2S8.6 12 7 12 4.5 9.6 4.5 7.2 5.3 3 7 3Zm-1.8 11h3.6v2.3a1.8 1.8 0 0 1-3.6 0V14Zm11.8-6c1.7 0 2.5 1.8 2.5 4.2S18.6 17 17 17s-2.5-2.4-2.5-4.8S15.3 8 17 8Zm-1.8 11h3.6v.2a1.8 1.8 0 0 1-3.6 0V19Z" /></>,
+  spending: <><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>,
+  photos: <><rect x={3} y={4} width={18} height={16} rx={3} /><circle cx={9} cy={10} r={2} /><path d="m21 16-5-5-9 9" /></>,
+  freq: <><rect x={3} y={4} width={18} height={17} rx={3} /><path d="M8 2v4M16 2v4M3 10h18" /><path d="m9 15 2 2 4-4" /></>,
+  mood: <><circle cx={12} cy={12} r={9} /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></>,
+  habits: <><circle cx={12} cy={12} r={9} /><circle cx={12} cy={12} r={5} /><circle cx={12} cy={12} r="1.5" /></>,
+  calendar: <><rect x={3} y={4} width={18} height={17} rx={3} /><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" /></>,
+  dayplan: <><circle cx={12} cy={12} r={9} /><path d="M12 7v5l3 2" /></>,
+  tools: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
+};
+
+// Accent per card chip (same as the old tone table).
+const TONE = { vitals: "coral", steps: "sage", sleep: "violet", weather: "blue", rhythm: "sage", heatmap: "sage", focus: "violet", photos: "amber", freq: "coral", spending: "coral", mood: "amber", habits: "sage", calendar: "blue", dayplan: "cyan", tools: "violet" };
+export const paint = name => { const c = colors[name] || colors.sage; return { "--w-solid": c.solid, "--w-soft": c.soft }; };
+export const paintStyle = id => paint(TONE[id]);
+const editing = () => document.getElementById("todayView")?.classList.contains("tc-editing");
+
+// A hairline illustration (mountArt inlines and caches the SVG; it redraws only when the name changes).
+export function Art({ name, className = "" }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { mountArt(ref.current, name); }, [name]);
+  return <div className={`tw-art${className}`} data-art={name} ref={ref} />;
+}
+
+// The original .daily-goals-card shell for converted cards. Tappable cards open onOpen from the hit or anywhere on
+// the card except its own controls. `empty` toggles "is-empty" without touching classes motion code adds.
+export function CardArticle({ id, tappable = true, side, hitLabel, onOpen, empty, style, children }) {
+  const t = useTw();
+  const ref = useRef(null);
+  useLayoutEffect(() => { if (empty !== undefined) ref.current.classList.toggle("is-empty", Boolean(empty)); });
+  const click = event => {
+    if (!onOpen || editing()) return;
+    if (!event.target.closest(".tc-card-hit") && event.target.closest("button, a, input, select, textarea")) return;
+    onOpen(event);
+  };
+  return (
+    <article ref={ref} className={`daily-goals-card tw-card tw-${id}`} style={{ ...paintStyle(id), ...style }} onClick={click}>
+      {tappable && <button type="button" className="tc-card-hit" aria-label={hitLabel || t(id)} />}
+      <div className="daily-goals-heading">
+        <div className="ll-head"><Chip id={id} /><span className="kicker">{t(`${id}K`)}</span><h3>{t(id)}</h3></div>
+        {side}
+        {tappable && <span className="tc-card-chevron" aria-hidden="true">›</span>}
+      </div>
+      <div className="tw-body">{children}</div>
+    </article>
+  );
+}
+
+// A card title block with its chip, painted in the card's accent.
+export function CardHead({ id, children }) {
+  return <div className="ll-head" style={paintStyle(id)}><Chip id={id} />{children}</div>;
+}
+
+export function Chip({ id }) {
+  return (
+    <span className="ll-chip" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[id]}</svg>
+    </span>
+  );
+}
+
+// A card that throws shows empty instead of taking the whole page down (as an old script error stayed in its card).
+class CardBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error("Today card failed", error); }
+  render() { const { failed } = this.state; return failed ? null : this.props.children; }
+}
+
+export const EXTRA_CARDS = ["weather", "freq", "rhythm", "heatmap", "wall", "wall2", "wall3", "photos", "focus", "spending", "sleep", "steps", "vitals"];
+
+// Each extra card: the grid wrapper (data-module for styles) around the card's own Article.
+export const extraCard = (id, Article) => (props, controls) => (
+  <div {...props} data-module={id} className="tc-card">{controls}<CardBoundary><Article size={props["data-size"]} /></CardBoundary></div>
+);

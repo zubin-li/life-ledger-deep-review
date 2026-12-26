@@ -68,7 +68,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
       await page.goto(baseDemo, { waitUntil: "networkidle" });
-      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.getElementById("tcOnboardHint")?.remove(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
+      await page.evaluate(() => { localStorage.setItem("life-ledger-today-cards-onboarding-dismissed" + (window.LifeLedgerStorageSuffix || ""), "1"); document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click(); document.documentElement.classList.remove("tc-onboard-open"); window.LifeLedgerTodayCards?.show?.("spending"); });
       await page.waitForSelector(".tw-spend-week-bars li", { timeout: 12000 });
       const count = await page.locator(".tw-spend-week-bars li").count();
       assert.equal(count, 7);
@@ -119,7 +119,7 @@ test(
       const hasClass = await page.locator(".journal-feed-entry.ll-scroll-reveal").first().isVisible();
       assert.ok(hasClass);
       await page.evaluate(() => document.documentElement.classList.add("motion-reduced"));
-      await page.evaluate(() => window.LifeLedgerViewHeaders?.observeScrollReveal?.(document.getElementById("journalFeed")));
+      await page.evaluate(() => LifeLedgerPage.observeScrollReveal(document.getElementById("journalFeed")));
       const allVisible = await page.evaluate(() => [...document.querySelectorAll("#journalFeed .ll-scroll-reveal")].every(el => el.classList.contains("is-visible")));
       assert.ok(allVisible);
     } finally {

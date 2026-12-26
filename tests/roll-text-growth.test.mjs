@@ -1,3 +1,4 @@
+import { motionSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ function el(tag) {
   return node;
 }
 
-const code = fs.readFileSync(new URL("../public/interaction.js", import.meta.url), "utf8");
+const code = motionSource();
 const root = {
   document: { documentElement: el("html"), createElement: el },
   matchMedia: () => ({ matches: false }),
@@ -26,8 +27,8 @@ const root = {
   clearTimeout() {},
   requestAnimationFrame: () => 0,
 };
-vm.runInNewContext(code, { window: root, globalThis: root });
-const { rollText } = root.LifeLedgerInteraction;
+vm.runInNewContext(code, root);
+const { rollText } = root.LifeLedgerMotion;
 
 test("rollText: re-reading textContent mid-roll does not grow the value (review freeze)", () => {
   const cell = el("b");

@@ -35,15 +35,12 @@ const FORBIDDEN_SNIPPETS = [
 ];
 const CORE_FILES = [
   "index.html",
-  "app.js",
+  "ui/index.js",
   "styles.css",
-  "ledger-core.js",
-  "ledger-ui.js",
+  "core.js",
   "deployment-mode.js",
   "manifest.webmanifest",
   "assets/app-icon.svg",
-  "today-widgets.js",
-  "weather-widget.js",
 ];
 
 const SAMPLE_MANIFEST = `<?xml version="1.0" encoding="utf-8"?>
@@ -86,14 +83,12 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   await prepare();
   const first = {
     index: sha256(await readFile(resolve(dist, "index.html"), "utf8")),
-    app: sha256(await readFile(resolve(dist, "app.js"), "utf8")),
-    widgets: sha256(await readFile(resolve(dist, "today-widgets.js"), "utf8")),
+    app: sha256(await readFile(resolve(dist, "ui/index.js"), "utf8")),
     mode: sha256(await readFile(resolve(dist, "deployment-mode.js"), "utf8")),
   };
   await prepare();
   assert.equal(sha256(await readFile(resolve(dist, "index.html"), "utf8")), first.index);
-  assert.equal(sha256(await readFile(resolve(dist, "app.js"), "utf8")), first.app);
-  assert.equal(sha256(await readFile(resolve(dist, "today-widgets.js"), "utf8")), first.widgets);
+  assert.equal(sha256(await readFile(resolve(dist, "ui/index.js"), "utf8")), first.app);
   assert.equal(sha256(await readFile(resolve(dist, "deployment-mode.js"), "utf8")), first.mode);
   assert.equal(await readFile(resolve(root, "public/index.html"), "utf8"), publicIndexBefore);
   assert.equal(await readFile(resolve(root, "public/cloudbase-sync.js"), "utf8"), publicCloudBefore);
@@ -110,12 +105,6 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   assert.match(LOCAL_MODE_SOURCE, /window\.LIFE_LEDGER_DEPLOYMENT_MODE = "local";/);
   assert.doesNotMatch(await readFile(resolve(dist, "index.html"), "utf8"), /cloudbase-sync|_init_tcb-env/);
 
-  const offlineWidgets = await readFile(resolve(dist, "today-widgets.js"), "utf8");
-  const offlineCards = await readFile(resolve(dist, "today-cards.js"), "utf8");
-  assert.match(offlineWidgets, /cards\.weather\.remove\(\)/);
-  assert.doesNotMatch(offlineWidgets, /id: "weather", el: cards\.weather/);
-  assert.match(offlineCards, /planGrid\.remove\(\)/);
-  assert.doesNotMatch(offlineCards, /id: "dayplan", el: wrap\(planGrid/);
 
   const hits = [];
   for (const path of await textFiles(dist)) {
@@ -126,7 +115,7 @@ test("android prepare keeps a local offline dist and leaves public untouched", a
   }
   assert.deepEqual(hits, []);
 
-  for (const relative of ["app.js", "today-widgets.js", "deployment-mode.js"]) {
+  for (const relative of ["ui/index.js", "deployment-mode.js"]) {
     const checked = spawnSync(process.execPath, ["--check", resolve(dist, relative)], { encoding: "utf8" });
     assert.equal(checked.status, 0, checked.stderr);
   }

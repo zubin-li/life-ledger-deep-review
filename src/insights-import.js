@@ -1,10 +1,9 @@
-import "../public/insights.js";
+import * as insights from "../core/insights.js";
 
 // Weekly screenshot-insights publisher (Mac cron → cloud). Merges one week into the signed-in
 // user's synced state with the same rules the app uses (marks and deleted tombstones survive),
 // then writes with compare-and-swap so a phone saving at the same moment is never overwritten.
 // Images are uploaded first via PUT /api/wall/<id>; the body only carries their ids.
-const insights = globalThis.LifeLedgerInsights;
 
 export async function importInsightsWeek(db, keyHash, body, { read, swap, now = Date.now() }) {
   const images = {};

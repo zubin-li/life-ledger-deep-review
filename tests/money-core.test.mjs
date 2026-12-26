@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const code = fs.readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+const code = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
 const root = {};
 let n = 0;
 vm.runInNewContext(code, { window: root, globalThis: root, crypto: { randomUUID: () => `id-${++n}` } });

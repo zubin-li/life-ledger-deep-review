@@ -1,0 +1,399 @@
+// Cloud transport: pull/push of the whole state against the Cloudflare API (or CloudBase), with the sync gate,
+// three-way merge, conflict records and retry. No DOM: what the user should see goes out through `hooks`,
+// which the app connects once (status line, toasts, re-render after a cloud copy arrived, profile/prefs adoption).
+import {
+  BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, cloneData, seed,
+  cloudProvider, cloudBaseConfigured,
+} from "./config.js";
+import { stateStorage, getState, replaceState, writeLocal, save, connectSyncGate } from "./store.js";
+import { encodeBackupPreferences } from "./preferences.js";
+import { createPartCodec } from "./parts.js";
+import {
+  createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeRemoteCloudPayload,
+  shouldBackfillCloudLedger, planCloudStateConflict, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
+  readSyncConflictRecord, writeSyncConflictRecord, syncConflictRecordPendingRemote, activateSyncConflictStorageBlock,
+  cloudSyncStorageBlockPaused,
+} from "./sync.js";
+
+export const cloudMode = cloudProvider !== "local";
+export const cloudBaseAdapter = cloudBaseConfigured ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
+
+const hooks = {
+  status(_mode, _key) {},
+  toast(_key) {},
+  remoteApplied() {},
+  adoptRemote(_payload, _options) {},
+  conflictChanged() {},
+};
+export function connect(uiHooks) { Object.assign(hooks, uiHooks); }
+
+export let authExpired = false;
+export function setAuthExpired(value) { authExpired = value; }
+
+export function syncConflictRecordOptions() {
+  return { backupFormat: BACKUP_FORMAT, backupSchemaVersion: BACKUP_SCHEMA_VERSION };
+}
+export function storageBlockPaused() { return cloudSyncStorageBlockPaused(cloudProvider); }
+export function conflictBlocksAutoPush() {
+  if (cloudProvider !== "cloudflare") return false;
+  if (storageBlockPaused()) return true;
+  return syncConflictRecordPendingRemote(readSyncConflictRecord(stateStorage, syncConflictRecordOptions()));
+}
+
+export const revisionTracker = createCloudRevisionTracker();
+export const runtime = createCloudSyncRuntime({
+  initialSyncReady: !cloudMode,
+  pushDelayMs: 500,
+  getCloudMode: () => cloudMode,
+  getAuthExpired: () => authExpired,
+  onDeferredPush: () => { void push(); },
+});
+export const syncReady = () => runtime.state.syncReady;
+connectSyncGate(runtime);
+
+// The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
+const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
+let syncBaseText;
+export function readSyncBase() {
+  if (syncBaseText === undefined) {
+    try { syncBaseText = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || ""; } catch { syncBaseText = ""; }
+  }
+  try { return syncBaseText ? JSON.parse(syncBaseText) : undefined; } catch { return undefined; }
+}
+export function writeSyncBase(text) {
+  if (text === syncBaseText) return;
+  syncBaseText = text;
+  try { stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text); } catch (error) { console.warn("Sync base was not saved", error); }
+}
+// Takes a cloud copy in without losing this device's edits that are not uploaded yet.
+export function mergeRemoteIntoLocal(remoteState) {
+  const state = getState();
+  const merged = mergeCloudStates(readSyncBase(), state, remoteState);
+  const remoteText = JSON.stringify(remoteState);
+  writeSyncBase(remoteText);
+  if (merged !== state) {
+    replaceState(merged);
+    writeLocal();
+  }
+  // Anything only this device has still has to reach the cloud.
+  if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+  return merged;
+}
+
+// A first-device seed (Today prefs, profile) found during a pull; uploaded once the pull has opened the gate.
+let seedPending = false;
+let ledgerBackfillPending = false;
+export function markSeedPending() { seedPending = true; }
+
+/* life-ledger-cloud-auth-start */
+// Only a real sign-in problem stops sync: 401/403 from the API, or Cloudflare Access redirecting the
+// request to its login (fetch uses redirect:"manual", so that arrives as an opaque redirect).
+// A 503 or HTML error page is Cloudflare failing for a moment (12/2026: error 1102 "exceeded resource
+// limits" was read as "sign-in needed" and the Mac app stopped syncing for days), so it is retried.
+export function isAuthFailure(response) {
+  return response.status === 401
+    || response.status === 403
+    || response.type === "opaqueredirect"
+    || (response.redirected && /cloudflareaccess\.com|\/cdn-cgi\/access\//.test(String(response.url)));
+}
+// Retry waits double after each failure (4 s up to 5 min) and reset after a successful sync.
+const CLOUD_RETRY_MIN_MS = 4000;
+const CLOUD_RETRY_MAX_MS = 5 * 60 * 1000;
+export function nextCloudRetryDelay(previous) {
+  return previous ? Math.min(previous * 2, CLOUD_RETRY_MAX_MS) : CLOUD_RETRY_MIN_MS;
+}
+/* life-ledger-cloud-auth-end */
+let retryDelay = 0;
+export const retryDelayMs = () => retryDelay;
+let retryTimer = null;
+let pullPromise = null;
+let reconnectPromise = null;
+
+export function markAuthExpired() {
+  if (!authExpired) hooks.toast("save.authExpired");
+  authExpired = true;
+  runtime.onAuthFailure();
+  clearTimeout(retryTimer);
+  hooks.status("auth", "save.authExpired");
+}
+export function isCloudBaseAuthError(error) {
+  return error?.name === "CloudBaseAuthRequiredError"
+    || /login|sign-in|credential|auth/i.test(String(error?.message || ""));
+}
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  retryDelay = nextCloudRetryDelay(retryDelay);
+  retryTimer = setTimeout(() => {
+    if (!authExpired && navigator.onLine) void reconnect();
+  }, retryDelay);
+}
+export async function reconnect() {
+  if (!cloudMode || authExpired || !navigator.onLine) return;
+  if (storageBlockPaused()) return;
+  if (reconnectPromise) return reconnectPromise;
+  reconnectPromise = (async () => {
+    try {
+      const result = await pull();
+      if (result.outcome === "auth") markAuthExpired();
+      if (runtime.shouldReconnectPush(result.outcome) && !conflictBlocksAutoPush()) await push();
+    } catch (error) {
+      console.warn("Cloud reconnect sync failed", error);
+    }
+  })().finally(() => {
+    reconnectPromise = null;
+  });
+  return reconnectPromise;
+}
+
+export const parts = createPartCodec();
+// An edit saved while the upload was on its way is not in the cloud yet: keep it queued.
+function afterPushSuccess(sentText) {
+  retryDelay = 0;
+  clearTimeout(retryTimer);
+  runtime.afterPushSuccess();
+  hooks.status("cloud", "save.cloudSaved");
+  if (JSON.stringify(getState()) === sentText) return;
+  runtime.state.dirty = true;
+  runtime.scheduleDeferredPush();
+}
+
+export async function push(options = {}) {
+  if (cloudProvider === "cloudflare" && storageBlockPaused()) {
+    hooks.status("", "save.conflictStorageFailed");
+    return false;
+  }
+  if (!runtime.canPush(options)) return false;
+  runtime.clearPendingPushTimer();
+  hooks.status("syncing", "save.syncing");
+  try {
+    if (cloudProvider === "cloudbase") {
+      const state = getState();
+      const sentText = JSON.stringify(state);
+      await cloudBaseAdapter.putState(state);
+      writeSyncBase(sentText);
+      authExpired = false;
+      afterPushSuccess(sentText);
+      return true;
+    }
+    const baseRevision = revisionTracker.baseRevisionForPut();
+    const sentState = getState();
+    const sentText = JSON.stringify(sentState);
+    const texts = parts.texts(sentState);
+    const core = parts.core(sentState, texts);
+    const hashes = await parts.hashes(texts);
+    const payloadText = parts.pack(core, texts, hashes);
+    const response = await fetch(parts.url(hashes), {
+      method: "PUT",
+      redirect: "manual",
+      headers: { "content-type": "application/json" },
+      body: `{"payload":${payloadText},"baseRevision":${baseRevision}}`,
+    });
+    if (isAuthFailure(response)) { markAuthExpired(); return false; }
+    if (response.status === 409) {
+      let conflictBody = null;
+      try { conflictBody = parts.unpack(await response.json(), texts, hashes); } catch { conflictBody = null; }
+      const plan = planCloudStateConflict({
+        losingState: getState(),
+        storage: localStorage,
+        conflictBody,
+        baseRevision,
+        provider: cloudProvider,
+        backupFormat: BACKUP_FORMAT,
+        backupSchemaVersion: BACKUP_SCHEMA_VERSION,
+        encodePreferences: encodeBackupPreferences,
+        cloneDataFn: cloneData,
+        seed,
+        base: readSyncBase(),
+        suffix: globalThis.LifeLedgerStorageSuffix || "",
+      });
+      let commit = commitCloudConflictPlan(plan, stateStorage);
+      // The conflict copy must be on disk before the remote copy replaces this one.
+      if (commit.status !== "storage_failed" && await stateStorage.flush?.()) commit = { status: "storage_failed" };
+      if (commit.status === "storage_failed") {
+        activateSyncConflictStorageBlock(localStorage, sessionStorage);
+        runtime.afterPushFailure();
+        hooks.conflictChanged();
+        hooks.status("", "save.conflictStorageFailed");
+        return false;
+      }
+      hooks.conflictChanged();
+      if (commit.status === "adopted") {
+        // Another device (or the nightly import) saved first: both sides' edits are merged, then uploaded.
+        const adoptedPlan = commit.plan;
+        replaceState(adoptedPlan.adoptedState);
+        writeLocal();
+        writeSyncBase(JSON.stringify(adoptedPlan.remoteState));
+        revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
+        hooks.adoptRemote(conflictBody?.payload, { full: true });
+        hooks.remoteApplied();
+        authExpired = false;
+        runtime.afterPushSuccess();
+        if (JSON.stringify(getState()) === JSON.stringify(adoptedPlan.remoteState)) {
+          hooks.status("cloud", "save.cloudSaved");
+          return true;
+        }
+        runtime.state.dirty = true;
+        if ((options.mergeAttempt || 0) < 3) return push({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
+        // Still racing after three merges: the edits stay queued and are retried with backoff.
+        runtime.afterPushFailure();
+        hooks.status("", "save.networkRetry");
+        scheduleRetry();
+        return false;
+      }
+      runtime.afterPushFailure();
+      hooks.status("", "save.conflictPendingResolution");
+      return false;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.json();
+    parts.remember(body);
+    revisionTracker.notePutSuccess(body);
+    writeSyncBase(sentText);
+    authExpired = false;
+    afterPushSuccess(sentText);
+    return true;
+  } catch (error) {
+    if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) {
+      markAuthExpired();
+      return false;
+    }
+    console.warn("Cloud sync failed", error);
+    runtime.afterPushFailure();
+    // 413: the cloud copy hit its size cap; retrying cannot help, so say so instead of "network" (still
+    // retried slowly in case it was trimmed elsewhere). The hourly health check also alerts on unsent edits.
+    hooks.status("", String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry");
+    scheduleRetry();
+    return false;
+  }
+}
+
+export async function pull() {
+  if (cloudProvider === "cloudflare" && storageBlockPaused()) {
+    hooks.status("", "save.conflictStorageFailed");
+    return { outcome: "storage_blocked" };
+  }
+  if (pullPromise) return pullPromise;
+  pullPromise = pullOnce().finally(() => { pullPromise = null; });
+  return pullPromise;
+}
+
+async function fetchRemoteOutcome() {
+  if (cloudProvider === "cloudbase") {
+    const remote = await cloudBaseAdapter.getState();
+    if (!remote) {
+      hooks.adoptRemote(null, { full: false });
+      return "missing";
+    }
+    const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
+    if (remoteState) {
+      const before = getState();
+      if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+    }
+    hooks.adoptRemote(remote?.payload, { full: true });
+    authExpired = false;
+    if (shouldBackfillCloudLedger(remote?.payload, getState())) ledgerBackfillPending = true;
+    return "loaded";
+  }
+  const texts = parts.texts(getState());
+  const hashes = await parts.hashes(texts);
+  const response = await fetch(parts.url(hashes), { headers: { accept: "application/json" }, redirect: "manual" });
+  if (isAuthFailure(response)) return "auth";
+  if (response.status === 404) {
+    authExpired = false;
+    parts.known = {};
+    revisionTracker.reset();
+    hooks.adoptRemote(null, { full: false });
+    return "missing";
+  }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const remote = parts.unpack(await response.json(), texts, hashes);
+  const pendingResolved = resolvePendingConflictOnRemoteGet(
+    remote,
+    stateStorage,
+    seed,
+    cloneData,
+    syncConflictRecordOptions(),
+    writeSyncConflictRecord,
+    { base: readSyncBase(), localState: getState() },
+  );
+  if (pendingResolved) {
+    replaceState(pendingResolved.adoptedState);
+    writeLocal();
+    const remoteText = JSON.stringify(pendingResolved.remoteState);
+    writeSyncBase(remoteText);
+    if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+    revisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
+    parts.noteUnchanged(pendingResolved.remoteState, getState());
+    hooks.adoptRemote(remote?.payload, { full: true });
+    hooks.remoteApplied();
+    hooks.conflictChanged();
+    authExpired = false;
+    return "loaded";
+  }
+  revisionTracker.noteRemoteBody(remote);
+  const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
+  if (remoteState) {
+    const before = getState();
+    if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+    parts.noteUnchanged(remoteState, getState());
+  }
+  hooks.adoptRemote(remote?.payload, { full: true });
+  authExpired = false;
+  if (shouldBackfillCloudLedger(remote?.payload, getState())) ledgerBackfillPending = true;
+  return "loaded";
+}
+
+async function pullOnce() {
+  hooks.status("syncing", "save.connecting");
+  try {
+    const result = await runtime.pullLifecycle({
+      performGet: async () => {
+        try {
+          return await fetchRemoteOutcome();
+        } catch (error) {
+          if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) return "auth";
+          return "failure";
+        }
+      },
+      performMissingInit: () => push({ force: true, allowDuringPull: true }),
+    });
+    if (result.outcome === "auth") markAuthExpired();
+    else if (result.outcome === "loaded" && seedPending && !conflictBlocksAutoPush()) {
+      // The gate is open now: mark the seed as a real local change so it is pushed against the pulled revision.
+      seedPending = false;
+      hooks.status("cloud", "save.cloudSaved");
+      save({ bumpUpdatedAt: true });
+    }
+    else if (result.outcome === "loaded") {
+      // A good download does not mean the upload works (12/2026: GET ok, PUT 1102): keep backing off while edits wait.
+      if (!runtime.state.dirty) { retryDelay = 0; clearTimeout(retryTimer); }
+      hooks.status("cloud", "save.cloudSaved");
+      if (ledgerBackfillPending && !conflictBlocksAutoPush()) {
+        ledgerBackfillPending = false;
+        save({ bumpUpdatedAt: true });
+      }
+      if (!conflictBlocksAutoPush()) runtime.scheduleDeferredPush();
+    }
+    else if (result.outcome === "failure") {
+      console.warn("Cloud pull failed");
+      // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
+      if (!authExpired) {
+        hooks.status("", "save.networkRetry");
+        scheduleRetry();
+      }
+    }
+    return result;
+  } catch (error) {
+    if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) {
+      markAuthExpired();
+      return { outcome: "auth" };
+    }
+    console.warn("Cloud pull failed", error);
+    runtime.state.syncReady = false;
+    if (!authExpired) {
+      hooks.status("", "save.networkRetry");
+      scheduleRetry();
+    }
+    return { outcome: "failure" };
+  }
+}

@@ -1,10 +1,11 @@
+import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-const ledgerCore = readFileSync(new URL("../public/ledger-core.js", import.meta.url), "utf8");
+const app = appSource();
+const ledgerCore = readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
 
 function extractFunctionSource(signature) {
   const start = app.indexOf(signature);
@@ -68,11 +69,11 @@ test("mergeRemoteCloudPayload adopts remote ledger when present", () => {
   assert.equal(merged.ledger.version, 1);
 });
 
-test("fetchCloudRemoteOutcome CloudBase branch uses mergeRemoteCloudPayload", () => {
-  const fn = extractFunctionSource("async function fetchCloudRemoteOutcome(");
+test("fetchRemoteOutcome CloudBase branch uses mergeRemoteCloudPayload", () => {
+  const fn = extractFunctionSource("async function fetchRemoteOutcome(");
   const start = fn.indexOf('if (cloudProvider === "cloudbase")');
   assert.ok(start >= 0);
-  const end = fn.indexOf('const response = await fetch(cloudApiWithParts(', start);
+  const end = fn.indexOf('const response = await fetch(parts.url(', start);
   assert.ok(end > start);
   const block = fn.slice(start, end);
   assert.match(block, /mergeRemoteCloudPayload\(/);
@@ -100,11 +101,11 @@ test("shouldBackfillCloudLedger when remote payload omits ledger but local has t
 });
 
 test("pull after load backfills ledger to cloud when remote had none", () => {
-  assert.match(app, /cloudLedgerBackfillPending/);
-  assert.match(app, /shouldBackfillCloudLedger\(remote\?\.payload, state\)/);
-  assert.match(app, /cloudLedgerBackfillPending && !cloudSyncConflictBlocksAutoPush\(\)/);
+  assert.match(app, /ledgerBackfillPending/);
+  assert.match(app, /shouldBackfillCloudLedger\(remote\?\.payload, getState\(\)\)/);
+  assert.match(app, /ledgerBackfillPending && !conflictBlocksAutoPush\(\)/);
 });
 
 test("preview showcase demo seeds in online mode", () => {
-  assert.match(app, /isPreviewShowcaseEligible\?\.\(previewName\)/);
+  assert.match(app, /isPreviewShowcaseEligible\?\.\((?:pageState\.)?previewName\)/);
 });

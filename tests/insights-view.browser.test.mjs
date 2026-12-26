@@ -56,36 +56,27 @@ test(
       assert.equal(await page.locator('.nav-item[data-view="insights"].active').count(), 1);
 
       await page.evaluate(() => {
-        window.LifeLedgerInsights.render({
-          state: () => ({
-            insights: {
-              weeks: {
-                "2026-W47": {
-                  importedAt: 1,
-                  items: [{
-                    id: "2026-W47:w47-01",
-                    title: "截图日期展示验证",
-                    core: "核心内容",
-                    category: "人生观",
-                    capturedAt: "2026-11-16",
-                    top: true,
-                    images: [],
-                  }],
-                },
+        LifeLedgerData.update(s => {
+          s.insights = {
+            weeks: {
+              "2026-W47": {
+                importedAt: 1,
+                items: [{
+                  id: "2026-W47:w47-01",
+                  title: "截图日期展示验证",
+                  core: "核心内容",
+                  category: "人生观",
+                  capturedAt: "2026-11-16",
+                  top: true,
+                  images: [],
+                }],
               },
-              marks: {},
-              deleted: {},
             },
-          }),
-          save: () => {},
-          toast: () => {},
-          text: zh => zh,
-          escape: v => v,
-          lang: () => "zh-CN",
-          currentWeek: () => "2026-W47",
-          cloud: () => true,
-          ns: () => "",
+            marks: {},
+            deleted: {},
+          };
         });
+        LifeLedgerViews.render("insights");
       });
       await page.waitForSelector(".insight-card .insight-date", { timeout: 15000 });
       assert.match(await page.locator(".insight-card .insight-date").textContent() || "", /2026-11-16/);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { MAX_WALL_BYTES, WALL_TYPES, wallKey, wallSignature } from "../src/wall.js";
 
-const widgets = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
+const widgets = readFileSync(new URL("../ui/views/TodayWallCard.jsx", import.meta.url), "utf8");
 const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const bytes = (...b) => Uint8Array.from(b);
 const text = s => Uint8Array.from(s, c => c.charCodeAt(0));
@@ -24,7 +24,8 @@ test("wall files live under the signed-in user's own prefix", () => {
 });
 
 test("cloud edition keeps the wall list in the synced record and never seeds before the first pull", () => {
-  assert.match(widgets, /state\.wallMedia = \{ \.\.\.\(state\.wallMedia \|\| \{\}\), \[id\]: rows\.map\(\(\{ blob, \.\.\.row \}\) => row\) \}/);
-  assert.match(widgets, /if \(!window\.LifeLedgerCloudPulled\) \{ waiting = true; return \[\]; \}/);
-  assert.ok(!/if \(!shown\("weather"\)\) return;/.test(widgets), "hero chip needs the forecast even with the card hidden");
+  assert.match(widgets, /updateData\(data => \{ data\.wallMedia = \{ \.\.\.\(data\.wallMedia \|\| \{\}\), \[id\]: rows\.map\(\(\{ blob, \.\.\.row \}\) => row\) \}/);
+  assert.match(widgets, /if \(!globalThis\.LifeLedgerCloudPulled\) \{ w\.waiting = true; return \[\]; \}/);
+  // The hero chip needs the forecast even with the card hidden: the chip drives the loading.
+  assert.match(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8"), /export function HeroWeather\(\) \{\n  useWeather\(\);\n  useWeatherDriver\(\);/);
 });

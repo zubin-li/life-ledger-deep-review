@@ -1,3 +1,4 @@
+import { appSource } from "./helpers/app-source.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,31 +6,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 
-const appJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "public", "app.js"), "utf8");
+const appJs = appSource();
+const { initialLanguage } = await import("../core/i18n.js");
+const resolveInitialLang = (storage, search = "") => initialLanguage({
+  search, stored: storage["life-ledger-language"] ?? null, explicit: storage["life-ledger-language-preference-set"] ?? null,
+});
 
-const LANG_INIT_SNIPPET = `
-const LANGUAGE_KEY = "life-ledger-language";
-const LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
-${appJs.slice(appJs.indexOf("const supportedLanguages"), appJs.indexOf("const cloneData")).replace("let currentLang", "var currentLang")}
-`;
-
-function resolveInitialLang(storage, search = "") {
-  const context = {
-    localStorage: {
-      getItem(key) {
-        return storage[key] ?? null;
-      },
-    },
-    location: { search },
-    URLSearchParams,
-  };
-  vm.createContext(context);
-  vm.runInContext(`${LANG_INIT_SNIPPET}; currentLang;`, context);
-  return context.currentLang;
-}
-
-test("app.js keeps stored-language init aligned with backup restore", () => {
-  assert.match(appJs, /explicitLanguagePreference !== "false" && supportedLanguages\.includes\(storedLanguage\)/);
+test("app.js takes its startup language from the shared core rule", () => {
+  assert.match(appJs, /(?:LifeLedgerCore|core)\.i18n\.initialLanguage\(\{\s*search: location\.search, stored: localStorage\.getItem\((?:config\.)?LANGUAGE_KEY\), explicit: localStorage\.getItem\((?:config\.)?LANGUAGE_PREFERENCE_KEY\)/);
 });
 
 test("stored language applies without explicit preference flag (Playwright / deep links)", () => {

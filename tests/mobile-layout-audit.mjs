@@ -48,7 +48,7 @@ export async function dismissMobileOnboarding(page) {
     localStorage.setItem("life-ledger-today-cards-onboarding-dismissed", "1");
     localStorage.setItem("life-ledger-today-cards-onboarding-dismissed-preview-demo-showcase-v1", "1");
     document.documentElement.classList.remove("tc-onboard-open");
-    document.getElementById("tcOnboardHint")?.remove();
+    document.querySelector("#tcOnboardHint [data-tc-onboard-dismiss]")?.click();
   });
 }
 

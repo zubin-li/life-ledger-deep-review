@@ -1,13 +1,14 @@
+import { appSource, renderedIndex, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-const cardsSource = readFileSync(new URL("../public/today-cards.js", import.meta.url), "utf8");
-const widgetsSource = readFileSync(new URL("../public/today-widgets.js", import.meta.url), "utf8");
-const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const mediaSource = readFileSync(new URL("../public/media-backup.js", import.meta.url), "utf8");
+const app = appSource();
+const cardsSource = readFileSync(new URL("../ui/views/TodayCards.jsx", import.meta.url), "utf8");
+const widgetsSource = readFileSync(new URL("../ui/views/TodayWallCard.jsx", import.meta.url), "utf8");
+const indexHtml = renderedIndex();
+const mediaSource = readFileSync(new URL("../core/media-backup.js", import.meta.url), "utf8");
 
 const START = "/* life-ledger-backup-preferences-start */";
 const END = "/* life-ledger-backup-preferences-end */";
@@ -15,7 +16,7 @@ const END = "/* life-ledger-backup-preferences-end */";
 function extractFunctionSource(source, signature) {
   const start = source.indexOf(signature);
   assert.ok(start >= 0, `missing ${signature} in app.js`);
-  const bodyStart = source.indexOf("{", start);
+  const bodyStart = source.indexOf("{", start + signature.length - 1); // after the parameters (defaults may hold braces)
   let depth = 0;
   for (let i = bodyStart; i < source.length; i++) {
     if (source[i] === "{") depth++;
@@ -50,7 +51,7 @@ function loadApp() {
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
     block,
-    extractFunctionSource(app, "function createBackup(scope)"),
+    extractFunctionSource(app, "function createBackup(scope, options = {})"),
     extractFunctionSource(app, "function importedPayload(raw)"),
     "const seed = { focusSettings: {} };",
     "const cloneData = value => JSON.parse(JSON.stringify(value));",
@@ -169,29 +170,27 @@ test("field keys and the card/nav/week allow-lists stay in step with the app", (
   assert.match(app, /const SIDEBAR_KEY = "life-ledger-sidebar-collapsed";/);
   assert.match(app, /const CALENDAR_VIEW_KEY = "life-ledger-calendar-view";/);
   assert.match(app, /const REMINDER_KEY = "life-ledger-reminder";/);
-  assert.match(app, /var PROFILE_KEY = "life-ledger-device-profile"/);
+  assert.match(app, /const PROFILE_KEY = "life-ledger-device-profile"/);
   assert.match(app, /const NAV_ORDER_KEY = "life-ledger-nav-order";/);
-  assert.match(app, /const weekCollapseKey = "life-ledger-week-collapsed";/);
-  assert.match(cardsSource, /const KEY = "life-ledger-web-today-cards-v4" \+ NS/);
-  for (const key of ["life-ledger-weather-city", "life-ledger-heatmap-palette", "life-ledger-freq-habit", "life-ledger-wall-prefs"]) {
-    assert.ok(widgetsSource.includes(`"${key}"`), key);
-  }
+  assert.match(app, /const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";/);
+  assert.match(app, /function syncWeekCollapseState\(\) \{/, "restoring preferences re-applies collapsed Week modules");
+  assert.match(cardsSource, /"life-ledger-web-today-cards-v4" \+ NS/);
+  assert.ok(widgetsSource.includes('"life-ledger-wall-prefs"'), "life-ledger-wall-prefs");
+  assert.ok(readFileSync(new URL("../ui/views/TodayWeatherCard.jsx", import.meta.url), "utf8").includes('"life-ledger-weather-city"'), "life-ledger-weather-city");
+  const habitCards = readFileSync(new URL("../ui/views/TodayHabitCards.jsx", import.meta.url), "utf8");
+  for (const key of ["life-ledger-heatmap-palette", "life-ledger-freq-habit"]) assert.ok(habitCards.includes(`"${key}"`), key);
   for (const module of ["review", "goals", "completed", "insights"]) assert.ok(indexHtml.includes(`data-module="${module}"`), module);
 
   const sizes = vm.runInContext("BACKUP_PREF_CARD_SIZES", api);
   const parse = list => list.split(",").map(item => item.replace(/["'\s]/g, ""));
-  for (const id of ["habits", "calendar", "dayplan", "tools"]) {
-    const match = cardsSource.match(new RegExp(`id: "${id}",[^\\n]*?sizes: \\[([^\\]]*)\\]`));
-    assert.ok(match, `today-cards.js card ${id}`);
+  // Card sizes live in TodayCards.jsx (first = default).
+  for (const id of ["habits", "calendar", "dayplan", "tools", "weather", "freq", "rhythm", "heatmap", "photos", "focus", "spending", "sleep", "steps", "vitals"]) {
+    const match = cardsSource.match(new RegExp(`id: "${id}", sizes: \\[([^\\]]*)\\]`));
+    assert.ok(match, `TodayCards.jsx card ${id}`);
     assert.deepEqual(plain(sizes[id]), parse(match[1]), id);
   }
-  for (const id of ["weather", "freq", "rhythm", "heatmap", "photos", "focus", "spending", "sleep", "steps", "vitals"]) {
-    const match = widgetsSource.match(new RegExp(`id: "${id}",[^\\n]*?sizes: \\[([^\\]]*)\\]`));
-    assert.ok(match, `today-widgets.js card ${id}`);
-    assert.deepEqual(plain(sizes[id]), parse(match[1]), id);
-  }
-  const wallMatch = widgetsSource.match(/Object\.entries\(walls\)\.map\([^\n]*?sizes: \[([^\]]*)\]/);
-  assert.ok(wallMatch, "today-widgets.js wall cards");
+  const wallMatch = cardsSource.match(/const WALL = \[([^\]]*)\]/);
+  assert.ok(wallMatch, "TodayCards.jsx wall cards");
   for (const id of ["wall", "wall2", "wall3"]) assert.deepEqual(plain(sizes[id]), parse(wallMatch[1]), id);
   assert.deepEqual(plain(Object.keys(sizes)).sort(), ["calendar", "dayplan", "focus", "freq", "habits", "heatmap", "photos", "rhythm", "sleep", "spending", "steps", "tools", "vitals", "wall", "wall2", "wall3", "weather"]);
 });
@@ -531,7 +530,7 @@ test("importedPayload discards unknown application data keys and keeps the known
 
 // A VM holding the real restore/undo functions from app.js with mocked DOM, storage and runtime state.
 const RESTORE_STUBS = `
-var state, pendingImport = null, pendingMediaImport = null, selectedAnalyticsHabitIds = ["stale"];
+var state, pendingImport = null, pendingMediaImport = null, backupImportView = null, backupRestoring = "", selectedAnalyticsHabitIds = ["stale"];
 var cloudMode = false, currentLang = "en", themeChoice = "system", sidebarCollapsed = false, calendarViewMode = "mood";
 var reminderSettings = null, deviceProfileCache = null, voiceReflection = null, photoMemories = null;
 const supportedLanguages = ["en", "de", "zh"];
@@ -549,8 +548,7 @@ function saveState() { calls.saved.push(JSON.stringify(state)); }
 function applyTheme() { calls.themes.push(themeChoice); }
 function applyFont() {}
 function applySidebarState() {}
-function updateReminderStatus() {}
-function armReminderClock() {}
+function reloadReminders() { calls.reminderReloads++; }
 function renderDeviceProfile() {}
 function applyNavOrder() {}
 function renderNavOrderSettings() {}
@@ -565,17 +563,15 @@ function clearImportSelection() { pendingImport = null; pendingMediaImport = nul
 `;
 function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix = "" } = {}) {
   const storage = makeWritableStorage(stored);
-  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0 };
+  const calls = { saved: [], toasts: [], warnings: [], themes: [], renders: 0, drawers: 0, shellReloads: 0, views: [], reminderReloads: 0 };
   const elements = {
-    "#undoRestore": { hidden: true },
-    "#restoreImport": { textContent: "Restore", disabled: false },
     "#exportDialog": { closed: false, close() { this.closed = true; } },
     "#reminderEnabled": { checked: false },
     "#reminderTime": { value: "" },
   };
   const notification = { permission };
   const context = {
-    window: { LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} } },
+    window: { appConfirm: async () => true, LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
     Notification: notification,
     localStorage: storage,
     stateStorage: storage,
@@ -596,15 +592,14 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     constLine(/^const REMINDER_KEY = .*;$/m),
     constLine(/^const RESTORE_SAFETY_KEY = .*;$/m),
     RESTORE_STUBS,
+    PAGE_SHIM,
     extractFunctionSource(app, "function validAvatar(value)"),
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
     block,
-    extractFunctionSource(app, "function keepCloudWallMedia(wallMedia)"),
+    extractFunctionSource(app, "function keepCloudWallMedia(records, wallMedia)"),
     extractFunctionSource(app, "function importedPayload(raw)"),
-    extractFunctionSource(app, "function mergeBackupData(current, incoming)"),
-    extractFunctionSource(app, "function loadReminderSettings()"),
-    extractFunctionSource(app, "function reminderPermission()"),
+    extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),
     extractFunctionSource(app, "async function restorePendingImport()"),
     extractFunctionSource(app, "function undoLastRestore()"),
@@ -656,29 +651,18 @@ test("restorePendingImport applies state and valid preferences from a full v3 ba
 
   assert.equal(context.currentLang, "de");
   assert.equal(context.themeChoice, "dark");
-  assert.equal(context.sidebarCollapsed, true);
+  assert.ok(calls.shellReloads >= 1, "the React shell re-reads the restored sidebar preference");
   assert.equal(context.calendarViewMode, "heatmap");
-  assert.deepEqual(plain(context.reminderSettings), { enabled: true, time: "08:30", lastSent: "" });
-  assert.equal(elements["#reminderEnabled"].checked, true);
-  assert.equal(elements["#reminderTime"].value, "08:30");
+  assert.equal(calls.reminderReloads, 1, "the reminder store re-reads the restored choice (clamping: tests/reminders.test.mjs)");
   assert.deepEqual(calls.themes, ["dark"]);
   assert.equal(calls.saved.length, 1);
   assert.deepEqual(JSON.parse(calls.saved[0]).habits.map(habit => habit.id), ["new"]);
   assert.deepEqual(calls.toasts, ["toast.restored"]);
   assert.equal(calls.renders, 1);
-  assert.equal(elements["#undoRestore"].hidden, false);
+  assert.notEqual(storage.getItem(SAFETY_KEY), null);
   assert.equal(elements["#exportDialog"].closed, true);
-  assert.equal(elements["#restoreImport"].disabled, false);
-  assert.equal(elements["#restoreImport"].textContent, "Restore");
+  assert.equal(context.backupRestoring, "", "the restore button is back to its idle label");
   assert.equal(context.pendingImport, null);
-});
-
-test("restorePendingImport clamps a restored reminder off when notification permission is not granted", async () => {
-  const harness = loadRestoreHarness({ stored: CURRENT_STORED, state: OLD_STATE, permission: "default" });
-  await restoreWith(harness, fullBackup());
-  assert.deepEqual(JSON.parse(harness.storage.getItem("life-ledger-reminder")), { enabled: false, time: "08:30" });
-  assert.equal(harness.context.reminderSettings.enabled, false);
-  assert.equal(harness.elements["#reminderEnabled"].checked, false);
 });
 
 test("restorePendingImport with a valid empty preferences envelope clears the allowlisted settings", async () => {
@@ -703,7 +687,7 @@ test("restorePendingImport keeps preferences when a partial v3 backup is merged 
   assert.equal(context.themeChoice, "system");
   assert.deepEqual(calls.toasts, ["toast.restored"]);
   assert.equal(calls.saved.length, 1);
-  assert.equal(elements["#undoRestore"].hidden, false);
+  assert.notEqual(storage.getItem(SAFETY_KEY), null);
   assert.deepEqual(JSON.parse(storage.getItem(SAFETY_KEY)).preferences, { version: 1, values: { theme: "light", font: "rounded" } });
 });
 
@@ -721,7 +705,7 @@ test("restorePendingImport keeps preferences for v1, v2 and legacy backups even 
     assert.deepEqual(harness.calls.themes, [], `${label}: runtime not re-synced`);
     assert.equal(harness.context.currentLang, "en", label);
     assert.deepEqual(harness.calls.toasts, ["toast.restored"], label);
-    assert.equal(harness.elements["#undoRestore"].hidden, false, label);
+    assert.notEqual(harness.storage.getItem(SAFETY_KEY), null, label);
   }
 });
 
@@ -740,7 +724,6 @@ test("undoLastRestore restores state and preferences from a wrapper snapshot and
     state: NEW_DATA,
   });
   const { context, storage, calls, elements } = harness;
-  elements["#undoRestore"].hidden = false;
   context.undoLastRestore();
 
   assert.deepEqual(habitIds(context.state), ["old"]);
@@ -752,7 +735,7 @@ test("undoLastRestore restores state and preferences from a wrapper snapshot and
     "life-ledger-cloud-token": "SECRET-token",
   });
   assert.equal(storage.getItem(SAFETY_KEY), null);
-  assert.equal(elements["#undoRestore"].hidden, true);
+  assert.equal(storage.getItem(SAFETY_KEY), null);
   assert.equal(context.themeChoice, "light");
   assert.equal(context.currentLang, "en", "language keys were absent in the snapshot, so the app falls back");
   assert.deepEqual(calls.themes, ["light"]);
@@ -773,7 +756,7 @@ test("a full restore followed by undo returns both state and preferences to wher
   context.undoLastRestore();
   assert.deepEqual(habitIds(context.state), ["old"]);
   assert.deepEqual(storage.snapshot(), CURRENT_STORED, "preferences are back and the safety key is gone");
-  assert.equal(elements["#undoRestore"].hidden, true);
+  assert.equal(storage.getItem(SAFETY_KEY), null);
   assert.equal(context.themeChoice, "light");
   assert.equal(context.currentLang, "en");
   assert.deepEqual(calls.toasts, ["toast.restored", "toast.restoreUndone"]);
@@ -789,13 +772,12 @@ test("undoLastRestore restores a legacy raw-state snapshot, keeps current prefer
   for (const [label, legacy] of Object.entries(variants)) {
     const harness = loadRestoreHarness({ stored: { ...current, [SAFETY_KEY]: JSON.stringify(legacy) }, state: NEW_DATA });
     const { context, storage, calls, elements } = harness;
-    elements["#undoRestore"].hidden = false;
     context.undoLastRestore();
 
     assert.deepEqual(habitIds(context.state), ["old"], label);
     assert.deepEqual(plain(context.state.logs), OLD_STATE.logs, label);
     assert.deepEqual(storage.snapshot(), current, `${label}: current preferences preserved, safety key deleted`);
-    assert.equal(elements["#undoRestore"].hidden, true, label);
+    assert.equal(storage.getItem(SAFETY_KEY), null, label);
     assert.deepEqual(calls.themes, [], `${label}: runtime not re-synced`);
     assert.equal(context.themeChoice, "system", label);
     assert.equal(calls.saved.length, 1, label);
@@ -821,11 +803,10 @@ test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves
     const stored = rawSnapshot === undefined ? { ...prefs } : { ...prefs, [SAFETY_KEY]: rawSnapshot };
     const harness = loadRestoreHarness({ stored, state: current });
     const { context, storage, calls, elements } = harness;
-    elements["#undoRestore"].hidden = false;
     context.undoLastRestore();
 
     assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: safety key deleted`);
-    assert.equal(elements["#undoRestore"].hidden, true, `${label}: undo hidden`);
+    assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: undo hidden`);
     assert.deepEqual(storage.snapshot(), prefs, `${label}: preferences untouched`);
     assert.deepEqual(plain(context.state), current, `${label}: state untouched`);
     assert.deepEqual(calls.saved, [], label);
