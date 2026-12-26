@@ -1758,6 +1758,8 @@ test("P0 M3-4: confirmed repayment pairs are never recomputed", () => {
   const bill = { id: "bill", accountId: acc.n26, date: "2026-06-22", amountMinor: -45000, currency: "EUR", source: "import", note: "American Express", transfer: false, categoryId: cc, categoryReason: "issuer: card statement missing" };
   const confirmed = { ...bill, transfer: true, transferAccountId: acc.card, categoryId: "", categoryReason: "issuer: card repayment transfer" };
   assert.deepEqual(B.repairCardRepayments({ ...ledger, meta: { ...ledger.meta, importBatches: [{ id: "pair", transferLinks: [{ txIds: ["bill"] }] }] }, transactions: [confirmed] }).ledger.transactions[0], confirmed);
+  const manual = { ...confirmed, categoryReason: "manual" };
+  assert.deepEqual(B.repairCardRepayments({ ...ledger, transactions: [manual] }).ledger.transactions[0], manual, "a transfer the rule did not set is never rewritten");
 });
 
 test("P0 M3-3: undo an old import cannot leave a later transfer peer orphaned", () => {
