@@ -25,9 +25,9 @@ test("legacy v211–v232 stylesheets are removed from public/", () => {
 test("v210.css is the last stylesheet in index.html", () => {
   const links = [...index.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m => m[1]);
   assert.ok(links.length >= 2);
-  assert.equal(links[links.length - 1], "v210.css?v=2.3.0");
-  const polishIdx = links.indexOf("pages-polish.css?v=2.3.0");
-  const v210Idx = links.indexOf("v210.css?v=2.3.0");
+  assert.equal(links[links.length - 1], "v210.css?v=2.3.1");
+  const polishIdx = links.indexOf("pages-polish.css?v=2.3.1");
+  const v210Idx = links.indexOf("v210.css?v=2.3.1");
   assert.ok(polishIdx >= 0 && v210Idx > polishIdx, "pages-polish.css must load before v210.css");
 });
 
@@ -104,7 +104,7 @@ test("tokens load first and fix the layer order before any rule or import", () =
   const tokens = readFileSync(new URL("tokens.css", publicRoot), "utf8");
   assert.ok(tokens.startsWith(layerOrder + "\n"));
   assert.equal(allSheets.map(url => readFileSync(url, "utf8")).join("\n").split(layerOrder).length - 1, 1);
-  assert.match(readFileSync(new URL("sw.js", publicRoot), "utf8"), /"\.\/tokens\.css\?v=2\.3\.0"/);
+  assert.match(readFileSync(new URL("sw.js", publicRoot), "utf8"), /"\.\/tokens\.css\?v=2\.3\.1"/);
 });
 
 test("all nine legacy sheets and injected Mac shell are fully in the same layer", () => {
