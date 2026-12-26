@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-26 (Mac 3.3.1)
+
+
 - Guard rollback command generation across split/compressed state formats. Reject stale IndexedDB writes from other tabs, preserve wall media when clearing records, protect consecutive restores and retain undo archives.
 - Refuse bank-import undo after later edits or without a historical post-import image; never recompute confirmed or manually set card repayments. Separate AI key storage from explicit automatic-send/apply consent in English, Chinese and German.
 - Adapt restore tests to async persistence, retain duplicate-transfer undo coverage, reject ambiguous bank/manual merges, and protect editor caret/IME and foreign edits without reliable rates. Tests added for Actions; not run locally.
