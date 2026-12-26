@@ -4662,9 +4662,9 @@ var LifeLedgerCore = (() => {
   var requestedMode = params.get("mode");
   var desktopMode = params.get("desktop");
   var cloudBaseConfigured = !workspaceSuffix && Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
-  var deploymentMode = workspaceSuffix ? "local" : requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
+  var deploymentMode = requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : workspaceSuffix ? "local" : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
   var hostedCloudMode = deploymentMode === "cloudflare";
-  var cloudProvider = workspaceSuffix ? "local" : cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
+  var cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
   var photosEnabled = hostedCloudMode || cloudProvider === "local";
 
   // core/store.js
