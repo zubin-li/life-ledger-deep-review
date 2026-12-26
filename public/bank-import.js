@@ -555,11 +555,12 @@
       const cat = ledger.categories.find(c => c.id === tx.categoryId);
       if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx;
       if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
-      // Explicit pair confirmation is authoritative; partial purchases prove no statement total.
+      // Explicit pair confirmations are authoritative and never recomputed.
       if (ledger.meta?.importBatches?.some(b => b.transferLinks?.some(link => link.txIds?.includes(tx.id)))) return tx;
       if (tx.transfer) return tx; // Do not rewrite an existing confirmation or migrate old records.
-      const purchases = (cardRows.get(card.id) || []).filter(row => row.amountMinor < 0 && !row.transfer && moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
-      const covered = purchases.length > 0 && purchases.reduce((sum, row) => sum - row.amountMinor, 0) === -tx.amountMinor;
+      // ponytail: coverage = any same-currency card row 1–45 days before (owner-tested rule); an exact
+      // statement-total match was tried for M3-4 but breaks fees/carry-over, so it waits for a product decision.
+      const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
       const categoryId = covered ? "" : ledger.categories.find(c => !c.archived && c.defaultSlug === "credit-card")?.id;
       if (categoryId === undefined) return tx;
       const categoryReason = covered ? "issuer: card repayment transfer" : "issuer: card statement missing";

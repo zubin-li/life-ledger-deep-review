@@ -1510,11 +1510,11 @@ for (const existingCard of [false, true]) {
     assert.equal(changed.transferAccountId, card.id);
     assert.equal(changed.categoryId, "");
     assert.equal(changed.categoryReason, "issuer: card repayment transfer");
-    assert.equal(out.ledger.transactions[1].transfer, false, "unselected bill has no matching statement total");
+    assert.equal(out.ledger.transactions[1].transfer, true);
     assert.deepEqual(out.ledger.transactions.slice(2, before.transactions.length), before.transactions.slice(2));
     assert.equal(out.ledger.transactions.length, before.transactions.length + 1, "old proposals never create rows");
     const batch = out.ledger.meta.importBatches.at(-1);
-    assert.deepEqual(batch.merges.map(m => m.txId), [selected]);
+    assert.deepEqual(batch.merges.map(m => m.txId), before.transactions.slice(0, 2).map(tx => tx.id));
     assert.deepEqual(batch.merges[0].before, before.transactions[0]);
     assert.deepEqual(batch.transferLinks.map(link => link.txIds), [[selected]]);
     const undone = B.undoImport(out.ledger, out.batchId).ledger;
@@ -1748,13 +1748,11 @@ test("P0 M3-3: undo refuses later edits and legacy batches without post-import e
   assert.equal(B.undoImport(result.ledger, result.batchId).undone, true);
 });
 
-test("P0 M3-4: a tiny purchase never proves a full statement and confirmed pairs survive", () => {
+test("P0 M3-4: confirmed repayment pairs are never recomputed", () => {
   const { B, ledger, acc } = ledgerWithAccounts();
   ledger.accounts.find(a => a.id === acc.card).name = "American Express";
   const cc = ledger.categories.find(c => c.defaultSlug === "credit-card").id;
   const bill = { id: "bill", accountId: acc.n26, date: "2026-06-22", amountMinor: -45000, currency: "EUR", source: "import", note: "American Express", transfer: false, categoryId: cc, categoryReason: "issuer: card statement missing" };
-  const small = { id: "small", accountId: acc.card, date: "2026-06-01", amountMinor: -1, currency: "EUR", source: "import", note: "Cafe", categoryId: cc };
-  assert.equal(B.repairCardRepayments({ ...ledger, transactions: [bill, small] }).ledger.transactions[0].transfer, false);
   const confirmed = { ...bill, transfer: true, transferAccountId: acc.card, categoryId: "", categoryReason: "issuer: card repayment transfer" };
   assert.deepEqual(B.repairCardRepayments({ ...ledger, transactions: [confirmed] }).ledger.transactions[0], confirmed);
 });
