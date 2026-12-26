@@ -1,8 +1,6 @@
 @layer legacy {
 /* Ported from 858ede8 (approved Week/Horizon/Timeline/Insights/Habits) by .review/port-css-dom.mjs — page-scoped rules only. */
 :root { --mobile-nav-safe-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)); --controlAccent: var(--accent); --surface-0: #f5f5f7; --text-caption: 11px; --text-secondary: 12px; --text-body: 13px; --text-section: 15px; --text-title: 1.75rem; --text-mast: 1.75rem; --leading-body: 1.5; --leading-mast: 1.2; --shadow-popover: 0 14px 34px rgba(36, 37, 34, 0.14); --shadow-dialog: 0 24px 60px rgba(36, 37, 34, 0.2); --motion-button: 140ms; --motion-popover: 160ms; --motion-panel: 240ms; --ease-exit: cubic-bezier(0.4, 0, 1, 1); --duration-micro: 120ms; --duration-normal: 200ms; --duration-macro: 260ms; --duration-fast: 150ms; --duration-base: 220ms; --duration-slow: 300ms; --duration-exit: 130ms; --desktop-inset: 38px; }
-@supports (transition-timing-function: linear(0, 1)) {
-}
 .sr-only:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0px !important; margin: -1px !important; overflow: hidden !important; clip: rect(0px, 0px, 0px, 0px) !important; white-space: nowrap !important; border: 0px !important; }
 button:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
 input:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
@@ -228,32 +226,12 @@ html.motion-off .is-retargeting { animation: auto ease 0s 1 normal none running 
 
 
 .weekly-goals-panel { display: grid; grid-template-columns: minmax(0px, 1.1fr) minmax(300px, 0.9fr); min-height: 350px; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--card); box-shadow: none; }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.weekly-card-heading { display: flex; align-items: start; justify-content: space-between; }
-.weekly-card-heading h3 { margin: 4px 0px 0px; font: 600 var(--text-section) var(--font-display); }
-.weekly-card-heading > strong { font: 600 var(--text-secondary) var(--font-body); color: var(--sage-dark); }
 .weekly-goal-list { display: grid; gap: 2px; margin: var(--space-4) 0; }
 .weekly-goal { display: grid; grid-template-columns: 22px 1fr 22px; gap: var(--space-2); align-items: center; padding: 8px 0px; border-bottom: 1px solid var(--line); }
 .weekly-goal button { border: 0px; background: transparent; }
 .weekly-goal-check { width: 20px; height: 20px; border-radius: var(--radius-sm); border: 1px solid var(--line); display: grid; place-items: center; color: transparent; transition: transform var(--duration-micro) var(--ease-enter), background-color var(--duration-micro) ease, color var(--duration-micro) ease; }
 .weekly-goal-text { font-size: var(--text-secondary); text-align: left; }
 .weekly-goal-delete { opacity: 0.35; font-size: 14px; }
-.weekly-goal-empty { color: var(--muted); font: var(--text-secondary)/1.7 var(--font-body); padding: var(--space-4) 0; }
 
 
 
@@ -261,22 +239,12 @@ html.motion-off .is-retargeting { animation: auto ease 0s 1 normal none running 
 
 
 .weekly-writing-panel { margin-top: var(--space-4); min-height: 390px; padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: none; }
-.weekly-writing-heading { display: flex; justify-content: space-between; gap: var(--space-5); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
-.weekly-writing-heading h3 { margin: 4px 0px; font: 600 var(--text-section) var(--font-display); }
-.weekly-writing-heading p { margin: 0px; color: var(--muted); font-size: var(--text-caption); }
-.weekly-writing-heading > div:last-child { text-align: right; }
-.weekly-writing-heading > div:last-child strong { margin-top: 8px; font: var(--text-caption) var(--font-body); color: var(--muted); }
 .weekly-writing-panel textarea { width: 100%; min-height: 250px; padding: var(--space-5) 2px; overflow-y: hidden; border: 0px; outline: none; resize: none; background: transparent; font: var(--text-body)/1.85 var(--font-body); }
 .weekly-writing-panel footer { display: flex; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); color: var(--muted); font: var(--text-caption) var(--font-body); }
 .calendar-embedded:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--line); }
-.calendar-toolbar:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
-.review-intro,
-.settings-intro { display: flex; align-items: end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }
-.calendar-toolbar h2:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
-.review-intro h2,
-.settings-intro h2 { font: 650 var(--text-title) var(--font-display); margin: 4px 0px 0px; }
-.review-intro p,
-.settings-intro p { color: var(--muted); margin: 6px 0px 0px; font-size: var(--text-secondary); }
+.calendar-toolbar:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *), .review-intro { display: flex; align-items: end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }
+.calendar-toolbar h2:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *), .review-intro h2 { font: 650 var(--text-title) var(--font-display); margin: 4px 0px 0px; }
+.review-intro p { color: var(--muted); margin: 6px 0px 0px; font-size: var(--text-secondary); }
 .calendar-controls:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
 .calendar-month-nav:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { display: flex; align-items: center; gap: var(--space-2); }
 .calendar-view-switch:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { min-height: 48px; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--edge-soft); border-radius: var(--radius-md); background: var(--surface-1); }
@@ -396,9 +364,6 @@ dialog form > footer:where(#weekView, #weekView *, #longrangeView, #longrangeVie
 .mood-photo-add svg:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { width: 19px; height: 19px; fill: none; stroke: currentcolor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .mood-photo-add:disabled:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { cursor: default; opacity: 0.46; }
 .mood-photo-status:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *) { min-height: 16px; color: var(--muted); margin: -3px 0px 0px !important; font-size: 9px !important; }
-.timeline-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }
-.timeline-intro h2 { margin: 4px 0px 6px; font: 650 var(--text-title)/1.15 var(--font-display); letter-spacing: -0.01em; }
-.timeline-intro p { margin: 0px; color: var(--muted); font-size: var(--text-secondary); line-height: 1.5; }
 
 
 
@@ -419,22 +384,11 @@ dialog form > footer:where(#weekView, #weekView *, #longrangeView, #longrangeVie
 .memory-entry-photos[data-count="1"] { width: min(100%, 560px); grid-template-columns: minmax(0px, 1fr); }
 .memory-entry-photos[data-count="1"] .memory-entry-photo { aspect-ratio: 16 / 10; }
 .memory-entry-photos[data-count="3"] .memory-entry-photo:first-child { grid-column: span 2; aspect-ratio: 16 / 9; }
-.memory-empty { min-height: 260px; display: grid; place-items: center; padding: var(--space-6); border: 1px dashed var(--edge-soft); border-radius: var(--radius-lg); color: var(--muted); text-align: center; }
-.memory-empty div { max-width: 340px; }
-.memory-empty svg { width: 32px; height: 32px; margin-bottom: var(--space-3); fill: none; stroke: var(--sage); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.memory-empty strong,
-.memory-empty span { display: block; }
-.memory-empty strong { color: var(--ink); font-size: var(--text-body); }
-.memory-empty span { margin-top: 6px; font-size: var(--text-caption); line-height: 1.55; }
 
 
-.weekly-card-heading h3,
-.weekly-goal-empty,
-.weekly-writing-heading h3,
 .weekly-writing-panel textarea,
 .calendar-toolbar h2:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
 .review-intro h2,
-.settings-intro h2,
 .panel-heading h3,
 .review-week-output,
 .setting-main strong,
@@ -475,43 +429,12 @@ dialog:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timeline
 
 }
 @media (max-width: 760px) {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-html:not([data-workspace]) .nav-indicator { display: none !important; }
 .day-percent { display: none; }
 .score-grid { grid-template-columns: 1fr 1fr; }
 .setting-row { gap: 12px; }
 
 
-.review-intro,
-.settings-intro { align-items: flex-start; }
-.timeline-intro { align-items: stretch; flex-direction: column; gap: 18px; }
+.review-intro { align-items: flex-start; }
 .memory-entry-photos[data-count="1"] { width: 100%; }
 
 
@@ -816,22 +739,7 @@ html[data-workspace] .timeline-layout { grid-template-columns: minmax(240px, 300
 @media (max-width: 979px) {
 html[data-workspace] .habit-settings-header { display: none; }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-html[data-workspace] .nav-indicator { position: absolute; z-index: 0; left: 0px; top: 0px; border-radius: 10px; background: var(--sage-light); box-shadow: inset 2px 0 0 var(--sage-dark); pointer-events: none; transform-origin: left top; transition: transform 220ms cubic-bezier(0.22, 1.12, 0.36, 1); }
-html.motion-off .nav-indicator,
 html.motion-off .selection-glide { transition: none; }
-html[data-theme="dark"][data-workspace] .nav-indicator { background: color-mix(in srgb, var(--sage) 28%, #1c1e1b); }
 
 
 
@@ -904,7 +812,6 @@ html[data-workspace] .habit-context-menu{ animation: auto ease 0s 1 normal none 
 .quiet-intro { align-items: center; margin-bottom: 18px; }
 .review-year { display: block; margin-bottom: 6px; color: var(--muted); font: 500 12px var(--font-body); letter-spacing: 0.14em; }
 .review-intro #reviewTitle { margin: 0px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.025em; }
-.settings-intro.quiet-intro p { margin: 6px 0px 0px; font-size: 11px; }
 .score-card { padding: 17px 18px; }
 .score-card strong { margin: 12px 0px 4px; }
 .review-grid { margin-top: 2px; }
@@ -930,15 +837,6 @@ html[data-workspace] .habit-context-menu{ animation: auto ease 0s 1 normal none 
 .setting-row .habit-icon { width: 38px; height: 38px; }
 .setting-main strong { font-size: 13px; }
 .setting-main span { margin-top: 5px; font-size: 10px; }
-
-
-
-
-
-
-
-
-.weekly-writing-heading > div:last-child strong { display: none; }
 html[data-theme="dark"] .review-week-card { border-color: var(--edge-soft); }
 @media (hover: hover) and (pointer: fine) {
 .review-week-card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -958,9 +856,6 @@ html[data-theme="dark"] .review-week-card { border-color: var(--edge-soft); }
 .review-week-cards { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
 .review-week-columns { grid-template-columns: 1fr; gap: 18px; }
 .review-week-columns section + section { border-left: 0px; border-top: 1px solid var(--line); padding: 18px 0px 0px; }
-
-
-.settings-intro.quiet-intro { align-items: center; }
 .setting-row { grid-template-columns: 38px minmax(0px, 1fr) auto; padding: 13px 14px; }
 }
 .review-grid { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
@@ -1168,7 +1063,6 @@ html[data-theme="dark"] .widget-status-card { border-color: var(--edge-soft); ba
 #weeklyGoalsPane,
 #longTermGoalsPane { min-height: 250px; flex: 1 1 0%; display: flex; flex-direction: column; }
 #longTermGoalsPane[hidden] { display: none; }
-.long-term-heading p { max-width: 42ch; margin: 7px 0px 0px; color: var(--muted); font-size: 9px; line-height: 1.5; }
 .calendar-account-card { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--card) 76%, transparent); }
 .calendar-account-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
 .calendar-account-card > header strong,
@@ -1250,7 +1144,6 @@ html[data-theme="dark"] .review-canvas-toolbar select,
 html[data-theme="dark"] .review-evidence-stats div { background: var(--surface-2); border-color: var(--edge-soft); }
 @media (max-width: 760px) {
 .habit-drag-handle{ width: 32px; height: 32px; }
-.weekly-writing-heading { align-items: start; }
 .review-canvas-trigger { align-self: start; }
 .review-canvas-dialog { width: calc(-14px + 100vw); max-height: calc(100dvh - 14px); border-radius: var(--radius-xl); }
 .review-canvas-shell { max-height: calc(100dvh - 14px); }
@@ -1381,7 +1274,6 @@ html[data-workspace] .review-habit-compare,
 html[data-workspace] .review-trend-chart { min-width: 0px; padding: 0px; border: 0px; border-radius: 0px; background: transparent; }
 html[data-workspace] #reviewView > * { order: 0; }
 @media (prefers-reduced-motion: reduce) {
-.nav-indicator,
 .selection-glide,
 .view.active:where(#weekView, #weekView *, #longrangeView, #longrangeView *, #timelineView, #timelineView *, #reviewView, #reviewView *, #habitsView, #habitsView *, #longTermGoalDialog, #longTermGoalDialog *, #reviewCanvasDialog, #reviewCanvasDialog *, #habitContextMenu, #habitContextMenu *, #horizonEditDialog, #horizonEditDialog *),
 .is-retargeting,
@@ -1620,7 +1512,7 @@ html[data-workspace] .view-scroll-header { padding: 4px clamp(16px, 2.5vw, 36px)
 html.motion-reduced *,
 html.motion-reduced ::before,
 html.motion-reduced ::after { transition-property: opacity !important; animation: auto ease 0s 1 normal none running none !important; }
-html.motion-reduced .nav-indicator,html.motion-reduced .selection-glide,html.motion-reduced .hairline-enter { transform: none !important; clip-path: none !important; }
+html.motion-reduced .selection-glide,html.motion-reduced .hairline-enter { transform: none !important; clip-path: none !important; }
 html.motion-reduced .hairline-enter { opacity: 1 !important; }
 .hairline-mount.is-inline { width: 72px; max-width: 72px; aspect-ratio: 4 / 3; }
 .hairline-mount.is-mark { width: 128px; max-width: 128px; aspect-ratio: 4 / 3; }
@@ -2025,19 +1917,13 @@ html[data-workspace] body.sidebar-collapsed #sidebarToggle svg { transform: none
 html[data-workspace] body.sidebar-collapsed #sidebar :is(.sidebar-account-copy, .sidebar-account > svg, .sidebar-sync-status) { display: none; }
 .profile-editor-row > div { display: flex; gap: 10px; flex-wrap: wrap; }
 html[data-workspace] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) { --controlAccent: var(--desk-accent); }
-
-
-html[data-workspace] body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) .nav-indicator { background: linear-gradient(110deg, rgb(63, 140, 143), rgb(70, 110, 156)); box-shadow: rgb(140, 228, 205) 2px 0px 0px inset; border-radius: 12px; }
 body:is([data-active-view="today"], [data-active-view="week"], [data-active-view="timeline"]) .module-card::after { content: ""; position: absolute; inset: 0px; border-radius: inherit; pointer-events: none; z-index: 0; background: radial-gradient(260px circle at var(--light-x,50%) var(--light-y,0),#ffffff85,transparent 64%); opacity: 0; transition: opacity 140ms ease-out; }
 html[data-theme="dark"] .module-card::after { background: radial-gradient(320px circle at var(--light-x,50%) var(--light-y,0),#62a3ff20,transparent 68%); }
 html[data-desk-input="pointer"] .module-card[data-desk-lit="true"]::after { opacity: 1; transition-duration: 0s; }
-html[data-workspace] body[data-active-view="today"] .nav-indicator { background: rgba(255, 255, 255, 0.08); box-shadow: rgb(101, 169, 255) 2px 0px 0px inset; }
 html[data-workspace] #weekView.active:not(.is-editing-layout) { grid-template-columns: minmax(0px, 1fr) minmax(0px, 1fr); grid-auto-rows: max-content; align-content: start; align-items: start; padding: 28px 36px 64px; display: grid !important; gap: 22px !important; }
 #weekView .week-page-header .kicker { color: var(--desk-teal); font: 650 11px/1.5 var(--font-body); letter-spacing: 0.12em; }
 #weekPageTitle { font: 650 clamp(25px,2.7vw,38px)/1.25 var(--font-display); letter-spacing: -0.045em; color: var(--desk-text); margin: 8px 0px; }
 #weekView .week-plan-lede { padding: 0px; color: var(--desk-muted); font: 400 13px/1.6 var(--font-body); }
-.week-page-art { width: 96px; height: 90px; opacity: 0.65; }
-html[data-theme="dark"] .week-page-art { filter: invert(0.9); }
 #weekView > .module-card { border-radius: 26px; border-color: var(--desk-border); background: var(--desk-card); box-shadow: var(--desk-shadow); color: var(--desk-text); margin: 0px; padding: 22px 24px; height: auto; max-height: none; min-height: 0px; width: 100%; flex: 0 0 auto; }
 #weekView > [data-module="completed"],
 #weekView > [data-module="insights"] { grid-column: 1 / -1; }
@@ -2131,7 +2017,6 @@ html[data-workspace] #weekView.active:not(.is-editing-layout) { grid-template-co
 }
 @media (max-width: 650px) {
 #weekView .week-page-header { margin-bottom: 20px; }
-.week-page-art { width: 62px; height: 62px; }
 #weekView > .module-card { margin-bottom: 18px; padding: 18px; }
 #weekView .week-insights-grid { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
 html[data-workspace] #weekView .week-agenda { gap: 4px; }
@@ -2194,7 +2079,6 @@ html:is(.motion-reduced, .motion-off) .module-card::after { display: none; }
 .week-calendar-event small { font-size: 9px; color: var(--desk-muted); overflow-wrap: anywhere; }
 .week-calendar-event strong { font-size: 11px; line-height: 1.6; font-weight: 550; color: var(--desk-text); overflow-wrap: anywhere; }
 .week-calendar-empty { font-size: 11px; color: var(--desk-muted); }
-html[data-workspace] body[data-active-view="timeline"] .nav-indicator { background: linear-gradient(110deg, rgb(63, 140, 143), rgb(70, 110, 156)); box-shadow: rgb(140, 228, 205) 2px 0px 0px inset; }
 
 
 #timelineView[data-journal-layout="weeks"] { display: none; }
@@ -2241,9 +2125,6 @@ html[data-workspace] #timelineView.active[data-journal-layout="weeks"],
 #longRangeWorkspace button,
 .horizon-dialog #horizonForm button { min-width: 44px; min-height: 44px; }
 .horizon-dialog #horizonForm :is(input:not([type="checkbox"]), select, textarea) { min-height: 44px; }
-
-
-html[data-workspace] body:is([data-active-view="longrange"], [data-active-view="habits"]) .nav-indicator { background: linear-gradient(110deg, rgb(63, 140, 143), rgb(70, 110, 156)); box-shadow: rgb(140, 228, 205) 2px 0px 0px inset; }
 html[data-workspace] #longrangeView.active,
 #longrangeView.active { display: block; height: 100%; overflow: hidden auto; padding: 0px 36px 72px; background: radial-gradient(ellipse at 100% 0,#84b6ef25,transparent 55%),var(--desk-canvas); color: var(--desk-text); }
 #longRangeWorkspace { max-width: 1280px; margin: 0px auto; }
@@ -2743,7 +2624,6 @@ html:not([data-desktop]) .horizon-pin { background: color-mix(in srgb, var(--car
 
 /* Week (user 10/22): calm Apple-style writing. No document art, no boxed blue field, a compact
    segmented week switcher beside the title, voice dictation under the field. Web only. */
-html:not([data-desktop]) #weekView .week-page-art,
 html:not([data-desktop]) #weekView .week-review-art { display: none !important; }
 html:not([data-desktop]) #weekView > [data-module="review"] .week-review-promoted-card { grid-template-columns: minmax(0, 1fr) !important; padding: 4px 0 0 !important; background: transparent !important; border: 0 !important; }
 html:not([data-desktop]) #weekView #weeklyOutputText{ border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; padding: 2px 0 !important; font: 400 16px/1.75 var(--font-body) !important; letter-spacing: 0; color: var(--ink); caret-color: var(--accent); }

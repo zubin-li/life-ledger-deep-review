@@ -196,8 +196,8 @@ html.motion-reduced .view.active { opacity: 1; transform: none; }
 .weekly-goal.done .weekly-goal-text { color: var(--muted); text-decoration: line-through; }
 .calendar-embedded { margin-top: 58px; padding-top: 43px; border-top: 1px solid var(--line); }
 .calendar-embedded .calendar-toolbar p { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
-.calendar-toolbar, .review-intro, .settings-intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
-.calendar-toolbar h2, .review-intro h2, .settings-intro h2 { font: 600 30px "Noto Serif SC"; margin: 7px 0 0; }
+.calendar-toolbar, .review-intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.calendar-toolbar h2, .review-intro h2 { font: 600 30px "Noto Serif SC"; margin: 7px 0 0; }
 .calendar-controls, .calendar-month-nav { display: flex; align-items: center; gap: 8px; }
 .calendar-view-switch { min-height: 50px; display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--paper-deep) 72%, transparent); }
 .calendar-view-switch button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 650 9px var(--font-body); transition: color 160ms ease, background-color 160ms ease, box-shadow 180ms ease, transform 140ms var(--ease-enter); }
@@ -363,7 +363,7 @@ dialog form > footer { justify-content: flex-end; gap: 8px; }
 .toast .toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* Editorial system inherited from the portfolio: restrained paper surfaces,literary typography,fine rules and a single terracotta accent. */
-.section-heading h2,.section-heading h3,.mood-note,.habit-card h3,.daily-goals-heading h3,.weekly-card-heading h3,.weekly-goal-empty,.weekly-writing-heading h3,.weekly-writing-panel textarea,.calendar-toolbar h2,.review-intro h2,.settings-intro h2,.panel-heading h3,.review-week-output,.setting-main strong,.day-drawer h2,.drawer-section-title h3,dialog h2 {
+.section-heading h2,.section-heading h3,.mood-note,.habit-card h3,.daily-goals-heading h3,.weekly-writing-panel textarea,.calendar-toolbar h2,.review-intro h2,.panel-heading h3,.review-week-output,.setting-main strong,.day-drawer h2,.drawer-section-title h3,dialog h2 {
   font-family: var(--font-display);
 }
 
@@ -465,7 +465,6 @@ dialog { border: 0; background: #f9f6ee; color: var(--ink); padding: 0; width: m
   .hero-card { align-items: flex-start; }
   .habit-page { grid-template-columns: 1fr 1fr; }
   .habit-card { min-height: 154px; padding: 17px; }
-  .timeline-intro { align-items: stretch; }
 
 
 

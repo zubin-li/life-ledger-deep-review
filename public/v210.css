@@ -1018,11 +1018,6 @@ html.motion-reduced #reviewView .rv-bar i {
   border-radius: 12px;
 }
 
-.ll-skeleton--block {
-  width: 100%;
-  min-height: 72px;
-}
-
 .ll-skeleton--feed {
   min-height: 220px;
 }
@@ -1246,8 +1241,7 @@ html.motion-reduced .ledger-quick.is-success-flash button[type="submit"] {
 }
 
 .ll-empty-enter,
-.feed-empty .hairline-empty,
-#timelineView .memory-empty.ll-polished {
+.feed-empty .hairline-empty {
   animation: llEmptyReveal 520ms var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
@@ -1274,7 +1268,6 @@ html.motion-reduced .ledger-quick.is-success-flash button[type="submit"] {
 
 html.motion-reduced .ll-empty-enter,
 html.motion-reduced .feed-empty .hairline-empty,
-html.motion-reduced #timelineView .memory-empty.ll-polished,
 html.motion-reduced .ledger-onboarding.is-dismissed {
   animation: none !important;
   transition: none !important;
@@ -5007,17 +5000,6 @@ html.motion-reduced .ledger-panel--stats.is-scope-swap .ledger-stats-anim {
   margin: 0 0 8px;
 }
 
-.ledger-day-group.ll-flip-play {
-  position: relative;
-  z-index: 1;
-  will-change: transform;
-}
-
-html.motion-reduced .ledger-day-group.ll-flip-play {
-  transition: none !important;
-  transform: none !important;
-}
-
 .ledger-day-group.is-expanded .ledger-day-rows {
   animation: ledgerDayRowsReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -5182,7 +5164,6 @@ html.motion-reduced .today-ledger-sheet-panel * { transition: none !important; a
 
 /* ========== owner feedback round 5 — section hairline marks + view transitions ========== */
 .review-page-art,
-.journal-page-art,
 .habits-page-art {
   flex: 0 0 auto;
   width: 72px;
@@ -5204,11 +5185,6 @@ html[data-theme="dark"] :is(.review-page-art, .journal-page-art, .habits-page-ar
   top: 0;
   right: 0;
   pointer-events: none;
-}
-
-.journal-feed-heading .journal-page-art {
-  align-self: flex-end;
-  margin-bottom: 6px;
 }
 
 .habits-view-header {

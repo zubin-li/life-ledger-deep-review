@@ -13,9 +13,8 @@ test("flipDelta returns invert translate for moved rects", () => {
   assert.equal(invert.y, -60);
 });
 
-test("v210 styles ledger day FLIP play state", () => {
+test("v210 styles the ledger day reveal", () => {
   const css = fs.readFileSync(new URL("../public/v210.css", import.meta.url), "utf8");
-  assert.match(css, /\.ledger-day-group\.ll-flip-play/);
   assert.match(css, /ledgerDayRowsReveal/);
 });
 
