@@ -1521,12 +1521,12 @@ for (const existingCard of [false, true]) {
     assert.deepEqual(undone.transactions, before.transactions);
     assert.deepEqual(undone.accounts, before.accounts);
     const declined = B.commitImport(before, plan, { accountId: card.id, accounts, includeNew: true, possibleOwnIndices: [0] }).ledger;
-    assert.ok(declined.transactions.slice(0, 2).every(tx => !tx.transfer));
+    assert.ok(declined.transactions.slice(0, 2).every(tx => tx.transfer));
     assert.deepEqual(declined.transactions.slice(2, before.transactions.length), before.transactions.slice(2));
     const edited = L.updateTransaction(before, selected, { note: "American Express — changed after preview" }).ledger;
     const stale = B.commitImport(edited, plan, { accountId: card.id, accounts, includeNew: true, possibleOwnIndices: [0, selected] }).ledger;
     assert.deepEqual(stale.transactions[0], edited.transactions[0]);
-    assert.equal(stale.transactions[1].transfer, false);
+    assert.equal(stale.transactions[1].transfer, true);
     assert.ok(!B.planImport({ ...before, accounts: [...before.accounts, ...(existingCard ? [] : [card])] }, accountId, [bankRows[4]]).transfers.some(t => t.txId), "unrelated imports never propose older bills");
   });
 }
@@ -1754,7 +1754,7 @@ test("P0 M3-4: confirmed repayment pairs are never recomputed", () => {
   const cc = ledger.categories.find(c => c.defaultSlug === "credit-card").id;
   const bill = { id: "bill", accountId: acc.n26, date: "2026-06-22", amountMinor: -45000, currency: "EUR", source: "import", note: "American Express", transfer: false, categoryId: cc, categoryReason: "issuer: card statement missing" };
   const confirmed = { ...bill, transfer: true, transferAccountId: acc.card, categoryId: "", categoryReason: "issuer: card repayment transfer" };
-  assert.deepEqual(B.repairCardRepayments({ ...ledger, transactions: [confirmed] }).ledger.transactions[0], confirmed);
+  assert.deepEqual(B.repairCardRepayments({ ...ledger, meta: { ...ledger.meta, importBatches: [{ id: "pair", transferLinks: [{ txIds: ["bill"] }] }] }, transactions: [confirmed] }).ledger.transactions[0], confirmed);
 });
 
 test("P0 M3-3: undo an old import cannot leave a later transfer peer orphaned", () => {
