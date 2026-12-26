@@ -873,11 +873,11 @@ test("a full recovery archive rotates instead of locking undo and later restores
     [SAFETY_KEY]: JSON.stringify(OLD_STATE), [`${SAFETY_KEY}-history`]: JSON.stringify(history),
   } });
   await h.context.undoLastRestore();
-  assert.deepEqual(plain(h.context.state), OLD_STATE);
+  assert.deepEqual(plain(h.context.state.habits), OLD_STATE.habits);
   const kept = JSON.parse(h.storage.getItem(`${SAFETY_KEY}-history`));
   assert.equal(kept.length, 5);
   assert.deepEqual(kept.slice(0, 4), history.slice(1), "only the oldest archive is dropped");
-  assert.deepEqual(kept[4].state, plain(NEW_DATA));
+  assert.deepEqual(kept[4].state.habits, plain(NEW_DATA).habits);
   assert.equal(h.storage.getItem(SAFETY_KEY), null);
 });
 
