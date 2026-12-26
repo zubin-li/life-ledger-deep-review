@@ -128,6 +128,7 @@ export function parseCli(argv) {
   for (let i = 0; i < args.length; i += 1) {
     const token = args[i];
     if (token === "--confirm") flags.confirm = true;
+    else if (token === "--storage-compatible") flags["storage-compatible"] = true;
     else if (token === "--manifest") flags.manifest = args[++i] || "";
     else if (token === "--url") flags.url = args[++i] || "";
     else positional.push(token);
@@ -449,6 +450,9 @@ export function runRollbackCommand(options = {}) {
   if (!WORKER_VERSION_ID.test(String(versionId || ""))) {
     return { ok: false, error: "Manifest has no valid previousDeployment version id" };
   }
+  if (options["storage-compatible"] !== true) {
+    return { ok: false, error: "Rollback blocked: state_parts and gz1 storage require a compatible target. Export and verify a restorable backup, then explicitly attest --storage-compatible. No data migration is performed." };
+  }
   const workerName = manifest.workerName || readWranglerName();
   const command = formatRollbackCommand({ workerName, previousVersionId: versionId });
   return { ok: true, command, execute: false };
@@ -500,7 +504,7 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   if (command === "rollback-command") {
-    const result = runRollbackCommand({ manifest: flags.manifest });
+    const result = runRollbackCommand({ manifest: flags.manifest, "storage-compatible": flags["storage-compatible"] });
     if (!result.ok) {
       console.error(result.error);
       process.exit(2);

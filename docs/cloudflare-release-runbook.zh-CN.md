@@ -57,3 +57,5 @@
 | `deploy` | 同 `deploy:cloudflare`（必须带 `--confirm`） |
 
 原先的 `npm run db:migrations:apply && wrangler deploy` 由上述分阶段工具替代。
+
+存储兼容门禁：`rollback-command` 默认拒绝输出回滚命令。D1 的 `state_parts` 引用及 `gz1:` 封装需要兼容读取器。只有核对目标版本源码同时支持这两者、并保留已验证的完整可恢复导出后，才可加 `--storage-compatible` 作明确声明。不能把任意旧部署当恢复方案；不得删除分片、覆盖真实行或推测迁移。该参数不自动验证远端数据，也不转换数据。兼容性未知时停止降级，沿用当前读取器做向前修复。

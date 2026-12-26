@@ -1,3 +1,4 @@
+import { reconcileTextEdit, setEditorText } from "../../core/text-edit.js";
 // Timeline page (calendar / photos layouts): the month entry list, the editable day page, the photo library and the
 // empty-month art. The old renderTimeline still loads the month's photos and picks the selected day; it hands the
 // result over (timelineListModel / journalLibraryPhotos / timelineCalendarEmpty) and asks for repaints:
@@ -132,7 +133,12 @@ function DayPage({ date }) {
   const note = useRef(null);
   const pop = el => restartClass(el, "tl-pop");
   const log = getLog(date);
-  useLayoutEffect(() => { if (note.current) note.current.value = log.note || ""; }, [date, log.note]);
+  useLayoutEffect(() => {
+    const field = note.current;
+    if (field && (field.dataset.date !== date || (document.activeElement !== field && field.dataset.composing !== "1"))) {
+      setEditorText(field, log.note || ""); field.dataset.baseline = log.note || ""; field.dataset.date = date;
+    }
+  }, [date, log.note]);
   const label = timelineDateLabel(date);
   const future = isFutureDate(date);
   const events = calendarEventsForDate(date).filter(event => !event.routine);
@@ -159,7 +165,10 @@ function DayPage({ date }) {
   };
   const typed = event => {
     const field = event.currentTarget;
-    updateData(data => { data.logs[date] = { ...getLog(date), note: field.value }; });
+    if (event.nativeEvent?.isComposing || field.dataset.composing === "1") return;
+    const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
+    setEditorText(field, text); field.dataset.baseline = text;
+    updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
     status.current.textContent = languageText("已保存", "Saved", "Gespeichert");
     refreshList(); renderJournalComposer();
   };
@@ -183,7 +192,7 @@ function DayPage({ date }) {
       </header>
       <section className="day-page-note">
         <h3 className="day-page-label">{tr("today.reflectionLabel")}</h3>
-        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} defaultValue={log.note || ""} onInput={typed}
+        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} defaultValue={log.note || ""} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) typed(e); }} onInput={typed}
           placeholder={languageText("这一天发生了什么？点这里直接写。", "What happened this day? Write here.", "Was ist an diesem Tag passiert? Hier schreiben.")} aria-label={tr("today.reflectionLabel")} />
         <small className="tl-note-status" role="status" ref={status}></small>
       </section>

@@ -9,3 +9,11 @@ export function reconcileTextEdit(base, edited, latest) {
   if (base && edited.endsWith(base)) return edited.slice(0, -base.length) + latest;
   return latest && edited ? `${latest}\n\n${edited}` : latest || edited;
 }
+
+export function setEditorText(field, text) {
+  if (field.value === text) return;
+  const start = field.selectionStart, end = field.selectionEnd, direction = field.selectionDirection;
+  const delta = text.length - field.value.length;
+  field.value = text;
+  if (Number.isInteger(start)) field.setSelectionRange(Math.max(0, start + delta), Math.max(0, end + delta), direction);
+}

@@ -89,3 +89,17 @@ export function update(change, options) {
   save(options);
   return result;
 }
+
+// Full-copy recovery writes belong to the data owner, never the settings view.
+export async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
+  if (stateStorage.getItem(safetyKey)) throw new Error("restore-safety-already-exists");
+  stateStorage.setItem(safetyKey, JSON.stringify(state));
+  const error = await stateStorage.flush?.();
+  if (error) throw error;
+  for (const [key, value] of Object.entries(keys)) stateStorage.setItem(key, value);
+  const writeError = await stateStorage.flush?.();
+  if (writeError) throw writeError;
+  stateStorage.removeItem(backupKey);
+}
+
+export function removeRestoreSafety(key) { stateStorage.removeItem(key); }

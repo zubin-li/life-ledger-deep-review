@@ -1,7 +1,7 @@
 // Moved from ui/legacy/18-backup.js (the old public/app.js). A restore replaces the records in the data core's
 // store (coreStore.replaceState), adjusts them (cloud wall list, demo flag, synced profile and prefs) and saves once.
 import { readData } from "./data-store.js";
-import { tr } from "./i18n.js";
+import { tr, languageText } from "./i18n.js";
 import { $$, $ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
@@ -244,7 +244,7 @@ export async function previewAndroidImport() {
     } catch (error) {
       manifest = null;
     } finally {
-      await source.close().catch(() => {});
+      await source?.close().catch(() => {});
     }
     if (manifest) {
       if (!pageState.photosEnabled) throw new Error("media-cloud-only");
@@ -321,7 +321,16 @@ export async function restorePendingImport() {
     return;
   }
   const suffix = window.LifeLedgerStorageSuffix || "";
+  // Refuse to overwrite an outstanding undo point: undo or export it first.
+  if (pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY)) {
+    void window.appAlert(languageText("请先撤销上次恢复或导出当前记录，再处理恢复副本。", "Undo the previous restore before restoring again. Export current records first.", "Vor einer weiteren Wiederherstellung zuerst die letzte rückgängig machen. Aktuelle Einträge vorher exportieren."));
+    return;
+  }
   pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
+  const safetyError = await pageState.stateStorage.flush?.();
+  if (safetyError) throw safetyError;
+  const beforeRestore = pageState.cloneData(readData());
+  const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const demoWasActive = isDemoWorkspaceActive();
   const restored = isComplete
     ? pageState.cloneData(pageState.pendingImport.data)
@@ -333,8 +342,9 @@ export async function restorePendingImport() {
   if (media?.androidImport && media?.androidUri) {
     pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
-    const source = await androidReadSource(media.androidUri);
+    let source;
     try {
+      source = await androidReadSource(media.androidUri);
       const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
       for (const entry of parsed.entries) {
         await pageState.photoMemories.restorePhoto(entry.photo, await entry.readBlob());
@@ -345,7 +355,7 @@ export async function restorePendingImport() {
       pageState.backupRestoring = "";
       return;
     } finally {
-      await source.close().catch(() => {});
+      await source?.close().catch(() => {});
     }
   } else if (media?.entries?.length) {
     pageState.backupRestoring = tr("backup.mediaRestoring");
@@ -359,6 +369,12 @@ export async function restorePendingImport() {
       return;
     }
   }
+  if (JSON.stringify(readData()) !== JSON.stringify(beforeRestore)) {
+    pageState.backupRestoring = "";
+    throw new Error("records-changed-during-restore");
+  }
+  let replacementText;
+  try {
   pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
   if (demoWasActive) {
     dismissDemoMetadataAfterRestore();
@@ -367,9 +383,21 @@ export async function restorePendingImport() {
   if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
-  pageState.coreStore.save();
+  replacementText = JSON.stringify(readData());
+  pageState.coreStore.writeLocal();
   const persistenceError = await pageState.stateStorage.flush?.();
   if (persistenceError) throw persistenceError;
+  pageState.coreStore.save();
+  } catch (error) {
+    if (JSON.stringify(readData()) === replacementText) {
+      pageState.coreStore.replaceState(beforeRestore);
+      restoreBackupPreferences(localStorage, beforePreferences, { suffix });
+      syncBackupPreferencesToRuntime();
+    }
+    pageState.coreStore.writeLocal();
+    pageState.backupRestoring = "";
+    throw error;
+  }
   pageState.selectedAnalyticsHabitIds = [];
   pageState.backupRestoring = "";
   clearImportSelection();
@@ -379,6 +407,8 @@ export async function restorePendingImport() {
   showToast(tr("toast.restored"));
 }
 export async function undoLastRestore() {
+  let validated = false, undoApplied = false, undoReplacementText, beforeUndoState, beforePreferences;
+  const suffix = window.LifeLedgerStorageSuffix || "";
   try {
     const safety = JSON.parse(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
     if (!isRecord(safety)) throw new Error("invalid-restore-safety");
@@ -389,33 +419,45 @@ export async function undoLastRestore() {
       throw new Error("invalid-restore-safety-preferences");
     }
     const previous = importedPayload(legacyRawState ? safety : safety.state).data;
-    const suffix = window.LifeLedgerStorageSuffix || "";
+    validated = true;
     // Keep the post-restore edits recoverable even though undo replaces the workspace.
     const historyKey = `${pageState.RESTORE_SAFETY_KEY}-history`;
     const beforeUndo = JSON.stringify(readData());
     const history = JSON.parse(pageState.stateStorage.getItem(historyKey) || "[]");
     if (!Array.isArray(history)) throw new Error("invalid-restore-history");
+    if (history.length >= 5) throw new Error("restore-history-full-export-first");
+    beforeUndoState = JSON.parse(beforeUndo);
+    beforePreferences = createRestoreSafetySnapshot(readData(), localStorage, { suffix }).preferences;
     history.push(createRestoreSafetySnapshot(readData(), localStorage, { suffix }));
     pageState.stateStorage.setItem(historyKey, JSON.stringify(history));
     const historyError = await pageState.stateStorage.flush?.();
     if (historyError) throw historyError;
     if (JSON.stringify(readData()) !== beforeUndo) throw new Error("records-changed-during-undo");
+    undoApplied = true;
     pageState.coreStore.replaceState(keepCloudWallMedia(previous, readData().wallMedia));
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
       syncBackupPreferencesToRuntime();
     }
-    pageState.coreStore.save();
+    undoReplacementText = JSON.stringify(readData());
     pageState.coreStore.writeLocal();
     const persistenceError = await pageState.stateStorage.flush?.();
     if (persistenceError) throw persistenceError;
+    pageState.coreStore.save();
     // Undo is single-use: drop the safety copy so no redo toggle is created.
-    pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);
+    pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
     pageState.selectedAnalyticsHabitIds = [];
     renderAll();
     if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
     showToast(tr("toast.restoreUndone"));
   } catch (error) {
+    if (!validated) pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
+    if (undoApplied && beforeUndoState && JSON.stringify(readData()) === undoReplacementText) {
+      pageState.coreStore.replaceState(beforeUndoState);
+      if (beforePreferences) restoreBackupPreferences(localStorage, beforePreferences, { suffix });
+      try { pageState.coreStore.writeLocal(); } catch { /* safety copy remains */ }
+    }
+    if (validated) showToast(languageText("未能撤销恢复；当前记录和恢复副本已保留，请先导出备份。", "Restore could not be undone; current records and the recovery copy are kept. Export a backup first.", "Wiederherstellung nicht rückgängig gemacht; Einträge und Wiederherstellungskopie bleiben. Bitte zuerst exportieren."));
     console.warn("Restore safety copy is unavailable", error);
     window.LifeLedgerViews.render("backupDialog");
   }

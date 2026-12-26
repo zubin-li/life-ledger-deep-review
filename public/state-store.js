@@ -44,6 +44,7 @@
   ]);
   const memory = new Map();
   const pending = new Map();
+  const persisted = new Map();
   const flushWaiters = [];
   let db = null;
   let writing = false;
@@ -97,6 +98,7 @@
       keys.forEach((key, i) => memory.set(key, values[i]));
       await moveFromLocalStorage(database);
       root.localStorage.setItem(MOVED_KEY, "1");
+      for (const [key, value] of memory) persisted.set(key, value);
       db = database;
     } catch (error) {
       memory.clear();
@@ -136,8 +138,21 @@
       try {
         const tx = db.transaction(STORE, "readwrite");
         const store = tx.objectStore(STORE);
-        for (const [key, value] of batch) value === null ? store.delete(key) : store.put(value, key);
+        // Compare and write in the same IDB transaction: another tab's newer full copy must
+        // never be overwritten by this tab's stale in-memory copy. Reload to reconcile.
+        for (const [key, value] of batch) {
+          const check = store.get(key);
+          check.onsuccess = () => {
+            if ((check.result ?? null) !== (persisted.get(key) ?? null)) {
+              lastError = new Error("Records changed in another window. Reload before saving.");
+              tx.abort();
+              return;
+            }
+            value === null ? store.delete(key) : store.put(value, key);
+          };
+        }
         await done(tx);
+        for (const [key, value] of batch) value === null ? persisted.delete(key) : persisted.set(key, value);
         lastError = null;
       } catch (error) {
         // Keep the unsaved values (unless a newer one is queued) so the next save retries them.
@@ -174,7 +189,7 @@
     keys() { return db ? [...memory.keys()] : []; },
     // Resolves with the last write error (null when everything reached disk).
     flush() {
-      if (!writing && !pending.size) return Promise.resolve(lastError);
+      if (!writing) return Promise.resolve(lastError);
       return new Promise(resolve => flushWaiters.push(resolve));
     },
     onError(handler) {
