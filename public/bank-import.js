@@ -557,7 +557,6 @@
       if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
       // Explicit pair confirmations are authoritative and never recomputed.
       if (ledger.meta?.importBatches?.some(b => b.transferLinks?.some(link => link.txIds?.includes(tx.id)))) return tx;
-      if (tx.transfer) return tx; // Do not rewrite an existing confirmation or migrate old records.
       // ponytail: coverage = any same-currency card row 1–45 days before (owner-tested rule); an exact
       // statement-total match was tried for M3-4 but breaks fees/carry-over, so it waits for a product decision.
       const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
