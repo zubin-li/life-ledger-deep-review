@@ -423,9 +423,9 @@ test("three-way merge: same value edited on both sides goes to the later save; n
   assert.equal(api.mergeCloudStates(base, local, remote).logs["2026-12-10"].mood, "差");
   remote.meta.updatedAt = 600;
   assert.equal(api.mergeCloudStates(base, local, remote).logs["2026-12-10"].mood, "好");
-  assert.equal(api.mergeCloudStates(undefined, local, remote), remote);
+  assert.equal(api.mergeCloudStates(undefined, local, remote).logs["2026-12-10"].mood, "好");
   local.meta.updatedAt = 700;
-  assert.equal(api.mergeCloudStates(undefined, local, remote), local);
+  assert.equal(api.mergeCloudStates(undefined, local, remote).logs["2026-12-10"].mood, "差");
 });
 
 test("pull, push and pending resolution all merge through the sync base", () => {

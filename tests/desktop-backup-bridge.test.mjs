@@ -66,3 +66,12 @@ test("llmedia filename sanitization rejects path separators instead of stripping
   assert.match(sanitizeBlock, /trimmed\.contains\('\\\\'\)/);
   assert.doesNotMatch(sanitizeBlock, /rsplit\(\['\/', '\\\\'\]\)/);
 });
+
+test("P0 M7-2: both Mac backup exports use synced same-directory atomic replacement", () => {
+  assert.match(libRs, /write_backup_atomic\(&path, payload\.contents\.as_bytes\(\)\)\?/);
+  assert.match(libRs, /write_backup_atomic\(&path, &bytes\)\?/);
+  const helper = libRs.slice(libRs.indexOf("fn write_backup_atomic"), libRs.indexOf("#[tauri::command]", libRs.indexOf("fn write_backup_atomic")));
+  assert.match(helper, /path\.with_file_name/);
+  assert.match(helper, /create_new\(true\)/);
+  assert.match(helper, /file\.write_all\(bytes\)\?[\s\S]*file\.sync_all\(\)\?[\s\S]*fs::rename\(&temporary, path\)/);
+});

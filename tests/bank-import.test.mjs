@@ -1451,7 +1451,9 @@ test("repeated links and merges keep the first undo snapshot for each tx", () =>
   assert.equal(out.ledger.meta.importBatches.at(-1).merges.length, 2);
   assert.deepEqual(B.undoImport(out.ledger, out.batchId).ledger.transactions, before);
   const row = { accountId: acc.n26, date: "2026-10-02", amountMinor: -9999, currency: "EUR", payee: "Example" };
-  const merged = B.commitImport(ledger, { matched: [{ index: 0, row, txId: "a", auto: true }, { index: 1, row: { ...row, amountMinor: -9998 }, txId: "a", auto: true }] });
+  assert.throws(() => B.commitImport(ledger, { matched: [{ index: 0, row, txId: "a", auto: true }, { index: 1, row: { ...row, amountMinor: -9998 }, txId: "a", auto: true }] }), /duplicate-merge-target/);
+  assert.deepEqual(L.normalize(ledger).transactions, before, "ambiguous merge is atomic");
+  const merged = B.commitImport(ledger, { matched: [{ index: 0, row, txId: "a", auto: true }] });
   assert.equal(merged.ledger.meta.importBatches.at(-1).merges.length, 1);
   assert.deepEqual(B.undoImport(merged.ledger, merged.batchId).ledger.transactions, before);
 });
@@ -1653,7 +1655,7 @@ test('Round 3 repayment coverage uses imported rows of that card from payment mi
   const { B, ledger, acc } = ledgerWithAccounts();
   ledger.accounts.find(a => a.id === acc.card).name = 'Amex';
   const cc = ledger.categories.find(c => c.defaultSlug === 'credit-card').id;
-  const payment = { id: 'repayment', accountId: acc.n26, date: '2026-06-22', amountMinor: -10000, currency: 'EUR', note: 'American Express', source: 'import', transfer: true, transferAccountId: acc.card, categoryId: '', categoryReason: 'issuer: card repayment transfer' };
+  const payment = { id: 'repayment', accountId: acc.n26, date: '2026-06-22', amountMinor: -10000, currency: 'EUR', note: 'American Express', source: 'import', transfer: false, transferAccountId: '', categoryId: cc, categoryReason: 'issuer: card statement missing' };
   const cardRow = { id: 'purchase', accountId: acc.card, date: '2026-05-08', amountMinor: -10000, currency: 'EUR', note: 'REWE', source: 'import', categoryId: cc };
   for (const [extra, expected] of [
     [{ date: '2026-05-08' }, true], [{ date: '2026-06-21' }, true],
@@ -1689,4 +1691,86 @@ test('Round 3 private receipts use other income while merchant refunds and manua
   const saved = L.rememberCategoryHint(ledger, ledger.transactions[0].note, cat('housing'));
   assert.equal(B.refreshImportedRows(saved).ledger.transactions[0].categoryId, cat('housing'));
   assert.equal(B.refreshImportedRows(refreshed).changed, 0);
+});
+
+test("P0 M3-2: explicit rejection defeats auto merge and duplicate targets reject atomically", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const tx = { id: "manual-p0", accountId: acc.sparkasse, categoryId: ledger.categories.find(c => c.kind === "expense").id,
+    amountMinor: -100, currency: "EUR", date: "2026-10-10", note: "coffee", source: "manual", createdAt: 1, updatedAt: 1 };
+  ledger.transactions.push(tx);
+  const row = { date: tx.date, bookingDate: tx.date, amountMinor: -120, currency: "EUR", payee: "coffee", accountId: acc.sparkasse };
+  const item = { index: 0, txId: tx.id, row, auto: true };
+  const plan = { matched: [item], new: [], possibleDuplicates: [], transfers: [] };
+  const result = B.commitImport(ledger, plan, { accountId: acc.sparkasse, merges: { 0: null } });
+  assert.equal(result.ledger.transactions.find(t => t.id === tx.id).amountMinor, -100);
+  const before = JSON.stringify(ledger);
+  assert.throws(() => B.commitImport(ledger, { ...plan, matched: [item, { ...item, index: 1 }] },
+    { accountId: acc.sparkasse, merges: { 0: tx.id, 1: tx.id } }), /duplicate-merge-target/);
+  assert.equal(JSON.stringify(ledger), before);
+});
+
+test("P0 M3-36: DKB income uses payer, expense uses recipient", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const csv = 'Buchungsdatum;Wertstellung;Status;Zahlungspflichtige*r;Zahlungsempfänger*in;Verwendungszweck;Betrag\n01.10.26;01.10.26;Gebucht;Example Employer;Alex Beispiel;Gehalt;2500,00\n02.10.26;02.10.26;Gebucht;Alex Beispiel;Example Store;Einkauf;-20,00';
+  const parsed = B.parseStatement(csv);
+  assert.equal(parsed.presetId, "dkb");
+  const rows = B.applyMapping(parsed, {}, acc.dkb, { ledger });
+  assert.equal(rows[0].payee, "Example Employer");
+  assert.equal(rows[1].payee, "Example Store");
+});
+
+test("P0 M4-1: foreign amount edits retain both booked and original amounts", () => {
+  const { L, ledger, acc } = ledgerWithAccounts();
+  const cat = ledger.categories.find(c => c.kind === "expense").id;
+  ledger.transactions.push({ id: "fx-p0", accountId: acc.sparkasse, categoryId: cat,
+    amountMinor: -1270, currency: "EUR", originalCurrency: "CNY", originalAmountMinor: -10000,
+    fxRate: 0.127, source: "manual", date: "2026-10-10", note: "before" });
+  const noteOnly = L.updateTransaction(ledger, "fx-p0", { note: "after" }).transaction;
+  assert.equal(noteOnly.amountMinor, -1270);
+  assert.equal(noteOnly.originalAmountMinor, -10000);
+  const edited = L.updateTransaction(ledger, "fx-p0", { amountMinor: -2540, originalAmountMinor: -20000 }).transaction;
+  assert.equal(edited.amountMinor, -2540);
+  assert.equal(edited.originalAmountMinor, -20000);
+  assert.equal(edited.currency, "EUR");
+});
+
+test("P0 M3-3: undo refuses later edits and legacy batches without post-import evidence", () => {
+  const { L, B, ledger, acc } = ledgerWithAccounts();
+  const row = { accountId: acc.n26, date: "2026-10-01", amountMinor: -1500, currency: "EUR", payee: "Cafe" };
+  const result = B.commitImport(ledger, B.planImport(ledger, acc.n26, [row]), { accountId: acc.n26, includeNew: true });
+  const edited = L.updateTransaction(result.ledger, result.ledger.transactions[0].id, { note: "later note" }).ledger;
+  const undo = B.undoImport(edited, result.batchId);
+  assert.equal(undo.undone, false);
+  assert.deepEqual(undo.ledger.transactions, edited.transactions);
+  const legacy = structuredClone(result.ledger);
+  delete legacy.meta.importBatches[0].undoAfter;
+  assert.equal(B.undoImport(legacy, result.batchId).undone, false);
+  assert.equal(B.undoImport(result.ledger, result.batchId).undone, true);
+  // Categories picked in the wizard are written after commitImport; they belong to the import.
+  const picked = B.sealImportUndo(L.updateTransaction(structuredClone(result.ledger), result.ledger.transactions[0].id, { note: "wizard pick" }).ledger, result.batchId);
+  assert.equal(B.undoImport(picked, result.batchId).undone, true);
+});
+
+test("P0 M3-4: confirmed repayment pairs are never recomputed", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  ledger.accounts.find(a => a.id === acc.card).name = "American Express";
+  const cc = ledger.categories.find(c => c.defaultSlug === "credit-card").id;
+  const bill = { id: "bill", accountId: acc.n26, date: "2026-06-22", amountMinor: -45000, currency: "EUR", source: "import", note: "American Express", transfer: false, categoryId: cc, categoryReason: "issuer: card statement missing" };
+  const confirmed = { ...bill, transfer: true, transferAccountId: acc.card, categoryId: "", categoryReason: "issuer: card repayment transfer" };
+  assert.deepEqual(B.repairCardRepayments({ ...ledger, meta: { ...ledger.meta, importBatches: [{ id: "pair", transferLinks: [{ txIds: ["bill"] }] }] }, transactions: [confirmed] }).ledger.transactions[0], confirmed);
+  const manual = { ...confirmed, categoryReason: "manual" };
+  assert.deepEqual(B.repairCardRepayments({ ...ledger, transactions: [manual] }).ledger.transactions[0], manual, "a transfer the rule did not set is never rewritten");
+});
+
+test("P0 M3-3: undo an old import cannot leave a later transfer peer orphaned", () => {
+  const { B, ledger, acc } = ledgerWithAccounts();
+  const row = { accountId: acc.n26, date: "2026-10-01", amountMinor: -1500, currency: "EUR", payee: "Cafe" };
+  const first = B.commitImport(ledger, B.planImport(ledger, acc.n26, [row]), { accountId: acc.n26, includeNew: true });
+  const other = { ...row, accountId: acc.ing, amountMinor: 1500, payee: "Credit" };
+  const second = B.commitImport(first.ledger, B.planImport(first.ledger, acc.ing, [other]), { accountId: acc.ing, includeNew: true });
+  const ids = second.ledger.transactions.map(t => t.id);
+  const linked = B.commitImport(second.ledger, {}, { linkTransfersOnly: true, transfers: [{ txIds: ids }] });
+  const result = B.undoImport(linked.ledger, first.batchId);
+  assert.equal(result.undone, false);
+  assert.deepEqual(result.ledger.transactions, linked.ledger.transactions);
 });

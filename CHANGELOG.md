@@ -4,6 +4,21 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-26 (Mac 3.3.1)
+
+
+- Guard rollback command generation across split/compressed state formats. Reject stale IndexedDB writes from other tabs, preserve wall media when clearing records, protect consecutive restores and retain undo archives.
+- Refuse bank-import undo after later edits or without a historical post-import image; never recompute confirmed or manually set card repayments. Separate AI key storage from explicit automatic-send/apply consent in English, Chinese and German.
+- Adapt restore tests to async persistence, retain duplicate-transfer undo coverage, reject ambiguous bank/manual merges, and protect editor caret/IME and foreign edits without reliable rates. Tests added for Actions; not run locally.
+- Diary drawer, timeline detail, journal pop-out and week/month reflections keep both texts when a sync changes the note while you type (another device's text first, then yours), instead of silently dropping one. Restore undo archives rotate at five instead of locking restores; import undo works after picking categories in the wizard.
+
+
+- Preserve unsent edits across first sync, authentication failures and conflict persistence; save merged records before advancing the sync baseline. Isolate demo cloud, focus and restore state and retain legacy demo records.
+- Respect rejected bank/manual merges, reject duplicate merge targets, read DKB income counterparties from the payer column, retain booked foreign amounts when editing, and discard stale exchange rates. CSV drops use the bank import wizard.
+- Report voice save and Android backup close failures, cancel pending microphone requests, save timeline notes immediately, and keep week navigation from retargeting the daily journal. Mac backup replacement uses a synced temporary file; media restore validates bytes before replacing records.
+- Full backups and restore undo carry long-range planning. Older full backups keep local planning. Reject unknown restore scopes and malformed nested records.
+- Date-limited ledger exports omit import undo history, learned merchant hints, owner names and account IBANs. Cash cleanup preserves manual entries and imports without matching bank references.
+
 ## [2.3.0] - 2026-12-26
 
 Mac 3.3.0. Same look, finished foundation: every screen is now a React component on the shared data core, so new features no longer have to be squeezed into old page scripts.

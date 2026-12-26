@@ -22,7 +22,7 @@
     return scriptLoads.get(src);
   };
   root.LifeLedgerLoadMoney = () => Promise.all([
-    "./vendor/echarts.lite.js?v=2.3.0", "./brand-logos.js?v=2.3.0", "./bank-import.js?v=2.3.0",
+    "./vendor/echarts.lite.js?v=2.3.1", "./brand-logos.js?v=2.3.1", "./bank-import.js?v=2.3.1",
   ].map(root.LifeLedgerLoadScript));
   // Startup stays light; Money's scripts are parsed once the app is idle, so the first visit is not slow either.
   if (typeof root.addEventListener === "function") {
@@ -39,9 +39,12 @@
   const BIG_KEYS = new Set([
     "life-ledger-v1", "life-ledger-preview-demo-showcase-v1", "life-ledger-sync-conflict-v1",
     "life-ledger-restore-safety-v1", "life-ledger-earlier-records", "life-ledger-sync-base-v1",
+    "life-ledger-restore-safety-v1-demo-showcase-v1", "life-ledger-sync-base-v1-local",
+    "life-ledger-restore-safety-v1-history", "life-ledger-restore-safety-v1-demo-showcase-v1-history",
   ]);
   const memory = new Map();
   const pending = new Map();
+  const persisted = new Map();
   const flushWaiters = [];
   let db = null;
   let writing = false;
@@ -95,6 +98,7 @@
       keys.forEach((key, i) => memory.set(key, values[i]));
       await moveFromLocalStorage(database);
       root.localStorage.setItem(MOVED_KEY, "1");
+      for (const [key, value] of memory) persisted.set(key, value);
       db = database;
     } catch (error) {
       memory.clear();
@@ -134,8 +138,21 @@
       try {
         const tx = db.transaction(STORE, "readwrite");
         const store = tx.objectStore(STORE);
-        for (const [key, value] of batch) value === null ? store.delete(key) : store.put(value, key);
+        // Compare and write in the same IDB transaction: another tab's newer full copy must
+        // never be overwritten by this tab's stale in-memory copy. Reload to reconcile.
+        for (const [key, value] of batch) {
+          const check = store.get(key);
+          check.onsuccess = () => {
+            if ((check.result ?? null) !== (persisted.get(key) ?? null)) {
+              lastError = new Error("Records changed in another window. Reload before saving.");
+              tx.abort();
+              return;
+            }
+            value === null ? store.delete(key) : store.put(value, key);
+          };
+        }
         await done(tx);
+        for (const [key, value] of batch) value === null ? persisted.delete(key) : persisted.set(key, value);
         lastError = null;
       } catch (error) {
         // Keep the unsaved values (unless a newer one is queued) so the next save retries them.
@@ -172,7 +189,7 @@
     keys() { return db ? [...memory.keys()] : []; },
     // Resolves with the last write error (null when everything reached disk).
     flush() {
-      if (!writing && !pending.size) return Promise.resolve(lastError);
+      if (!writing) return Promise.resolve(lastError);
       return new Promise(resolve => flushWaiters.push(resolve));
     },
     onError(handler) {

@@ -1,3 +1,4 @@
+import { syncEditorInput, setEditorText } from "../../core/text-edit.js";
 // The day panel that slides in from the right (open a calendar day, a journal photo, "open day" on Today):
 // habits ticked that day, schedule, mood (+ reason and photos) and the day's note. Data writes go through
 // updateData(); openDrawer/closeDrawer/renderDrawer stay global for the old page code that opens it.
@@ -96,7 +97,12 @@ export function DayDrawer() {
   const log = live ? getLog(date) : null;
 
   // The note follows the day each time the panel is (re)drawn, like the old renderer; typing doesn't redraw it.
-  useLayoutEffect(() => { if (live && note.current) note.current.value = log.note || ""; }, [tick]);
+  useLayoutEffect(() => {
+    const field = note.current;
+    if (live && field && (field.dataset.date !== date || (document.activeElement !== field && field.dataset.composing !== "1"))) {
+      setEditorText(field, log.note || ""); field.dataset.baseline = log.note || ""; field.dataset.date = date;
+    }
+  }, [tick, date, log?.note]);
   useLayoutEffect(() => { if (live && open) void loadCalendarPhotoMonth(parseDate(date)); }, [tick]);
 
   if (!live) {
@@ -148,7 +154,9 @@ export function DayDrawer() {
   const editMemory = () => { if (getLog(date).mood) openMoodReasonDialog(date, getLog(date).mood); };
   const writeNote = event => {
     if (isFutureDate(date)) return;
-    const text = event.target.value;
+    const field = event.currentTarget;
+    if (event.nativeEvent?.isComposing || field.dataset.composing === "1") return;
+    const text = syncEditorInput(field, getLog(date).note);
     updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
     setSaved(true);
     clearTimeout(savedTimer.current);
@@ -205,7 +213,7 @@ export function DayDrawer() {
         </section>
         <section>
           <label className="drawer-section-title" htmlFor="dayNote"><h3>{tr("drawer.noteTitle")}</h3><span>{tr("drawer.markdown")}</span></label>{" "}
-          <textarea id="dayNote" ref={note} placeholder={tr("drawer.notePlaceholder")} disabled={future} onInput={writeNote} />
+          <textarea id="dayNote" ref={note} placeholder={tr("drawer.notePlaceholder")} disabled={future} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) writeNote(e); }} onInput={writeNote} />
         </section>
       </div>
       <footer>

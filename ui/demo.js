@@ -85,7 +85,7 @@ export function maybeApplyDemoWorkspace() {
   const macLocal = pageState.desktopMode === "tauri-local";
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(pageState.previewName));
   const localEdition = macLocal || api.isLocalOnlyEligible({ deploymentMode: pageState.deploymentMode, cloudBaseConfigured: pageState.cloudBaseConfigured });
-  if ((localEdition || showcase) && localStorage.getItem(pageState.LOCAL_EDITION_KEY) === "wipe") {
+  if (!showcase && localEdition && localStorage.getItem(pageState.LOCAL_EDITION_KEY) === "wipe") {
     wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
     setFlag(demoDismissedStorageKey(), "1"); // the user chose a blank start
     setFlag(pageState.LOCAL_EDITION_KEY, pageState.LOCAL_EDITION);
@@ -95,7 +95,12 @@ export function maybeApplyDemoWorkspace() {
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
   // A device that still holds the sample drops it once at boot; the pre-sample backup in Settings stays.
   if (!showcase) {
-    if (localEdition && api.isDemoActive(data())) dropSampleWorkspace(api);
+    // A demo marker alone does not prove the workspace is fictional (M2-9): drop it at boot only while
+    // nothing was saved since it was seeded; otherwise keep it until the user clears it in Settings.
+    // ponytail: "untouched" = updatedAt within a minute of seededAt; a per-record origin tag is the upgrade.
+    const meta = data().meta || {};
+    const untouched = Math.abs((Number(meta.updatedAt) || 0) - Date.parse(meta.demo?.seededAt || "")) < 60_000;
+    if (localEdition && api.isDemoActive(data()) && untouched) dropSampleWorkspace(api);
     return;
   }
   const eligible = true;

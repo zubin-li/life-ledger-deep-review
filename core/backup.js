@@ -3,6 +3,7 @@
 // bridges (Mac: Tauri frame, Android: chunked document handles). No page code; the backup dialog calls these.
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
 import { backupPreferencesForScope, importedBackupPreferences } from "./preferences.js";
+import { validPlanning } from "./planning.js";
 import { merge as mergeInsights } from "./insights.js";
 
 const pad = value => String(value).padStart(2, "0");
@@ -50,6 +51,7 @@ export function withinRange(date, range) { return range.scope === "all" || (date
 // The part of `state` inside `range` (habits, goals, settings always travel whole).
 export function scopedState(state, range, lang) {
   const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
+  if (range.scope === "all" && state.planning !== undefined) result.planning = cloneData(state.planning);
   const weekOverlaps = key => {
     if (range.scope === "all") return true;
     const { monday, sunday } = weekBounds(key);
@@ -69,9 +71,10 @@ export function scopedState(state, range, lang) {
     result.ledger = ledger.scopeLedgerForBackup(
       state.ledger,
       date => withinRange(date, range),
-      { lang },
+      { lang, partial: range.scope !== "all" },
     );
   } else if (state.ledger) {
+    if (range.scope !== "all") throw new Error("ledger-unavailable");
     result.ledger = cloneData(state.ledger);
   }
   return result;
@@ -106,21 +109,27 @@ export function importedPayload(raw) {
   if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
   const payload = modern ? raw.data : raw;
   if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions))) throw new Error("invalid-habits");
+  if (payload.habits.some(habit => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every(v => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
   for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
     if (payload[key] !== undefined && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
   }
-  if (payload.focusSessions !== undefined && !Array.isArray(payload.focusSessions)) throw new Error("invalid-focusSessions");
-  if (payload.longTermGoals !== undefined && !Array.isArray(payload.longTermGoals)) throw new Error("invalid-longTermGoals");
+  if (!Object.values(payload.logs).every(log => isRecord(log) && (log.completed === undefined || Array.isArray(log.completed)))) throw new Error("invalid-logs");
+  if (!Object.values(payload.weeklyGoals || {}).every(goals => Array.isArray(goals) && goals.every(goal => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
+  if (payload.planning !== undefined && !validPlanning(payload.planning)) throw new Error("invalid-planning");
+  if (payload.focusSessions !== undefined && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
+  if (payload.longTermGoals !== undefined && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
   if (payload.focusSettings !== undefined && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
-  const scope = modern ? raw.scope : payload.exportMeta?.scope || "all";
+  const scope = modern ? raw.scope : payload.exportMeta === undefined ? "all" : payload.exportMeta?.scope;
+  if (!["all", "month", "week", "day"].includes(scope) ||
+      (modern && payload.exportMeta?.scope !== undefined && payload.exportMeta.scope !== scope)) throw new Error("invalid-backup-scope");
   return {
     modern,
-    scope: ["all", "month", "week", "day"].includes(scope) ? scope : "all",
+    scope,
     exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
     preferences: modern ? importedBackupPreferences(raw) : null,
     data: {
       ...cloneData(seed),
+      ...(scope === "all" && payload.planning !== undefined ? { planning: cloneData(payload.planning) } : {}),
       habits: cloneData(payload.habits),
       logs: cloneData(payload.logs),
       reviews: cloneData(payload.reviews || {}),

@@ -189,7 +189,6 @@ export function syncWeekReviewEmptyHint(output, reset = false) {
 
 export function openWeekFromTimeline(key) {
   pageState.selectedWorkspaceWeek = key;
-  pageState.selectedPlanningDate = isoDate(weekDatesFromKey(key).monday);
   switchToView('week');
   $('#weeklyOutputText')?.focus({preventScroll:true});
 }

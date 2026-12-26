@@ -1,3 +1,4 @@
+import { validPlanning } from "../core/planning.js";
 import { appSource, renderedIndex, PAGE_SHIM } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +42,7 @@ assert.ok(blockStart >= 0 && blockEnd > blockStart, "backup preferences block mu
 const block = app.slice(blockStart + START.length, blockEnd);
 
 function loadApp() {
-  const context = { window: { LifeLedgerStorageSuffix: "" }, localStorage: null };
+  const context = { validPlanning, window: { LifeLedgerStorageSuffix: "" }, localStorage: null };
   vm.createContext(context);
   vm.runInContext([
     constLine(/^const BACKUP_FORMAT = .*;$/m),
@@ -260,12 +261,15 @@ test("v1, v2 and legacy inputs stay importable and yield no preferences", () => 
   assert.equal(unversioned.preferences, null);
 });
 
-test("v3 preferences are only honoured on a full backup; partial scopes and unknown scopes are ignored", () => {
+test("v3 preferences are only honoured on a full backup; partial scopes ignore preferences and unknown scopes are rejected", () => {
   const data = { habits: [], logs: {} };
   const preferences = { version: 1, values: { theme: "dark" } };
   const full = api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope: "all", data, preferences });
   assert.deepEqual(plain(full.preferences), { version: 1, values: { theme: "dark" } });
-  for (const scope of ["month", "week", "day", "weird", undefined]) {
+  for (const scope of ["weird", undefined]) {
+    assert.throws(() => api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope, data, preferences }), /invalid-backup-scope/);
+  }
+  for (const scope of ["month", "week", "day"]) {
     const imported = api.importedPayload({ format: "life-ledger-backup", schemaVersion: 3, scope, data, preferences });
     assert.equal(imported.preferences, null, String(scope));
   }
@@ -404,6 +408,7 @@ function makeWritableStorage(initial = {}) {
     getItem(key) { return data.has(key) ? data.get(key) : null; },
     setItem(key, value) { data.set(key, String(value)); },
     removeItem(key) { data.delete(key); },
+    flush: async () => null,
     snapshot() { return Object.fromEntries(data); },
     key() { throw new Error("storage enumeration is forbidden"); },
     get length() { throw new Error("storage enumeration is forbidden"); },
@@ -413,6 +418,7 @@ const SAFETY_KEY = "life-ledger-restore-safety-v1";
 function withoutSafety(snapshot) {
   const copy = { ...snapshot };
   delete copy[SAFETY_KEY];
+  delete copy[`${SAFETY_KEY}-history`];
   return copy;
 }
 const applyBackupPreferences = vm.runInContext("applyBackupPreferences", api);
@@ -540,6 +546,7 @@ const seed = { focusSettings: {} };
 const cloneData = value => JSON.parse(JSON.stringify(value));
 const $ = selector => elements[selector] || null;
 function tr(key) { return key; }
+function languageText(zh, en) { return en; }
 async function appConfirm() { return true; }
 function showToast(message) { calls.toasts.push(message); }
 function renderAll() { calls.renders++; }
@@ -571,6 +578,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
   };
   const notification = { permission };
   const context = {
+    validPlanning,
     window: { appConfirm: async () => true, LifeLedgerStorageSuffix: suffix, Notification: notification, LifeLedgerTodayCards: { reload() {} }, LifeLedgerTodayWidgets: { reload() {} }, LifeLedgerShell: { reload() { calls.shellReloads++; } }, LifeLedgerViews: { render(name) { calls.views.push(name); } } },
     Notification: notification,
     localStorage: storage,
@@ -590,6 +598,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     constLine(/^const SIDEBAR_KEY = .*;$/m),
     constLine(/^const CALENDAR_VIEW_KEY = .*;$/m),
     constLine(/^const REMINDER_KEY = .*;$/m),
+    'const workspaceSuffix = "";', // core/config.js default outside the demo preview
     constLine(/^const RESTORE_SAFETY_KEY = .*;$/m),
     RESTORE_STUBS,
     PAGE_SHIM,
@@ -602,9 +611,10 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),
     extractFunctionSource(app, "async function restorePendingImport()"),
-    extractFunctionSource(app, "function undoLastRestore()"),
+    extractFunctionSource(app, "async function undoLastRestore()"),
   ].join("\n"), context);
   assert.equal(vm.runInContext("RESTORE_SAFETY_KEY", context), SAFETY_KEY);
+  vm.runInContext("coreStore.writeLocal = () => {}; coreStore.removeRestoreSafety = key => stateStorage.removeItem(key);", context);
   context.state = JSON.parse(JSON.stringify(state ?? { habits: [], logs: {} }));
   return { context, storage, calls, elements };
 }
@@ -709,7 +719,7 @@ test("restorePendingImport keeps preferences for v1, v2 and legacy backups even 
   }
 });
 
-test("undoLastRestore restores state and preferences from a wrapper snapshot and deletes the safety key", () => {
+test("undoLastRestore restores state and preferences from a wrapper snapshot and deletes the safety key", async () => {
   const snapshot = {
     version: 1,
     savedAt: 1,
@@ -724,11 +734,11 @@ test("undoLastRestore restores state and preferences from a wrapper snapshot and
     state: NEW_DATA,
   });
   const { context, storage, calls, elements } = harness;
-  context.undoLastRestore();
+  await context.undoLastRestore();
 
   assert.deepEqual(habitIds(context.state), ["old"]);
   assert.deepEqual(plain(context.state.logs), OLD_STATE.logs);
-  assert.deepEqual(storage.snapshot(), {
+  assert.deepEqual(withoutSafety(storage.snapshot()), {
     "life-ledger-theme": "light",
     "life-ledger-font": "rounded",
     "life-ledger-reminder": JSON.stringify({ enabled: false, time: "21:00" }),
@@ -753,9 +763,9 @@ test("a full restore followed by undo returns both state and preferences to wher
   assert.notDeepEqual(withoutSafety(storage.snapshot()), CURRENT_STORED);
   assert.ok(storage.getItem(SAFETY_KEY));
 
-  context.undoLastRestore();
+  await context.undoLastRestore();
   assert.deepEqual(habitIds(context.state), ["old"]);
-  assert.deepEqual(storage.snapshot(), CURRENT_STORED, "preferences are back and the safety key is gone");
+  assert.deepEqual(withoutSafety(storage.snapshot()), CURRENT_STORED, "preferences are back and the safety key is gone");
   assert.equal(storage.getItem(SAFETY_KEY), null);
   assert.equal(context.themeChoice, "light");
   assert.equal(context.currentLang, "en");
@@ -763,7 +773,7 @@ test("a full restore followed by undo returns both state and preferences to wher
   assert.deepEqual(calls.warnings, []);
 });
 
-test("undoLastRestore restores a legacy raw-state snapshot, keeps current preferences and deletes the safety key", () => {
+test("undoLastRestore restores a legacy raw-state snapshot, keeps current preferences and deletes the safety key", async () => {
   const current = { "life-ledger-theme": "dark", "life-ledger-font": "serif", "life-ledger-language": "de", "life-ledger-cloud-token": "SECRET-token" };
   const variants = {
     "raw state": OLD_STATE,
@@ -772,11 +782,11 @@ test("undoLastRestore restores a legacy raw-state snapshot, keeps current prefer
   for (const [label, legacy] of Object.entries(variants)) {
     const harness = loadRestoreHarness({ stored: { ...current, [SAFETY_KEY]: JSON.stringify(legacy) }, state: NEW_DATA });
     const { context, storage, calls, elements } = harness;
-    context.undoLastRestore();
+    await context.undoLastRestore();
 
     assert.deepEqual(habitIds(context.state), ["old"], label);
     assert.deepEqual(plain(context.state.logs), OLD_STATE.logs, label);
-    assert.deepEqual(storage.snapshot(), current, `${label}: current preferences preserved, safety key deleted`);
+    assert.deepEqual(withoutSafety(storage.snapshot()), current, `${label}: current preferences preserved, safety key deleted`);
     assert.equal(storage.getItem(SAFETY_KEY), null, label);
     assert.deepEqual(calls.themes, [], `${label}: runtime not re-synced`);
     assert.equal(context.themeChoice, "system", label);
@@ -786,7 +796,7 @@ test("undoLastRestore restores a legacy raw-state snapshot, keeps current prefer
   }
 });
 
-test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves state and preferences alone", () => {
+test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves state and preferences alone", async () => {
   const cases = {
     "absent key": undefined,
     "not JSON": "{broken",
@@ -803,7 +813,7 @@ test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves
     const stored = rawSnapshot === undefined ? { ...prefs } : { ...prefs, [SAFETY_KEY]: rawSnapshot };
     const harness = loadRestoreHarness({ stored, state: current });
     const { context, storage, calls, elements } = harness;
-    context.undoLastRestore();
+    await context.undoLastRestore();
 
     assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: safety key deleted`);
     assert.equal(storage.getItem(SAFETY_KEY), null, `${label}: undo hidden`);
@@ -815,4 +825,68 @@ test("undoLastRestore deletes a malformed safety snapshot, hides undo and leaves
     assert.equal(calls.renders, 0, label);
     assert.equal(calls.warnings.length, 1, label);
   }
+});
+
+test("full restore, undo and older files keep the right planning notes", async () => {
+  const planning = { phases: [], currentPhaseId: "", note: "before", updatedAt: 12 };
+  const harness = loadRestoreHarness({ state: { ...OLD_STATE, planning } });
+  await restoreWith(harness, fullBackup({ data: { ...NEW_DATA, planning: { ...planning, note: "incoming" } } }));
+  assert.equal(harness.context.state.planning.note, "incoming");
+  await harness.context.undoLastRestore();
+  assert.deepEqual(plain(harness.context.state.planning), planning);
+  await restoreWith(harness, fullBackup());
+  assert.deepEqual(plain(harness.context.state.planning), planning);
+});
+
+test("consecutive restores retain the original undo point and current records", async () => {
+  const h = loadRestoreHarness({ state: OLD_STATE });
+  const alerts = [];
+  h.context.window.appAlert = async text => alerts.push(text);
+  await restoreWith(h, fullBackup());
+  const safety = h.storage.getItem(SAFETY_KEY);
+  h.context.state.logs.later = { note: "after first restore" };
+  const current = plain(h.context.state);
+  await restoreWith(h, fullBackup({ data: OLD_STATE }));
+  assert.deepEqual(plain(h.context.state), current);
+  assert.equal(h.storage.getItem(SAFETY_KEY), safety);
+  assert.equal(alerts.length, 1);
+  await h.context.undoLastRestore();
+  const history = JSON.parse(h.storage.getItem(`${SAFETY_KEY}-history`));
+  assert.equal(history[0].state.logs.later.note, "after first restore");
+});
+
+test("restore flush failure rolls back state and preferences and retains safety", async () => {
+  const h = loadRestoreHarness({ state: OLD_STATE, stored: CURRENT_STORED });
+  let flushes = 0;
+  h.storage.flush = async () => ++flushes === 2 ? new Error("disk full") : null;
+  await assert.rejects(restoreWith(h, fullBackup()), /disk full/);
+  assert.deepEqual(plain(h.context.state), OLD_STATE);
+  assert.deepEqual(withoutSafety(h.storage.snapshot()), CURRENT_STORED);
+  assert.ok(h.storage.getItem(SAFETY_KEY));
+  assert.deepEqual(h.calls.toasts, []);
+  assert.equal(h.context.backupRestoring, "");
+});
+
+test("a full recovery archive rotates instead of locking undo and later restores", async () => {
+  const history = Array.from({ length: 5 }, (_, i) => ({ state: OLD_STATE, savedAt: i }));
+  const h = loadRestoreHarness({ state: NEW_DATA, stored: {
+    [SAFETY_KEY]: JSON.stringify(OLD_STATE), [`${SAFETY_KEY}-history`]: JSON.stringify(history),
+  } });
+  await h.context.undoLastRestore();
+  assert.deepEqual(plain(h.context.state.habits), OLD_STATE.habits);
+  const kept = JSON.parse(h.storage.getItem(`${SAFETY_KEY}-history`));
+  assert.equal(kept.length, 5);
+  assert.deepEqual(kept.slice(0, 4), history.slice(1), "only the oldest archive is dropped");
+  assert.deepEqual(kept[4].state.habits, plain(NEW_DATA).habits);
+  assert.equal(h.storage.getItem(SAFETY_KEY), null);
+});
+
+test("undo never rolls back newer input received while its archive is flushing", async () => {
+  const h = loadRestoreHarness({ state: NEW_DATA, stored: { [SAFETY_KEY]: JSON.stringify(OLD_STATE) } });
+  h.storage.flush = async () => { h.context.state.logs.later = { note: "typed during archive flush" }; return null; };
+  await h.context.undoLastRestore();
+  assert.equal(h.context.state.logs.later.note, "typed during archive flush");
+  assert.deepEqual(habitIds(h.context.state), ["new"]);
+  assert.ok(h.storage.getItem(SAFETY_KEY));
+  assert.equal(h.calls.saved.length, 0);
 });

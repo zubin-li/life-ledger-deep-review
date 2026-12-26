@@ -116,3 +116,21 @@ test('AI non-empty batches with no suggestions show a friendly message and leave
   assert.equal(f.commits(), 0);
   assert.equal(JSON.stringify(f.ledger()), before);
 });
+
+test('P0 M4-5: a saved key alone never sends text; explicit automation consent is required', async () => {
+  const f = fixture();
+  const autoTidy = vm.runInContext('autoTidy', f.context);
+  let requests = 0;
+  f.core.aiAutoRows = () => f.ledger().transactions;
+  f.core.requestAiTidy = async () => { requests++; return []; };
+  await autoTidy();
+  assert.equal(requests, 0);
+  assert.equal(f.commits(), 0);
+  f.storage.set('ll-device-ai-auto-consent-v1', '1');
+  await autoTidy();
+  assert.ok(requests > 0);
+  f.storage.delete('ll-device-ai-auto-consent-v1');
+  const before = requests;
+  await autoTidy();
+  assert.equal(requests, before);
+});

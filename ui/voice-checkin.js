@@ -119,6 +119,8 @@ export function create(options) {
   let abortController = null;
   let currentContext = { date: "", isToday: false, disabled: true, terms: [] };
   let stoppedByCancel = false;
+  let recordingRequest = 0;
+  let requestingMic = false;
   let audioContext = null;
   let audioSource = null;
   let analyser = null;
@@ -230,6 +232,7 @@ export function create(options) {
   }
 
   async function startRecording() {
+    if (requestingMic || recorder) return;
     if (!globalThis.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
       showError({ name: "UnsupportedError" }, t("unsupported"));
       return;
@@ -237,15 +240,21 @@ export function create(options) {
     discardAudio();
     recordedMs = 0;
     stoppedByCancel = false;
+    requestingMic = true;
+    const request = ++recordingRequest;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const acquired = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (request !== recordingRequest) { acquired.getTracks().forEach(track => track.stop()); return; }
+      stream = acquired;
       await attachInputMeter(stream);
+      if (request !== recordingRequest) return;
       const mimeType = chooseMimeType();
       try { recorder = mimeType ? new globalThis.MediaRecorder(stream, { mimeType, audioBitsPerSecond: 96000 }) : new globalThis.MediaRecorder(stream); }
       catch { recorder = new globalThis.MediaRecorder(stream); }
       chunks = [];
-      recorder.addEventListener("dataavailable", event => { if (event.data?.size) chunks.push(event.data); });
+      recorder.addEventListener("dataavailable", event => { if (request === recordingRequest && event.data?.size) chunks.push(event.data); });
       recorder.addEventListener("stop", () => {
+        if (request !== recordingRequest) return;
         const type = recorder?.mimeType || mimeType || "audio/webm";
         releaseMedia();
         if (stoppedByCancel) { discardAudio(); return; }
@@ -258,7 +267,9 @@ export function create(options) {
       timer = setInterval(updateTimer, 250);
       updateTimer();
     } catch (error) {
-      showError(error);
+      if (request === recordingRequest) showError(error);
+    } finally {
+      if (request === recordingRequest) requestingMic = false;
     }
   }
 
@@ -328,6 +339,8 @@ export function create(options) {
   }
 
   function reset() {
+    recordingRequest++;
+    requestingMic = false;
     abortController?.abort();
     stoppedByCancel = true;
     if (recorder && recorder.state !== "inactive") recorder.stop();

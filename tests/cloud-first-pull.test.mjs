@@ -319,8 +319,23 @@ test("production wiring uses runtime guards for push, pull, reconnect, and voice
   assert.match(app, /runtime\.pullLifecycle\(/);
   assert.match(app, /runtime\.shouldReconnectPush\(result\.outcome\)/);
   assert.match(app, /\{ skipCloud: true, bumpUpdatedAt: true \}\)/);
-  assert.match(app, /if \((?:pageState\.)?cloudMode && \(!(?:pageState\.)?coreCloud\.syncReady\(\) \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) return;/);
+  assert.match(app, /if \((?:pageState\.)?cloudMode && \(!(?:pageState\.)?coreCloud\.syncReady\(\) \|\| pullResult\?\.outcome === "auth" \|\| pullResult\?\.outcome === "failure"\)\) throw new Error/);
   assert.match(app, /push\(\{ force: true, allowDuringPull: true \}\)/);
   assert.match(app, /allowDuringPull/);
   assert.doesNotMatch(app, /ensureMissingRemoteInit/);
+});
+
+test("P0 M2-3: initial and signed-out edits stay dirty and keep their timestamps", () => {
+  const h = makeHarness();
+  assert.equal(h.runtime.shouldTouchUpdatedAt(), true);
+  h.runtime.afterLocalSave();
+  assert.equal(h.runtime.state.dirty, true);
+  assert.equal(h.runtime.canPush(), false);
+  h.runtime.onAuthFailure();
+  assert.equal(h.runtime.state.dirty, true);
+  h.runtime.afterPushFailure();
+  assert.equal(h.runtime.shouldTouchUpdatedAt(), true);
+  h.runtime.afterLocalSave();
+  assert.equal(h.runtime.state.dirty, true);
+  h.runtime.clearPendingPushTimer();
 });

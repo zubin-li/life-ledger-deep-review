@@ -15,6 +15,15 @@
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
   }
+  // Undo compares against this post-import image; call again after the wizard applies its own picks.
+  function sealImportUndo(ledger, batchId) {
+    const batch = ledger.meta?.importBatches?.find(b => b.id === batchId);
+    if (!batch) return ledger;
+    const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
+    batch.undoAfter = ledger.transactions.filter(t => affected.has(t.id)).map(clone);
+    return ledger;
+  }
+
 
   function createId() {
     if (root.crypto?.randomUUID) return root.crypto.randomUUID();
@@ -293,6 +302,7 @@
         date: cols.findIndex(c => /^buchungsdatum$/i.test(c)),
         bookingDate: cols.findIndex(c => /wertstellung/i.test(c)),
         payee: cols.findIndex(c => /zahlungsempf/i.test(c)),
+        payer: cols.findIndex(c => /zahlungspflicht/i.test(c)),
         text: cols.findIndex(c => /verwendungszweck/i.test(c)),
         amount: cols.findIndex(c => /betrag/i.test(c)),
         status: cols.findIndex(c => /^status$/i.test(c)),
@@ -554,6 +564,12 @@
       const cat = ledger.categories.find(c => c.id === tx.categoryId);
       if (cat && cat.defaultSlug !== "credit-card" && !/^fallback/.test(tx.categoryReason || "")) return tx;
       if (tx.categoryReason === "saved category rule" || (tx.transfer && tx.transferAccountId && tx.transferAccountId !== card.id)) return tx;
+      // Explicit pair confirmations are authoritative and never recomputed.
+      if (ledger.meta?.importBatches?.some(b => b.transferLinks?.some(link => link.txIds?.includes(tx.id)))) return tx;
+      // Only re-evaluate transfers this rule set itself; manual or legacy ones are the user's call.
+      if (tx.transfer && tx.categoryReason !== "issuer: card repayment transfer") return tx;
+      // ponytail: coverage = any same-currency card row 1–45 days before (owner-tested rule); an exact
+      // statement-total match was tried for M3-4 but breaks fees/carry-over, so it waits for a product decision.
       const covered = (cardRows.get(card.id) || []).some(row => moneyCurrency(row) === moneyCurrency(tx) && row.date < tx.date && dayDiff(row.date, tx.date) <= 45);
       const categoryId = covered ? "" : ledger.categories.find(c => !c.archived && c.defaultSlug === "credit-card")?.id;
       if (categoryId === undefined) return tx;
@@ -778,7 +794,8 @@
         parsed.unreadable.push({ raw: cols.join(delim) });
         continue;
       }
-      const payee = colVal(cols, m.payee);
+      const payee = parsed.presetId === "dkb" && amountMinor > 0
+        ? colVal(cols, m.payer) : colVal(cols, m.payee);
       let text = colVal(cols, m.text);
       if (!text && Number.isInteger(m.text2) && m.text2 >= 0) text = colVal(cols, m.text2);
       const status = colVal(cols, m.status);
@@ -1233,6 +1250,7 @@
       }
       base.meta.importBatches.push(batch);
       if (L?.normalize) base = L.normalize(base);
+      sealImportUndo(base, batchId);
       return { ledger: base, batchId };
     }
 
@@ -1317,8 +1335,9 @@
     };
 
     const mergeOps = [];
+    const mergedTxIds = new Set();
     for (const item of plan.matched || []) {
-      const txId = merges[item.index] ?? (item.auto ? item.txId : null);
+      const txId = Object.hasOwn(merges, item.index) ? merges[item.index] : (item.auto ? item.txId : null);
       if (txId) mergeOps.push({ item, txId });
     }
     for (const item of plan.new || []) {
@@ -1326,6 +1345,11 @@
         mergeOps.push({ item, txId: merges[item.index] });
         takeNew.delete(item.index);
       }
+    }
+    for (const op of mergeOps) {
+      // A manual record may absorb at most one bank row; reject an ambiguous commit atomically.
+      if (mergedTxIds.has(op.txId)) throw new Error("duplicate-merge-target");
+      mergedTxIds.add(op.txId);
     }
     for (const op of mergeOps) applyMerge(op.item, op.txId);
 
@@ -1480,6 +1504,7 @@
     batch.accountId = batch.accountId || selections.accountId;
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);
+    sealImportUndo(base, batchId);
     return { ledger: base, batchId };
   }
 
@@ -1490,6 +1515,14 @@
     const idx = base.meta.importBatches.findIndex(b => b.id === batchId);
     if (idx < 0) return { ledger: base, undone: false };
     const batch = base.meta.importBatches[idx];
+    // Historical batches lack a trustworthy post-import image. Fail closed instead of
+    // guessing whether subsequent edits or links belong to this import.
+    if (!Array.isArray(batch.undoAfter)) return { ledger: base, undone: false, conflict: true };
+    const affectedIds = new Set(batch.undoAfter.map(t => t.id));
+    if (batch.undoAfter.some(after => JSON.stringify(base.transactions.find(t => t.id === after.id)) !== JSON.stringify(after))
+      || base.meta.importBatches.slice(idx + 1).some(b => (b.merges || []).some(m => affectedIds.has(m.txId)) || (b.transferLinks || []).some(l => l.txIds?.some(id => affectedIds.has(id))))) {
+      return { ledger: base, undone: false, conflict: true };
+    }
     const removeIds = new Set(batch.newTxIds || []);
     for (const m of batch.merges || []) {
       const txi = base.transactions.findIndex(t => t.id === m.txId);
@@ -1561,6 +1594,7 @@
     planImport,
     commitImport,
     undoImport,
+    sealImportUndo,
     accountBalance,
     checkClosingBalance,
     rowsFromStatement,

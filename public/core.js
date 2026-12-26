@@ -420,6 +420,7 @@ var LifeLedgerCore = (() => {
             createdAt: Number(b.createdAt) || 0,
             newTxIds: Array.isArray(b.newTxIds) ? b.newTxIds.filter((id) => typeof id === "string") : [],
             merges: Array.isArray(b.merges) ? b.merges.filter((m) => m && typeof m.txId === "string" && m.before) : [],
+            ...Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter((t) => t && typeof t.id === "string") } : {},
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter((id) => typeof id === "string") : []
           })).slice(-80);
@@ -450,14 +451,15 @@ var LifeLedgerCore = (() => {
     }
     function retireDuplicatePlaceholder(ledger) {
       const isPlaceholder = (a) => !a.archived && a.name === "Cash" && a.kind === "checking" && a.icon === "wallet" && !a.iban && !a.openingBalanceMinor;
-      const key = (t) => `${t.date}|${t.amountMinor}`;
+      const identified = (t) => t.source === "import" && typeof t.bankId === "string" && t.bankId.trim();
+      const key = (t) => JSON.stringify([t.bankId, t.date, t.amountMinor, t.currency, t.note]);
       for (const p of ledger.accounts.filter(isPlaceholder)) {
         const own = ledger.transactions.filter((t) => t.accountId === p.id);
-        if (!own.some((t) => t.source === "import")) continue;
+        if (!own.length || !own.every(identified)) continue;
         const twin = ledger.accounts.find((y) => {
           if (y.id === p.id || y.archived) return false;
           const pool = /* @__PURE__ */ new Map();
-          for (const t of ledger.transactions) if (t.accountId === y.id) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
+          for (const t of ledger.transactions) if (t.accountId === y.id && identified(t)) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
           return own.every((t) => {
             const n = pool.get(key(t)) || 0;
             pool.set(key(t), n - 1);
@@ -1031,6 +1033,7 @@ var LifeLedgerCore = (() => {
         accountId: typeof patch.accountId === "string" ? patch.accountId : prev.accountId,
         categoryId: typeof patch.categoryId === "string" ? patch.categoryId : prev.categoryId,
         amountMinor: Number.isInteger(patch.amountMinor) ? patch.amountMinor : prev.amountMinor,
+        ...prev.originalCurrency && Number.isInteger(patch.originalAmountMinor) ? { originalAmountMinor: patch.originalAmountMinor } : {},
         currency: typeof patch.currency === "string" ? patch.currency : prev.currency,
         date: typeof patch.date === "string" && ISO_DATE.test(patch.date) ? patch.date : prev.date,
         note: typeof patch.note === "string" ? patch.note.slice(0, 500) : prev.note,
@@ -2464,11 +2467,16 @@ var LifeLedgerCore = (() => {
       const base = normalize(current || null, options);
       if (!incoming) return base;
       const add = normalize(incoming, options);
+      const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));
+      for (const account of add.accounts) {
+        if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
+      }
       return {
         ...base,
         settings: {
           ...base.settings,
           ...add.settings,
+          ownerNames: [.../* @__PURE__ */ new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
           fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map((s) => [`${s.currency}:${s.merchantKey}`, s])).values()],
           subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map((s) => [subscriptionKey(s), s])).values()]
         },
@@ -2504,6 +2512,16 @@ var LifeLedgerCore = (() => {
       };
       if (typeof withinRange2 === "function") {
         copy.transactions = copy.transactions.filter((tx) => withinRange2(tx.date));
+      }
+      if (options.partial) {
+        copy.meta = {};
+        copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
+        for (const account of copy.accounts) delete account.iban;
+        for (const tx of copy.transactions) {
+          delete tx.iban;
+          delete tx.counterpartyIban;
+          delete tx.ownerName;
+        }
       }
       return copy;
     }
@@ -4164,7 +4182,8 @@ var LifeLedgerCore = (() => {
       return { manifest, entries };
     }
     async function parseBundlePreview(source, fileSize) {
-      const { manifest } = await parseBundleHeader(source, fileSize);
+      const { manifest, entries } = await parseBundleStream(source, fileSize);
+      for (const entry of entries) await entry.readBlob();
       return manifest;
     }
     root.LifeLedgerMediaBackup = {
@@ -4588,18 +4607,19 @@ var LifeLedgerCore = (() => {
   var params = new URLSearchParams(location.search);
   var DEMO_PREVIEW_SLUG = params.get("local-preview");
   var STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1" ? "life-ledger-preview-demo-showcase-v1" : "life-ledger-v1";
+  var workspaceSuffix = DEMO_PREVIEW_SLUG === "demo-showcase-v1" ? "-demo-showcase-v1" : "";
   var LANGUAGE_KEY = "life-ledger-language";
   var LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
   var THEME_KEY = "life-ledger-theme";
   var SIDEBAR_KEY = "life-ledger-sidebar-collapsed";
   var CALENDAR_VIEW_KEY = "life-ledger-calendar-view";
   var REMINDER_KEY = "life-ledger-reminder";
-  var RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
+  var RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1" + workspaceSuffix;
   var LOCAL_EDITION_KEY = "life-ledger-local-edition";
   var LOCAL_EDITION = "2026-10-sample-v6";
   var LOCAL_BACKUP_KEY = "life-ledger-earlier-records";
   var KEEP_ON_CLEAR = /* @__PURE__ */ new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
-  var FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
+  var FOCUS_ACTIVE_KEY = "life-ledger-focus-active" + workspaceSuffix;
   var BACKUP_FORMAT = "life-ledger-backup";
   var BACKUP_SCHEMA_VERSION = 4;
   var MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -4641,8 +4661,8 @@ var LifeLedgerCore = (() => {
   var CURRENT_STARTER_HABIT_IDS = new Set(seed.habits.map((habit) => habit.id));
   var requestedMode = params.get("mode");
   var desktopMode = params.get("desktop");
-  var cloudBaseConfigured = Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
-  var deploymentMode = requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
+  var cloudBaseConfigured = !workspaceSuffix && Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
+  var deploymentMode = requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : workspaceSuffix ? "local" : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
   var hostedCloudMode = deploymentMode === "cloudflare";
   var cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
   var photosEnabled = hostedCloudMode || cloudProvider === "local";
@@ -4657,7 +4677,9 @@ var LifeLedgerCore = (() => {
     migrateLocalStarterPack: () => migrateLocalStarterPack,
     notify: () => notify,
     onLocalSaveError: () => onLocalSaveError,
+    removeRestoreSafety: () => removeRestoreSafety,
     replaceState: () => replaceState,
+    restoreEarlierRecords: () => restoreEarlierRecords,
     save: () => save,
     stateStorage: () => stateStorage,
     subscribe: () => subscribe,
@@ -4754,6 +4776,19 @@ var LifeLedgerCore = (() => {
     const result = change(state);
     save(options);
     return result;
+  }
+  async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
+    if (stateStorage.getItem(safetyKey)) throw new Error("restore-safety-already-exists");
+    stateStorage.setItem(safetyKey, JSON.stringify(state));
+    const error = await stateStorage.flush?.();
+    if (error) throw error;
+    for (const [key, value] of Object.entries(keys)) stateStorage.setItem(key, value);
+    const writeError = await stateStorage.flush?.();
+    if (writeError) throw writeError;
+    stateStorage.removeItem(backupKey);
+  }
+  function removeRestoreSafety(key) {
+    stateStorage.removeItem(key);
   }
 
   // core/sync.js
@@ -5079,11 +5114,10 @@ var LifeLedgerCore = (() => {
       if (options.preserveUpdatedAt) return false;
       if (options.bumpUpdatedAt) return true;
       if (!deps.getCloudMode()) return true;
-      if (!state2.syncReady) return false;
       return true;
     }
     function noteDirtyAfterSave(options = {}) {
-      if (!deps.getCloudMode() || !state2.syncReady) return;
+      if (!deps.getCloudMode()) return;
       const touch = shouldTouchUpdatedAt(options);
       if (touch && (!options.skipCloud || options.bumpUpdatedAt)) state2.dirty = true;
     }
@@ -5111,7 +5145,6 @@ var LifeLedgerCore = (() => {
     }
     function onAuthFailure() {
       state2.syncReady = false;
-      state2.dirty = false;
       clearPendingPushTimer();
     }
     function afterPushSuccess2() {
@@ -5299,7 +5332,7 @@ var LifeLedgerCore = (() => {
     if (l === r) return local;
     const localAt = Number(local.meta?.updatedAt) || 0;
     const remoteAt = Number(remote.meta?.updatedAt) || 0;
-    if (!syncIsObject(base)) return remoteAt > localAt ? remote : local;
+    if (!syncIsObject(base)) base = {};
     const b = JSON.stringify(base);
     if (l === b) return remote;
     if (r === b) return local;
@@ -5674,7 +5707,7 @@ var LifeLedgerCore = (() => {
 
   // core/cloud.js
   var cloudMode = cloudProvider !== "local";
-  var cloudBaseAdapter = cloudBaseConfigured ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
+  var cloudBaseAdapter = cloudProvider === "cloudbase" ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
   var hooks = {
     status(_mode, _key) {
     },
@@ -5717,7 +5750,7 @@ var LifeLedgerCore = (() => {
   });
   var syncReady = () => runtime.state.syncReady;
   connectSyncGate(runtime);
-  var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
+  var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
   var syncBaseText;
   function readSyncBase() {
     if (syncBaseText === void 0) {
@@ -5744,15 +5777,19 @@ var LifeLedgerCore = (() => {
   }
   function mergeRemoteIntoLocal(remoteState) {
     const state2 = getState();
-    const merged = mergeCloudStates(readSyncBase(), state2, remoteState);
+    const baseline = readSyncBase() || (JSON.stringify(state2.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : void 0);
+    const merged = mergeCloudStates(baseline, state2, remoteState);
     const remoteText = JSON.stringify(remoteState);
-    writeSyncBase(remoteText);
     if (merged !== state2) {
       replaceState(merged);
       writeLocal();
     }
-    if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
-    return merged;
+    return Promise.resolve(stateStorage.flush?.()).then((error) => {
+      if (error) throw error;
+      writeSyncBase(remoteText);
+      if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+      return merged;
+    });
   }
   var seedPending = false;
   var ledgerBackfillPending = false;
@@ -5858,8 +5895,9 @@ var LifeLedgerCore = (() => {
         } catch {
           conflictBody = null;
         }
+        const losingState = cloneData(getState());
         const plan = planCloudStateConflict({
-          losingState: getState(),
+          losingState,
           storage: localStorage,
           conflictBody,
           baseRevision,
@@ -5884,8 +5922,13 @@ var LifeLedgerCore = (() => {
         hooks.conflictChanged();
         if (commit.status === "adopted") {
           const adoptedPlan = commit.plan;
-          replaceState(adoptedPlan.adoptedState);
+          const latest = getState();
+          const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+          adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
+          replaceState(adopted);
           writeLocal();
+          const persistenceError = await stateStorage.flush?.();
+          if (persistenceError) throw persistenceError;
           writeSyncBase(JSON.stringify(adoptedPlan.remoteState));
           revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
           hooks.adoptRemote(conflictBody?.payload, { full: true });
@@ -5948,7 +5991,7 @@ var LifeLedgerCore = (() => {
       const remoteState2 = mergeRemoteCloudPayload(remote2?.payload, seed, cloneData, getState().ledger);
       if (remoteState2) {
         const before = getState();
-        if (mergeRemoteIntoLocal(remoteState2) !== before) hooks.remoteApplied();
+        if (await mergeRemoteIntoLocal(remoteState2) !== before) hooks.remoteApplied();
       }
       hooks.adoptRemote(remote2?.payload, { full: true });
       authExpired = false;
@@ -5980,6 +6023,8 @@ var LifeLedgerCore = (() => {
     if (pendingResolved) {
       replaceState(pendingResolved.adoptedState);
       writeLocal();
+      const persistenceError = await stateStorage.flush?.();
+      if (persistenceError) throw persistenceError;
       const remoteText = JSON.stringify(pendingResolved.remoteState);
       writeSyncBase(remoteText);
       if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
@@ -5995,7 +6040,7 @@ var LifeLedgerCore = (() => {
     const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
     if (remoteState) {
       const before = getState();
-      if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+      if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
       parts.noteUnchanged(remoteState, getState());
     }
     hooks.adoptRemote(remote?.payload, { full: true });
@@ -8582,6 +8627,19 @@ var LifeLedgerCore = (() => {
     withinRange: () => withinRange
   });
 
+  // core/planning.js
+  var isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && (/* @__PURE__ */ new Date(`${s}T12:00:00Z`)).toISOString().slice(0, 10) === s;
+  function validPlanning(data2) {
+    if (!data2 || typeof data2 !== "object" || Array.isArray(data2) || !Array.isArray(data2.phases)) return false;
+    if (typeof data2.note !== "string" || data2.note.length > 3e4 || typeof data2.currentPhaseId !== "string") return false;
+    const ids = /* @__PURE__ */ new Set();
+    return data2.phases.every((p) => {
+      if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id) || typeof p.name !== "string" || !p.name.trim() || p.name.length > 160) return false;
+      ids.add(p.id);
+      return isDay(p.startDate) && isDay(p.endDate) && p.endDate >= p.startDate && ["active", "closed"].includes(p.status) && typeof p.focus === "string" && p.focus.length <= 1e4 && Array.isArray(p.events) && p.events.every((event) => event && typeof event === "object" && typeof event.type === "string" && typeof event.date === "string" && (event.detail === void 0 || typeof event.detail === "string"));
+    }) && (!data2.currentPhaseId || data2.phases.some((p) => p.id === data2.currentPhaseId && p.status !== "closed"));
+  }
+
   // core/insights.js
   var insights_exports = {};
   __export(insights_exports, {
@@ -8732,6 +8790,7 @@ var LifeLedgerCore = (() => {
   }
   function scopedState(state2, range, lang) {
     const result = { habits: cloneData(state2.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state2.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state2.focusSettings || seed.focusSettings), quoteSettings: cloneData(state2.quoteSettings || { mode: "auto", items: [] }), ...range.scope === "all" && state2.insights ? { insights: cloneData(state2.insights) } : {}, ...range.scope === "all" && state2.health ? { health: cloneData(state2.health) } : {}, exportMeta: { ...range, exportedAt: (/* @__PURE__ */ new Date()).toISOString() } };
+    if (range.scope === "all" && state2.planning !== void 0) result.planning = cloneData(state2.planning);
     const weekOverlaps = (key) => {
       if (range.scope === "all") return true;
       const { monday, sunday } = weekBounds(key);
@@ -8757,9 +8816,10 @@ var LifeLedgerCore = (() => {
       result.ledger = ledger.scopeLedgerForBackup(
         state2.ledger,
         (date) => withinRange(date, range),
-        { lang }
+        { lang, partial: range.scope !== "all" }
       );
     } else if (state2.ledger) {
+      if (range.scope !== "all") throw new Error("ledger-unavailable");
       result.ledger = cloneData(state2.ledger);
     }
     return result;
@@ -8788,21 +8848,26 @@ var LifeLedgerCore = (() => {
     if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
     const payload = modern ? raw.data : raw;
     if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions))) throw new Error("invalid-habits");
+    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every((v) => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
     for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
       if (payload[key] !== void 0 && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
     }
-    if (payload.focusSessions !== void 0 && !Array.isArray(payload.focusSessions)) throw new Error("invalid-focusSessions");
-    if (payload.longTermGoals !== void 0 && !Array.isArray(payload.longTermGoals)) throw new Error("invalid-longTermGoals");
+    if (!Object.values(payload.logs).every((log) => isRecord(log) && (log.completed === void 0 || Array.isArray(log.completed)))) throw new Error("invalid-logs");
+    if (!Object.values(payload.weeklyGoals || {}).every((goals) => Array.isArray(goals) && goals.every((goal) => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
+    if (payload.planning !== void 0 && !validPlanning(payload.planning)) throw new Error("invalid-planning");
+    if (payload.focusSessions !== void 0 && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
+    if (payload.longTermGoals !== void 0 && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
     if (payload.focusSettings !== void 0 && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
-    const scope = modern ? raw.scope : payload.exportMeta?.scope || "all";
+    const scope = modern ? raw.scope : payload.exportMeta === void 0 ? "all" : payload.exportMeta?.scope;
+    if (!["all", "month", "week", "day"].includes(scope) || modern && payload.exportMeta?.scope !== void 0 && payload.exportMeta.scope !== scope) throw new Error("invalid-backup-scope");
     return {
       modern,
-      scope: ["all", "month", "week", "day"].includes(scope) ? scope : "all",
+      scope,
       exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
       preferences: modern ? importedBackupPreferences(raw) : null,
       data: {
         ...cloneData(seed),
+        ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
         habits: cloneData(payload.habits),
         logs: cloneData(payload.logs),
         reviews: cloneData(payload.reviews || {}),

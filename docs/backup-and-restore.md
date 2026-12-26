@@ -42,3 +42,5 @@ For a `.llmedia` restore, use the same Import tab. Life Ledger restores the mont
 - Keep more than one dated complete backup for important long-term records.
 
 For live cross-device synchronization, deploy Life Ledger to your own Cloudflare or CloudBase account instead. Local backup and restore remains available in those deployments as an additional safeguard.
+
+Photo/video walls are excluded from both backup formats. In-app clear preserves these local databases. External site-data removal, device loss and browser profile removal still lose unexported wall media. Consecutive restores stop while an undo point exists. Undo archives post-restore edits locally before replacement; archive quota/write failure stops undo. The five-snapshot archive is not included in portable backups and currently requires maintainer-assisted extraction before archive maintenance.

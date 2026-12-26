@@ -214,9 +214,10 @@ async function compareAndSwapState(db, keyHash, payload, updatedAt, baseRevision
   };
 }
 
-// LEGACY: cached old clients send no `baseRevision`. Keep timestamp ordering and
-// remove this whole branch once those clients have expired.
+// Old clients may initialize an empty/migrated workspace, but cannot overwrite revisioned data.
 async function legacyTimestampWriteState(db, keyHash, payload, updatedAt) {
+  const current = await readStateRow(db, keyHash);
+  if (current.status === 200 && current.body.revision > 0) return stateConflict(db, keyHash);
   const split = await storeParts(db, keyHash, payload);
   if (split.tooLarge || split.missing) return STATE_TOO_LARGE;
   const serialized = await encodeStoredState(JSON.stringify(split.payload));
@@ -228,9 +229,9 @@ async function legacyTimestampWriteState(db, keyHash, payload, updatedAt) {
       payload = excluded.payload,
       updated_at = excluded.updated_at,
       revision = states.revision + 1
-    WHERE excluded.updated_at >= states.updated_at
+    WHERE states.revision = ? AND excluded.updated_at >= states.updated_at
     RETURNING updated_at, revision
-  `).bind(keyHash, serialized, updatedAt).first();
+  `).bind(keyHash, serialized, updatedAt, 0).first();
 
   if (row) {
     await cleanupParts(db, keyHash, split.refs);
@@ -241,17 +242,7 @@ async function legacyTimestampWriteState(db, keyHash, payload, updatedAt) {
   }
 
   // Stale write: nothing was stored. Report the actual current copy's metadata.
-  const current = await readStateRow(db, keyHash);
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      legacy: true,
-      applied: false,
-      updatedAt: current.status === 200 ? current.body.updatedAt : null,
-      revision: current.status === 200 ? current.body.revision : 0,
-    },
-  };
+  return stateConflict(db, keyHash);
 }
 
 // Validates a PUT body and writes it. Authentication is the caller's concern.

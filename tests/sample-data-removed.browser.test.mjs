@@ -42,6 +42,21 @@ test("local edition opens blank, drops a stored sample, and keeps it only behind
     assert.equal(Object.keys(state?.logs || {}).length, 0);
     assert.equal(await page.locator("#demoWorkspaceNotice").isHidden(), true);
 
+    // 1b. A sample the user has written into since seeding is kept with its records (P0 M2-9).
+    await page.evaluate(async () => {
+      const state = window.LifeLedgerDemoWorkspace.buildDemoWorkspace({ now: new Date(), lang: "zh", seedHabits: [] });
+      state.logs["2020-01-01"] = { note: "mine" };
+      state.meta.updatedAt = Date.parse(state.meta.demo.seededAt) + 86_400_000;
+      window.LifeLedgerStateStore.setItem("life-ledger-v1", JSON.stringify(state));
+      await window.LifeLedgerStateStore.flush();
+    });
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.LifeLedgerDemoWorkspace && window.LifeLedgerTodayWidgets);
+    await page.waitForTimeout(500);
+    state = await readState(page);
+    assert.equal(state.meta.demo.active, true);
+    assert.equal(state.logs["2020-01-01"]?.note, "mine");
+
     // 2. A device that still holds the old sample (records + a sample wall photo) drops it on the next start.
     await page.evaluate(async () => {
       const api = window.LifeLedgerDemoWorkspace;

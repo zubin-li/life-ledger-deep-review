@@ -46,7 +46,9 @@ test("a sync landing while typing does not replace the text being typed", { skip
   await page.waitForTimeout(200);
   assert.equal(await box.inputValue(), "Typing now");
   await page.keyboard.type("!");
-  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), "Typing now!");
+  // P0 M6-23: the typed text is never replaced, and the other device's text is kept too (it used to vanish).
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), "Remote copy\n\nTyping now!");
+  assert.equal(await box.inputValue(), "Remote copy\n\nTyping now!");
 }));
 
 
@@ -66,7 +68,8 @@ test("IME saves only committed text and survives an external snapshot", { skip: 
   await page.waitForTimeout(100);
   assert.equal(await box.inputValue(), 'Base拼');
   await box.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '拼' })));
-  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), 'Base拼');
+  // P0 M6-23: committed IME text is saved whole and the snapshot that landed meanwhile is kept, not overwritten.
+  assert.equal(await page.evaluate(() => LifeLedgerData.read().weeklyOutputs[LifeLedgerPage.page.selectedWorkspaceWeek]), 'Remote\n\nBase拼');
 }));
 
 test("long reflection grows after mounting on a hidden view", { skip: !hasPlaywright, timeout: 60000 }, () => withPage(async page => {

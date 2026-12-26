@@ -412,6 +412,7 @@
             createdAt: Number(b.createdAt) || 0,
             newTxIds: Array.isArray(b.newTxIds) ? b.newTxIds.filter(id => typeof id === "string") : [],
             merges: Array.isArray(b.merges) ? b.merges.filter(m => m && typeof m.txId === "string" && m.before) : [],
+            ...(Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter(t => t && typeof t.id === "string") } : {}),
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter(id => typeof id === "string") : [],
           }))
@@ -452,19 +453,20 @@
   /**
    * Early builds filed a first bank import into the auto-created "Cash" placeholder. Once the
    * same statement is imported onto its real bank account, the placeholder holds only copies.
-   * Retire it only when every one of its entries has a same-date, same-amount twin there.
+   * Only retire matching bank imports. A manual entry or missing bank reference vetoes removal.
    */
   function retireDuplicatePlaceholder(ledger) {
     const isPlaceholder = a => !a.archived && a.name === "Cash" && a.kind === "checking"
       && a.icon === "wallet" && !a.iban && !a.openingBalanceMinor;
-    const key = t => `${t.date}|${t.amountMinor}`;
+    const identified = t => t.source === "import" && typeof t.bankId === "string" && t.bankId.trim();
+    const key = t => JSON.stringify([t.bankId, t.date, t.amountMinor, t.currency, t.note]);
     for (const p of ledger.accounts.filter(isPlaceholder)) {
       const own = ledger.transactions.filter(t => t.accountId === p.id);
-      if (!own.some(t => t.source === "import")) continue;
+      if (!own.length || !own.every(identified)) continue;
       const twin = ledger.accounts.find(y => {
         if (y.id === p.id || y.archived) return false;
         const pool = new Map();
-        for (const t of ledger.transactions) if (t.accountId === y.id) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
+        for (const t of ledger.transactions) if (t.accountId === y.id && identified(t)) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
         return own.every(t => {
           const n = pool.get(key(t)) || 0;
           pool.set(key(t), n - 1);
@@ -1110,6 +1112,7 @@
       accountId: typeof patch.accountId === "string" ? patch.accountId : prev.accountId,
       categoryId: typeof patch.categoryId === "string" ? patch.categoryId : prev.categoryId,
       amountMinor: Number.isInteger(patch.amountMinor) ? patch.amountMinor : prev.amountMinor,
+      ...(prev.originalCurrency && Number.isInteger(patch.originalAmountMinor) ? { originalAmountMinor: patch.originalAmountMinor } : {}),
       currency: typeof patch.currency === "string" ? patch.currency : prev.currency,
       date: typeof patch.date === "string" && ISO_DATE.test(patch.date) ? patch.date : prev.date,
       note: typeof patch.note === "string" ? patch.note.slice(0, 500) : prev.note,
@@ -2680,9 +2683,15 @@
     const base = normalize(current || null, options);
     if (!incoming) return base;
     const add = normalize(incoming, options);
+    // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
+    const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
+    for (const account of add.accounts) {
+      if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
+    }
     return {
       ...base,
       settings: { ...base.settings, ...add.settings,
+        ownerNames: [...new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
         fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
         subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
       },
@@ -2718,6 +2727,17 @@
     };
     if (typeof withinRange === "function") {
       copy.transactions = copy.transactions.filter(tx => withinRange(tx.date));
+    }
+    if (options.partial) {
+      // Import undo snapshots contain whole transactions, even outside the requested range.
+      copy.meta = {};
+      copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
+      for (const account of copy.accounts) delete account.iban;
+      for (const tx of copy.transactions) {
+        delete tx.iban;
+        delete tx.counterpartyIban;
+        delete tx.ownerName;
+      }
     }
     return copy;
   }

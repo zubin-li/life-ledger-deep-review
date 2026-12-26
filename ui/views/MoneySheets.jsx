@@ -4,7 +4,7 @@ import { cloneElement, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
-  ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
+  aiAutoEnabled, ui, ctxNow, navNow, core, t, money, catName, ledgerState, commit, render, closeSheet, sheetHost, CURRENCIES,
   openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate, dayLabel, categoryReasonText, nextDue, payeeOf,
   aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi, openCategorySheet,
   openSettingsSheet, openImportWizard, bank, applyAiPreview, reviewPick,
@@ -64,9 +64,11 @@ export function EntrySheet({ ledger, day, today }) {
   // Rate lookup follows currency and date changes (not the first paint, like the old change listeners).
   const asked = useRef("");
   const lookup = (cur, iso) => {
+    asked.current = `${cur}:${iso}`;
+    setRate("");
     if (cur === ledgerState().settings.defaultCurrency) { setFx({ loading: false, value: null, hidden: true, text: true }); return; }
     const key = asked.current = `${cur}:${iso}`;
-    setFx(f => ({ ...f, loading: true, hidden: false, text: true }));
+    setFx({ value: null, loading: true, hidden: false, text: true });
     lookupRate(cur, iso).then(value => { if (asked.current === key) setFx({ loading: false, value, hidden: false, text: true }); });
   };
 
@@ -117,7 +119,8 @@ export function EntrySheet({ ledger, day, today }) {
       categoryReason: ui.catTouched ? "" : (core().guessCategory(led, text, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
     };
     if (draft.currency !== led.settings.defaultCurrency) {
-      const r = manual ? { rate: manual, source: "manual", rateDate: draft.date } : fx.value;
+      const r = manual ? { rate: manual, source: "manual", rateDate: draft.date }
+        : !fx.loading && asked.current === `${draft.currency}:${draft.date}` ? fx.value : null;
       if (!r) { setError(t("没有汇率：请联网或手动填写汇率。", "No rate: go online or enter one.", "Kein Kurs: online gehen oder manuell eintragen.")); f.elements.rate.focus(); return; }
       draft = core().foreignEntryDraft(draft, r, led.settings.defaultCurrency);
     }
@@ -158,7 +161,7 @@ export function EntrySheet({ ledger, day, today }) {
           </div>
           <div className="money-fxline" data-fx="" hidden={fx.hidden}>
             <span data-fx-text="">{fxText}</span>
-            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
+            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
           </div>
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">
@@ -190,8 +193,16 @@ export function EditSheet({ ledger, tx }) {
     const wasRefund = tx.amountMinor > 0 && ledgerState().categories.some(c => c.id === tx.categoryId && c.kind === "expense");
     const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
       : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
+    const foreign = tx.originalCurrency && Number.isInteger(tx.originalAmountMinor);
+    if (foreign && amountMinor !== tx.originalAmountMinor && !(Number(tx.fxRate) > 0)) {
+      setError(t("此记录缺少可靠汇率，请保留原金额。", "This entry has no reliable exchange rate. Keep its original amount.", "Diesem Eintrag fehlt ein verlässlicher Wechselkurs. Originalbetrag beibehalten.")); return;
+    }
     const res = core().updateTransaction(ledgerState(), tx.id, {
-      amountMinor, date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
+      amountMinor: foreign
+        ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Number(tx.fxRate))
+        : amountMinor,
+      ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
+      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
       accountId: form.elements.account?.value || tx.accountId,
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
@@ -221,7 +232,7 @@ export function EditSheet({ ledger, tx }) {
           <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchant(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
           <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
           {tx.categoryReason && !picked ? <p className="sub" data-category-reason="">{t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason)}</p> : null}
-          {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
+          {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" disabled defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
           {accounts.length > 1 ? <label className="money-field"><span>{t("账户", "Account", "Konto")}</span><select name="account" defaultValue={tx.accountId}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label> : null}
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">
@@ -314,11 +325,12 @@ function AiSettings() {
   };
   return (
     <section className="money-ios-group"><h4 className="money-ios-cap">{t("AI 整理（可选）", "AI tidy (optional)", "KI aufräumen (optional)")}</h4><div className="money-ios-card money-ai-settings">
-      <p>{aiSummary()}</p><p className="money-hint">{t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机；AI 的建议要你确认后才会生效。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device and suggestions need your confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät und Vorschläge brauchen deine Bestätigung.")}</p>
+      <p>{aiSummary()}</p><p className="money-hint">{t("用你自己的 AI 账号：选服务商、选模型、填上你的 API 密钥。任何兼容 OpenAI 接口的服务都可以。只把去重、去敏后的商户/收款方与备注文字发给你选的服务；密钥只存在本机。手动建议需确认；可选自动整理会发送文字并直接应用名称和分类，无需逐次确认。", "Use your own AI account: pick a provider and a model, then add your API key. Any OpenAI-compatible service works. Only deduplicated, redacted merchant/payee and note text goes to the service you pick; your key stays on this device. Manual suggestions need confirmation. Optional automation sends text and applies names/categories without another confirmation.", "Nutze dein eigenes KI-Konto: Anbieter und Modell wählen, dann deinen API-Schlüssel eintragen. Jeder OpenAI-kompatible Dienst funktioniert. Nur bereinigte, deduplizierte Händler-/Empfänger- und Notiztexte gehen an den gewählten Dienst; der Schlüssel bleibt auf diesem Gerät. Manuelle Vorschläge brauchen Bestätigung. Optionale Automatik sendet Texte und übernimmt Namen/Kategorien ohne erneute Bestätigung.")}</p>
       <form ref={form} data-ai-key-form="" onSubmit={e => { e.preventDefault(); const msg = saveAiKey(form.current); if (msg) setStatus(msg); }}><label className="money-field"><span>{t("服务商", "Provider", "Anbieter")}</span><select className="money-input" name="aiPreset" data-ai-preset="" defaultValue={preset} onChange={onPreset}><option value="">{t("请选择…", "Choose…", "Auswählen…")}</option>{core().AI_PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="custom">{t("其他（自填地址）", "Other (enter address)", "Andere (Adresse eingeben)")}</option></select></label>
       <label className="money-field"><span>{t("API 地址", "API address", "API-Adresse")}</span><input className="money-input" type="url" name="aiEndpoint" data-ai-endpoint="" autoComplete="off" spellCheck="false" maxLength={300} placeholder="https://…/v1" defaultValue={endpoint} /></label>
       <label className="money-field"><span>{t("模型", "Model", "Modell")}</span><input className="money-input" type="text" name="aiModel" data-ai-model="" list="moneyAiModels" autoComplete="off" spellCheck="false" maxLength={120} defaultValue={model} /><datalist id="moneyAiModels" data-ai-models="">{models.map(id => <option key={id} value={id}></option>)}</datalist></label>
       <label className="money-field"><span>{t("API 密钥", "API key", "API-Schlüssel")}</span><input className="money-input" type="password" name="aiKey" data-ai-key="" autoComplete="off" spellCheck="false" maxLength={256} placeholder={has ? t("已保存在本机", "Saved on this device", "Auf diesem Gerät gespeichert") : t("你自己的密钥", "Your own key", "Dein eigener Schlüssel")} /></label>
+      <label><input type="checkbox" name="aiAuto" defaultChecked={aiAutoEnabled()} />{t("我同意打开账本及导入后，自动向所选服务发送商户和备注文字，并直接应用名称和分类（可撤销更改，无法撤回发送）。", "I consent to automatically send merchant and note text to the selected provider on opening Money and after import, and apply names/categories directly (edits can be undone; sending cannot).", "Ich stimme zu, beim Öffnen und nach Import Händler- und Notiztexte automatisch an den gewählten Anbieter zu senden und Namen/Kategorien direkt zu übernehmen (Änderungen sind rückgängig zu machen, das Senden nicht).")}</label>
       <div className="money-sheet-actions"><button className="secondary-button" type="submit">{t("保存密钥", "Save key", "Schlüssel speichern")}</button><button className="secondary-button" type="button" data-ai-test="" onClick={e => testAiConnection(form.current, e.currentTarget, setStatus, setModels)}>{t("测试连接", "Test connection", "Verbindung testen")}</button><button className="secondary-button" type="button" data-ai-forget="" disabled={!has} onClick={() => { const msg = forgetAiKey(form.current); if (msg) setStatus(msg); }}>{t("忘记密钥", "Forget key", "Schlüssel vergessen")}</button></div></form>
       <p data-ai-status="" role="status" aria-live="polite">{status}</p><button className="secondary-button" type="button" data-ai-tidy="" disabled={!has} onClick={e => suggestAi(true, e.currentTarget)}>{t("整理商户名称", "Tidy names", "Namen aufräumen")}</button></div></section>
   );

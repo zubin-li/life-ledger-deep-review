@@ -38,6 +38,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   function cancelAi() {
     ++aiRun; aiController?.abort(); aiController = null; aiBusy = false;
   }
+  const AI_AUTO = "ll-device-ai-auto-consent-v1";
+  const aiAutoEnabled = () => root.localStorage?.getItem(AI_AUTO) === "1";
   const AI_ENDPOINT = "ll-device-ai-endpoint", AI_MODEL = "ll-device-ai-model";
   function aiKey() { try { return root.localStorage?.getItem(AI_KEY) || ""; } catch { return ""; } }
   function aiProvider() {
@@ -74,13 +76,13 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     if (!model) return aiError("model");
     try {
       // Device-only keys (not synced, not in backups): devicePrefs writes them to this browser's storage.
-      if (![[AI_KEY, key], [AI_ENDPOINT, endpoint], [AI_MODEL, model]].every(([name, value]) => setPref(name, value))) throw new Error("storage");
+      if (![[AI_KEY, key], [AI_ENDPOINT, endpoint], [AI_MODEL, model], [AI_AUTO, form.elements.aiAuto?.checked ? "1" : "0"]].every(([name, value]) => setPref(name, value))) throw new Error("storage");
       cancelAi(); form.reset(); openSettingsSheet(); return "";
     }
     catch { return t("无法在本机保存密钥。", "Could not save the key on this device.", "Schlüssel konnte nicht gespeichert werden."); }
   }
   function forgetAiKey(form) {
-    try { [AI_KEY, AI_ENDPOINT, AI_MODEL].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); return ""; } catch { return aiError("network"); }
+    try { [AI_KEY, AI_ENDPOINT, AI_MODEL, AI_AUTO].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); return ""; } catch { return aiError("network"); }
   }
   async function testAiConnection(form, button, setStatus, setModels) {
     const key = form.elements.aiKey.value.trim() || aiKey();
@@ -103,7 +105,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
   async function autoTidy() {
     const key = aiKey();
-    if (!key || aiBusy) return;
+    if (!key || aiBusy || !aiAutoEnabled()) return;
     const ledger = ledgerState();
     let deviceName = "";
     try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }
@@ -114,10 +116,10 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     try {
       const suggestions = [];
       for (const batch of batches) {
-        if (run !== aiRun) return;
+        if (run !== aiRun || !aiAutoEnabled()) return;
         suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider()));
       }
-      if (run !== aiRun) return;
+      if (run !== aiRun || !aiAutoEnabled()) return;
       const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
       const tried = core().markAiTried(result.ledger, batches.flatMap(b => b.items.map(item => item.key)));
       commit(tried); render();
@@ -1077,12 +1079,12 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
     const merges = {};
     (plan.matched || []).forEach(m => {
-      if (picks[m.index]?.include === false) return;
+      if (picks[m.index]?.include === false) { merges[m.index] = null; return; }
       merges[m.index] = m.txId;
     });
     (plan.new || []).concat(plan.suggestions || []).forEach(item => {
       const mid = picks[item.index]?.mergeTxId;
-      if (mid) merges[item.index] = mid;
+      if (mid && picks[item.index]?.include !== false) merges[item.index] = mid;
     });
     const transfers = [];
     const possibleOwnIndices = [];
@@ -1119,6 +1121,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       learned.add(p.learnKey);
       next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
     });
+    next = B.sealImportUndo(next, batchId); // wizard picks are part of the import, not later edits
     commit(next);
     const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
       + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);
@@ -1134,6 +1137,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       actionLabel: t("撤销", "Undo", "Rückgängig"),
       onAction: () => {
         const undone = B.undoImport(ledgerState(), batchId);
+        if (!undone.undone) ctx.toast?.(t("记录后来已更改，或旧导入缺少安全快照；未撤销。", "Later edits or a missing historical snapshot prevent safe undo. Nothing changed.", "Spätere Änderungen oder ein fehlender alter Schnappschuss verhindern sicheres Rückgängigmachen. Nichts geändert."));
         if (undone.undone) { commit(undone.ledger); render(); ctx.toast?.(t("已撤销导入", "Import undone", "Import rückgängig")); }
       },
     });
@@ -1503,7 +1507,7 @@ export {
   ledgerState, commit, render, setPref, HISTORY_YEAR_KEY, ACCOUNT_FILTER_KEY, CAT_ICONS, BRAND_ICONS, spendRollup, reviewAnalysis,
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker, closeSheet, sheetHost, CURRENCIES, openBoundPicker, pickerQuery, pickPicker, learnText, lookupRate,
-  dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
+  aiAutoEnabled, dayLabel, categoryReasonText, payeeOf, aiKey, aiProvider, aiSummary, presetFor, saveAiKey, forgetAiKey, testAiConnection, suggestAi,
   openCategorySheet, rebuildImportPlan, importCommitCount, importCommitClick, importSheetEl, closeImportWizard, importCounts, previewCells,
   presetLabel, fieldLabel, IMPORT_FIELDS, mappingReady, guessImportCategory, txLabel, setImportCategory, toggleImportLearn, importBack,
   importCopyPrompt, removeImportFile, ingestImportFiles, applyAiPreview, reviewPick, reviewApplyPeers, setIconChoice, editLabel, closeCategorySheet, saveCatEditor, catNew, catEdit, catBack, catColorPick,

@@ -38,3 +38,26 @@ test("voice entry is not restricted to today", () => {
   assert.match(stylesSource, /\.daily-journal-card \.daily-goals-heading \{ width: 100%; align-items: stretch; flex-direction: column/);
   assert.match(stylesSource, /\.journal-heading-actions \{ width: 100%; flex-direction: row; align-items: center; justify-content: space-between/);
 });
+
+test("P0 M6-1: cancel during microphone permission stops late stream and blocks duplicate requests", async () => {
+  const names = ["document", "navigator", "MediaRecorder"];
+  const descriptors = new Map(names.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let resolvePermission, calls = 0, stopped = 0, constructed = 0;
+  const permission = new Promise(resolve => { resolvePermission = resolve; });
+  try {
+    Object.defineProperty(globalThis, "document", { configurable: true, value: { getElementById: () => ({ close() {} }), addEventListener() {} } });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices: { getUserMedia() { calls++; return permission; } } } });
+    Object.defineProperty(globalThis, "MediaRecorder", { configurable: true, value: class { constructor() { constructed++; } } });
+    voice.create({ context: { disabled: false } });
+    const pending = voice.voiceActions().primary();
+    await voice.voiceActions().primary();
+    assert.equal(calls, 1);
+    voice.voiceActions().close();
+    resolvePermission({ getTracks: () => [{ stop() { stopped++; } }] });
+    await pending;
+    assert.equal(stopped, 1);
+    assert.equal(constructed, 0);
+  } finally {
+    for (const key of names) { const descriptor = descriptors.get(key); if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
+  }
+});

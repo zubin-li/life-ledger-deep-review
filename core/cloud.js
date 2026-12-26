@@ -9,14 +9,14 @@ import { stateStorage, getState, replaceState, writeLocal, save, connectSyncGate
 import { encodeBackupPreferences } from "./preferences.js";
 import { createPartCodec } from "./parts.js";
 import {
-  createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeRemoteCloudPayload,
+  createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeSyncObject, mergeRemoteCloudPayload,
   shouldBackfillCloudLedger, planCloudStateConflict, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
   readSyncConflictRecord, writeSyncConflictRecord, syncConflictRecordPendingRemote, activateSyncConflictStorageBlock,
   cloudSyncStorageBlockPaused,
 } from "./sync.js";
 
 export const cloudMode = cloudProvider !== "local";
-export const cloudBaseAdapter = cloudBaseConfigured ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
+export const cloudBaseAdapter = cloudProvider === "cloudbase" ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
 
 const hooks = {
   status(_mode, _key) {},
@@ -52,7 +52,7 @@ export const syncReady = () => runtime.state.syncReady;
 connectSyncGate(runtime);
 
 // The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
-const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
+const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
 let syncBaseText;
 export function readSyncBase() {
   if (syncBaseText === undefined) {
@@ -68,16 +68,22 @@ export function writeSyncBase(text) {
 // Takes a cloud copy in without losing this device's edits that are not uploaded yet.
 export function mergeRemoteIntoLocal(remoteState) {
   const state = getState();
-  const merged = mergeCloudStates(readSyncBase(), state, remoteState);
+  const baseline = readSyncBase() || (JSON.stringify(state.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : undefined);
+  const merged = mergeCloudStates(baseline, state, remoteState);
   const remoteText = JSON.stringify(remoteState);
-  writeSyncBase(remoteText);
   if (merged !== state) {
     replaceState(merged);
     writeLocal();
   }
-  // Anything only this device has still has to reach the cloud.
-  if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
-  return merged;
+  // Persist the records before their baseline: a crash may cause a redundant merge, never a false deletion.
+  // The caller awaits this before reporting a successful pull.
+  return Promise.resolve(stateStorage.flush?.()).then(error => {
+    if (error) throw error;
+    writeSyncBase(remoteText);
+    // Anything only this device has still has to reach the cloud.
+    if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+    return merged;
+  });
 }
 
 // A first-device seed (Today prefs, profile) found during a pull; uploaded once the pull has opened the gate.
@@ -192,8 +198,9 @@ export async function push(options = {}) {
     if (response.status === 409) {
       let conflictBody = null;
       try { conflictBody = parts.unpack(await response.json(), texts, hashes); } catch { conflictBody = null; }
+      const losingState = cloneData(getState());
       const plan = planCloudStateConflict({
-        losingState: getState(),
+        losingState,
         storage: localStorage,
         conflictBody,
         baseRevision,
@@ -220,8 +227,14 @@ export async function push(options = {}) {
       if (commit.status === "adopted") {
         // Another device (or the nightly import) saved first: both sides' edits are merged, then uploaded.
         const adoptedPlan = commit.plan;
-        replaceState(adoptedPlan.adoptedState);
+        // Changes made after this conflict was planned are newer than the plan, even with clock skew.
+        const latest = getState();
+        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+        adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
+        replaceState(adopted);
         writeLocal();
+        const persistenceError = await stateStorage.flush?.();
+        if (persistenceError) throw persistenceError;
         writeSyncBase(JSON.stringify(adoptedPlan.remoteState));
         revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
         hooks.adoptRemote(conflictBody?.payload, { full: true });
@@ -287,7 +300,7 @@ async function fetchRemoteOutcome() {
     const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
     if (remoteState) {
       const before = getState();
-      if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+      if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
     }
     hooks.adoptRemote(remote?.payload, { full: true });
     authExpired = false;
@@ -319,6 +332,8 @@ async function fetchRemoteOutcome() {
   if (pendingResolved) {
     replaceState(pendingResolved.adoptedState);
     writeLocal();
+    const persistenceError = await stateStorage.flush?.();
+    if (persistenceError) throw persistenceError;
     const remoteText = JSON.stringify(pendingResolved.remoteState);
     writeSyncBase(remoteText);
     if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
@@ -334,7 +349,7 @@ async function fetchRemoteOutcome() {
   const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
   if (remoteState) {
     const before = getState();
-    if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+    if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
     parts.noteUnchanged(remoteState, getState());
   }
   hooks.adoptRemote(remote?.payload, { full: true });
