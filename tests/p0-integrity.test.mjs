@@ -145,6 +145,12 @@ test("P0 review: fresh starter habits do not resurrect cloud deletions", async (
   await h.api.mergeRemoteIntoLocal({ habits: [], logs: { b: { note: "cloud note" } }, meta: { updatedAt: 10 } });
   assert.deepEqual(plain(h.get().habits), []);
   assert.deepEqual(plain(h.get().logs), { a: { note: "offline note" }, b: { note: "cloud note" } });
+  // A diary entry written before the first sync must not make untouched starter habits authoritative.
+  const used = cloudHarness();
+  used.context.seed.habits = [{ id: "starter", versions: [] }];
+  used.set({ habits: structuredClone(used.context.seed.habits), logs: { a: { note: "offline note" } }, meta: { updatedAt: 5 } });
+  await used.api.mergeRemoteIntoLocal({ habits: [], logs: {}, meta: { updatedAt: 10 } });
+  assert.deepEqual(plain(used.get().habits), []);
 });
 
 test("P0 review: ordinary typing never reassigns the DOM value or moves its caret", async () => {
@@ -152,6 +158,11 @@ test("P0 review: ordinary typing never reassigns the DOM value or moves its care
   let value = "a1b", writes = 0, selection;
   const field = { get value() { return value; }, set value(text) { writes++; value = text; },
     selectionStart: 2, selectionEnd: 2, selectionDirection: "none", setSelectionRange(...args) { selection = args; } };
+  field.ownerDocument = { activeElement: null };
+  setEditorText(field, "a2b");
+  assert.equal(selection, undefined, "an unfocused field never gets a caret (Safari would focus it)");
+  value = "a1b"; writes = 0;
+  field.ownerDocument.activeElement = field;
   setEditorText(field, "a1b");
   assert.equal(writes, 0);
   assert.equal(selection, undefined);

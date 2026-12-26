@@ -15,6 +15,15 @@
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
   }
+  // Undo compares against this post-import image; call again after the wizard applies its own picks.
+  function sealImportUndo(ledger, batchId) {
+    const batch = ledger.meta?.importBatches?.find(b => b.id === batchId);
+    if (!batch) return ledger;
+    const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
+    batch.undoAfter = ledger.transactions.filter(t => affected.has(t.id)).map(clone);
+    return ledger;
+  }
+
 
   function createId() {
     if (root.crypto?.randomUUID) return root.crypto.randomUUID();
@@ -1239,9 +1248,7 @@
       }
       base.meta.importBatches.push(batch);
       if (L?.normalize) base = L.normalize(base);
-      const savedBatch = base.meta.importBatches.find(b => b.id === batchId);
-      const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
-      savedBatch.undoAfter = base.transactions.filter(t => affected.has(t.id)).map(clone);
+      sealImportUndo(base, batchId);
       return { ledger: base, batchId };
     }
 
@@ -1495,9 +1502,7 @@
     batch.accountId = batch.accountId || selections.accountId;
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);
-    const savedBatch = base.meta.importBatches.find(b => b.id === batchId);
-    const affected = new Set([...(batch.newTxIds || []), ...(batch.merges || []).map(m => m.txId), ...(batch.transferLinks || []).flatMap(l => l.txIds || [])]);
-    savedBatch.undoAfter = base.transactions.filter(t => affected.has(t.id)).map(clone);
+    sealImportUndo(base, batchId);
     return { ledger: base, batchId };
   }
 
@@ -1587,6 +1592,7 @@
     planImport,
     commitImport,
     undoImport,
+    sealImportUndo,
     accountBalance,
     checkClosingBalance,
     rowsFromStatement,

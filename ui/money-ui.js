@@ -1121,6 +1121,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       learned.add(p.learnKey);
       next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
     });
+    next = B.sealImportUndo(next, batchId); // wizard picks are part of the import, not later edits
     commit(next);
     const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
       + (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.merges?.length || 0);

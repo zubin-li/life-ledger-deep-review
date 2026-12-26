@@ -353,6 +353,7 @@ export async function restorePendingImport() {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
       pageState.backupRestoring = "";
+      pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
       return;
     } finally {
       await source?.close().catch(() => {});
@@ -366,11 +367,13 @@ export async function restorePendingImport() {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
       pageState.backupRestoring = "";
+      pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
       return;
     }
   }
   if (JSON.stringify(readData()) !== JSON.stringify(beforeRestore)) {
     pageState.backupRestoring = "";
+    pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
     throw new Error("records-changed-during-restore");
   }
   let replacementText;
@@ -425,7 +428,8 @@ export async function undoLastRestore() {
     const beforeUndo = JSON.stringify(readData());
     const history = JSON.parse(pageState.stateStorage.getItem(historyKey) || "[]");
     if (!Array.isArray(history)) throw new Error("invalid-restore-history");
-    if (history.length >= 5) throw new Error("restore-history-full-export-first");
+    // Keep the five newest archives; refusing here left the safety copy behind and blocked every later restore.
+    if (history.length >= 5) history.splice(0, history.length - 4);
     beforeUndoState = JSON.parse(beforeUndo);
     beforePreferences = createRestoreSafetySnapshot(readData(), localStorage, { suffix }).preferences;
     history.push(createRestoreSafetySnapshot(readData(), localStorage, { suffix }));
