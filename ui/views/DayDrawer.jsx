@@ -1,4 +1,4 @@
-import { reconcileTextEdit, setEditorText } from "../../core/text-edit.js";
+import { syncEditorInput, setEditorText } from "../../core/text-edit.js";
 // The day panel that slides in from the right (open a calendar day, a journal photo, "open day" on Today):
 // habits ticked that day, schedule, mood (+ reason and photos) and the day's note. Data writes go through
 // updateData(); openDrawer/closeDrawer/renderDrawer stay global for the old page code that opens it.
@@ -156,8 +156,7 @@ export function DayDrawer() {
     if (isFutureDate(date)) return;
     const field = event.currentTarget;
     if (event.nativeEvent?.isComposing || field.dataset.composing === "1") return;
-    const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
-    setEditorText(field, text); field.dataset.baseline = text;
+    const text = syncEditorInput(field, getLog(date).note);
     updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
     setSaved(true);
     clearTimeout(savedTimer.current);

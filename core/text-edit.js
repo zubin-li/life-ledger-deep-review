@@ -1,13 +1,25 @@
-// Reconcile an editor's next input with a record changed by another editor/device.
-// Appends/prepends are unambiguous. For overlapping replacements retain both texts;
-// never silently discard the remote version or the user's pending draft.
-export function reconcileTextEdit(base, edited, latest) {
+// Reconcile an editor's next input with a record changed by another editor/device (M6-23/M5-32).
+// Never silently drops either side: a clean append/prepend merges, an echo of this editor's own
+// earlier save is ignored, anything else keeps both texts (remote first, then what is being typed).
+export function reconcileTextEdit(base, edited, latest, ownSaves = []) {
   base = String(base || ""); edited = String(edited || ""); latest = String(latest || "");
-  if (latest === base || latest === edited) return edited;
+  if (latest === base || latest === edited || ownSaves.includes(latest)) return edited;
   if (edited === base) return latest;
-  if (edited.startsWith(base)) return latest + edited.slice(base.length);
-  if (base && edited.endsWith(base)) return edited.slice(0, -base.length) + latest;
+  if (base && latest.startsWith(base) && edited.startsWith(base)) return latest + edited.slice(base.length);
+  if (base && latest.endsWith(base) && edited.endsWith(base)) return edited.slice(0, -base.length) + latest;
   return latest && edited ? `${latest}\n\n${edited}` : latest || edited;
+}
+
+// ponytail: last 50 texts per field, enough to recognise a sync echo while one person types.
+const ownSaves = new WeakMap();
+// Shared input step for every live text editor: merge with the stored text, show it, remember it.
+export function syncEditorInput(field, latest) {
+  const own = ownSaves.get(field) || [];
+  const text = reconcileTextEdit(field.dataset.baseline, field.value, latest, own);
+  setEditorText(field, text);
+  field.dataset.baseline = text;
+  ownSaves.set(field, [...own.slice(-49), text]);
+  return text;
 }
 
 export function setEditorText(field, text) {

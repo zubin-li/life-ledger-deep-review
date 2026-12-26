@@ -1,4 +1,4 @@
-import { reconcileTextEdit, setEditorText } from "../../core/text-edit.js";
+import { syncEditorInput, setEditorText } from "../../core/text-edit.js";
 // Timeline page (calendar / photos layouts): the month entry list, the editable day page, the photo library and the
 // empty-month art. The old renderTimeline still loads the month's photos and picks the selected day; it hands the
 // result over (timelineListModel / journalLibraryPhotos / timelineCalendarEmpty) and asks for repaints:
@@ -166,8 +166,7 @@ function DayPage({ date }) {
   const typed = event => {
     const field = event.currentTarget;
     if (event.nativeEvent?.isComposing || field.dataset.composing === "1") return;
-    const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
-    setEditorText(field, text); field.dataset.baseline = text;
+    const text = syncEditorInput(field, getLog(date).note);
     updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
     status.current.textContent = languageText("已保存", "Saved", "Gespeichert");
     refreshList(); renderJournalComposer();

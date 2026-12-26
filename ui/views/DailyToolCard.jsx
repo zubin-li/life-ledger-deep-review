@@ -20,7 +20,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
-import { reconcileTextEdit, setEditorText } from "../../core/text-edit.js";
+import { syncEditorInput } from "../../core/text-edit.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { restartClass } from "../motion.js";
 
@@ -223,9 +223,7 @@ export function JournalPopout() {
       if (event?.isComposing || field.dataset.composing === "1") return;
       const date = field.dataset.date;
       if (!date || isFutureDate(date)) return;
-      const text = reconcileTextEdit(field.dataset.baseline, field.value, getLog(date).note);
-      setEditorText(field, text);
-      field.dataset.baseline = text;
+      const text = syncEditorInput(field, getLog(date).note);
       updateData(data => { data.logs[date] = { ...getLog(date), note: text }; });
       globalThis.LifeLedgerViews.render("homeJournal");
     };
