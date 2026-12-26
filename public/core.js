@@ -450,14 +450,15 @@ var LifeLedgerCore = (() => {
     }
     function retireDuplicatePlaceholder(ledger) {
       const isPlaceholder = (a) => !a.archived && a.name === "Cash" && a.kind === "checking" && a.icon === "wallet" && !a.iban && !a.openingBalanceMinor;
-      const key = (t) => `${t.date}|${t.amountMinor}`;
+      const identified = (t) => t.source === "import" && typeof t.bankId === "string" && t.bankId.trim();
+      const key = (t) => JSON.stringify([t.bankId, t.date, t.amountMinor, t.currency, t.note]);
       for (const p of ledger.accounts.filter(isPlaceholder)) {
         const own = ledger.transactions.filter((t) => t.accountId === p.id);
-        if (!own.some((t) => t.source === "import")) continue;
+        if (!own.length || !own.every(identified)) continue;
         const twin = ledger.accounts.find((y) => {
           if (y.id === p.id || y.archived) return false;
           const pool = /* @__PURE__ */ new Map();
-          for (const t of ledger.transactions) if (t.accountId === y.id) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
+          for (const t of ledger.transactions) if (t.accountId === y.id && identified(t)) pool.set(key(t), (pool.get(key(t)) || 0) + 1);
           return own.every((t) => {
             const n = pool.get(key(t)) || 0;
             pool.set(key(t), n - 1);
@@ -2469,6 +2470,7 @@ var LifeLedgerCore = (() => {
         settings: {
           ...base.settings,
           ...add.settings,
+          ownerNames: base.settings.ownerNames,
           fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map((s) => [`${s.currency}:${s.merchantKey}`, s])).values()],
           subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map((s) => [subscriptionKey(s), s])).values()]
         },
@@ -2481,7 +2483,7 @@ var LifeLedgerCore = (() => {
           aiTried: [.../* @__PURE__ */ new Set([...base.meta.aiTried || [], ...add.meta.aiTried || []])].slice(-5e3),
           dismissedRecurringKeys: [.../* @__PURE__ */ new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])]
         },
-        accounts: mergeById(base.accounts, add.accounts),
+        accounts: mergeById(add.accounts, base.accounts),
         categories: mergeById(base.categories, add.categories),
         transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
           const byDate = String(a.date).localeCompare(String(b.date));
@@ -2504,6 +2506,11 @@ var LifeLedgerCore = (() => {
       };
       if (typeof withinRange2 === "function") {
         copy.transactions = copy.transactions.filter((tx) => withinRange2(tx.date));
+      }
+      if (options.partial) {
+        copy.meta = {};
+        copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
+        for (const account of copy.accounts) delete account.iban;
       }
       return copy;
     }
@@ -8582,6 +8589,19 @@ var LifeLedgerCore = (() => {
     withinRange: () => withinRange
   });
 
+  // core/planning.js
+  var isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && (/* @__PURE__ */ new Date(`${s}T12:00:00Z`)).toISOString().slice(0, 10) === s;
+  function validPlanning(data2) {
+    if (!data2 || typeof data2 !== "object" || Array.isArray(data2) || !Array.isArray(data2.phases)) return false;
+    if (typeof data2.note !== "string" || data2.note.length > 3e4 || typeof data2.currentPhaseId !== "string") return false;
+    const ids = /* @__PURE__ */ new Set();
+    return data2.phases.every((p) => {
+      if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id) || typeof p.name !== "string" || !p.name.trim() || p.name.length > 160) return false;
+      ids.add(p.id);
+      return isDay(p.startDate) && isDay(p.endDate) && p.endDate >= p.startDate && ["active", "closed"].includes(p.status) && typeof p.focus === "string" && p.focus.length <= 1e4 && Array.isArray(p.events) && p.events.every((event) => event && typeof event === "object" && typeof event.type === "string" && typeof event.date === "string" && (event.detail === void 0 || typeof event.detail === "string"));
+    }) && (!data2.currentPhaseId || data2.phases.some((p) => p.id === data2.currentPhaseId && p.status !== "closed"));
+  }
+
   // core/insights.js
   var insights_exports = {};
   __export(insights_exports, {
@@ -8732,6 +8752,7 @@ var LifeLedgerCore = (() => {
   }
   function scopedState(state2, range, lang) {
     const result = { habits: cloneData(state2.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state2.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state2.focusSettings || seed.focusSettings), quoteSettings: cloneData(state2.quoteSettings || { mode: "auto", items: [] }), ...range.scope === "all" && state2.insights ? { insights: cloneData(state2.insights) } : {}, ...range.scope === "all" && state2.health ? { health: cloneData(state2.health) } : {}, exportMeta: { ...range, exportedAt: (/* @__PURE__ */ new Date()).toISOString() } };
+    if (range.scope === "all" && state2.planning !== void 0) result.planning = cloneData(state2.planning);
     const weekOverlaps = (key) => {
       if (range.scope === "all") return true;
       const { monday, sunday } = weekBounds(key);
@@ -8757,9 +8778,10 @@ var LifeLedgerCore = (() => {
       result.ledger = ledger.scopeLedgerForBackup(
         state2.ledger,
         (date) => withinRange(date, range),
-        { lang }
+        { lang, partial: range.scope !== "all" }
       );
     } else if (state2.ledger) {
+      if (range.scope !== "all") throw new Error("ledger-unavailable");
       result.ledger = cloneData(state2.ledger);
     }
     return result;
@@ -8788,21 +8810,26 @@ var LifeLedgerCore = (() => {
     if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
     const payload = modern ? raw.data : raw;
     if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions))) throw new Error("invalid-habits");
+    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every((v) => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
     for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
       if (payload[key] !== void 0 && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
     }
-    if (payload.focusSessions !== void 0 && !Array.isArray(payload.focusSessions)) throw new Error("invalid-focusSessions");
-    if (payload.longTermGoals !== void 0 && !Array.isArray(payload.longTermGoals)) throw new Error("invalid-longTermGoals");
+    if (!Object.values(payload.logs).every((log) => isRecord(log) && (log.completed === void 0 || Array.isArray(log.completed)))) throw new Error("invalid-logs");
+    if (!Object.values(payload.weeklyGoals || {}).every((goals) => Array.isArray(goals) && goals.every((goal) => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
+    if (payload.planning !== void 0 && !validPlanning(payload.planning)) throw new Error("invalid-planning");
+    if (payload.focusSessions !== void 0 && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
+    if (payload.longTermGoals !== void 0 && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
     if (payload.focusSettings !== void 0 && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
-    const scope = modern ? raw.scope : payload.exportMeta?.scope || "all";
+    const scope = modern ? raw.scope : payload.exportMeta === void 0 ? "all" : payload.exportMeta?.scope;
+    if (!["all", "month", "week", "day"].includes(scope) || modern && payload.exportMeta?.scope !== void 0 && payload.exportMeta.scope !== scope) throw new Error("invalid-backup-scope");
     return {
       modern,
-      scope: ["all", "month", "week", "day"].includes(scope) ? scope : "all",
+      scope,
       exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
       preferences: modern ? importedBackupPreferences(raw) : null,
       data: {
         ...cloneData(seed),
+        ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
         habits: cloneData(payload.habits),
         logs: cloneData(payload.logs),
         reviews: cloneData(payload.reviews || {}),
