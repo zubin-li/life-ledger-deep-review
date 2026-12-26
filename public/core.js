@@ -420,6 +420,7 @@ var LifeLedgerCore = (() => {
             createdAt: Number(b.createdAt) || 0,
             newTxIds: Array.isArray(b.newTxIds) ? b.newTxIds.filter((id) => typeof id === "string") : [],
             merges: Array.isArray(b.merges) ? b.merges.filter((m) => m && typeof m.txId === "string" && m.before) : [],
+            ...Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter((t) => t && typeof t.id === "string") } : {},
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter((id) => typeof id === "string") : []
           })).slice(-80);
@@ -1032,6 +1033,7 @@ var LifeLedgerCore = (() => {
         accountId: typeof patch.accountId === "string" ? patch.accountId : prev.accountId,
         categoryId: typeof patch.categoryId === "string" ? patch.categoryId : prev.categoryId,
         amountMinor: Number.isInteger(patch.amountMinor) ? patch.amountMinor : prev.amountMinor,
+        ...prev.originalCurrency && Number.isInteger(patch.originalAmountMinor) ? { originalAmountMinor: patch.originalAmountMinor } : {},
         currency: typeof patch.currency === "string" ? patch.currency : prev.currency,
         date: typeof patch.date === "string" && ISO_DATE.test(patch.date) ? patch.date : prev.date,
         note: typeof patch.note === "string" ? patch.note.slice(0, 500) : prev.note,
@@ -4180,7 +4182,8 @@ var LifeLedgerCore = (() => {
       return { manifest, entries };
     }
     async function parseBundlePreview(source, fileSize) {
-      const { manifest } = await parseBundleHeader(source, fileSize);
+      const { manifest, entries } = await parseBundleStream(source, fileSize);
+      for (const entry of entries) await entry.readBlob();
       return manifest;
     }
     root.LifeLedgerMediaBackup = {
@@ -4604,18 +4607,19 @@ var LifeLedgerCore = (() => {
   var params = new URLSearchParams(location.search);
   var DEMO_PREVIEW_SLUG = params.get("local-preview");
   var STORAGE_KEY = DEMO_PREVIEW_SLUG === "demo-showcase-v1" ? "life-ledger-preview-demo-showcase-v1" : "life-ledger-v1";
+  var workspaceSuffix = DEMO_PREVIEW_SLUG === "demo-showcase-v1" ? "-demo-showcase-v1" : "";
   var LANGUAGE_KEY = "life-ledger-language";
   var LANGUAGE_PREFERENCE_KEY = "life-ledger-language-preference-set";
   var THEME_KEY = "life-ledger-theme";
   var SIDEBAR_KEY = "life-ledger-sidebar-collapsed";
   var CALENDAR_VIEW_KEY = "life-ledger-calendar-view";
   var REMINDER_KEY = "life-ledger-reminder";
-  var RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1";
+  var RESTORE_SAFETY_KEY = "life-ledger-restore-safety-v1" + workspaceSuffix;
   var LOCAL_EDITION_KEY = "life-ledger-local-edition";
   var LOCAL_EDITION = "2026-10-sample-v6";
   var LOCAL_BACKUP_KEY = "life-ledger-earlier-records";
   var KEEP_ON_CLEAR = /* @__PURE__ */ new Set(["life-ledger-device-profile", "life-ledger-store-v1", THEME_KEY, "life-ledger-font", LANGUAGE_KEY, LANGUAGE_PREFERENCE_KEY, SIDEBAR_KEY, LOCAL_EDITION_KEY, LOCAL_BACKUP_KEY]);
-  var FOCUS_ACTIVE_KEY = "life-ledger-focus-active";
+  var FOCUS_ACTIVE_KEY = "life-ledger-focus-active" + workspaceSuffix;
   var BACKUP_FORMAT = "life-ledger-backup";
   var BACKUP_SCHEMA_VERSION = 4;
   var MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -4657,10 +4661,10 @@ var LifeLedgerCore = (() => {
   var CURRENT_STARTER_HABIT_IDS = new Set(seed.habits.map((habit) => habit.id));
   var requestedMode = params.get("mode");
   var desktopMode = params.get("desktop");
-  var cloudBaseConfigured = Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
-  var deploymentMode = requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
+  var cloudBaseConfigured = !workspaceSuffix && Boolean(globalThis.LifeLedgerCloudBase?.deploymentConfig().configured);
+  var deploymentMode = workspaceSuffix ? "local" : requestedMode === "local" || requestedMode === "cloudflare" ? requestedMode : globalThis.LIFE_LEDGER_DEPLOYMENT_MODE || "local";
   var hostedCloudMode = deploymentMode === "cloudflare";
-  var cloudProvider = cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
+  var cloudProvider = workspaceSuffix ? "local" : cloudBaseConfigured ? "cloudbase" : hostedCloudMode ? "cloudflare" : "local";
   var photosEnabled = hostedCloudMode || cloudProvider === "local";
 
   // core/store.js
@@ -4673,7 +4677,9 @@ var LifeLedgerCore = (() => {
     migrateLocalStarterPack: () => migrateLocalStarterPack,
     notify: () => notify,
     onLocalSaveError: () => onLocalSaveError,
+    removeRestoreSafety: () => removeRestoreSafety,
     replaceState: () => replaceState,
+    restoreEarlierRecords: () => restoreEarlierRecords,
     save: () => save,
     stateStorage: () => stateStorage,
     subscribe: () => subscribe,
@@ -4770,6 +4776,19 @@ var LifeLedgerCore = (() => {
     const result = change(state);
     save(options);
     return result;
+  }
+  async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
+    if (stateStorage.getItem(safetyKey)) throw new Error("restore-safety-already-exists");
+    stateStorage.setItem(safetyKey, JSON.stringify(state));
+    const error = await stateStorage.flush?.();
+    if (error) throw error;
+    for (const [key, value] of Object.entries(keys)) stateStorage.setItem(key, value);
+    const writeError = await stateStorage.flush?.();
+    if (writeError) throw writeError;
+    stateStorage.removeItem(backupKey);
+  }
+  function removeRestoreSafety(key) {
+    stateStorage.removeItem(key);
   }
 
   // core/sync.js
@@ -5095,11 +5114,10 @@ var LifeLedgerCore = (() => {
       if (options.preserveUpdatedAt) return false;
       if (options.bumpUpdatedAt) return true;
       if (!deps.getCloudMode()) return true;
-      if (!state2.syncReady) return false;
       return true;
     }
     function noteDirtyAfterSave(options = {}) {
-      if (!deps.getCloudMode() || !state2.syncReady) return;
+      if (!deps.getCloudMode()) return;
       const touch = shouldTouchUpdatedAt(options);
       if (touch && (!options.skipCloud || options.bumpUpdatedAt)) state2.dirty = true;
     }
@@ -5127,7 +5145,6 @@ var LifeLedgerCore = (() => {
     }
     function onAuthFailure() {
       state2.syncReady = false;
-      state2.dirty = false;
       clearPendingPushTimer();
     }
     function afterPushSuccess2() {
@@ -5315,7 +5332,7 @@ var LifeLedgerCore = (() => {
     if (l === r) return local;
     const localAt = Number(local.meta?.updatedAt) || 0;
     const remoteAt = Number(remote.meta?.updatedAt) || 0;
-    if (!syncIsObject(base)) return remoteAt > localAt ? remote : local;
+    if (!syncIsObject(base)) base = {};
     const b = JSON.stringify(base);
     if (l === b) return remote;
     if (r === b) return local;
@@ -5690,7 +5707,7 @@ var LifeLedgerCore = (() => {
 
   // core/cloud.js
   var cloudMode = cloudProvider !== "local";
-  var cloudBaseAdapter = cloudBaseConfigured ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
+  var cloudBaseAdapter = cloudProvider === "cloudbase" ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
   var hooks = {
     status(_mode, _key) {
     },
@@ -5733,7 +5750,7 @@ var LifeLedgerCore = (() => {
   });
   var syncReady = () => runtime.state.syncReady;
   connectSyncGate(runtime);
-  var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1";
+  var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
   var syncBaseText;
   function readSyncBase() {
     if (syncBaseText === void 0) {
@@ -5760,15 +5777,19 @@ var LifeLedgerCore = (() => {
   }
   function mergeRemoteIntoLocal(remoteState) {
     const state2 = getState();
-    const merged = mergeCloudStates(readSyncBase(), state2, remoteState);
+    const baseline = readSyncBase() || (JSON.stringify(state2.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : void 0);
+    const merged = mergeCloudStates(baseline, state2, remoteState);
     const remoteText = JSON.stringify(remoteState);
-    writeSyncBase(remoteText);
     if (merged !== state2) {
       replaceState(merged);
       writeLocal();
     }
-    if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
-    return merged;
+    return Promise.resolve(stateStorage.flush?.()).then((error) => {
+      if (error) throw error;
+      writeSyncBase(remoteText);
+      if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+      return merged;
+    });
   }
   var seedPending = false;
   var ledgerBackfillPending = false;
@@ -5874,8 +5895,9 @@ var LifeLedgerCore = (() => {
         } catch {
           conflictBody = null;
         }
+        const losingState = cloneData(getState());
         const plan = planCloudStateConflict({
-          losingState: getState(),
+          losingState,
           storage: localStorage,
           conflictBody,
           baseRevision,
@@ -5900,8 +5922,13 @@ var LifeLedgerCore = (() => {
         hooks.conflictChanged();
         if (commit.status === "adopted") {
           const adoptedPlan = commit.plan;
-          replaceState(adoptedPlan.adoptedState);
+          const latest = getState();
+          const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+          adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
+          replaceState(adopted);
           writeLocal();
+          const persistenceError = await stateStorage.flush?.();
+          if (persistenceError) throw persistenceError;
           writeSyncBase(JSON.stringify(adoptedPlan.remoteState));
           revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
           hooks.adoptRemote(conflictBody?.payload, { full: true });
@@ -5964,7 +5991,7 @@ var LifeLedgerCore = (() => {
       const remoteState2 = mergeRemoteCloudPayload(remote2?.payload, seed, cloneData, getState().ledger);
       if (remoteState2) {
         const before = getState();
-        if (mergeRemoteIntoLocal(remoteState2) !== before) hooks.remoteApplied();
+        if (await mergeRemoteIntoLocal(remoteState2) !== before) hooks.remoteApplied();
       }
       hooks.adoptRemote(remote2?.payload, { full: true });
       authExpired = false;
@@ -5996,6 +6023,8 @@ var LifeLedgerCore = (() => {
     if (pendingResolved) {
       replaceState(pendingResolved.adoptedState);
       writeLocal();
+      const persistenceError = await stateStorage.flush?.();
+      if (persistenceError) throw persistenceError;
       const remoteText = JSON.stringify(pendingResolved.remoteState);
       writeSyncBase(remoteText);
       if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
@@ -6011,7 +6040,7 @@ var LifeLedgerCore = (() => {
     const remoteState = mergeRemoteCloudPayload(remote?.payload, seed, cloneData, getState().ledger);
     if (remoteState) {
       const before = getState();
-      if (mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+      if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
       parts.noteUnchanged(remoteState, getState());
     }
     hooks.adoptRemote(remote?.payload, { full: true });
