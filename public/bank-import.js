@@ -1007,9 +1007,6 @@
       for (let j = i + 1; j < rows.length; j++) {
         const b = rows[j];
         if (b.pending || !b.sourceId || a.sourceId === b.sourceId) continue;
-        // A transfer leaves one account and arrives in another: a purchase and its refund in two files of the
-        // same account stay a purchase and a refund (M3-7).
-        if (a.accountId && a.accountId === b.accountId) continue;
         if (moneyCurrency(a) !== moneyCurrency(b)) continue;
         if (Math.abs(a.amountMinor) !== Math.abs(b.amountMinor)) continue;
         if (Math.sign(a.amountMinor) === Math.sign(b.amountMinor)) continue;
@@ -1042,7 +1039,6 @@
         if (tx.categorySource === "manual") continue;
         const key = txSourceKey(tx);
         if (!key || key === row.sourceId) continue;
-        if (row.accountId && tx.accountId === row.accountId) continue; // same account = refund, not transfer (M3-7)
         if (moneyCurrency(tx) !== moneyCurrency(row)) continue;
         if (Math.sign(tx.amountMinor) !== -Math.sign(row.amountMinor)) continue;
         if (Math.abs(tx.amountMinor) !== Math.abs(row.amountMinor)) continue;

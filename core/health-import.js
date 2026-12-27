@@ -66,11 +66,16 @@
   }
 
   // Scans a stream of XML text chunks for sleep and the daily quantities without holding the file.
-  async function scanText(chunks, onSample, timeZone, onQty, since) {
-    let carry = "";
+  async function scanText(chunks, onSample, timeZone, onQty, since, onExportDate) {
+    let carry = "", headChunks = onExportDate ? 3 : 0;
     const needles = onQty ? [SLEEP, QTY_TAG] : [SLEEP];
     for await (const chunk of chunks) {
       const text = carry + chunk;
+      if (headChunks > 0) { // <ExportDate value="2026-12-17 08:00:00 +0100"/> sits at the top of export.xml
+        headChunks--;
+        const m = text.match(/<ExportDate value="(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})"/);
+        if (m) { headChunks = 0; const at = Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`); if (at) onExportDate(new Date(at).toISOString()); }
+      }
       let pos = 0, keepFrom = -1;
       const next = needles.map(n => text.indexOf(n)); // each needle searched again only once passed
       for (;;) {
@@ -283,25 +288,31 @@
     } else {
       stream = file.stream();
     }
-    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone, q => qty[q.key].push(q), since);
-    return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) } };
+    let exportedAt = "";
+    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone, q => qty[q.key].push(q), since, at => { exportedAt = at; });
+    return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
   }
   // Newer export wins for the nights it contains; older nights stay. Only ~13 months are kept (a year plus the
   // month needed for "same time last year"):
   // the full history (back to 2019 here, ~190 KB) would ride along with every sync for nothing.
   // ponytail: fixed 400-day window; make it a setting if long-term sleep trends are ever shown.
-  function merge(prev, nights, now = new Date().toISOString(), steps = {}, vitals = {}) {
+  function merge(prev, nights, now = new Date().toISOString(), steps = {}, vitals = {}, exportedAt = "") {
     const cutoff = new Date(Date.parse(now) - 400 * 86400000).toISOString().slice(0, 10);
     const recent = all => Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
     const old = prev && typeof prev === "object" ? prev : {};
     const days = Object.keys(nights).filter(d => d >= cutoff).sort();
+    // An export older than the one already imported only fills days that are missing; it never replaces a day
+    // a newer, more complete export already wrote (M6-7).
+    const older = !!(exportedAt && old.exportedAt && exportedAt < old.exportedAt);
+    const join = (had = {}, got = {}) => (older ? { ...got, ...had } : { ...had, ...got });
     const v = {};
-    for (const k of ["rhr", "hrv", "vo2"]) v[k] = recent({ ...(old.vitals?.[k] || {}), ...(vitals[k] || {}) });
+    for (const k of ["rhr", "hrv", "vo2"]) v[k] = recent(join(old.vitals?.[k], vitals[k]));
     return {
       ...old,
-      sleep: recent({ ...(old.sleep || {}), ...nights }),
-      steps: recent({ ...(old.steps || {}), ...steps }),
+      sleep: recent(join(old.sleep, nights)),
+      steps: recent(join(old.steps, steps)),
       vitals: v,
+      ...(exportedAt && !older ? { exportedAt } : {}),
       importedAt: now,
       lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" },
     };
@@ -324,10 +335,10 @@
         busy = true;
         const status = input._onStatus;
         try {
-          const { sleep: nights, steps, vitals } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
+          const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
           const n = Object.keys(nights).length;
           if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
-          window.LifeLedgerData.update(data => { data.health = merge(data.health, nights, undefined, steps, vitals); });
+          window.LifeLedgerData.update(data => { data.health = merge(data.health, nights, undefined, steps, vitals, exportedAt); });
           const state = window.LifeLedgerData.read();
           if (n) window.LifeLedgerTodayCards?.show("sleep");
           if (Object.keys(state.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
