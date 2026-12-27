@@ -490,11 +490,10 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
   let connections = await connectionsFor(env, keyHash);
   // A connection carried over from the one-account version has a placeholder identity; when its token has
   // expired it never learns the real one. Reconnecting adopts that row instead of adding a twin (M1-33).
-  // Only when it is the same Google account (a calendar it had selected is in this account's list); another
-  // account added next to it gets its own row instead of taking the old one over.
-  const ownIds = new Set(calendarItems.map(item => item.id));
+  // Only when it is the same Google account: the old row had this account's own primary calendar selected (a shared
+  // or holiday calendar is no proof). Another account gets its own row instead of taking the old one over.
   const legacy = !existing && connections.find(connection => String(connection.provider_account_id || "").startsWith("legacy:")
-    && parsedCalendarIds(connection.selected_calendar_ids).some(id => ownIds.has(id)));
+    && parsedCalendarIds(connection.selected_calendar_ids).includes(identity.providerAccountId));
   if (legacy) {
     await env.DB.prepare(`
       UPDATE calendar_connections SET provider_account_id = ?, updated_at = ? WHERE key_hash = ? AND connection_id = ?

@@ -76,11 +76,12 @@ export async function purgeDeletedImages(d, now = Date.now()) {
   const items = Object.values(d?.weeks || {}).flatMap(w => w.items || []);
   const keep = new Set(items.filter(i => !d.deleted?.[i.id]).flatMap(ids));
   const drop = new Set(items.filter(i => d.deleted?.[i.id] && now - d.deleted[i.id] > 30 * 864e5).flatMap(ids).filter(id => !keep.has(id)));
+  // ponytail: on-device copies only. In the cloud edition this device's copy of the data may be older than the
+  // server's (a restore not pulled yet could still use an image), and the server deletes without checking, so cloud
+  // images stay; a server-side sweep that checks references is the upgrade if their space ever matters.
+  if (cloud()) return 0;
   for (const id of drop) {
-    try {
-      if (!cloud()) await run(ns(), "readwrite", s => s.delete(id));
-      else await fetch(`/api/wall/${id}`, { method: "DELETE", credentials: "same-origin" });
-    } catch { /* tried again next time */ }
+    try { await run(ns(), "readwrite", s => s.delete(id)); } catch { /* tried again next time */ }
   }
   return drop.size;
 }

@@ -2810,7 +2810,16 @@
     // categories next to a fresh default set with other ids (M3-23).
     // "Nothing of its own" means accounts, categories and settings still exactly as a new device makes them
     // (ids aside); a renamed account or category, an IBAN or a changed setting is kept by merging instead.
-    const shape = l => JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => (typeof v === "string" && /^ledger-\d+-[0-9a-f]+$/.test(v) ? "#" : v));
+    // Ids (UUIDs, or ledger-<time>-<random> without crypto) become their order of first use, so references still match.
+    const ID = /^(?:ledger-\d+-[0-9a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+    const shape = l => {
+      const seen = new Map();
+      return JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => {
+        if (typeof v !== "string" || !ID.test(v)) return v;
+        if (!seen.has(v)) seen.set(v, seen.size);
+        return `#${seen.get(v)}`;
+      });
+    };
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
       && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
     if (!current || pristine) return add;

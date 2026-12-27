@@ -1344,7 +1344,8 @@ var LifeLedgerCore = (() => {
         }
         const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
         if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options) && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
-          postOne(rec, `${prevYm}-${String(dom).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
+          const [py, pm] = prevYm.split("-").map(Number), lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+          postOne(rec, `${prevYm}-${String(Math.min(dom, lastDay)).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
         }
         if (dayNum < dom) return;
         if (rec.skippedMonths?.includes(ym)) return;
@@ -2548,7 +2549,8 @@ var LifeLedgerCore = (() => {
       const base = normalize(current || null, options);
       if (!incoming) return base;
       const add = normalize(incoming, options);
-      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && base.categories.every((c) => c.defaultSlug) && !(base.meta.importBatches || []).length;
+      const shape = (l) => JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => typeof v === "string" && /^ledger-\d+-[0-9a-f]+$/.test(v) ? "#" : v);
+      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options));
       if (!current || pristine) return add;
       const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));
       for (const account of add.accounts) {
@@ -4045,6 +4047,7 @@ var LifeLedgerCore = (() => {
         const stored = load();
         if (JSON.stringify(stored) !== JSON.stringify(active)) {
           active = stored;
+          lastSecond = null;
           if (active?.status === "running") startTicker();
           else stopTicker();
         }
@@ -5493,7 +5496,7 @@ var LifeLedgerCore = (() => {
   function mergeSyncObject(base, local, remote, localNewer) {
     const b = syncIsObject(base) ? base : {};
     const localAt = Number(local.updatedAt), remoteAt = Number(remote.updatedAt);
-    if (local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
+    if (localNewer !== "always" && local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
       localNewer = localAt > remoteAt;
     }
     const out = {};
@@ -6144,7 +6147,7 @@ var LifeLedgerCore = (() => {
         if (commit.status === "adopted") {
           const adoptedPlan = commit.plan;
           const latest = getState();
-          const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+          const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, "always");
           adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
           replaceState(adopted);
           writeLocal();
