@@ -1431,8 +1431,13 @@
         recurringId: rec.id,
       }, options);
       if (!result) return;
+      // Same id on every device for "this item, this month": two devices posting it before they sync merge
+      // into one entry instead of two (M3-19).
+      const stableId = `auto-${rec.id}-${ym}`;
+      const entry = result.ledger.transactions.find(tx => tx.id === result.transaction.id);
+      if (entry && !result.ledger.transactions.some(tx => tx.id === stableId)) entry.id = stableId;
       current = result.ledger;
-      posted.push(result.transaction);
+      posted.push(entry || result.transaction);
     });
     return posted.length ? { ledger: current, transactions: posted } : null;
   }

@@ -339,6 +339,11 @@ export async function restorePendingImport() {
   if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
     restored.planning = pageState.cloneData(readData().planning);
   }
+  // Backups from before the ledger existed have none: keep the current one rather than erasing it here while
+  // other devices put it back on the next sync (M2-15).
+  if (isComplete && !demoWasActive && restored.ledger === undefined && readData().ledger !== undefined) {
+    restored.ledger = pageState.cloneData(readData().ledger);
+  }
   if (media?.androidImport && media?.androidUri) {
     pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");

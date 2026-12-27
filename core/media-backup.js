@@ -56,11 +56,19 @@
     };
   }
 
-  async function inspectPhoto(photo, fetcher = fetch) {
+  // An expired sign-in answers a photo URL with a login page (200, text/html): that must fail the export, not
+  // be packed as a "photo" that never opens again (M2-19).
+  async function readPhoto(photo, fetcher) {
     const response = await fetcher(photo.url, { credentials: "same-origin" });
-    if (!response.ok) throw new Error(`Unable to read photo ${photo.id}`);
+    if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
     const blob = await response.blob();
-    return photoManifestEntry(photo, blob);
+    const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
+    if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+    return blob;
+  }
+
+  async function inspectPhoto(photo, fetcher = fetch) {
+    return photoManifestEntry(photo, await readPhoto(photo, fetcher));
   }
 
   async function writeBundle(sink, backup, photos, fetcher = fetch) {
@@ -82,9 +90,7 @@
     await sink.write(manifestBytes);
     for (let index = 0; index < photos.length; index += 1) {
       const photo = photos[index];
-      const response = await fetcher(photo.url, { credentials: "same-origin" });
-      if (!response.ok) throw new Error(`Unable to read photo ${photo.id}`);
-      const blob = await response.blob();
+      const blob = await readPhoto(photo, fetcher);
       try {
         if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
         await copyBlobInChunks(blob, sink);

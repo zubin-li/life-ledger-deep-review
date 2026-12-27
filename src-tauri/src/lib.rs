@@ -15,7 +15,7 @@ use tauri::{
 };
 use url::Url;
 
-const MAX_JSON_IMPORT_BYTES: u64 = 10 * 1024 * 1024;
+const MAX_JSON_IMPORT_BYTES: u64 = 50 * 1024 * 1024; // = web MAX_IMPORT_BYTES (ARCH-7)
 const MAX_BINARY_IMPORT_BYTES: u64 = 160 * 1024 * 1024;
 const BACKUP_FILENAME_HEADER: &str = "x-life-ledger-filename";
 const BACKUP_CANCELLED_ERROR: &str = "backup-cancelled";
@@ -619,7 +619,7 @@ fn open_local_window(app: AppHandle) -> Result<(), String> {
     .initialization_script(
         r#"
 window.LifeLedgerDesktopBridge = {
-  saveBackupJson: (payload) => window.__TAURI__.core.invoke("save_backup_json", payload),
+  saveBackupJson: (payload) => window.__TAURI__.core.invoke("save_backup_json", { payload }),
   openBackupJson: () => window.__TAURI__.core.invoke("open_backup_json"),
   saveBackupBinary: (bytes, filename) => window.__TAURI__.core.invoke(
     "save_backup_binary",
