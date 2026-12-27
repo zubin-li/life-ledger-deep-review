@@ -154,12 +154,19 @@
   }
 
   /** One-time repair when old seeds overwrote English `name` with zh/de, plus default-label renames when the field still equals a shipped label. */
-  function repairDefaultCategoryNames(categories) {
+  // Runs once per ledger (once = false afterwards only fills missing labels): an owner who renames a default
+  // category to what happens to be an old default label keeps that name too (M3-22).
+  function repairDefaultCategoryNames(categories, once = true) {
     if (!Array.isArray(categories)) return categories;
     return categories.map(cat => {
       const def = defaultDefForCategory(cat);
       if (!def) return cat;
       const next = { ...cat };
+      if (!once) {
+        if (!next.nameZh) next.nameZh = def.zh;
+        if (!next.nameDe) next.nameDe = def.de;
+        return next;
+      }
       const old = def.old || {};
       const nameWasLocalized = next.name === def.zh || next.name === def.de
         || (old.name || []).includes(next.name)
@@ -288,6 +295,7 @@
       defaultFixedCategories(fresh);
       ensurePrimaryAccount(fresh);
       applyCategoryGroups(fresh);
+      fresh.meta.categoryNamesRepairedV1 = true; // fresh seeds carry the right names; nothing to repair later
       return fresh;
     }
     const ledger = emptyLedger();
@@ -406,6 +414,7 @@
       if (raw.meta.categoryGroupsV1 === true) ledger.meta.categoryGroupsV1 = true;
       // Kept like V1: without it the V2 regrouping ran on every load and moved the owner's groupings back (M3-22).
       if (raw.meta.categoryGroupsV2 === true) ledger.meta.categoryGroupsV2 = true;
+      if (raw.meta.categoryNamesRepairedV1 === true) ledger.meta.categoryNamesRepairedV1 = true;
       if (Array.isArray(raw.meta.importBatches)) {
         ledger.meta.importBatches = raw.meta.importBatches
           .filter(b => b && typeof b.id === "string")
@@ -443,7 +452,8 @@
       }
     }
     if (!Array.isArray(ledger.meta.dismissedRecurringKeys)) ledger.meta.dismissedRecurringKeys = [];
-    ledger.categories = repairDefaultCategoryNames(ledger.categories);
+    ledger.categories = repairDefaultCategoryNames(ledger.categories, ledger.meta.categoryNamesRepairedV1 !== true);
+    ledger.meta.categoryNamesRepairedV1 = true;
     ledger.categories = seedDefaultCategories(ledger.categories, options.lang);
     supplementDefaultCategories(ledger);
     applyCategoryGroups(ledger);
@@ -1356,6 +1366,7 @@
     if (!unlinked) return false;
     const at = base.recurring.findIndex(r => r.id === rec.id);
     const ahead = base.recurring.slice(0, Math.max(0, at)).filter(r => r.cadence !== "weekly" && sameRecurringShape(r, rec)
+      && !r.skippedMonths?.includes(ym)
       && !base.transactions.some(tx => inMonth(tx) && tx.recurringId === r.id)).length;
     return unlinked > ahead;
   }

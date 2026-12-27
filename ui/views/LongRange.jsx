@@ -100,7 +100,7 @@ function reworded(a, b) {
   let p = 0, q = 0;
   while (p < a.length && p < b.length && a[p] === b[p]) p++;
   while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
-  return p + q >= Math.min(a.length, b.length) / 2;
+  return p + q >= Math.min(a.length, b.length) * 0.75; // "Pay rent" → "Pay taxes" shares only half: a new step
 }
 export function keepSteps(old, lines) {
   const used = new Set();
