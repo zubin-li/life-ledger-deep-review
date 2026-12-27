@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -26,14 +26,14 @@ if (process.env.CI && !hasPlaywright) throw new Error("Browser tests unavailable
 // process on the owner's Mac, and each abort pops a crash dialog on his screen. Every browser test
 // imports this file, so locally run "webkit" tests on Chromium. CI or LL_WEBKIT=1 keep real WebKit.
 if (playwrightRoot && process.platform === "darwin" && !process.env.CI && process.env.LL_WEBKIT !== "1") {
-  const pw = await import(join(playwrightRoot, "index.mjs"));
+  const pw = await import(pathToFileURL(join(playwrightRoot, "index.mjs")));
   pw.webkit.launch = options => pw.chromium.launch(options);
 }
 
 // The app scripts start only once state-store.js has the saved records from IndexedDB, which can
 // be after DOMContentLoaded and load. Let page.goto/reload also wait for that, like a user would.
 if (playwrightRoot) {
-  const pw = await import(join(playwrightRoot, "index.mjs"));
+  const pw = await import(pathToFileURL(join(playwrightRoot, "index.mjs")));
   const patchPage = page => {
     const proto = Object.getPrototypeOf(page);
     if (proto.llAppReady) return page;
