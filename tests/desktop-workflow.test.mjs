@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const workflow = readFileSync(new URL("../.github/workflows/macos-desktop.yml", import.meta.url), "utf8");
 const releaseWorkflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
@@ -24,7 +24,7 @@ test("desktop workflow watches all public assets and zips the configured product
   assert.match(workflow, /\$\{TAURI_PRODUCT_NAME\}\.app/);
   assert.match(workflow, /Life-Ledger\.app\.zip/);
   assert.match(workflow, /bundle\/dmg\/\*\.dmg/);
-  assert.match(workflow, /actions\/upload-artifact@v4/);
+  assert.match(workflow, /uses: actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\b/);
   assert.equal(tauriConf.productName, "Life Ledger");
 });
 
@@ -33,9 +33,22 @@ test("release workflow builds macOS artifacts on macos-15 before attaching them 
   assert.match(releaseWorkflow, /needs:\s*verify/);
   assert.match(releaseWorkflow, /macos-artifacts:/);
   assert.match(releaseWorkflow, /needs: \[verify, macos-artifacts\]/);
-  assert.match(releaseWorkflow, /download-artifact@v4/);
+  assert.match(releaseWorkflow, /uses: actions\/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4\b/);
   assert.match(releaseWorkflow, /gh release create/);
   assert.match(releaseWorkflow, /release-assets\/dmg\/\*\.dmg/);
   assert.match(releaseWorkflow, /release-assets\/macos\/\*\.zip/);
   assert.match(releaseWorkflow, /npm run desktop:build/);
+});
+
+test("workflows pin every action to a commit and only the release job may write", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  for (const name of readdirSync(dir)) {
+    const text = readFileSync(new URL(name, dir), "utf8");
+    for (const [line] of text.matchAll(/^\s*(?:- )?uses:.*$/gm)) assert.match(line, /@[0-9a-f]{40} # \S+$/, name);
+    const checkouts = text.match(/uses: actions\/checkout@/g)?.length ?? 0;
+    assert.equal(text.match(/persist-credentials: false/g)?.length ?? 0, checkouts, name);
+  }
+  assert.match(releaseWorkflow, /^permissions:\r?\n  contents: read$/m);
+  assert.equal(releaseWorkflow.match(/contents: write/g).length, 1);
+  assert.match(releaseWorkflow, /\n  release:[\s\S]*contents: write/);
 });
