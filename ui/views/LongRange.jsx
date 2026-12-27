@@ -197,7 +197,12 @@ function HorizonDialog({ open, onClose, selectedPhase, onSaved }) {
       commit(db => {
         // The plan as stored now (a sync may have ticked steps since the dialog opened, M6-4).
         const cur = goalsOf().find(g => g.id === id) || goal;
-        const steps = keepSteps(cur?.steps || [], lines);
+        // Steps left as shown keep the stored list (a step another device added meanwhile stays); edited steps are
+        // matched to the stored ones, and stored steps the dialog never showed are kept too (M6-4).
+        const shown = (goal?.steps || []).map(s => s.text), shownIds = new Set((goal?.steps || []).map(s => s.id));
+        const edited = shown.join("\n") !== lines.join("\n");
+        const kept = keepSteps(cur?.steps || [], lines);
+        const steps = !edited ? (cur?.steps || []) : [...kept, ...(cur?.steps || []).filter(s => !shownIds.has(s.id) && !kept.some(k => k.id === s.id))];
         const now = stamp(), status = f.status.value;
         const type = !cur ? "created" : status === "completed" && cur.status !== "completed" ? "completed" : status === "paused" ? "paused" : cur.status === "completed" && status === "active" ? "reopened" : "edited";
         const data = { ...(cur || {}), id, name: f.name.value.trim(), area, phaseId: f.phaseId.value, nextAction: f.nextAction.value.trim(), startDate: f.startDate.value, reviewDate: f.reviewDate.value, status, steps, createdAt: cur?.createdAt || Date.now(), updatedAt: Date.now(), completedAt: status === "completed" ? (cur?.completedAt || now) : "", events: [...(cur?.events || []), { type, date: now, detail: "" }] };

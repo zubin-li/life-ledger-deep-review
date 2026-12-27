@@ -727,7 +727,11 @@
       if (n < 0) negative++;
       else if (n > 0) positive++;
     }
-    return negative > positive;
+    if (negative !== positive) return negative > positive;
+    // A tie (one salary, one purchase) is decided by the date style: AMEX writes 04/11/2026, German banks
+    // 04.11.2026. Without AMEX dates the file keeps its own signs (M3-6).
+    const day = columns.findIndex(c => /^datum$/i.test(String(c || "").trim()));
+    return !rows.some(row => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(row[day] || "").trim()));
   }
 
   function guessGenericMapping(columns) {
