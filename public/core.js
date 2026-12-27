@@ -2552,7 +2552,8 @@ var LifeLedgerCore = (() => {
       const ID = /^(?:ledger-\d+-[0-9a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
       const shape = (l) => {
         const seen = /* @__PURE__ */ new Map();
-        return JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => {
+        const m = l.meta || {}, learned = ["noteCategoryHints", "merchantNames", "merchantIcons", "recurringGroups", "dismissedRecurringKeys", "lastEntryAt"].map((key) => m[key]);
+        return JSON.stringify([l.accounts, l.categories, l.settings, learned], (k, v) => {
           if (typeof v !== "string" || !ID.test(v)) return v;
           if (!seen.has(v)) seen.set(v, seen.size);
           return `#${seen.get(v)}`;
