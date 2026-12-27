@@ -620,16 +620,6 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     }
     return el;
   }
-  // A sheet slides in on the next frame; closing it before that frame cancels the slide-in, so a quick open + Esc
-  // cannot leave an empty, invisible sheet layer that blocks every keyboard shortcut.
-  function slideIn(el, then) {
-    cancelAnimationFrame(el.llOpenFrame);
-    el.llOpenFrame = requestAnimationFrame(() => { el.classList.add("money-open"); then?.(); });
-  }
-  function slideOut(el) {
-    cancelAnimationFrame(el.llOpenFrame);
-    el.classList.remove("money-open");
-  }
   function closeImportWizard() {
     closeCategoryPicker(false);
     const el = document.getElementById("moneyImportSheetRoot");
@@ -1239,6 +1229,16 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     back?.focus({ preventScroll: true });
   }
 
+  // A sheet slides in on the next frame; closing it before that frame cancels the slide-in, so a quick open + Esc
+  // cannot leave an empty, invisible sheet layer that blocks every keyboard shortcut.
+  function slideIn(el, then) {
+    if (el.llOpenFrame) cancelAnimationFrame(el.llOpenFrame);
+    el.llOpenFrame = requestAnimationFrame(() => { el.classList.add("money-open"); then?.(); });
+  }
+  function slideOut(el) {
+    if (el.llOpenFrame) cancelAnimationFrame(el.llOpenFrame);
+    el.classList.remove("money-open");
+  }
   function openSettingsSheet() {
     closeImportWizard();
     ui.sheetHost = "settings";
