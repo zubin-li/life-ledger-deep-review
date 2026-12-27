@@ -92,4 +92,8 @@ test("an untouched device is recognised with real UUID ids too, and still merges
   assert.deepEqual(Array.from(U.mergeLedgerForBackup(fresh, backup).accounts, a => a.name), ["Backup Cash"]);
   fresh.accounts[0].name = "My Giro";
   assert.ok(U.mergeLedgerForBackup(fresh, backup).accounts.some(a => a.name === "My Giro"));
+  // A device whose entries were all deleted but which still has learned payee rules is not "untouched" either.
+  const learned = U.normalize(U.normalize(null));
+  learned.meta.noteCategoryHints = { "example cafe": learned.categories[0].id };
+  assert.equal(Object.keys(U.mergeLedgerForBackup(learned, backup).meta.noteCategoryHints || {}).length, 1);
 });
