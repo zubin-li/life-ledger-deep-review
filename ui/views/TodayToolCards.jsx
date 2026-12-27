@@ -184,7 +184,7 @@ function TodayLedgerSheet({ openCount }) {
   const t = useTw();
   const lang = useLang();
   useDay();
-  const input = useRef(null), panel = useRef(null), total = useRef(null), chip = useRef(null);
+  const input = useRef(null), panel = useRef(null), total = useRef(null), chip = useRef(null), opener = useRef(null);
   const [phase, setPhase] = useState("closed");   // closed → open → closing → closed
   const [value, setValue] = useState("");
   const [override, setOverride] = useState(null);
@@ -193,11 +193,15 @@ function TodayLedgerSheet({ openCount }) {
   const L = Ledger(), date = pageState.selectedPlanningDate, locale = LOCALE[lang] || "en-GB";
   const ledger = ledgerNow(), stored = ledgerNow(false);
   const close = () => {
+    // Focus goes back to what opened the sheet (M5-30).
+    const back = opener.current; opener.current = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
     setPhase("closing");
     setOverride(null);
     setTimeout(() => setPhase("closed"), document.documentElement.classList.contains("motion-reduced") ? 0 : 220);
   };
   useLayoutEffect(() => {
+    if (openCount && document.activeElement && document.activeElement !== document.body) opener.current = document.activeElement;
     setPhase("opening");
     const frame = requestAnimationFrame(() => { setPhase("open"); input.current.focus(); });
     return () => cancelAnimationFrame(frame);

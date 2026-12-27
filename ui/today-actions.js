@@ -136,7 +136,14 @@ export function dictateInto(field, button) {
   recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
   recognition.interimResults = false;
   recognition.continuous = true;
-  recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+  // The day note field is reused when the day changes: text spoken for one day is saved to that day (M5-26).
+  const targetDay = field.id === "homeDayNote" ? pageState.selectedPlanningDate : "";
+  recognition.onresult = event => {
+    const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join("");
+    if (!text.trim()) return;
+    if (!targetDay || targetDay === pageState.selectedPlanningDate) { appendToField(field, text); return; }
+    updateData(data => { const note = (getLog(targetDay).note || "").trimEnd(); data.logs[targetDay] = { ...getLog(targetDay), note: note ? `${note}\n${text.trim()}` : text.trim() }; });
+  };
   recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
   recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
   button.recognition = recognition;

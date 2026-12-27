@@ -43,7 +43,9 @@ function view(s) {
   const isFocus = s?.phase === "focus", isBreak = s?.phase === "break";
   const running = s?.status === "running", paused = s?.status === "paused";
   const readyBreak = isBreak && s?.status === "ready";
-  const duration = s?.durationMs || presetValues(readData().focusSettings?.preset || "classic").focusMinutes * 60000;
+  // Idle custom time comes from the saved setting, not the dialog's not-yet-filled input (M5-34).
+  const fs = readData().focusSettings || {};
+  const duration = s?.durationMs || (fs.preset === "custom" ? Math.max(1, Number(fs.focusMinutes) || 25) : presetValues(fs.preset || "classic").focusMinutes) * 60000;
   const remaining = s?.remainingMs ?? duration;
   return {
     isFocus, isBreak, running, paused, readyBreak,
@@ -69,6 +71,11 @@ async function releaseWakeLock() {
   const lock = wakeLock;
   wakeLock = null;
   try { await lock?.release(); } catch { /* already released */ }
+}
+// Created and resumed inside the click that starts or resumes a session, so Safari lets it play later (M5-12).
+function unlockAudio() {
+  if (!readData().focusSettings?.sound) return;
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); void audio.resume?.(); } catch { /* no audio */ }
 }
 function chime() {
   if (!readData().focusSettings?.sound) return;
@@ -108,9 +115,10 @@ function onFocusComplete(session) {
     renderReview();
   }
   void releaseWakeLock();
-  chime();
   const label = session.label || tr("focus.untitled");
-  void notify(tr("focus.completed"), tr("focus.notificationBody", { label, minutes: Math.round(session.actualMinutes) }), `life-ledger-focus-${session.id}`);
+  // Ended early or interrupted: saved, but no "focus complete" chime and notification (M5-29).
+  if (session.outcome === "completed") chime();
+  if (session.outcome === "completed") void notify(tr("focus.completed"), tr("focus.notificationBody", { label, minutes: Math.round(session.actualMinutes) }), `life-ledger-focus-${session.id}`);
   showToast(session.outcome === "completed" ? tr("focus.completed") : tr("focus.interrupted"));
   restartClass(document.querySelector("#focusClock"), "focus-complete");
 }
@@ -132,14 +140,16 @@ export function initFocusTimer() {
   });
   const active = timer.initialize();
   if (active?.status === "running") void acquireWakeLock();
+  window.addEventListener("storage", event => { if (event.key === null || event.key === pageState.FOCUS_ACTIVE_KEY) timer.refresh(); }); // other tabs (M5-19)
   document.addEventListener("visibilitychange", () => {
-    timer.reconcile();
+    timer.refresh();
     if (!document.hidden && timer.snapshot()?.status === "running") void acquireWakeLock();
   });
 }
 
 function startSession(config) {
   if (config.notify) requestNotificationPermission();
+  unlockAudio();
   timer.start({ date: isoDate(new Date()), label: config.label, linkedGoalId: "", preset: config.preset, durationMinutes: config.focusMinutes, breakMinutes: config.breakMinutes });
   setDailyToolPage("focus");
   void acquireWakeLock();
@@ -149,7 +159,7 @@ function primary() {
   if (!s) { startFromDialog(); return; }
   if (s.phase === "break" && s.status === "ready") { timer.startBreak(); void acquireWakeLock(); return; }
   if (s.status === "running") { timer.pause(); void releaseWakeLock(); }
-  else if (s.status === "paused") { timer.resume(); void acquireWakeLock(); }
+  else if (s.status === "paused") { unlockAudio(); timer.resume(); void acquireWakeLock(); }
 }
 export function handleFocusQuickPrimary() {
   if (timer?.snapshot()) { primary(); return; }

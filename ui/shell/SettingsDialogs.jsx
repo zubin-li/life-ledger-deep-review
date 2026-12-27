@@ -342,10 +342,11 @@ export function ModeDialog() {
   const guide = s.lang === "zh" ? "self-hosting.zh-CN.md" : "self-hosting.md";
   return (
     <dialog id="modeDialog" className="settings-dialog profile-dialog mode-dialog" aria-labelledby="modeDialogTitle">
-      <form method="dialog" className="settings-form" id="modeForm">
+      {/* Enter in the address field opens the edition instead of closing the dialog (M5-37). */}
+      <form method="dialog" className="settings-form" id="modeForm" onSubmit={event => { if (event.nativeEvent.submitter?.value === "cancel") return; event.preventDefault(); document.querySelector("#modeGo")?.click(); }}>
         <header>
           <h2 id="modeDialogTitle">{opened ? (cloud ? pick(s.lang, "切换到同步模式", "Switch to sync mode", "Zum Sync-Modus wechseln") : pick(s.lang, "切换到本机模式", "Switch to local mode", "Zum lokalen Modus wechseln")) : "切换到同步模式"}</h2>
-          <button className="icon-button close-settings" type="submit" value="cancel" aria-label="关闭">{"×"}</button>
+          <button className="icon-button close-settings" type="button" value="cancel" aria-label="关闭" onClick={() => document.querySelector("#modeDialog")?.close()}>{"×"}</button>
         </header>
         <p className="mode-intro" id="modeIntro">{cloud
           ? p("同步模式打开你自己部署的 Life Ledger：用邮箱验证码登录，手机、电脑和 Mac 应用看到同一份记录。", "Sync mode opens your own Life Ledger deployment: sign in with an email code and your phone, computer and Mac app share the same records.", "Der Sync-Modus öffnet deine eigene Life-Ledger-Bereitstellung: mit E-Mail-Code anmelden, Handy, Computer und Mac-App teilen dieselben Einträge.")

@@ -91,7 +91,7 @@ function weekModel() {
   const streakHabits = activeHabits(streakDate);
   const streak = startDay > todayKey || !streakHabits.length ? 0 : Math.max(0, ...streakHabits.map(h => habitStreak(h.id, streakDate)));
 
-  const focus = Math.round((data.focusSessions || []).filter(s => s.date >= startDay && s.date <= endDay && (s.outcome === "completed" || s.outcome === "finishedEarly"))
+  const focus = Math.round((data.focusSessions || []).filter(s => s.date >= startDay && s.date <= endDay && ["completed", "finishedEarly", "interrupted"].includes(s.outcome)) // "End now" minutes count too (M5-33)
     .reduce((sum, s) => sum + (Number(s.actualMinutes || s.durationMinutes) || 0), 0)); // round the total once, like Review (ARCH-6)
 
   const journalDays = started ? journalEntryDaysInRange(startDay, rangeEnd) : 0;

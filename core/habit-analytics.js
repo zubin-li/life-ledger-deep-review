@@ -102,6 +102,7 @@
       const log = logs?.[iso];
       const has = Boolean(String(log?.note || "").trim() || String(log?.moodReason || "").trim());
       if (has) streak += 1;
+      else if (i === 0 && iso === toIso(new Date())) continue; // today not written yet: not a break (M5-5)
       else break;
     }
     return streak;
