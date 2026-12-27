@@ -25,6 +25,14 @@ test("M3-20: two equal fixed charges in one category are both posted", () => {
   assert.deepEqual(plain(out.transactions).map(t => t.recurringId).sort(), ["a", "b"]);
 });
 
+test("M3-19: an automatic entry has the same id on every device, so sync merges it into one", () => {
+  const ledger = ledgerWith([{ id: "a", amountMinor: -1000 }]);
+  const one = plain(L.autoPostDueMonthlyRecurring(ledger, { today: "2026-11-06" }).transactions)[0];
+  const two = plain(L.autoPostDueMonthlyRecurring(ledger, { today: "2026-11-07" }).transactions)[0];
+  assert.equal(one.id, "auto-a-2026-11");
+  assert.equal(two.id, one.id);
+});
+
 test("M3-18: a deleted automatic entry stays deleted this month and comes back with undo", () => {
   const first = L.autoPostDueMonthlyRecurring(ledgerWith([{ id: "a", amountMinor: -1000 }]), { today: "2026-11-06" });
   const tx = plain(first.transactions)[0];

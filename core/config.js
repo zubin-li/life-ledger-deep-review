@@ -21,7 +21,8 @@ export const KEEP_ON_CLEAR = new Set(["life-ledger-device-profile", "life-ledger
 export const FOCUS_ACTIVE_KEY = "life-ledger-focus-active" + workspaceSuffix;
 export const BACKUP_FORMAT = "life-ledger-backup";
 export const BACKUP_SCHEMA_VERSION = 4;
-export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+// Same ceiling as the Mac app and above any realistic JSON export, so every backup the app writes can be read back (ARCH-7).
+export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 export const CLOUD_API = "./api/state";
 // Ledger and insights are big and change rarely (monthly import, nightly import). The cloud keeps
 // them by content hash; a device sends or downloads one only when its hash differs (src/state-store.js).

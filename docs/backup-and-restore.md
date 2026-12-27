@@ -29,7 +29,7 @@ Keep `.llmedia` files private. They are portable and intentionally readable by L
 
 A complete backup replaces the records in the current browser. A day, week, or month backup merges its records into the current history. Before either operation, Life Ledger keeps the previous state as a safety copy in the same browser; **Undo last restore** restores it.
 
-The importer validates the structure before changing anything and accepts both the current versioned backup format and JSON files exported by earlier beta releases. Files larger than 10 MB are rejected in the browser as a safety limit.
+The importer validates the structure before changing anything and accepts both the current versioned backup format and JSON files exported by earlier beta releases. Files larger than 50 MB are rejected in the browser as a safety limit.
 
 For a `.llmedia` restore, use the same Import tab. Life Ledger restores the month's records and then puts the compressed photos back: into your own private R2 bucket in a Cloudflare deployment, or onto the device in the local editions. Re-importing the same media backup is idempotent and does not duplicate photos. Media bundles larger than 160 MB are rejected.
 

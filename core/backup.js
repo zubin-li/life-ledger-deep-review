@@ -155,6 +155,31 @@ export function importDayCount(candidate) {
 
 // Partial restore: the backup's records are added; the current copy wins where both have the same record.
 export function mergeBackupData(current, incoming, lang) {
+  // A partial restore adds a backup day to the same day here instead of replacing it (M2-17): check-ins are
+  // combined, an empty field in the backup never erases one here, and two different texts are both kept
+  // (restoring the same file twice changes nothing).
+  function mergeText(here, backup) {
+    const a = String(here || ""), b = String(backup || "");
+    if (!b.trim() || a.includes(b)) return a;
+    if (!a.trim() || b.includes(a)) return b;
+    return `${a}\n\n${b}`;
+  }
+  function mergeDayLog(here, backup) {
+    if (!here || typeof here !== "object") return cloneData(backup);
+    if (!backup || typeof backup !== "object") return cloneData(here);
+    return {
+      ...cloneData(here), ...cloneData(backup),
+      completed: [...new Set([...(here.completed || []), ...(backup.completed || [])])],
+      mood: backup.mood || here.mood || "",
+      moodReason: mergeText(here.moodReason, backup.moodReason),
+      note: mergeText(here.note, backup.note),
+    };
+  }
+  function mergeDayLogs(here = {}, backup = {}) {
+    const out = { ...here };
+    for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
+    return out;
+  }
   const habits = new Map((current.habits || []).map(habit => [habit.id, cloneData(habit)]));
   (incoming.habits || []).forEach(habit => {
     const existing = habits.get(habit.id);
@@ -174,7 +199,7 @@ export function mergeBackupData(current, incoming, lang) {
   return {
     ...cloneData(current),
     habits: [...habits.values()],
-    logs: { ...(current.logs || {}), ...(incoming.logs || {}) },
+    logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
     reviews: { ...(current.reviews || {}), ...(incoming.reviews || {}) },
     dailyGoals: { ...(current.dailyGoals || {}), ...(incoming.dailyGoals || {}) },
     weeklyGoals: { ...(current.weeklyGoals || {}), ...(incoming.weeklyGoals || {}) },
