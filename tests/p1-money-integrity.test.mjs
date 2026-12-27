@@ -18,6 +18,13 @@ test("M3-12: one amount rule in the form, quick entry and bank import", () => {
     assert.equal(L.parseAmountToken(text), minor, `quick/edit ${text}`);
     assert.equal(B.parseGermanAmount(text), minor, `import ${text}`);
   }
+  for (const bad of ["31.10.2026", "15.11.", "1,2,3", "1..50", "1.234.56"]) {
+    assert.equal(L.parseMoneyInput(bad), null, `form ${bad}`);
+    assert.equal(L.parseAmountToken(bad), null, `quick/edit ${bad}`);
+    assert.equal(B.parseGermanAmount(bad), null, `import ${bad}`);
+  }
+  assert.equal(L.parseMoneyInput("500 EUR "), 50000);
+  assert.equal(L.parseMoneyInput("€ 12,50"), 1250);
 });
 
 test("M3-13: malformed or absurd statement amounts are unreadable, not guessed", () => {
@@ -60,7 +67,8 @@ test("M3-38: categorising one PayPal purchase does not relabel other PayPal sell
 test("M4-8/M4-13/M4-32/M4-38: entry sheets keep direction, honour failed saves, never learn 'Other', reject bad budgets", () => {
   const sheets = read("ui/views/MoneySheets.jsx");
   assert.match(sheets, /was > 0 \|\| cat\?\.kind === "income" \? 1 : -1/);
-  assert.equal((sheets.match(/if \(!commit\(/g) || []).length >= 2, true);
+  assert.match(sheets, /const stored = commit\(led\);\n    closeSheet\(\);\n    if \(stored\) ctx\.toast/, "a failed save closes the sheet (no double entry on retry) without claiming saved");
+  assert.match(sheets, /if \(!commit\(res\.ledger\)\) return;/);
   assert.match(sheets, /if \(text && category && \(!ui\.catTouched \|\| learnOn\)\)/);
   assert.match(sheets, /Not an amount — budget unchanged/);
   assert.match(read("core/store.js"), /catch \(error\) \{ lastSaveOk = false; onSaveError\(error\); \}/);

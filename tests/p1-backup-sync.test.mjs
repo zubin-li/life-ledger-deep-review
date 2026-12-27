@@ -17,6 +17,9 @@ test("M2-17: a partial restore adds to the same day instead of replacing it, and
   assert.match(day.note, /written after the backup/);
   assert.match(day.note, /from the backup/);
   assert.deepEqual(mergeBackupData(once, backup).logs, once.logs);
+  const conflict = mergeBackupData(here, { habits: [], logs: { "2026-10-01": { mood: "累", note: "" } } }).logs["2026-10-01"];
+  assert.equal(conflict.mood, "开心", "this device's newer mood is kept");
+  assert.equal(conflict.note, "written after the backup");
 });
 
 test("M7-4: the Mac bridge sends the backup under the payload argument the native command expects", () => {

@@ -154,26 +154,20 @@
   }
 
   /** One-time repair when old seeds overwrote English `name` with zh/de, plus default-label renames when the field still equals a shipped label. */
-  // The name repair runs once per ledger; afterwards only missing labels are filled, so a default category the
-  // owner renamed stays renamed (M3-22).
-  function repairDefaultCategoryNames(categories, once = true) {
+  function repairDefaultCategoryNames(categories) {
     if (!Array.isArray(categories)) return categories;
     return categories.map(cat => {
       const def = defaultDefForCategory(cat);
       if (!def) return cat;
       const next = { ...cat };
-      if (!once) {
-        if (!next.nameZh) next.nameZh = def.zh;
-        if (!next.nameDe) next.nameDe = def.de;
-        return next;
-      }
       const old = def.old || {};
       const nameWasLocalized = next.name === def.zh || next.name === def.de
         || (old.name || []).includes(next.name)
         || (old.zh || []).includes(next.name)
         || (old.de || []).includes(next.name);
-      const localizedFieldsMatch = next.nameZh === def.zh || next.nameDe === def.de;
-      if (nameWasLocalized || (next.name !== def.name && localizedFieldsMatch)) next.name = def.name;
+      // Only a name that IS a known default label (old seeds wrote zh/de into it) is put back. Any other name is
+      // the owner's rename and stays, on every load (M3-22).
+      if (nameWasLocalized) next.name = def.name;
       if (!next.nameZh || (old.zh || []).includes(next.nameZh)) next.nameZh = def.zh;
       if (!next.nameDe || (old.de || []).includes(next.nameDe)) next.nameDe = def.de;
       return next;
@@ -412,7 +406,6 @@
       if (raw.meta.categoryGroupsV1 === true) ledger.meta.categoryGroupsV1 = true;
       // Kept like V1: without it the V2 regrouping ran on every load and moved the owner's groupings back (M3-22).
       if (raw.meta.categoryGroupsV2 === true) ledger.meta.categoryGroupsV2 = true;
-      if (raw.meta.categoryNamesRepairedV1 === true) ledger.meta.categoryNamesRepairedV1 = true;
       if (Array.isArray(raw.meta.importBatches)) {
         ledger.meta.importBatches = raw.meta.importBatches
           .filter(b => b && typeof b.id === "string")
@@ -450,8 +443,7 @@
       }
     }
     if (!Array.isArray(ledger.meta.dismissedRecurringKeys)) ledger.meta.dismissedRecurringKeys = [];
-    ledger.categories = repairDefaultCategoryNames(ledger.categories, ledger.meta.categoryNamesRepairedV1 !== true);
-    ledger.meta.categoryNamesRepairedV1 = true;
+    ledger.categories = repairDefaultCategoryNames(ledger.categories);
     ledger.categories = seedDefaultCategories(ledger.categories, options.lang);
     supplementDefaultCategories(ledger);
     applyCategoryGroups(ledger);
@@ -513,13 +505,18 @@
   // One amount rule for every typed entry (M3-12): the last "." or "," is the decimal point only when 1–2
   // digits follow it, otherwise it groups thousands — "1.200" and "1,200" are 1200 in the form, quick entry,
   // edit sheet and bank import alike.
+  // Same rule as the bank import: a 1–2 digit tail after the last separator is the decimal part; everything
+  // before it may only hold real thousands groups ("1.200", "1,234.56"), so a date like 31.10.2026, "15.11."
+  // or "1.234.56" is not an amount.
   function unsignedAmountMinor(s) {
     if (!/^\d[\d.,]*$/.test(s)) return null;
     const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
     const digits = s.length - lastSep - 1;
-    const plain = lastSep >= 0 && digits >= 1 && digits <= 2
-      ? `${s.slice(0, lastSep).replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`
-      : s.replace(/[.,]/g, "");
+    const decimal = lastSep >= 0 && digits >= 1 && digits <= 2;
+    const whole = decimal ? s.slice(0, lastSep) : s;
+    if (/[.,]/.test(whole) && (/\./.test(whole) && /,/.test(whole) || !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+    if (decimal && whole.includes(s[lastSep])) return null;
+    const plain = decimal ? `${whole.replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}` : whole.replace(/[.,]/g, "");
     const v = Math.round(Number(plain) * 100);
     return Number.isSafeInteger(v) ? v : null;
   }
@@ -3850,7 +3847,7 @@
 
   /** "12,80" / "1.234,56" / "1,234.56" → minor units (positive), null when not a number. */
   function parseMoneyInput(text) {
-    const v = unsignedAmountMinor(String(text || "").replace(/[\s€$¥]|eur$/gi, ""));
+    const v = unsignedAmountMinor(String(text || "").replace(/\s/g, "").replace(/[€$¥]|^eur|eur$/gi, ""));
     return v > 0 ? v : null;
   }
 
