@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const coreRoot = {};
-vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot });
+vm.runInNewContext(fs.readFileSync(new URL('../core/ledger-core.js', import.meta.url), 'utf8'), { globalThis: coreRoot, URL }); // URL: provider address comparison needs it
 const L = coreRoot.LifeLedgerLedger;
 // Slices of the module source run below (the AI block has no imports).
 const source = fs.readFileSync(new URL('../ui/money-ui.js', import.meta.url), 'utf8');
@@ -115,6 +115,30 @@ test('AI non-empty batches with no suggestions show a friendly message and leave
   assert.equal(f.api.busy(), false);
   assert.equal(f.commits(), 0);
   assert.equal(JSON.stringify(f.ledger()), before);
+});
+
+test('M4-4: a saved key is never sent to, or saved for, another provider address', async () => {
+  const f = fixture(), sent = [];
+  f.core.requestAiModels = async key => { sent.push(key); return []; };
+  f.core.requestAiTidy = async (_batch, key) => { sent.push(key); return []; };
+  f.storage.set('ll-device-ai-endpoint', 'https://api.deepseek.com');
+  f.storage.set('ll-device-ai-model', 'old-model');
+  const form = f.element('[data-ai-key-form]');
+  const fill = (endpoint, model) => { Object.assign(form.elements, { aiEndpoint: { value: endpoint }, aiModel: { value: model } }); };
+  const saveAiKey = vm.runInContext('saveAiKey', f.context);
+  const before = JSON.stringify([...f.storage]), status = [];
+  fill('https://other.example/v1', 'm');
+  await f.api.testAiConnection(form, f.element('[data-ai-test]'), text => status.push(text), () => {});
+  status.push(saveAiKey(form));
+  assert.equal(sent.length, 0);
+  assert.equal(JSON.stringify([...f.storage]), before);
+  assert.ok(status.every(text => /enter the API key for this provider/.test(text)), status.join());
+  // Same address written differently, new model only: the saved key still works.
+  fill('https://api.deepseek.com/chat/completions', 'new-model');
+  await f.api.testAiConnection(form, f.element('[data-ai-test]'), () => {}, () => {});
+  assert.deepEqual(sent, ['synthetic-key', 'synthetic-key']);
+  assert.equal(saveAiKey(form), '');
+  assert.equal(f.storage.get('ll-device-ai-model'), 'new-model');
 });
 
 test('P0 M4-5: a saved key alone never sends text; explicit automation consent is required', async () => {

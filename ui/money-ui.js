@@ -68,9 +68,19 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
   }
   const aiFormProvider = form => ({ endpoint: form?.elements.aiEndpoint?.value.trim() || "", model: form?.elements.aiModel?.value.trim() || "" });
+  // A saved key belongs to the saved address: null means it must not go to the one now in the form.
+  function aiFormKey(form) {
+    const typed = form.elements.aiKey.value.trim(), saved = aiKey();
+    if (typed || !saved) return typed;
+    const url = core().aiEndpointUrl(aiFormProvider(form).endpoint);
+    // An invalid address keeps the saved key so the address error shows; nothing can be sent to it.
+    return !url || url === core().aiEndpointUrl(aiProvider().endpoint) ? saved : null;
+  }
+  const otherProviderKey = () => t("服务商地址已更换：请填写这家服务商的 API 密钥。", "The provider address changed: enter the API key for this provider.", "Die Anbieter-Adresse wurde geändert: Gib den API-Schlüssel dieses Anbieters ein.");
   /** AI settings form (ui/views/MoneySheets.jsx): each action returns the status line to show, "" for none. */
   function saveAiKey(form) {
-    const key = form.elements.aiKey.value.trim() || aiKey(), { endpoint, model } = aiFormProvider(form);
+    const key = aiFormKey(form), { endpoint, model } = aiFormProvider(form);
+    if (key === null) return otherProviderKey();
     if (!key || /\s/.test(key)) return aiError("key");
     if (!core().aiEndpointUrl(endpoint)) return aiError("endpoint");
     if (!model) return aiError("model");
@@ -85,8 +95,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     try { [AI_KEY, AI_ENDPOINT, AI_MODEL, AI_AUTO].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); return ""; } catch { return aiError("network"); }
   }
   async function testAiConnection(form, button, setStatus, setModels) {
-    const key = form.elements.aiKey.value.trim() || aiKey();
-    if (!key) { setStatus(aiError("key")); return; }
+    const key = aiFormKey(form);
+    if (!key) { setStatus(key === null ? otherProviderKey() : aiError("key")); return; }
     cancelAi();
     const run = aiRun, controller = aiController = new AbortController();
     aiBusy = true; button.disabled = true;
