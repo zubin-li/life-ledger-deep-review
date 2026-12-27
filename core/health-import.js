@@ -55,12 +55,13 @@
     return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
   }
 
-  // Units Health writes for each number; a record in another unit is converted or skipped, never summed as is (M6-16).
-  const UNITS = { steps: { count: 1 }, rhr: { "count/min": 1 }, hrv: { ms: 1, s: 1000 }, vo2: { "mL/min·kg": 1, "ml/(kg·min)": 1, "mL/(kg·min)": 1 } };
+  // Known other units are converted to the one shown (HRV in seconds → ms); records in a unit that cannot be
+  // converted (VO₂ as L/min without body weight) are skipped instead of summed as is (M6-16).
+  const UNITS = { steps: {}, rhr: { "count/s": 60 }, hrv: { s: 1000 }, vo2: { "L/min": null, "mL/min": null } };
   function qtyFromTag(tag, timeZone, since) {
     const a = attrs(tag), key = QTY[a.type?.slice(24)];
     if (!key || (since && String(a.startDate) < since)) return null;
-    const factor = a.unit ? UNITS[key][a.unit] : 1;
+    const factor = a.unit && a.unit in UNITS[key] ? UNITS[key][a.unit] : 1;
     if (factor == null) return null;
     const value = Number(a.value) * factor, start = parseTime(a.startDate, timeZone);
     if (!start || !(value > 0)) return null;
