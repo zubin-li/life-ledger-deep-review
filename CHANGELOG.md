@@ -4,6 +4,13 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-27 (Mac 3.3.2)
+
+- P1 data-safety batch (PR #74): one strict amount parser for form, quick entry and bank import; unreadable import rows listed; AMEX sign detection decided by date style on ties; merchant/PayPal category rules; edits keep refund direction; failed local saves never claim "saved"; "Other" never learned; bad budget text rejected.
+- Bank import: hand-written entries matched not hidden, distinct bank ids not duplicates, hand-picked categories not paired as transfers, cross-account cash/card hint, bank row replaces an auto-posted fixed charge, wizard category per identical row.
+- Fixed charges: deleted months stay deleted (undo restores), stable id per item and month, equal items and manual entries counted one-to-one. Backup/sync: Mac JSON backup bridge, shared 50 MB import ceiling, photo export rejects login pages, partial restore merges a day without overwriting this device, photo restore skips full days, load survives a failed write-back, "syncing" until uploaded.
+- Today follows a new day, pending check-ins saved on hide, mood reason kept; long-range plans survive a bad phase, dialogs write into the stored copy; unique insight ids; older Health export only fills gaps; renamed default categories keep their name. Reviewed by Gemini and ChatGPT over three rounds; tests run in Actions.
+
 ## [2.3.1] - 2026-12-26 (Mac 3.3.1)
 
 
