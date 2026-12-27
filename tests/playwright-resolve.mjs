@@ -6,7 +6,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const candidates = [
   join(repoRoot, "node_modules/playwright"),
-  "/Users/ashan/Documents/Codex/ll-web-cards/node_modules/playwright",
 ];
 
 export function resolvePlaywrightRoot() {

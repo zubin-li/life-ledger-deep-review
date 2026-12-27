@@ -1,5 +1,5 @@
 // Cloud state storage (D1). Shared by the Worker (src/index.js) and the local QA cloud
-// (.overnight/fakecloud.sh copies this file), so browser tests exercise the real code.
+// (tests/fakecloud/fakecloud.sh copies this file), so browser tests exercise the real code.
 //
 // Big, rarely changing sections (ledger, insights) live in state_parts, addressed by the
 // SHA-256 of their JSON; the states row holds {"$part": hash} in their place. One revision
