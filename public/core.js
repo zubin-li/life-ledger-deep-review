@@ -2549,7 +2549,15 @@ var LifeLedgerCore = (() => {
       const base = normalize(current || null, options);
       if (!incoming) return base;
       const add = normalize(incoming, options);
-      const shape = (l) => JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => typeof v === "string" && /^ledger-\d+-[0-9a-f]+$/.test(v) ? "#" : v);
+      const ID = /^(?:ledger-\d+-[0-9a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+      const shape = (l) => {
+        const seen = /* @__PURE__ */ new Map();
+        return JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => {
+          if (typeof v !== "string" || !ID.test(v)) return v;
+          if (!seen.has(v)) seen.set(v, seen.size);
+          return `#${seen.get(v)}`;
+        });
+      };
       const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options));
       if (!current || pristine) return add;
       const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));

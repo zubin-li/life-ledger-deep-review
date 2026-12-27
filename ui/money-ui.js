@@ -176,7 +176,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const root_ = showSheet(createElement(AiPreviewSheet, { ledger, suggestions, groups, namesOnly }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
     root_.querySelector(".money-sheet").focus({ preventScroll: true });
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
   /** Apply the ticked AI rows once; a second click while the sheet closes does nothing. */
   function applyAiPreview(button, suggestions, ids) {
@@ -478,7 +478,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const root_ = showSheet(createElement(ReviewSheet, { ledger, groups, n, peerIds, apply, ai: !!aiKey() }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
     root_.querySelector(".money-sheet").focus({ preventScroll: true });
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
   function reviewPick(tx, categoryId) {
     const result = core().reviewCategory(ledgerState(), tx.id, categoryId);
@@ -620,11 +620,21 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     }
     return el;
   }
+  // A sheet slides in on the next frame; closing it before that frame cancels the slide-in, so a quick open + Esc
+  // cannot leave an empty, invisible sheet layer that blocks every keyboard shortcut.
+  function slideIn(el, then) {
+    cancelAnimationFrame(el.llOpenFrame);
+    el.llOpenFrame = requestAnimationFrame(() => { el.classList.add("money-open"); then?.(); });
+  }
+  function slideOut(el) {
+    cancelAnimationFrame(el.llOpenFrame);
+    el.classList.remove("money-open");
+  }
   function closeImportWizard() {
     closeCategoryPicker(false);
     const el = document.getElementById("moneyImportSheetRoot");
     if (!el) return;
-    el.classList.remove("money-open");
+    slideOut(el);
     ui.import = null;
     setTimeout(() => { if (!ui.import) { dropImportRoot(); el.innerHTML = ""; } }, 220);
   }
@@ -921,7 +931,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     closeCategoryPicker(false);
     const root_ = showImport(createElement(ImportSheet, { ledger: ledgerState() }));
     root_.onkeydown = e => { if (e.key === "Escape") closeImportWizard(); };
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
 
   function setImportCategory(ix, categoryId) {
@@ -1202,10 +1212,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     beginPickers();
     const root_ = showSheet(createElement(EntrySheet, { ledger, day, today }));
     root_.onkeydown = sheetEscape;
-    requestAnimationFrame(() => {
-      root_.classList.add("money-open");
-      root_.querySelector("form")?.elements.amount.focus();
-    });
+    slideIn(root_, () => root_.querySelector("form")?.elements.amount.focus());
   }
   function sheetEscape(e) {
     if (e.key !== "Escape") return;
@@ -1219,7 +1226,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     closeCategoryPicker(false);
     const el = document.getElementById("moneySheetRoot");
     if (!el) return;
-    el.classList.remove("money-open");
+    slideOut(el);
     ui.sheet = null;
     const keepSettings = ui.sheetHost === "settings";
     ui.sheetHost = "";
@@ -1239,7 +1246,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const root_ = showSheet(createElement(SettingsSheet, { ledger: ledgerState() }));
     root_.onkeydown = sheetEscape; // Esc closes settings like every other sheet (M4-37)
     root_.querySelector(".money-sheet")?.focus({ preventScroll: true }); // so the key reaches it
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
 
   async function lookupRate(currency, iso) {
@@ -1288,7 +1295,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     // Same Escape contract as the entry sheet; focus moves into the dialog so the key reaches it.
     root_.onkeydown = sheetEscape;
     root_.querySelector(".money-sheet").focus(); // dialog, not the amount field: no keyboard pop-up on phones
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
 
 
@@ -1305,7 +1312,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     if (!rec) return;
     ui.sheetHost = "recurring";
     const root_ = showSheet(createElement(RecurringSheet, { ledger, rec }));
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
   }
 
   function addRecurringFromCandidate(key) {
@@ -1340,7 +1347,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       if (ui.catSheet?.edit) { ui.catSheet.edit = null; renderCatSheet(); return; }
       closeCategorySheet();
     };
-    requestAnimationFrame(() => root_.classList.add("money-open"));
+    slideIn(root_);
     return root_;
   }
   /* Category manager actions (ui/views/MoneySheets.jsx renders the list and editor). */
@@ -1421,7 +1428,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.sheetHost = "";
     const el = document.getElementById("moneySheetRoot");
     if (!el) return;
-    el.classList.remove("money-open");
+    slideOut(el);
     setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
     document.querySelector("[data-open-categories]")?.focus();
   }
