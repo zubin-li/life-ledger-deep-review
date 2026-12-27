@@ -327,8 +327,9 @@ var LifeLedgerCore = (() => {
       if (raw.settings && typeof raw.settings === "object") {
         const s = raw.settings;
         ledger.settings = {
-          defaultCurrency: typeof s.defaultCurrency === "string" ? s.defaultCurrency : "EUR",
-          secondaryCurrency: typeof s.secondaryCurrency === "string" ? s.secondaryCurrency : "CNY",
+          // Intl throws on anything but three letters; records keep their own stored currency.
+          defaultCurrency: /^[A-Za-z]{3}$/.test(s.defaultCurrency) ? s.defaultCurrency : "EUR",
+          secondaryCurrency: /^[A-Za-z]{3}$/.test(s.secondaryCurrency) ? s.secondaryCurrency : "CNY",
           perEntryCurrency: s.perEntryCurrency !== false,
           autoFx: s.autoFx !== false,
           monthlyBudgetMinor: Number.isInteger(s.monthlyBudgetMinor) && s.monthlyBudgetMinor > 0 ? s.monthlyBudgetMinor : 0,
@@ -979,10 +980,15 @@ var LifeLedgerCore = (() => {
       });
       return [...totals.entries()].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
     }
-    function formatMoney(minor, currency, locale) {
+    function formatMoney(minor, currency, locale, options) {
       const loc = locale || "de-DE";
       const val = minor === 0 || Object.is(minor, -0) ? 0 : minor / 100;
-      return new Intl.NumberFormat(loc, { style: "currency", currency: currency || "EUR" }).format(val);
+      try {
+        return new Intl.NumberFormat(loc, { style: "currency", currency: currency || "EUR", ...options }).format(val);
+      } catch {
+        const code = typeof currency === "string" ? currency.replace(/[<>&"'`]/g, "").slice(0, 8) : "";
+        return `${new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...options }).format(val)} ${code}`;
+      }
     }
     function addTransaction(ledger, draft, options = {}) {
       const base = normalize(ledger, options);
@@ -8905,6 +8911,7 @@ var LifeLedgerCore = (() => {
     parse: () => parse,
     remove: () => remove,
     restore: () => restore,
+    safeUrl: () => safeUrl,
     top: () => top,
     weekRange: () => weekRange,
     weeksBetween: () => weeksBetween
@@ -8915,6 +8922,7 @@ var LifeLedgerCore = (() => {
   function cleanImages(list) {
     return (Array.isArray(list) ? list : []).filter((x) => x && MEDIA_ID.test(x.id)).slice(0, 12).map((x) => ({ id: x.id.toLowerCase(), type: str(x.type, 20) || "image/jpeg", size: Number(x.size) || 0, w: Number(x.w) || 0, h: Number(x.h) || 0, thumb: MEDIA_ID.test(x.thumb || "") ? x.thumb.toLowerCase() : "", shrunk: x.shrunk === true, original: Number(x.original) || 0 }));
   }
+  var safeUrl = (u) => typeof u === "string" && /^https?:\/\//.test(u) ? u : "";
   function cleanItem(raw, week, images) {
     if (!raw || typeof raw !== "object" || !str(raw.id, 80) || !str(raw.title, 300)) return null;
     const r = raw.review && typeof raw.review === "object" ? raw.review : null, f = raw.fact_check && typeof raw.fact_check === "object" ? raw.fact_check : null;
@@ -8936,7 +8944,7 @@ var LifeLedgerCore = (() => {
         boundary: str(r.boundary, 1e3),
         meaning: str(r.meaning, 1500)
       } : null,
-      fact: f ? { status: str(f.status, 20), note: str(f.note, 1e3), url: /^https?:\/\//.test(url) ? url : "" } : null,
+      fact: f ? { status: str(f.status, 20), note: str(f.note, 1e3), url: safeUrl(url) } : null,
       images: cleanImages(images?.[id])
     };
   }
@@ -9125,6 +9133,13 @@ var LifeLedgerCore = (() => {
   function isRecord(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
+  function cleanedInsights(value) {
+    const insights = cloneData(value);
+    for (const week of Object.values(insights.weeks)) {
+      for (const item of Array.isArray(week?.items) ? week.items : []) if (isRecord(item?.fact)) item.fact.url = safeUrl(item.fact.url);
+    }
+    return insights;
+  }
   function importedPayload(raw) {
     const modern = raw?.format === BACKUP_FORMAT && isRecord(raw.data);
     if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
@@ -9162,7 +9177,7 @@ var LifeLedgerCore = (() => {
         focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
         ...isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {},
         ...isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {},
-        ...isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {},
+        ...isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cleanedInsights(payload.insights) } : {},
         ...isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}
       }
     };
