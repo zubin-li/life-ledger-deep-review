@@ -245,8 +245,9 @@ async function listCalendars(accessToken) {
 }
 
 function calendarAccountIdentity(calendars) {
-  const primary = calendars.find(calendar => calendar.primary) || calendars[0];
-  if (!primary) throw new CalendarRequestError("No readable calendars were found", 502, "CALENDAR_ACCOUNT_UNAVAILABLE");
+  // Only the primary calendar names the signed-in account; any other entry may be shared from someone else.
+  const primary = calendars.find(calendar => calendar.primary);
+  if (!primary) throw new CalendarRequestError("The account's own calendar was not found", 502, "CALENDAR_ACCOUNT_UNAVAILABLE");
   return {
     providerAccountId: primary.id,
     accountLabel: primary.id.includes("@") ? primary.id : primary.name || "Google Calendar",
@@ -254,6 +255,7 @@ function calendarAccountIdentity(calendars) {
 }
 
 async function refreshConnectionIdentity(env, keyHash, connection, calendars) {
+  if (!calendars.some(calendar => calendar.primary)) return connection; // nothing proves who it is; keep what is stored
   const identity = calendarAccountIdentity(calendars);
   if (connection.provider_account_id === identity.providerAccountId && connection.account_label === identity.accountLabel) {
     return connection;
@@ -499,9 +501,7 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
     if (!String(connection.provider_account_id || "").startsWith("legacy:")) continue;
     let own = null;
     try {
-      const list = await listCalendars((await accessTokenFor(env, connection)).accessToken);
-      if (!list.some(calendar => calendar.primary)) continue; // only the primary calendar names the account
-      own = calendarAccountIdentity(list);
+      own = calendarAccountIdentity(await listCalendars((await accessTokenFor(env, connection)).accessToken));
     } catch { continue; }
     if (own.providerAccountId === identity.providerAccountId) { legacy = connection; break; }
     await refreshConnectionIdentity(env, keyHash, connection, [{ id: own.providerAccountId, primary: true, name: own.accountLabel }]);
