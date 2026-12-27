@@ -1374,6 +1374,13 @@
       next.bankFingerprint = item.fingerprint || fingerprint(row);
       if (row.bankTransfer) next.bankTransfer = true;
       if (row.bankId) next.bankId = row.bankId;
+      // A category picked in the preview for a row merged into a hand-written entry is kept too (M4-33).
+      const override = (selections.categoryOverrides || {})[item.index];
+      if (typeof override === "string" && override) {
+        next.categoryId = override;
+        next.categorySource = "manual";
+        delete next.categoryReason;
+      }
       rememberBefore(prev, next.bankFingerprint);
       base.transactions[idx] = next;
     };
@@ -1641,6 +1648,12 @@
     base.accounts = base.accounts.filter(a => !(batch.createdAccountIds || []).includes(a.id)
       || base.transactions.some(t => t.accountId === a.id || t.transferAccountId === a.id)
       || base.recurring?.some(r => r.accountId === a.id));
+    // Rules this import taught go back to what they were, unless changed again since (M4-12).
+    for (const rule of batch.learnedRules || []) {
+      const hints = base.meta.noteCategoryHints || {};
+      if (hints[rule.key] !== rule.after) continue;
+      if (rule.before === undefined) delete hints[rule.key]; else hints[rule.key] = rule.before;
+    }
     base.meta.importBatches = base.meta.importBatches.filter(b => b.id !== batchId);
     if (L?.normalize) base = L.normalize(base);
     return { ledger: base, undone: true };

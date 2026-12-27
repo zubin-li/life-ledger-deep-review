@@ -427,6 +427,7 @@
             ...(Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter(t => t && typeof t.id === "string") } : {}),
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter(id => typeof id === "string") : [],
+            ...(Array.isArray(b.learnedRules) ? { learnedRules: b.learnedRules.filter(r => r && typeof r.key === "string" && typeof r.after === "string").slice(0, 200) } : {}),
           }))
           .slice(-80);
       }
@@ -1122,6 +1123,8 @@
 
   function restoreTransaction(ledger, tx, index) {
     const base = normalize(ledger);
+    // Already back (another device restored it, or undo ran twice): no second copy (M4-20).
+    if (tx?.id && base.transactions.some(t => t.id === tx.id)) return base;
     const rec = tx?.recurringId && base.recurring.find(r => r.id === tx.recurringId);
     if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter(m => m !== tx.date.slice(0, 7));
     if (rec?.skippedWeeks) rec.skippedWeeks = rec.skippedWeeks.filter(w => w !== isoWeekKeyFromIso(tx.date));
@@ -1163,8 +1166,11 @@
       createdAt: prev.createdAt,
       updatedAt: Date.now(),
     };
-    delete next.categoryReason;
-    if (typeof patch.categoryId === "string") next.categorySource = "manual";
+    // Only a real category change counts as the user's choice; editing the note keeps a row "to review" (M4-9).
+    if (typeof patch.categoryId === "string" && patch.categoryId !== prev.categoryId) {
+      delete next.categoryReason;
+      next.categorySource = "manual";
+    }
     if (!validTransaction(next)) return null;
     if (base.categories.some(c => c.id === next.categoryId && c.isGroup)) return null;
     base.transactions[index] = next;
@@ -3564,6 +3570,24 @@
     return { ledger: rememberCategoryHint(result.ledger, tx.note, categoryId), peerIds, merchantKey };
   }
 
+  // The same choice for many "to review" rows at once: one pass over the ledger instead of one per row, which froze
+  // the page for a few hundred peers (M4-16).
+  function reviewCategoryMany(ledger, ids, categoryId) {
+    const base = normalize(ledger);
+    if (!base.categories.some(c => c.id === categoryId && !c.archived && !c.isGroup)) return null;
+    const wanted = new Set(ids || []);
+    const now = Date.now();
+    let first = null;
+    base.transactions = base.transactions.map(t => {
+      if (!wanted.has(t.id) || t.transfer || t.categoryReason !== "fallback: no matching category rule") return t;
+      first = first || t;
+      const next = { ...t, categoryId, categorySource: "manual", updatedAt: now };
+      delete next.categoryReason;
+      return next;
+    });
+    return first ? rememberCategoryHint(base, first.note, categoryId) : base;
+  }
+
   // Privacy boundary: only this sanitized string may enter an AI request, never a transaction object.
   function aiTidyText(text, ledger, holderNames = []) {
     // E-mail addresses go first, before name parts could cut them in half (M3-25).
@@ -3651,7 +3675,7 @@
         unique.set(key, { text, key, ids: [], originals: {} });
       }
       const item = unique.get(key);
-      item.ids.push(tx.id); item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName };
+      item.ids.push(tx.id); item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName, merchantName: base.meta.merchantNames?.[aiMerchantKey(tx.note)] };
     }
     // Send only the built-in taxonomy. Custom labels can contain private names; keep them on device.
     const categories = base.categories.filter(c => !c.archived && !c.isGroup
@@ -3761,6 +3785,8 @@
       const tx = base.transactions.find(t => t.id === item.id);
       if (!selected.has(item.id) || !tx || tx.note !== item.note || tx.categoryId !== item.original?.categoryId || tx.displayName !== item.original?.displayName || typeof item.displayName !== "string" || !item.displayName.trim()
         || item.displayName.length > 60 || tx.transfer || tx.accountTransfer) continue;
+      // The shop was renamed by hand while the AI was answering: that name stays (M4-18).
+      if (item.original && Object.hasOwn(item.original, "merchantName") && base.meta.merchantNames[aiMerchantKey(tx.note)] !== item.original.merchantName) continue;
       const before = { id: tx.id, note: tx.note, displayName: tx.displayName, categoryId: tx.categoryId, categoryReason: tx.categoryReason, categorySource: tx.categorySource, updatedAt: tx.updatedAt };
       const cat = base.categories.find(c => c.id === item.categoryId && !c.archived && !c.isGroup && c.kind === (tx.amountMinor < 0 ? "expense" : "income"));
       if (cat && tx.categoryReason === "fallback: no matching category rule") base = reviewCategory(base, tx.id, cat.id)?.ledger || base;
@@ -4052,6 +4078,7 @@
     parseQuickEntry,
     inferCategoryFromNote,
     rememberCategoryHint,
+    reviewCategoryMany,
     normalizeNoteHintKey,
     weekRangeMondayLocal,
     autoPostDueMonthlyRecurring,

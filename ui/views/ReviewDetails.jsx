@@ -194,7 +194,7 @@ function focusModel({ year, month }) {
   };
 }
 
-const MONTH_OPTIONS = Array.from({ length: 120 }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
+const MONTH_OPTIONS = Array.from({ length: 12 * (Math.max(2035, new Date().getFullYear() + 5) - 2025) }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
 
 function FocusReview({ model, tick, lang }) {
   const focus = model ? focusModel(model) : null;
