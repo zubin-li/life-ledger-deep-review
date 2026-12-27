@@ -166,12 +166,13 @@ function afterPushSuccess(sentText) {
 
 // One upload at a time: a second one sent before the first answered carried the same base revision and
 // collided with it (M2-31). A save made meanwhile is picked up when the running upload finishes (afterPushSuccess).
-let pushPromise = null;
 export async function push(options = {}) {
+  // One upload at a time; a second call while one runs marks "dirty" and waits for it (M2-31). Kept on the
+  // function itself so the body stays self-contained.
   if (!options.queued && !options.mergeAttempt) {
-    if (pushPromise) { runtime.state.dirty = true; return pushPromise; }
-    pushPromise = push({ ...options, queued: true }).finally(() => { pushPromise = null; });
-    return pushPromise;
+    if (push.inflight) { runtime.state.dirty = true; return push.inflight; }
+    push.inflight = push({ ...options, queued: true }).finally(() => { push.inflight = null; });
+    return push.inflight;
   }
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
@@ -296,7 +297,7 @@ export async function pull() {
   }
   if (pullPromise) return pullPromise;
   // A download started while an upload is out could answer with the copy from before it (M2-23).
-  pullPromise = Promise.resolve(pushPromise).catch(() => {}).then(pullOnce).finally(() => { pullPromise = null; });
+  pullPromise = Promise.resolve(push.inflight).catch(() => {}).then(pullOnce).finally(() => { pullPromise = null; });
   return pullPromise;
 }
 
