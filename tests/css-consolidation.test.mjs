@@ -104,7 +104,7 @@ test("tokens load first and fix the layer order before any rule or import", () =
   const tokens = readFileSync(new URL("tokens.css", publicRoot), "utf8");
   assert.ok(tokens.startsWith(layerOrder + "\n"));
   assert.equal(allSheets.map(url => readFileSync(url, "utf8")).join("\n").split(layerOrder).length - 1, 1);
-  assert.match(readFileSync(new URL("sw.js", publicRoot), "utf8"), /"\.\/tokens\.css\?v=2\.3\.1"/);
+  assert.match(readFileSync(new URL("sw.js", publicRoot), "utf8"), /"\.\/tokens\.css\?v=2\.3\.2"/);
 });
 
 test("all nine legacy sheets and injected Mac shell are fully in the same layer", () => {
