@@ -80,3 +80,16 @@ test("a conflict merge told to keep this device's side ignores record clocks (re
   assert.equal(mergeSyncObject(base, local, remote, "always").tx[0].note, "mine");
   assert.equal(mergeSyncObject(base, local, remote, true).tx[0].note, "theirs");
 });
+
+test("an untouched device is recognised with real UUID ids too, and still merges once renamed (review)", () => {
+  const r = { crypto: globalThis.crypto };
+  vm.runInNewContext(code, { globalThis: r });
+  const U = r.LifeLedgerLedger;
+  const backup = U.normalize(null);
+  backup.accounts[0].name = "Backup Cash";
+  const fresh = U.normalize(U.normalize(null));
+  assert.match(fresh.accounts[0].id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(Array.from(U.mergeLedgerForBackup(fresh, backup).accounts, a => a.name), ["Backup Cash"]);
+  fresh.accounts[0].name = "My Giro";
+  assert.ok(U.mergeLedgerForBackup(fresh, backup).accounts.some(a => a.name === "My Giro"));
+});

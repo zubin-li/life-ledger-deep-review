@@ -988,13 +988,15 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.import.parsedFiles[i].accountId = accountId;
     const prev = ui.import.picks || {};
     rebuildImportPlan();
-    // Choices already made in the preview stay (M4-10): a hand-picked category always, the tick only where the row
-    // is still the same kind for the new account; merges and match targets come from the new plan.
+    // Choices already made in the preview stay (M4-10): a hand-picked category always; a tick or merge choice only
+    // where the row is still the same kind with the same match/suggestion target for the new account.
     for (const [ix, next] of Object.entries(ui.import.picks || {})) {
       const old = prev[ix];
       if (!old) continue;
       if (old.userCat) Object.assign(next, { categoryId: old.categoryId, userCat: true, learn: old.learn, learnKey: old.learnKey });
-      if (old.kind === next.kind && typeof old.include === "boolean" && !old.mergeTxId) next.include = old.include;
+      if (old.kind !== next.kind || typeof old.include !== "boolean") continue;
+      if (next.suggest && old.suggestTxId && old.suggestTxId === next.suggestTxId) Object.assign(next, { include: old.include, mergeTxId: old.mergeTxId || "" });
+      else if ((old.mergeTxId || "") === (next.mergeTxId || "")) next.include = old.include;
     }
     mountImportSheet();
   }
