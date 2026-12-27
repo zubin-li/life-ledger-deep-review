@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Deploy verification (M8-8): the Access credentials are sent only over https (http for localhost only) and redirects are no longer followed.
+- Workflows (M8-9): actions pinned to commits, read-only token by default with write access only in the release and Pages deploy jobs (Pages build split from deploy), checkouts keep no git credentials.
+- Repository (M8-16): personal overnight files and local paths removed; the local QA cloud moved to `tests/fakecloud/`.
+
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 
 - Remaining 197 B/C/D findings of the deep review (PR #76): 165 fixed, 6 already fixed, 26 kept with reason (Mac-only checks without a real Mac run, test-suite quality, refactors without a bug, removed features, owner decisions). The 11 private security items are handled separately.
