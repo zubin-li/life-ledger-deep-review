@@ -60,7 +60,7 @@
   const click = s => { const el = $(s); if (el && !el.disabled) el.click(); return Boolean(el); };
   const activeView = () => $(".nav-item.active")?.dataset.view || "today";
   const step = {
-    today: d => typeof shiftPlanningDay === "function" && shiftPlanningDay(d),
+    today: d => window.LifeLedgerPage?.shiftPlanningDay?.(d),
     week: d => click(d < 0 ? "#previousWorkspaceWeek" : "#nextWorkspaceWeek"),
     timeline: d => click(d < 0 ? "#timelinePreviousMonth" : "#timelineNextMonth"),
     review: d => click(d < 0 ? "#prevMonth" : "#nextMonth"),
@@ -78,10 +78,11 @@
     switch (action) {
       case "settings": closeDialogs(); click("#settingsButton"); break;
       case "new-habit": closeDialogs(); click('.nav-item[data-view="habits"]'); setTimeout(() => click("#addHabitButton"), 0); break;
-      case "export": closeDialogs(); if (typeof openBackupDialog === "function") openBackupDialog(); break;
-      case "import": closeDialogs(); if (typeof openBackupDialog === "function") { openBackupDialog(); click("#chooseImportFile"); } break;
+      // Through the published page API: the bundled page has no bare global of that name (M7-23).
+      case "export": closeDialogs(); window.LifeLedgerPage?.openBackupDialog?.("export"); break;
+      case "import": closeDialogs(); window.LifeLedgerPage?.openBackupDialog?.("import"); setTimeout(() => click("#chooseImportFile"), 0); break;
       case "sidebar:toggle": click("#sidebarToggle"); break;
-      case "date:today": click("#todayButton"); break;
+      case "date:today": window.LifeLedgerPage?.goToTodayIn ? window.LifeLedgerPage.goToTodayIn(activeView()) : click("#todayButton"); break;
       case "date:prev": step[activeView()]?.(-1); break;
       case "date:next": step[activeView()]?.(1); break;
     }

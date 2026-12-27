@@ -222,12 +222,14 @@
     let loadFired = document.readyState === "complete";
     void loaded.then(() => { loadFired = true; });
     Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
-    const add = tag => new Promise(resolve => {
+    const add = tag => new Promise((resolve, reject) => {
       const script = document.createElement("script");
       if (tag.type) script.type = tag.type;
       script.src = tag.getAttribute("src");
       script.async = false;
-      script.onload = script.onerror = () => resolve();
+      script.onload = () => resolve();
+      // A page script that fails to load stops the start with a visible message instead of a half-working page (ARCH-18).
+      script.onerror = () => reject(new Error(`Script load failed: ${script.src}`));
       document.body.appendChild(script);
     });
     // React renders the whole document first (ui/app.jsx), so every page script finds its elements; then
@@ -250,6 +252,16 @@
         delete document.readyState;
         document.dispatchEvent(new Event("DOMContentLoaded"));
         if (loadFired) root.dispatchEvent(new Event("load"));
+      })
+      .catch(error => {
+        delete document.readyState;
+        console.error("Life Ledger failed to start", error);
+        const note = document.createElement("div");
+        note.setAttribute("role", "alert");
+        note.style.cssText = "position:fixed;inset:auto 16px 16px;z-index:99999;padding:12px 16px;border-radius:10px;background:#7f1d1d;color:#fff;font:14px system-ui";
+        note.textContent = "Life Ledger could not finish loading. Please reload the page. / 加载未完成，请刷新页面。";
+        document.body.appendChild(note);
+        throw error;
       });
   }
 

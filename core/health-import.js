@@ -55,14 +55,31 @@
     return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
   }
 
+  // Units Health writes for each number; a record in another unit is converted or skipped, never summed as is (M6-16).
+  const UNITS = { steps: { count: 1 }, rhr: { "count/min": 1 }, hrv: { ms: 1, s: 1000 }, vo2: { "mL/min·kg": 1, "ml/(kg·min)": 1, "mL/(kg·min)": 1 } };
   function qtyFromTag(tag, timeZone, since) {
     const a = attrs(tag), key = QTY[a.type?.slice(24)];
     if (!key || (since && String(a.startDate) < since)) return null;
-    const value = Number(a.value), start = parseTime(a.startDate, timeZone);
+    const factor = a.unit ? UNITS[key][a.unit] : 1;
+    if (factor == null) return null;
+    const value = Number(a.value) * factor, start = parseTime(a.startDate, timeZone);
     if (!start || !(value > 0)) return null;
     if (key !== "steps") return { key, day: start.wall.slice(0, 10), value };
-    const end = parseTime(a.endDate, timeZone);
-    return { key, day: start.wall.slice(0, 10), value, start: start.at, end: Math.max(start.at, end?.at || start.at), source: a.sourceName || "" };
+    const end = parseTime(a.endDate, timeZone), source = a.sourceName || "";
+    const endAt = Math.max(start.at, end?.at || start.at);
+    // A record across midnight is split by time, so each day gets its own share (M6-15).
+    // ponytail: two-way split; records longer than a day are not produced by Health.
+    if (end && end.wall.slice(0, 10) !== start.wall.slice(0, 10) && endAt > start.at) {
+      const cut = endAt - (Number(end.wall.slice(11, 13)) * 60 + Number(end.wall.slice(14, 16))) * 60000;
+      if (cut > start.at && cut < endAt) {
+        const first = Math.round(value * (cut - start.at) / (endAt - start.at));
+        return [
+          { key, day: start.wall.slice(0, 10), value: first, start: start.at, end: cut, source },
+          { key, day: end.wall.slice(0, 10), value: value - first, start: cut, end: endAt, source },
+        ].filter(q => q.value > 0);
+      }
+    }
+    return { key, day: start.wall.slice(0, 10), value, start: start.at, end: endAt, source };
   }
 
   // Scans a stream of XML text chunks for sleep and the daily quantities without holding the file.
@@ -87,7 +104,7 @@
         if (j < 0) { keepFrom = i; break; }
         const tag = text.slice(i, j + 1);
         if (k === 0) { const s = sampleFromTag(tag, timeZone); if (s) onSample(s); }
-        else { const q = qtyFromTag(tag, timeZone, since); if (q) onQty(q); }
+        else { const q = qtyFromTag(tag, timeZone, since); if (Array.isArray(q)) q.forEach(onQty); else if (q) onQty(q); }
         pos = j + 1;
       }
       carry = keepFrom >= 0 ? text.slice(keepFrom) : text.slice(Math.max(pos, text.length - SLEEP.length));
@@ -111,8 +128,14 @@
     return out;
   }
   function sumSteps(samples) {
-    const byDay = {};
-    for (const s of samples) ((byDay[s.day] ||= {})[s.source] ||= []).push(s);
+    const byDay = {}, seen = new Set();
+    for (const s of samples) {
+      // The same record twice (re-synced device) counts once (M6-14).
+      const key = `${s.source}\u0000${s.start}\u0000${s.end}\u0000${s.value}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ((byDay[s.day] ||= {})[s.source] ||= []).push(s);
+    }
     const out = {};
     for (const [day, bySource] of Object.entries(byDay)) {
       const vol = list => list.reduce((a, s) => a + s.value, 0);
@@ -250,7 +273,9 @@
       let night;
       if (best.asleep.length) {
         const parts = sessions(best.asleep);
-        const main = parts.reduce((a, b) => (minutes(b.list) > minutes(a.list) ? b : a));
+        // A real night beats a longer daytime nap: pick the longest stretch that started outside 10:00–18:00 (M6-29).
+        const nightParts = parts.filter(p => { const h = +p.list[0].start.wall.slice(11, 13); return h < 10 || h >= 18; });
+        const main = (nightParts.length ? nightParts : parts).reduce((a, b) => (minutes(b.list) > minutes(a.list) ? b : a));
         const inMain = s => s.start.at < main.end && s.end.at > main.start;
         const of = kind => minutes(best.list.filter(s => s.kind === kind && inMain(s)));
         const first = main.list[0], last = main.list.reduce((m, s) => (s.end.at > m.end.at ? s : m));
@@ -289,7 +314,8 @@
       stream = file.stream();
     }
     let exportedAt = "";
-    await scanText(textChunks(counted(stream, total, onProgress)), s => samples.push(s), timeZone, q => qty[q.key].push(q), since, at => { exportedAt = at; });
+    // Sleep older than the kept window is dropped while reading instead of held until the end (M6-19).
+    await scanText(textChunks(counted(stream, total, onProgress)), s => { if (nightOf(s.start.wall) >= since) samples.push(s); }, timeZone, q => qty[q.key].push(q), since, at => { exportedAt = at; });
     return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
   }
   // Newer export wins for the nights it contains; older nights stay. Only ~13 months are kept (a year plus the
@@ -335,16 +361,20 @@
         busy = true;
         const status = input._onStatus;
         try {
-          const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
+          // Wall clock times use the zone of the first import, so a later import while travelling does not shift
+          // old nights by hours (M6-25).
+          const timeZone = window.LifeLedgerData.read()?.health?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
           const n = Object.keys(nights).length;
-          if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
-          window.LifeLedgerData.update(data => { data.health = merge(data.health, nights, undefined, steps, vitals, exportedAt); });
+          const hasVitals = Object.values(vitals).some(v => Object.keys(v).length); // vitals alone are a valid import (M6-17)
+          if (!n && !Object.keys(steps).length && !hasVitals) throw new Error("no-sleep");
+          window.LifeLedgerData.update(data => { data.health = { ...merge(data.health, nights, undefined, steps, vitals, exportedAt), ...(timeZone ? { timeZone } : {}) }; });
           const state = window.LifeLedgerData.read();
           if (n) window.LifeLedgerTodayCards?.show("sleep");
           if (Object.keys(state.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
           if (Object.keys(state.health.vitals.rhr).length) window.LifeLedgerTodayCards?.show("vitals");
           window.LifeLedgerPage?.renderToday();
-          const sd = Object.keys(state.health.steps).length;
+          const sd = Object.keys(steps).length; // this import only, not everything imported before (M6-18)
           window.LifeLedgerPage.showToast(say(`已导入 ${n} 晚睡眠、${sd} 天步数`, `Imported ${n} nights of sleep, ${sd} days of steps`, `${n} Nächte Schlaf, ${sd} Tage Schritte importiert`));
         } catch (error) {
           console.error(error);

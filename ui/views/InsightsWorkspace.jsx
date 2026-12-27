@@ -8,7 +8,7 @@ import { readData, updateData, useViewTick } from "../data-store.js";
 import { languageText as t } from "../i18n.js";
 import { showToast } from "../toast-store.js";
 import { dateLocale } from "../week-journal.js";
-import { imageUrl, storeImages } from "../insight-media.js";
+import { imageUrl, purgeDeletedImages, storeImages } from "../insight-media.js";
 import { afterRender, restartClass } from "../motion.js";
 import { PageArt } from "../kit/PageArt.jsx";
 
@@ -223,6 +223,7 @@ export function InsightsWorkspace() {
   const [box, setBox] = useState(null);
   const host = useRef(null), body = useRef(null), qTimer = useRef(0);
   const repaint = animate => setPaint(p => ({ n: p.n + 1, animate }));
+  useEffect(() => { purgeDeletedImages(I.data(readData())).catch(() => {}); }, []); // once per opening (M6-22)
 
   const d = tick ? I.data(readData()) : I.empty();
   const live = w => (d.weeks[w]?.items || []).filter(i => !d.deleted[i.id] || leaving.has(i.id));

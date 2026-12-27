@@ -72,9 +72,10 @@ function GoalCard({ goal, readOnly, onEdit }) {
         {steps.length ? <div className="horizon-step-progress"><span>{`${done} / ${steps.length}`}</span><div aria-hidden="true"><i style={{ width: `${done / steps.length * 100}%` }}></i></div></div> : null}
       </header>
       {nextOpen ? <ul className="horizon-steps horizon-steps--next">{stepButton(nextOpen)}</ul> : null}
-      {steps.length ? (
+      {/* Always there, so a goal without steps can still be opened and edited (M6-5). */}
+      {(
         <div className="horizon-goal-expanded" hidden={!open}>
-          <ul className="horizon-steps">{steps.map(stepButton)}</ul>
+          {steps.length ? <ul className="horizon-steps">{steps.map(stepButton)}</ul> : null}
           {goal.nextAction ? <p className="horizon-next"><span>{t("下一小步", "NEXT SMALL STEP", "NÄCHSTER KLEINER SCHRITT")}</span>{goal.nextAction}</p> : null}
           <footer>
             <span className={overdue ? "is-due" : ""}>{`${overdue ? t("该回看一下了 · ", "Time to review · ", "Zeit für einen Rückblick · ") : ""}${goal.reviewDate ? dateLabel(goal.reviewDate) : t("按自己的节奏推进", "At your own pace", "Im eigenen Tempo")}`}</span>
@@ -86,7 +87,7 @@ function GoalCard({ goal, readOnly, onEdit }) {
             </details>
           ) : null}
         </div>
-      ) : null}
+      )}
       {steps.length ? <button type="button" className="text-button horizon-goal-steps-toggle" data-goal-steps-toggle="" onClick={() => setOpen(!open)}>{t("全部步骤", "All steps", "Alle Schritte")}</button> : null}
     </article>
   );
