@@ -8,6 +8,7 @@ All notable changes are documented here.
 - Workflows (M8-9): actions pinned to commits, read-only token by default with write access only in the release and Pages deploy jobs (Pages build split from deploy), checkouts keep no git credentials.
 - Repository (M8-16): personal overnight files and local paths removed; the local QA cloud moved to `tests/fakecloud/`.
 - Android: the backup plugin opens only files the system picker returned in this run, separately for reading and writing (M7-14).
+- Desktop: the app's own windows run under a Content Security Policy (scripts from the app only; https endpoints stay reachable); the cloud window is unchanged (M7-16).
 
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 
