@@ -1279,8 +1279,6 @@
   }
 
   function commitImport(ledger, plan, selections = {}) {
-    // The same preview sent twice (double tap, a retry) books nothing the second time (M3-27).
-    if (plan?.committedBatchId) throw new Error("import-already-committed");
     const L = core();
     let base = L?.normalize ? L.normalize(ledger) : clone(ledger);
     if (!base.settings.ownerNames.length && typeof selections.ownerName === "string" && selections.ownerName.trim()) {
@@ -1603,7 +1601,6 @@
     base.meta.importBatches.push(batch);
     if (L?.normalize) base = L.normalize(base);
     sealImportUndo(base, batchId);
-    if (plan && typeof plan === "object") plan.committedBatchId = batchId;
     return { ledger: base, batchId };
   }
 

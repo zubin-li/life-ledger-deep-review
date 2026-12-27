@@ -46,7 +46,7 @@ export const runtime = createCloudSyncRuntime({
   pushDelayMs: 500,
   getCloudMode: () => cloudMode,
   getAuthExpired: () => authExpired,
-  onDeferredPush: () => { void queuedPush(); },
+  onDeferredPush: () => { void push(); },
 });
 export const syncReady = () => runtime.state.syncReady;
 connectSyncGate(runtime);
@@ -141,7 +141,7 @@ export async function reconnect() {
     try {
       const result = await pull();
       if (result.outcome === "auth") markAuthExpired();
-      if (runtime.shouldReconnectPush(result.outcome) && !conflictBlocksAutoPush()) await queuedPush();
+      if (runtime.shouldReconnectPush(result.outcome) && !conflictBlocksAutoPush()) await push();
     } catch (error) {
       console.warn("Cloud reconnect sync failed", error);
     }
@@ -167,14 +167,12 @@ function afterPushSuccess(sentText) {
 // One upload at a time: a second one sent before the first answered carried the same base revision and
 // collided with it (M2-31). A save made meanwhile is picked up when the running upload finishes (afterPushSuccess).
 let pushPromise = null;
-function queuedPush(options = {}) {
-  if (pushPromise) { runtime.state.dirty = true; return pushPromise; }
-  pushPromise = push(options).finally(() => { pushPromise = null; });
-  return pushPromise;
-}
-export { queuedPush as push };
-
-async function push(options = {}) {
+export async function push(options = {}) {
+  if (!options.queued && !options.mergeAttempt) {
+    if (pushPromise) { runtime.state.dirty = true; return pushPromise; }
+    pushPromise = push({ ...options, queued: true }).finally(() => { pushPromise = null; });
+    return pushPromise;
+  }
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
     return false;

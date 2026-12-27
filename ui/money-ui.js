@@ -1108,6 +1108,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     });
     let next = out.ledger;
     const batchId = out.batchId;
+    plan.committedBatchId = batchId; // a second tap on the same preview books nothing (M3-27)
     // Two identical rows (same day, amount, shop) share a fingerprint: each pick claims its own entry, so
     // "Dining" and "Groceries" do not both land on the first one (M4-11).
     const claimed = new Set();
