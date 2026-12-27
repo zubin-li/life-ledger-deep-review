@@ -171,9 +171,9 @@ function Overview({ ledger, mm, prev, ym, coverageLedger }) {
     budgetBox = (
       <div className="money-budget">
         <div className={`money-budget-track ${used > 1 ? "is-over" : ""}`}><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, used)).toFixed(3)})` }}></i><s style={{ left: `${(pace * 100).toFixed(1)}%` }}></s></div>
-        <div className="money-budget-meta"><span dangerouslySetInnerHTML={{ __html: left >= 0
-          ? t(`可变支出预算 ${money(budget, null, 0)}，还剩 <b>${money(left, null, 0)}</b>`, `Variable budget ${money(budget, null, 0)}, <b>${money(left, null, 0)}</b> left`, `Budget ${money(budget, null, 0)}, noch <b>${money(left, null, 0)}</b>`)
-          : t(`已超出预算 <b>${money(-left, null, 0)}</b>`, `<b>${money(-left, null, 0)}</b> over budget`, `<b>${money(-left, null, 0)}</b> über Budget`) }}></span><span>{t(`已用 ${Math.round(used * 100)}% · 时间过去 ${Math.round(pace * 100)}%`, `${Math.round(used * 100)}% used · ${Math.round(pace * 100)}% of month`, `${Math.round(used * 100)} % genutzt · ${Math.round(pace * 100)} % des Monats`)}</span></div>
+        <div className="money-budget-meta"><span>{left >= 0
+          ? t(<>可变支出预算 {money(budget, null, 0)}，还剩 <b>{money(left, null, 0)}</b></>, <>Variable budget {money(budget, null, 0)}, <b>{money(left, null, 0)}</b> left</>, <>Budget {money(budget, null, 0)}, noch <b>{money(left, null, 0)}</b></>)
+          : t(<>已超出预算 <b>{money(-left, null, 0)}</b></>, <><b>{money(-left, null, 0)}</b> over budget</>, <><b>{money(-left, null, 0)}</b> über Budget</>)}</span><span>{t(`已用 ${Math.round(used * 100)}% · 时间过去 ${Math.round(pace * 100)}%`, `${Math.round(used * 100)}% used · ${Math.round(pace * 100)}% of month`, `${Math.round(used * 100)} % genutzt · ${Math.round(pace * 100)} % des Monats`)}</span></div>
       </div>
     );
   }

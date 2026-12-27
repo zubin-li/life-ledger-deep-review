@@ -1076,7 +1076,9 @@
       return new Intl.NumberFormat(loc, { style: "currency", currency: currency || "EUR", ...options }).format(val);
     } catch {
       // Stored data may hold a code Intl rejects ("€"); show it as is instead of taking the page down.
-      return `${new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...options }).format(val)} ${currency}`;
+      // Callers put this result into HTML and SVG strings, so the code loses markup characters and length.
+      const code = typeof currency === "string" ? currency.replace(/[<>&"'`]/g, "").slice(0, 8) : "";
+      return `${new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...options }).format(val)} ${code}`;
     }
   }
 

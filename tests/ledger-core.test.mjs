@@ -1438,3 +1438,20 @@ test("normalize resets invalid default currencies and keeps the records' own", (
   assert.equal(ledger.transactions[0].amountMinor, -500);
   assert.equal(L.monthSummary(ledger, "2026-12").expenseMinor, 0);
 });
+
+test("hostile currency codes cannot reach HTML through formatted money", () => {
+  const evil = `<img src=x onerror="alert('&')">`;
+  const ledger = L.normalize({
+    version: 1,
+    settings: { defaultCurrency: evil },
+    accounts: [{ id: "a", name: "A", currency: evil }],
+    transactions: [{ id: "t", accountId: "a", categoryId: "c", date: "2026-12-01", amountMinor: -500, currency: evil, note: "x" }],
+  });
+  for (const code of [evil, ledger.settings.defaultCurrency, ledger.accounts[0].currency, ledger.transactions[0].currency, { toString: 1 }]) {
+    assert.doesNotMatch(L.formatMoney(-500, code, "de-DE"), /[<>&"']/);
+  }
+  const page = fs.readFileSync(new URL("../ui/views/MoneyPage.jsx", import.meta.url), "utf8");
+  const budgetRow = page.slice(page.indexOf('className="money-budget-meta"'), page.indexOf("const gaps ="));
+  assert.ok(budgetRow.includes("money(left, null, 0)"));
+  assert.ok(!budgetRow.includes("dangerouslySetInnerHTML"));
+});
