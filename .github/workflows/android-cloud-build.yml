@@ -3,6 +3,8 @@ name: Android cloud build
 on:
   workflow_dispatch:
   pull_request:
+    # Platform builds are slow/queued: skip drafts, run once the PR is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src-tauri/**"
       - "public/**"
@@ -12,11 +14,17 @@ on:
       - "package-lock.json"
       - ".github/workflows/android-cloud-build.yml"
 
+# A newer push to the same PR supersedes the running checks.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
   android-apk:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 90
 
@@ -60,6 +68,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build UI bundles from source
+        run: npm run build:ui
 
       - name: Prepare offline Android assets
         run: npm run android:prepare
