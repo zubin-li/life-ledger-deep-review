@@ -493,7 +493,7 @@ export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth }) {
   const strip = useRef(null);
   const L = core(), currency = ledger.settings.defaultCurrency;
   const format = v => L.formatMoney(v, currency, locale);
-  const axisFormat = v => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.max(0, v) / 100);
+  const axisFormat = v => L.formatMoney(Math.max(0, v), currency, locale, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
   const history = L.moneyHistory(ledger, range);
   const mm = L.moneyMonth(ledger, ym);
   const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, range, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])

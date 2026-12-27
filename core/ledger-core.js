@@ -303,8 +303,9 @@
     if (raw.settings && typeof raw.settings === "object") {
       const s = raw.settings;
       ledger.settings = {
-        defaultCurrency: typeof s.defaultCurrency === "string" ? s.defaultCurrency : "EUR",
-        secondaryCurrency: typeof s.secondaryCurrency === "string" ? s.secondaryCurrency : "CNY",
+        // Intl throws on anything but three letters; records keep their own stored currency.
+        defaultCurrency: /^[A-Za-z]{3}$/.test(s.defaultCurrency) ? s.defaultCurrency : "EUR",
+        secondaryCurrency: /^[A-Za-z]{3}$/.test(s.secondaryCurrency) ? s.secondaryCurrency : "CNY",
         perEntryCurrency: s.perEntryCurrency !== false,
         autoFx: s.autoFx !== false,
         monthlyBudgetMinor: Number.isInteger(s.monthlyBudgetMinor) && s.monthlyBudgetMinor > 0 ? s.monthlyBudgetMinor : 0,
@@ -1068,10 +1069,15 @@
       .sort((a, b) => b.amountMinor - a.amountMinor);
   }
 
-  function formatMoney(minor, currency, locale) {
+  function formatMoney(minor, currency, locale, options) {
     const loc = locale || "de-DE";
     const val = minor === 0 || Object.is(minor, -0) ? 0 : minor / 100;
-    return new Intl.NumberFormat(loc, { style: "currency", currency: currency || "EUR" }).format(val);
+    try {
+      return new Intl.NumberFormat(loc, { style: "currency", currency: currency || "EUR", ...options }).format(val);
+    } catch {
+      // Stored data may hold a code Intl rejects ("€"); show it as is instead of taking the page down.
+      return `${new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...options }).format(val)} ${currency}`;
+    }
   }
 
   function addTransaction(ledger, draft, options = {}) {

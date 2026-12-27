@@ -1417,3 +1417,24 @@ test("category reasons explain learned rules, issuer bills and quick-entry guess
   invalid.transactions[0].categoryReason = { invalid: true };
   assert.ok(!L.normalize(invalid).transactions[0].categoryReason);
 });
+
+test("an invalid currency code is shown as is instead of throwing", () => {
+  assert.equal(L.formatMoney(-1250, "€", "de-DE"), "-12,50 €");
+  assert.equal(L.formatMoney(1200, "EURO", "de-DE", { minimumFractionDigits: 0, maximumFractionDigits: 0 }), "12 EURO");
+});
+
+test("normalize resets invalid default currencies and keeps the records' own", () => {
+  const raw = {
+    version: 1,
+    settings: { defaultCurrency: "€", secondaryCurrency: "RMB¥" },
+    accounts: [{ id: "a", name: "A", currency: "€" }],
+    transactions: [{ id: "t", accountId: "a", categoryId: "c", date: "2026-12-01", amountMinor: -500, currency: "€", note: "x" }],
+  };
+  const ledger = L.normalize(raw);
+  assert.equal(ledger.settings.defaultCurrency, "EUR");
+  assert.equal(ledger.settings.secondaryCurrency, "CNY");
+  assert.equal(ledger.accounts[0].currency, "€");
+  assert.equal(ledger.transactions[0].currency, "€");
+  assert.equal(ledger.transactions[0].amountMinor, -500);
+  assert.equal(L.monthSummary(ledger, "2026-12").expenseMinor, 0);
+});

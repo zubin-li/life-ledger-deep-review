@@ -260,7 +260,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const ledger = ctx.state().ledger || ledgerState();
     const c = cur || ledger.settings.defaultCurrency;
     if (digits === 0) {
-      return new Intl.NumberFormat(ctx.locale(), { style: "currency", currency: c, maximumFractionDigits: 0 }).format(Math.round(minor / 100));
+      return core().formatMoney(Math.round(minor / 100) * 100, c, ctx.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
     return core().formatMoney(minor, c, ctx.locale());
   };
