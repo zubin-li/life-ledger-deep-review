@@ -4,6 +4,14 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-27 (Mac 3.3.3)
+
+- Remaining 197 B/C/D findings of the deep review (PR #76): 165 fixed, 6 already fixed, 26 kept with reason (Mac-only checks without a real Mac run, test-suite quality, refactors without a bug, removed features, owner decisions). The 11 private security items are handled separately.
+- Backup/sync: restore merges unless the device is untouched (accounts, categories, settings and learned rules compared, ids mapped); a conflict merge told to keep this device's side ignores record clocks; one storage release per failed photo upload.
+- Google Calendar: account identity comes only from the primary calendar (kept through the 50-calendar cut); a legacy row is reused only when its own token proves the same account; stale event answers are ignored.
+- Money: import account switch keeps hand-picked categories and unchanged match choices; keep-Other in the edit sheet; settings sheet Esc; a sheet closed before its slide-in frame no longer blocks shortcuts; clearing the device removes all on-device AI settings.
+- Daily pages: habit restore keeps check-in order; optional daily habits rate correctly in month details; insights image purge runs once data is ready and only for on-device images; Health import converts only known units; recurring catch-up dates clamp to the month end; service-worker refresh kept alive; year list covers far years.
+
 ## [2.3.2] - 2026-12-27 (Mac 3.3.2)
 
 - P1 data-safety batch (PR #74): one strict amount parser for form, quick entry and bank import; unreadable import rows listed; AMEX sign detection decided by date style on ties; merchant/PayPal category rules; edits keep refund direction; failed local saves never claim "saved"; "Other" never learned; bad budget text rejected.
