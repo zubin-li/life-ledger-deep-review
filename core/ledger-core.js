@@ -1348,7 +1348,16 @@
       ));
     }
     const base = readNormalized(ledger, options);
-    return base.transactions.some(tx => transactionFulfillsRecurring(tx, rec, ym));
+    const inMonth = tx => typeof tx?.date === "string" && tx.date.startsWith(ym);
+    if (base.transactions.some(tx => inMonth(tx) && tx.recurringId === rec.id)) return true;
+    // One hand-entered €10 pays one €10 item, not every item of that shape: unlinked entries are handed out to
+    // same-shaped items in list order, after each item's own linked entry (M3-20).
+    const unlinked = base.transactions.filter(tx => inMonth(tx) && !tx.recurringId && sameRecurringShape(tx, rec)).length;
+    if (!unlinked) return false;
+    const at = base.recurring.findIndex(r => r.id === rec.id);
+    const ahead = base.recurring.slice(0, Math.max(0, at)).filter(r => r.cadence !== "weekly" && sameRecurringShape(r, rec)
+      && !base.transactions.some(tx => inMonth(tx) && tx.recurringId === r.id)).length;
+    return unlinked > ahead;
   }
 
   function recurringPendingForMonth(ledger, ym, options = {}) {
