@@ -161,6 +161,10 @@ export function feedMoodClass(mood) {
 }
 
 export function goTodayJournal() {
+  // "Write today's reflection" means today, not the day looked at last (M5-22).
+  pageState.cursor = new Date();
+  pageState.cursor.setHours(12, 0, 0, 0);
+  pageState.selectedPlanningDate = isoDate(pageState.cursor);
   switchToView("today");
   setDailyToolPage("journal", { smooth: false });
   requestAnimationFrame(() => ($("#homeDayNote") || $("#dayNote"))?.focus({ preventScroll: true }));

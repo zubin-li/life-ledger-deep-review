@@ -20,6 +20,24 @@ export function validPlanning(data) {
   }) && (!data.currentPhaseId || data.phases.some(p => p.id === data.currentPhaseId && p.status !== "closed"));
 }
 
+// One bad phase (or a current phase another device archived before syncing) must not make the whole plan read as
+// empty: the next keystroke would then save that emptiness over every phase on every device (M6-24). Keep the
+// phases that are valid, park the rest untouched in invalidPhases, and drop a current pointer that no longer fits.
+export function repairPlanning(data) {
+  if (validPlanning(data)) return data;
+  if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.phases)) return emptyPlanning();
+  const good = [], bad = [];
+  for (const phase of data.phases) {
+    const probe = { ...emptyPlanning(), phases: [...good, phase] };
+    (validPlanning(probe) ? good : bad).push(phase);
+  }
+  const note = typeof data.note === "string" ? data.note.slice(0, 30000) : "";
+  const current = good.find(p => p.id === data.currentPhaseId && p.status !== "closed")?.id || "";
+  const repaired = { ...data, phases: good, note, currentPhaseId: current };
+  if (bad.length) repaired.invalidPhases = [...(Array.isArray(data.invalidPhases) ? data.invalidPhases : []), ...bad];
+  return validPlanning(repaired) ? repaired : emptyPlanning();
+}
+
 // Unfinished plans of phase fromId, copied into toPhase with only their open steps.
 export function carryGoals(goals, fromId, toPhase, id, now) {
   return goals.filter(g => g.phaseId === fromId && (g.status || "active") !== "completed").map(g => ({

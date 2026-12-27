@@ -157,8 +157,9 @@ function afterPushSuccess(sentText) {
   retryDelay = 0;
   clearTimeout(retryTimer);
   runtime.afterPushSuccess();
-  hooks.status("cloud", "save.cloudSaved");
-  if (JSON.stringify(getState()) === sentText) return;
+  if (JSON.stringify(getState()) === sentText) { hooks.status("cloud", "save.cloudSaved"); return; }
+  // Edited while uploading: still "syncing" until that edit is up too (M2-32).
+  hooks.status("cloud", "save.syncing");
   runtime.state.dirty = true;
   runtime.scheduleDeferredPush();
 }
@@ -382,7 +383,8 @@ async function pullOnce() {
     else if (result.outcome === "loaded") {
       // A good download does not mean the upload works (12/2026: GET ok, PUT 1102): keep backing off while edits wait.
       if (!runtime.state.dirty) { retryDelay = 0; clearTimeout(retryTimer); }
-      hooks.status("cloud", "save.cloudSaved");
+      // A good download is not "saved": local edits still waiting for upload keep the syncing status (M2-32).
+      hooks.status("cloud", runtime.state.dirty ? "save.syncing" : "save.cloudSaved");
       if (ledgerBackfillPending && !conflictBlocksAutoPush()) {
         ledgerBackfillPending = false;
         save({ bumpUpdatedAt: true });

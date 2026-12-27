@@ -239,9 +239,11 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return st.ledger;
   }
 
+  // Returns false when this device could not store the change; the storage-full toast is already showing.
   function commit(ledger) {
     updateData(data => { data.ledger = ledger; });
     ctx.changed?.();
+    return globalThis.LifeLedgerData?.saved?.() !== false;
   }
 
   const money = (minor, cur, digits) => {
@@ -742,7 +744,9 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   function txLabel(ledger, txId) {
     const tx = ledger.transactions.find(t => t.id === txId);
     if (!tx) return "";
-    return `${dayLabel(tx.date, false)} · ${core().cleanNote(tx.note) || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}`;
+    const account = ui.import?.accountId && tx.accountId && tx.accountId !== ui.import.accountId
+      ? ledger.accounts.find(a => a.id === tx.accountId)?.name : ""; // say when the match sits in another account (M3-26)
+    return `${dayLabel(tx.date, false)} · ${core().cleanNote(tx.note) || catName(ledger, tx.categoryId)} · ${money(tx.amountMinor, tx.currency)}${account ? ` · ${account}` : ""}`;
   }
   /* ---------- one category picker ---------- */
   let pickerOpen = null, pickerRoot = null, pickerOpens = 0;
@@ -1103,11 +1107,15 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     });
     let next = out.ledger;
     const batchId = out.batchId;
+    // Two identical rows (same day, amount, shop) share a fingerprint: each pick claims its own entry, so
+    // "Dining" and "Groceries" do not both land on the first one (M4-11).
+    const claimed = new Set();
     const applyCat = item => {
       const pick = picks[item.index];
-      if (!pick?.categoryId) return;
       const fp = item.fingerprint || B.fingerprint(item.row);
-      const tx = next.transactions.find(x => x.importBatchId === batchId && x.bankFingerprint === fp);
+      const tx = next.transactions.find(x => x.importBatchId === batchId && x.bankFingerprint === fp && !claimed.has(x.id));
+      if (tx) claimed.add(tx.id);
+      if (!pick?.categoryId) return;
       if (tx && tx.categoryId !== pick.categoryId) {
         const u = core().updateTransaction(next, tx.id, { categoryId: pick.categoryId });
         if (u?.ledger) next = u.ledger;

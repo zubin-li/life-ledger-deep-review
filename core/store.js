@@ -34,7 +34,11 @@ export function loadState() {
     if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
     const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
     const migrated = migrateLocalStarterPack(hydrated);
-    if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    // A failed write-back (storage full) must not throw away what was just read: the app would open empty and
+    // the next successful save would replace the real data with that empty state (M2-13).
+    if (migrated !== hydrated) {
+      try { stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch { /* written by the next save */ }
+    }
     return migrated;
   } catch {
     return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
@@ -71,16 +75,22 @@ async function requestPersistentStorage() {
 }
 
 // options: skipCloud (do not upload), preserveUpdatedAt / bumpUpdatedAt (see createCloudSyncRuntime).
+let lastSaveOk = true;
+// False after a save this device could not write (storage full): callers must not report "saved" (M4-13).
+export function lastSaveSucceeded() { return lastSaveOk; }
+
 export function save(options = {}) {
   globalThis.LifeLedgerLedger?.invalidateReadCache();
   const priorUpdatedAt = state.meta?.updatedAt || 0;
   const touchUpdatedAt = syncGate.shouldTouchUpdatedAt(options);
   state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
+  lastSaveOk = true;
   try { writeLocal(); }
-  catch (error) { onSaveError(error); }
+  catch (error) { lastSaveOk = false; onSaveError(error); }
   requestPersistentStorage();
   syncGate.afterLocalSave(options);
   notify();
+  return lastSaveOk;
 }
 
 // The write path for views: change the state inside `change`, then it is saved, synced and broadcast.

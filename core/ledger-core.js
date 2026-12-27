@@ -154,19 +154,27 @@
   }
 
   /** One-time repair when old seeds overwrote English `name` with zh/de, plus default-label renames when the field still equals a shipped label. */
-  function repairDefaultCategoryNames(categories) {
+  // Runs once per ledger (once = false afterwards only fills missing labels): an owner who renames a default
+  // category to what happens to be an old default label keeps that name too (M3-22).
+  function repairDefaultCategoryNames(categories, once = true) {
     if (!Array.isArray(categories)) return categories;
     return categories.map(cat => {
       const def = defaultDefForCategory(cat);
       if (!def) return cat;
       const next = { ...cat };
+      if (!once) {
+        if (!next.nameZh) next.nameZh = def.zh;
+        if (!next.nameDe) next.nameDe = def.de;
+        return next;
+      }
       const old = def.old || {};
       const nameWasLocalized = next.name === def.zh || next.name === def.de
         || (old.name || []).includes(next.name)
         || (old.zh || []).includes(next.name)
         || (old.de || []).includes(next.name);
-      const localizedFieldsMatch = next.nameZh === def.zh || next.nameDe === def.de;
-      if (nameWasLocalized || (next.name !== def.name && localizedFieldsMatch)) next.name = def.name;
+      // Only a name that IS a known default label (old seeds wrote zh/de into it) is put back. Any other name is
+      // the owner's rename and stays, on every load (M3-22).
+      if (nameWasLocalized) next.name = def.name;
       if (!next.nameZh || (old.zh || []).includes(next.nameZh)) next.nameZh = def.zh;
       if (!next.nameDe || (old.de || []).includes(next.nameDe)) next.nameDe = def.de;
       return next;
@@ -287,6 +295,7 @@
       defaultFixedCategories(fresh);
       ensurePrimaryAccount(fresh);
       applyCategoryGroups(fresh);
+      fresh.meta.categoryNamesRepairedV1 = true; // fresh seeds carry the right names; nothing to repair later
       return fresh;
     }
     const ledger = emptyLedger();
@@ -403,6 +412,9 @@
         ledger.meta.supplementedSlugs = raw.meta.supplementedSlugs.filter(x => typeof x === "string");
       }
       if (raw.meta.categoryGroupsV1 === true) ledger.meta.categoryGroupsV1 = true;
+      // Kept like V1: without it the V2 regrouping ran on every load and moved the owner's groupings back (M3-22).
+      if (raw.meta.categoryGroupsV2 === true) ledger.meta.categoryGroupsV2 = true;
+      if (raw.meta.categoryNamesRepairedV1 === true) ledger.meta.categoryNamesRepairedV1 = true;
       if (Array.isArray(raw.meta.importBatches)) {
         ledger.meta.importBatches = raw.meta.importBatches
           .filter(b => b && typeof b.id === "string")
@@ -440,7 +452,8 @@
       }
     }
     if (!Array.isArray(ledger.meta.dismissedRecurringKeys)) ledger.meta.dismissedRecurringKeys = [];
-    ledger.categories = repairDefaultCategoryNames(ledger.categories);
+    ledger.categories = repairDefaultCategoryNames(ledger.categories, ledger.meta.categoryNamesRepairedV1 !== true);
+    ledger.meta.categoryNamesRepairedV1 = true;
     ledger.categories = seedDefaultCategories(ledger.categories, options.lang);
     supplementDefaultCategories(ledger);
     applyCategoryGroups(ledger);
@@ -499,19 +512,32 @@
     return ledger;
   }
 
+  // One amount rule for every typed entry (M3-12): the last "." or "," is the decimal point only when 1–2
+  // digits follow it, otherwise it groups thousands — "1.200" and "1,200" are 1200 in the form, quick entry,
+  // edit sheet and bank import alike.
+  // Same rule as the bank import: a 1–2 digit tail after the last separator is the decimal part; everything
+  // before it may only hold real thousands groups ("1.200", "1,234.56"), so a date like 31.10.2026, "15.11."
+  // or "1.234.56" is not an amount.
+  function unsignedAmountMinor(s) {
+    if (!/^\d[\d.,]*$/.test(s)) return null;
+    const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+    const digits = s.length - lastSep - 1;
+    const decimal = lastSep >= 0 && digits >= 1 && digits <= 2;
+    const whole = decimal ? s.slice(0, lastSep) : s;
+    if (/[.,]/.test(whole) && (/\./.test(whole) && /,/.test(whole) || !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+    if (decimal && whole.includes(s[lastSep])) return null;
+    const plain = decimal ? `${whole.replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}` : whole.replace(/[.,]/g, "");
+    const v = Math.round(Number(plain) * 100);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+
   function parseAmountToken(token) {
     let s = token.trim().replace(/\s/g, "");
     let sign = 1;
     if (s.startsWith("+")) s = s.slice(1);
     else if (s.startsWith("-")) { sign = -1; s = s.slice(1); }
-    if (!s) return null;
-    if (s.includes(",") && s.includes(".")) {
-      if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
-      else s = s.replace(/,/g, "");
-    } else if (s.includes(",")) s = s.replace(",", ".");
-    const value = Number(s);
-    if (!Number.isFinite(value)) return null;
-    return Math.round(value * 100) * sign;
+    const value = unsignedAmountMinor(s);
+    return value === null ? null : value * sign;
   }
 
   const DATE_WORDS = [
@@ -547,6 +573,8 @@
     return normalizeNoteHintKey(note)
       .replace(/\bedk\s*\*/g, "edeka ")
       .replace(/\b(?:paypal|sumup|zettle|uzr|sq)[\s_*]+/g, " ")
+      // How the card was tapped is not the shop: "LIDL … Google Pay" is groceries, not a subscription (M3-37).
+      .replace(/\b(?:google|apple|samsung)\s*pay\b/g, " ")
       .replace(/\bdm\b/g, "dm-drogerie");
   }
 
@@ -560,6 +588,8 @@
   // Only known ambiguous keywords need boundaries; compounds and merchant suffixes still match.
   function matchesCategoryWord(text, word) {
     const w = word.trim();
+    // "aldi" must start a word (ALDI SÜD, ALDISUED) so "Rinaldi" is not groceries (M3-37).
+    if (w === "aldi") return /(^|[^\p{L}\p{N}])aldi/u.test(text);
     if (!["rent", "otto", "tk", "aok", "o2", "visa", "uber", "cts", "obi"].includes(w)) return text.includes(word);
     const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}${/[\p{L}\p{N}]$/u.test(w) ? "(?=$|[^\\p{L}\\p{N}])" : ""}`, "u").test(text);
@@ -630,14 +660,19 @@
         if (cat) return cat;
       }
     }
+    // "essen" is also a city (REWE Essen): any other keyword beats it; it only decides when nothing else matched.
+    let weak = null;
     for (const rule of NOTE_INFERENCE_RULES) {
       if (rule.kind !== kind || !rule.pattern.test(hay)) continue;
-      const word = rule.words.find(w => matchesCategoryWord(hay, w));
+      // Compounds still count (Abendessen); "Hessen" does not.
+      const word = rule.words.find(w => w !== "essen" && matchesCategoryWord(hay, w)) || (rule.words.includes("essen") && /(^|[^h])essen/.test(hay) ? "essen" : "");
+      if (word === "essen") { weak ||= rule; continue; }
       if (word) {
         const cat = bySlug(rule.slug, rule.kind, `matched '${word.trim()}'`);
         if (cat) return cat;
       }
     }
+    if (weak) return bySlug(weak.slug, weak.kind, "matched 'essen'");
     return null;
   }
 
@@ -1077,11 +1112,15 @@
     const index = base.transactions.findIndex(t => t.id === id);
     if (index < 0) return null;
     const [removed] = base.transactions.splice(index, 1);
+    const rec = removed.recurringId && base.recurring.find(r => r.id === removed.recurringId);
+    if (rec && rec.cadence !== "weekly") rec.skippedMonths = [...new Set([...(rec.skippedMonths || []), removed.date.slice(0, 7)])].slice(-24);
     return { ledger: base, removed, index };
   }
 
   function restoreTransaction(ledger, tx, index) {
     const base = normalize(ledger);
+    const rec = tx?.recurringId && base.recurring.find(r => r.id === tx.recurringId);
+    if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter(m => m !== tx.date.slice(0, 7));
     const copy = { ...tx };
     base.transactions.splice(Math.max(0, Math.min(index, base.transactions.length)), 0, copy);
     return base;
@@ -1158,6 +1197,9 @@
       note: typeof raw.note === "string" ? raw.note.slice(0, 500) : "",
       ...(["fixed", "subscription"].includes(raw.expenseGroup) ? { expenseGroup: raw.expenseGroup } : {}),
       payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : "",
+      // Months whose automatic entry was deleted on purpose; auto-posting leaves them alone (M3-18).
+      ...(Array.isArray(raw.skippedMonths) && raw.skippedMonths.length
+        ? { skippedMonths: raw.skippedMonths.filter(m => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {}),
     };
   }
 
@@ -1283,8 +1325,16 @@
     if (!tx || !rec || !ISO_DATE.test(occurrenceIso)) return false;
     if (typeof tx.date !== "string" || !ISO_DATE.test(tx.date)) return false;
     if (isoWeekKeyFromIso(tx.date) !== isoWeekKeyFromIso(occurrenceIso)) return false;
-    if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+    if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+    return sameRecurringShape(tx, rec);
+  }
+
+  // An entry already posted for another fixed item never counts for this one, and an unlinked entry must match
+  // category, amount, account and currency: two €10 subscriptions in one category are two charges (M3-20).
+  function sameRecurringShape(tx, rec) {
+    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor
+      && (!rec.accountId || !tx.accountId || tx.accountId === rec.accountId)
+      && (!rec.currency || !tx.currency || tx.currency === rec.currency);
   }
 
   function transactionFulfillsRecurring(tx, rec, ym) {
@@ -1294,8 +1344,8 @@
         occ => transactionFulfillsRecurringOccurrence(tx, rec, occ),
       );
     }
-    if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+    if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+    return sameRecurringShape(tx, rec);
   }
 
   function recurringPostedInMonth(ledger, rec, ym, options = {}) {
@@ -1308,7 +1358,17 @@
       ));
     }
     const base = readNormalized(ledger, options);
-    return base.transactions.some(tx => transactionFulfillsRecurring(tx, rec, ym));
+    const inMonth = tx => typeof tx?.date === "string" && tx.date.startsWith(ym);
+    if (base.transactions.some(tx => inMonth(tx) && tx.recurringId === rec.id)) return true;
+    // One hand-entered €10 pays one €10 item, not every item of that shape: unlinked entries are handed out to
+    // same-shaped items in list order, after each item's own linked entry (M3-20).
+    const unlinked = base.transactions.filter(tx => inMonth(tx) && !tx.recurringId && sameRecurringShape(tx, rec)).length;
+    if (!unlinked) return false;
+    const at = base.recurring.findIndex(r => r.id === rec.id);
+    const ahead = base.recurring.slice(0, Math.max(0, at)).filter(r => r.cadence !== "weekly" && sameRecurringShape(r, rec)
+      && !r.skippedMonths?.includes(ym)
+      && !base.transactions.some(tx => inMonth(tx) && tx.recurringId === r.id)).length;
+    return unlinked > ahead;
   }
 
   function recurringPendingForMonth(ledger, ym, options = {}) {
@@ -1384,6 +1444,7 @@
       if (!rec?.id || rec.cadence === "weekly") return;
       const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
       if (dayNum < dom) return;
+      if (rec.skippedMonths?.includes(ym)) return;
       if (recurringPostedInMonth(current, rec, ym, options)) return;
       const date = `${ym}-${String(dom).padStart(2, "0")}`;
       const accountId = rec.accountId || current.accounts.find(a => !a.archived)?.id;
@@ -1398,8 +1459,13 @@
         recurringId: rec.id,
       }, options);
       if (!result) return;
+      // Same id on every device for "this item, this month": two devices posting it before they sync merge
+      // into one entry instead of two (M3-19).
+      const stableId = `auto-${rec.id}-${ym}`;
+      const entry = result.ledger.transactions.find(tx => tx.id === result.transaction.id);
+      if (entry && !result.ledger.transactions.some(tx => tx.id === stableId)) entry.id = stableId;
       current = result.ledger;
-      posted.push(result.transaction);
+      posted.push(entry || result.transaction);
     });
     return posted.length ? { ledger: current, transactions: posted } : null;
   }
@@ -3370,8 +3436,13 @@
   }
 
   // Full payee, without a changing statement purpose: do not merge unrelated payers by their first word.
+  // The payee names the merchant, except for a bare payment processor ("PayPal Europe S.a.r.l.", "Klarna Bank AB"):
+  // there the seller is in the booking text, so the whole note is the key and one PayPal choice does not
+  // recategorise every other PayPal purchase (M3-38). "PAYPAL *SPOTIFY" already names the seller.
   function reviewMerchantKey(note) {
-    return merchantKey(String(note || "").split(" — ")[0]);
+    const payee = String(note || "").split(" — ")[0];
+    const key = merchantKey(payee);
+    return PAYMENT_PROCESSORS.has(key.split(" ")[0]) && !payee.includes("*") ? merchantKey(note) : key;
   }
 
   /** Owner's monthly routine: uncategorized rows grouped by calendar month; the two newest months open, older ones folded. */
@@ -3796,16 +3867,8 @@
 
   /** "12,80" / "1.234,56" / "1,234.56" → minor units (positive), null when not a number. */
   function parseMoneyInput(text) {
-    let s = String(text || "").replace(/[\s€$¥]/g, "");
-    if (!/^\d[\d.,]*$/.test(s)) return null;
-    const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
-    if (lastSep >= 0 && s.length - lastSep - 1 <= 2) {
-      s = `${s.slice(0, lastSep).replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`;
-    } else {
-      s = s.replace(/[.,]/g, "");
-    }
-    const v = Math.round(Number(s) * 100);
-    return Number.isFinite(v) && v > 0 ? v : null;
+    const v = unsignedAmountMinor(String(text || "").replace(/\s/g, "").replace(/[€$¥]|^eur|eur$/gi, ""));
+    return v > 0 ? v : null;
   }
 
   function categoryUsed(ledger, id) {

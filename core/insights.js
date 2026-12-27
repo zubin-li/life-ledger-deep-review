@@ -29,6 +29,10 @@ export function parse(json,images){
   const week=str(json?.week,10);
   if(json?.format!=='life-ledger-insights'||!/^\d{4}-W\d{2}$/.test(week)||!Array.isArray(json.items))throw new Error('invalid-insights');
   const items=json.items.map(i=>cleanItem(i,week,images)).filter(Boolean);
+  // Delete, marks and pictures all go by id: a repeated (or 80-char-truncated) id gets a suffix so deleting
+  // one item never takes another with it, and the repeat shows no pictures that belong to the first (M6-9).
+  const taken=new Set(items.map(i=>i.id)),kept=new Set();
+  for(const it of items){if(!kept.has(it.id)){kept.add(it.id);continue;}let n=2,id;do id=`${it.id}~${n++}`;while(taken.has(id));taken.add(id);kept.add(id);it.id=id;it.images=[];}
   if(!items.length)throw new Error('invalid-insights');
   return {week,items};
 }

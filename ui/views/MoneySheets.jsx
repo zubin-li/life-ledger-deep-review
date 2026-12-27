@@ -131,10 +131,14 @@ export function EntrySheet({ ledger, day, today }) {
       return;
     }
     const learnOn = f.querySelector("[data-learn] input")?.checked;
-    if (text && (!ui.catTouched || learnOn)) led = core().learnCategoryRule(led, text, categoryId);
-    commit(led);
+    // Only a category someone chose or the guess found becomes a merchant rule; the "Other" stand-in never does (M4-32).
+    if (text && category && (!ui.catTouched || learnOn)) led = core().learnCategoryRule(led, text, categoryId);
+    // Storage full: the entry is in the open app (and goes to the cloud when signed in) but not on this device yet.
+    // Close the sheet so a second tap cannot add it twice, and leave the storage-full warning instead of
+    // claiming it was saved (M4-13).
+    const stored = commit(led);
     closeSheet();
-    ctx.toast?.(t("已记一笔", "Entry saved", "Eintrag gespeichert"));
+    if (stored) ctx.toast?.(t("已记一笔", "Entry saved", "Eintrag gespeichert"));
     if (!draft.date.startsWith(navNow().month)) navNow().setMonth(draft.date.slice(0, 7));
     else render();
   };
@@ -190,9 +194,13 @@ export function EditSheet({ ledger, tx }) {
     if (token == null) { setError(t("请输入金额", "Enter an amount", "Betrag eingeben")); return; }
     const categoryId = category || tx.categoryId;
     const cat = ledgerState().categories.find(c => c.id === categoryId);
-    const wasRefund = tx.amountMinor > 0 && ledgerState().categories.some(c => c.id === tx.categoryId && c.kind === "expense");
-    const amountMinor = tx.transfer ? Math.sign(tx.amountMinor) * Math.abs(token)
-      : cat?.kind === "income" || wasRefund ? Math.abs(token) : -Math.abs(token);
+    // Money that came in stays money in: +€50 moved to Shopping is a refund, not a €50 charge (M4-8). An outgoing
+    // entry moved to an income category still turns positive (fixing a mistyped entry, as before). A typed "+"/"-" wins.
+    const typed = String(form.elements.amount.value).trim();
+    const explicit = /^[+-]/.test(typed) ? Math.sign(token) : 0;
+    const was = Math.sign(tx.originalCurrency && Number.isInteger(tx.originalAmountMinor) ? tx.originalAmountMinor : tx.amountMinor);
+    const direction = explicit || (tx.transfer ? Math.sign(tx.amountMinor) || -1 : was > 0 || cat?.kind === "income" ? 1 : -1);
+    const amountMinor = direction * Math.abs(token);
     const foreign = tx.originalCurrency && Number.isInteger(tx.originalAmountMinor);
     if (foreign && amountMinor !== tx.originalAmountMinor && !(Number(tx.fxRate) > 0)) {
       setError(t("此记录缺少可靠汇率，请保留原金额。", "This entry has no reliable exchange rate. Keep its original amount.", "Diesem Eintrag fehlt ein verlässlicher Wechselkurs. Originalbetrag beibehalten.")); return;
@@ -207,7 +215,7 @@ export function EditSheet({ ledger, tx }) {
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
     if (!res) { setError(t("保存失败", "Could not save", "Speichern fehlgeschlagen")); return; }
-    commit(res.ledger);
+    if (!commit(res.ledger)) return;
     closeSheet();
     ctx.toast?.(t("已更新", "Updated", "Aktualisiert"));
     render();
@@ -423,7 +431,16 @@ export function SettingsSheet({ ledger }) {
           </section>
           <section className="money-ios-group"><h4 className="money-ios-cap">{t("预算", "Budget", "Budget")}</h4>
             <div className="money-ios-card">
-              {setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), <span className="money-budget-wrap"><input className="money-input money-budget-input" inputMode="decimal" data-setting="monthlyBudgetMinor" defaultValue={s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : ""} placeholder={t("未设置", "Off", "Aus")} ref={onCommit(e => setSetting("monthlyBudgetMinor", core().parseMoneyInput(e.target.value) || 0))} /><span className="money-budget-suf">€</span></span>, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
+              {setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), <span className="money-budget-wrap"><input className="money-input money-budget-input" inputMode="decimal" data-setting="monthlyBudgetMinor" defaultValue={s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : ""} placeholder={t("未设置", "Off", "Aus")} ref={onCommit(e => {
+                // Empty clears the budget; text that is not an amount keeps the old one and says so (M4-38).
+                const typed = e.target.value.trim(), value = core().parseMoneyInput(typed);
+                if (typed && !value) {
+                  e.target.value = s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : "";
+                  ctx.toast?.(t("没看懂这个金额，预算未改", "Not an amount — budget unchanged", "Kein Betrag – Budget unverändert"));
+                  return;
+                }
+                setSetting("monthlyBudgetMinor", value || 0);
+              })} /><span className="money-budget-suf">€</span></span>, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
             </div>
           </section>
           <section className="money-ios-group"><h4 className="money-ios-cap">{t("类别", "Categories", "Kategorien")}</h4>
