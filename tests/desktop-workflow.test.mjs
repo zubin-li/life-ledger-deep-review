@@ -52,3 +52,15 @@ test("workflows pin every action to a commit and only the release job may write"
   assert.equal(releaseWorkflow.match(/contents: write/g).length, 1);
   assert.match(releaseWorkflow, /\n  release:[\s\S]*contents: write/);
 });
+
+test("jobs that run npm cannot publish Pages or mint OIDC tokens", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  for (const name of readdirSync(dir)) {
+    const [top, jobs] = readFileSync(new URL(name, dir), "utf8").split(/^jobs:/m);
+    // Workflow-level grants are inherited by every job, so none may sit there.
+    assert.doesNotMatch(top, /(pages|id-token): write/, name);
+    for (const job of jobs.split(/\r?\n(?=  [\w-]+:)/)) {
+      if (/\bnpm\b/.test(job)) assert.doesNotMatch(job, /(pages|id-token): write|write-all/, name);
+    }
+  }
+});
