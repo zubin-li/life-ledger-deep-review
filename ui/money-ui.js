@@ -986,9 +986,16 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
   function setImportAccount(i, accountId) {
     ui.import.parsedFiles[i].accountId = accountId;
-    const picks = ui.import.picks;
+    const prev = ui.import.picks || {};
     rebuildImportPlan();
-    Object.assign(ui.import.picks, picks); // choices already made in the preview stay (M4-10)
+    // Choices already made in the preview stay (M4-10): a hand-picked category always, the tick only where the row
+    // is still the same kind for the new account; merges and match targets come from the new plan.
+    for (const [ix, next] of Object.entries(ui.import.picks || {})) {
+      const old = prev[ix];
+      if (!old) continue;
+      if (old.userCat) Object.assign(next, { categoryId: old.categoryId, userCat: true, learn: old.learn, learnKey: old.learnKey });
+      if (old.kind === next.kind && typeof old.include === "boolean" && !old.mergeTxId) next.include = old.include;
+    }
     mountImportSheet();
   }
   function setImportOwner(name) {
@@ -1229,6 +1236,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.showSettings = true;
     const root_ = showSheet(createElement(SettingsSheet, { ledger: ledgerState() }));
     root_.onkeydown = sheetEscape; // Esc closes settings like every other sheet (M4-37)
+    root_.querySelector(".money-sheet")?.focus({ preventScroll: true }); // so the key reaches it
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 

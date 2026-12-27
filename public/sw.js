@@ -221,15 +221,14 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then(cached => {
-      const fresh = fetch(request).then(response => {
-        keepCopy(event, request, response);
-        return response;
-      });
-      return cached || fresh;
-    })
-  );
+  // The background refresh is registered while the event is still alive, so a cache hit that answers at once
+  // does not cut off the network copy being stored (M2-30).
+  const fresh = fetch(request).then(response => {
+    keepCopy(event, request, response);
+    return response;
+  });
+  event.waitUntil?.(fresh.catch(() => {}));
+  event.respondWith(caches.match(request).then(cached => cached || fresh));
 });
 
 self.addEventListener("notificationclick", event => {

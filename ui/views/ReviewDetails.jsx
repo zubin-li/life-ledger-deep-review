@@ -9,7 +9,7 @@ import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { T, L, useLang } from "../kit/T.jsx";
 import { uiFlags } from "../shell-store.js";
 import { tr, languageText } from "../i18n.js";
-import { periodTargetFor, versionFor, countsTowardDaily, isoDate, shiftWeekKey, weekDatesFromKey, monthKey, isoWeekKey, focusSessionMinutes, parseDate } from "../../core/model.js";
+import { periodTargetFor, versionFor, isoDate, shiftWeekKey, weekDatesFromKey, monthKey, isoWeekKey, focusSessionMinutes, parseDate } from "../../core/model.js";
 import { displayHabitName, renderIcon, iconKey, monthName, weekdayShortName, formatDateChip } from "../page-language.js";
 import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange, focusSessionsBetween, reviewPeriodLabel } from "../habit-model.js";
 import { escapeHtml } from "../page-render.js";
@@ -36,7 +36,7 @@ function monthModel() {
     const count = elapsed.filter(date => getLog(date).completed.includes(h.id)).length;
     if (version?.frequency === "daily") {
       // Only days the habit applied to count, same as the habit page and analytics (ARCH-5).
-      const eligible = elapsed.filter(date => versionFor(h, date) && countsTowardDaily(h, date));
+      const eligible = elapsed.filter(date => versionFor(h, date)?.frequency === "daily");
       const done = eligible.filter(date => getLog(date).completed.includes(h.id)).length;
       const denominator = Math.max(1, eligible.length);
       return { habit: h, daily: true, count: done, denominator, rate: Math.round(done / denominator * 100) };

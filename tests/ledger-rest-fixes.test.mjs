@@ -60,3 +60,23 @@ test("undo of a habit delete brings back only its own ticks, in their old place 
   restoreHabit(state, snap);
   assert.deepEqual(state.logs.d1.completed, ["b", "a", "c"]);
 });
+
+test("restoring a backup onto a device with a renamed account but no entries merges, never replaces (review)", () => {
+  const mine = L.normalize(null);
+  mine.accounts[0].name = "My Giro";
+  const backup = L.normalize(null);
+  backup.accounts[0].name = "Backup Cash";
+  const merged = L.mergeLedgerForBackup(mine, backup);
+  assert.ok(merged.accounts.some(a => a.name === "My Giro"));
+  // An untouched new device still takes the backup as it is (M3-23).
+  assert.deepEqual(Array.from(L.mergeLedgerForBackup(L.normalize(null), backup).accounts, a => a.name), ["Backup Cash"]);
+});
+
+test("a conflict merge told to keep this device's side ignores record clocks (review)", async () => {
+  const { mergeSyncObject } = await import("../core/sync.js");
+  const base = { tx: [{ id: "a", note: "old", updatedAt: 1 }] };
+  const local = { tx: [{ id: "a", note: "mine", updatedAt: 2 }] };
+  const remote = { tx: [{ id: "a", note: "theirs", updatedAt: 9 }] };
+  assert.equal(mergeSyncObject(base, local, remote, "always").tx[0].note, "mine");
+  assert.equal(mergeSyncObject(base, local, remote, true).tx[0].note, "theirs");
+});

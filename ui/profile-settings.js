@@ -177,8 +177,8 @@ export async function clearLocalRecords() {
     "Clear local records? Wall media is not included in backups and will stay on this device. Back up other records first. This cannot be undone.",
     "Lokale Einträge löschen? Wandmedien sind nicht in Backups enthalten und bleiben auf diesem Gerät. Andere Einträge vorher sichern. Nicht rückgängig zu machen.")))) return;
   // An explicit clear also takes the earlier-records copy and the name/photo with it; nothing personal stays (M2-26).
-  // The AI service key on this device goes too (M4-17).
-  [...lifeLedgerStorageKeys().filter(key => (key.startsWith("life-ledger") || key === "ll-device-deepseek-key") && !pageState.KEEP_ON_CLEAR.has(key)), pageState.LOCAL_BACKUP_KEY, pageState.PROFILE_KEY]
+  // The AI service key, address, model and auto-tidy consent on this device go too (M4-17).
+  [...lifeLedgerStorageKeys().filter(key => (key.startsWith("life-ledger") || key.startsWith("ll-device-")) && !pageState.KEEP_ON_CLEAR.has(key)), pageState.LOCAL_BACKUP_KEY, pageState.PROFILE_KEY]
     .filter(Boolean).forEach(key => pageState.stateStorage.removeItem(key));
   setPref(demoDismissedStorageKey(), "1"); // start blank: never re-seed the sample
   setPref(pageState.LOCAL_EDITION_KEY, "records-cleared");      // photos are removed on the next boot, see maybeApplyDemoWorkspace

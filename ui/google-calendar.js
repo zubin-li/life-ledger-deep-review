@@ -166,6 +166,7 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
     renderCalendarConnection();
     if (pageState.googleCalendar.stale) setCalendarSettingsStatus(tr("calendarSync.stale"));
   } catch (error) {
+    if (generation !== calendarGeneration) return; // an answer for a connection that was changed meanwhile
     console.warn("Calendar event load failed", { code: error.code, status: error.status });
     if (error.code === "CALENDAR_NOT_CONNECTED") {
       pageState.googleCalendar.connected = false;
@@ -175,9 +176,11 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
       setCalendarSettingsStatus(tr("calendarSync.error"), true);
     }
   } finally {
-    googleCalendarLoadingMonths.delete(range.key);
-    renderDaySchedule();
-    globalThis.LifeLedgerViews.render("weekCalendar");
+    if (generation === calendarGeneration) {
+      googleCalendarLoadingMonths.delete(range.key);
+      renderDaySchedule();
+      globalThis.LifeLedgerViews.render("weekCalendar");
+    }
   }
 }
 

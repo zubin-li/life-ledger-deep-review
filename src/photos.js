@@ -150,6 +150,7 @@ async function uploadPhoto(request, env, keyHash) {
 
   await reserveOperation(env, "write");
   await reserveStorage(env, file.size);
+  let cleaned = false;
   try {
     await env.PHOTOS.put(objectKey, body, {
       httpMetadata: { contentType: file.type, cacheControl: "private, no-store" },
@@ -172,12 +173,15 @@ async function uploadPhoto(request, env, keyHash) {
       `).bind(keyHash, sourceId).first();
       await env.PHOTOS.delete(objectKey).catch(() => {});
       await releaseStorage(env, file.size).catch(() => {});
+      cleaned = true; // the catch below must not give the space back a second time
       if (twin) return json({ photo: publicPhoto(twin), restored: false });
       throw new PhotoRequestError("This day already has three photos", 409, "PHOTO_DAY_LIMIT");
     }
   } catch (error) {
-    await env.PHOTOS.delete(objectKey).catch(() => {});
-    await releaseStorage(env, file.size).catch(() => {});
+    if (!cleaned) {
+      await env.PHOTOS.delete(objectKey).catch(() => {});
+      await releaseStorage(env, file.size).catch(() => {});
+    }
     throw error;
   }
 
