@@ -224,7 +224,9 @@ export function EditSheet({ ledger, tx }) {
         ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Number(tx.fxRate))
         : amountMinor,
       ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
-      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
+      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(),
+      // A row still "to review" stays there when only its note or amount changed (M4-9).
+      ...(categoryId === tx.categoryId && tx.categoryReason === "fallback: no matching category rule" ? {} : { categoryId }),
       accountId: form.elements.account?.value || tx.accountId,
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });

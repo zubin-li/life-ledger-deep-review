@@ -1166,8 +1166,9 @@
       createdAt: prev.createdAt,
       updatedAt: Date.now(),
     };
-    // Only a real category change counts as the user's choice; editing the note keeps a row "to review" (M4-9).
-    if (typeof patch.categoryId === "string" && patch.categoryId !== prev.categoryId) {
+    // A category in the patch is the user's choice (also "keep Other"); a patch without one, like a note
+    // edit, keeps a row "to review" (M4-9; the edit sheet leaves an unchanged review category out).
+    if (typeof patch.categoryId === "string") {
       delete next.categoryReason;
       next.categorySource = "manual";
     }
