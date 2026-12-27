@@ -31,6 +31,9 @@ const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWe
 const ACCESS_LOGOUT_PATH: &str = "/cdn-cgi/access/logout";
 /// Menu language last reported by the page, so the menu can be rebuilt when the cloud window opens or closes.
 static MENU_LANG: Mutex<String> = Mutex::new(String::new());
+/// The deployment the cloud window was last opened with. Sign-out follows the window, not the remembered
+/// workspace, which may be "local" or forgotten while the cloud window is still open (M7-6).
+static CLOUD_URL: Mutex<String> = Mutex::new(String::new());
 /// Trailing debounce window for coalescing Moved/Resized bursts (e.g. a drag) into one write.
 const WINDOW_STATE_DEBOUNCE: Duration = Duration::from_millis(300);
 
@@ -256,12 +259,6 @@ fn save_last_workspace(app: &AppHandle, workspace: &Workspace) {
         Workspace::Cloud(url) => url.clone(),
     };
     let _ = fs::write(path, contents);
-}
-
-/// Same as `load_last_workspace`, for callbacks without an `AppHandle` (the directory is cached at startup).
-fn cached_last_workspace() -> Option<Workspace> {
-    let dir = WINDOW_STATE_DIR.get()?.clone()?;
-    classify_workspace(&fs::read_to_string(dir.join(LAST_WORKSPACE_FILE)).ok()?)
 }
 
 fn load_last_workspace(app: &AppHandle) -> Option<Workspace> {
@@ -520,12 +517,16 @@ fn refresh_menu(app: &AppHandle) {
 /// the deployment, which then shows the email-code login again.
 fn sign_out_of_cloud(app: &AppHandle) {
     let Some(window) = app.get_webview_window("cloud") else { return };
-    let Some(Workspace::Cloud(raw)) = load_last_workspace(app) else { return };
-    let Ok(mut url) = validate_cloud_url(&raw) else { return };
+    let Some(url) = logout_url(&CLOUD_URL.lock().unwrap()) else { return };
+    let _ = window.navigate(url);
+}
+
+fn logout_url(cloud_url: &str) -> Option<Url> {
+    let mut url = validate_cloud_url(cloud_url).ok()?;
     url.set_path(ACCESS_LOGOUT_PATH);
     url.set_query(None);
     url.set_fragment(None);
-    let _ = window.navigate(url);
+    Some(url)
 }
 
 /// Public setup guide (Cloudflare Access with email codes), in the launcher's language.
@@ -538,7 +539,8 @@ fn open_setup_guide(lang: String) -> Result<(), String> {
 
 #[tauri::command]
 fn forget_workspace(app: AppHandle) -> Result<(), String> {
-    if let Some(path) = last_workspace_path(&app) {
+    // "Forget" drops the cloud address only; a remembered local workspace stays.
+    if let (Some(Workspace::Cloud(_)), Some(path)) = (load_last_workspace(&app), last_workspace_path(&app)) {
         let _ = fs::remove_file(path);
     }
     Ok(())
@@ -603,10 +605,9 @@ fn mac_window<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
                 && payload.url().path() == ACCESS_LOGOUT_PATH
             {
-                if let Some(Workspace::Cloud(raw)) = cached_last_workspace() {
-                    if let Ok(url) = validate_cloud_url(&raw) {
-                        let _ = window.navigate(with_desktop_cloud_flag(url));
-                    }
+                let raw = CLOUD_URL.lock().unwrap().clone();
+                if let Ok(url) = validate_cloud_url(&raw) {
+                    let _ = window.navigate(with_desktop_cloud_flag(url));
                 }
             }
         });
@@ -632,6 +633,7 @@ fn open_local_window(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("local") {
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
+        save_last_workspace(&app, &Workspace::Local);
         hide_launcher(&app);
         return Ok(());
     }
@@ -736,6 +738,12 @@ fn grant_cloud_shell(app: &AppHandle, url: &Url) -> Result<(), String> {
     app.add_capability(capability).map_err(|e| e.to_string())
 }
 
+fn remember_cloud(app: &AppHandle, raw_url: &str) {
+    let url = raw_url.trim().to_string();
+    *CLOUD_URL.lock().unwrap() = url.clone();
+    save_last_workspace(app, &Workspace::Cloud(url));
+}
+
 #[tauri::command]
 fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
     let normalized = with_desktop_cloud_flag(validate_cloud_url(&raw_url)?);
@@ -744,6 +752,7 @@ fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
         window.navigate(normalized).map_err(|e| e.to_string())?;
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
+        remember_cloud(&app, &raw_url);
         hide_launcher(&app);
         return Ok(());
     }
@@ -761,7 +770,7 @@ fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
     let window = builder.build().map_err(|e| e.to_string())?;
     show_soon(&window);
     watch_window_lifecycle(&app, &window, false);
-    save_last_workspace(&app, &Workspace::Cloud(raw_url.trim().to_string()));
+    remember_cloud(&app, &raw_url);
     refresh_menu(&app);
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -1331,6 +1340,13 @@ mod tests {
         assert_eq!(classify_workspace("http://example.com"), None);
         assert_eq!(classify_workspace(""), None);
         assert_eq!(classify_workspace("   "), None);
+    }
+
+    #[test]
+    fn logout_url_targets_the_given_deployment_origin() {
+        let url = super::logout_url("https://b.example.com:8443/app?tenant=acme#x").unwrap();
+        assert_eq!(url.as_str(), "https://b.example.com:8443/cdn-cgi/access/logout");
+        assert_eq!(super::logout_url(""), None);
     }
 
     #[test]

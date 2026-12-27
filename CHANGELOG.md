@@ -9,6 +9,7 @@ All notable changes are documented here.
 - Repository (M8-16): personal overnight files and local paths removed; the local QA cloud moved to `tests/fakecloud/`.
 - Android: the backup plugin opens only files the system picker returned in this run, separately for reading and writing (M7-14).
 - Desktop: the app's own windows run under a Content Security Policy (scripts from the app only; https endpoints stay reachable); the cloud window is unchanged (M7-16).
+- Mac app: switching workspace with a window already open is remembered, "Sign Out of Cloud" acts on the deployment the cloud window shows, and "Forget" no longer drops a remembered local workspace (M7-5, M7-6).
 
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 

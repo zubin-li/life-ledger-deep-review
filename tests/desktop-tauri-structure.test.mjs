@@ -36,3 +36,15 @@ test("desktop preparation includes every launcher module", () => {
   assert.match(prepareScript, /launcher-i18n\.js/);
   assert.match(prepareScript, /url-validation\.js/);
 });
+
+test("every workspace open is remembered, and sign-out follows the cloud window", () => {
+  const code = libRs.replace(/\r\n/g, "\n");
+  const body = name => code.slice(code.indexOf(`fn ${name}(`)).split("\n}\n")[0];
+  // both the "window already open" branch and the new-window path
+  assert.equal(body("open_local_window").match(/save_last_workspace\(&app, &Workspace::Local\)/g).length, 2);
+  assert.equal(body("open_cloud_window").match(/remember_cloud\(&app, &raw_url\)/g).length, 2);
+  assert.match(body("remember_cloud"), /CLOUD_URL[^;]*= url\.clone\(\);\s*save_last_workspace\(app, &Workspace::Cloud\(url\)\)/);
+  assert.match(body("sign_out_of_cloud"), /logout_url\(&CLOUD_URL/);
+  assert.doesNotMatch(body("sign_out_of_cloud"), /last_workspace/);
+  assert.match(body("forget_workspace"), /Some\(Workspace::Cloud\(_\)\)/);
+});
