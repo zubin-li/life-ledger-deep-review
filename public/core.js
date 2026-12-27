@@ -429,7 +429,8 @@ var LifeLedgerCore = (() => {
             merges: Array.isArray(b.merges) ? b.merges.filter((m) => m && typeof m.txId === "string" && m.before) : [],
             ...Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter((t) => t && typeof t.id === "string") } : {},
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
-            createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter((id) => typeof id === "string") : []
+            createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter((id) => typeof id === "string") : [],
+            ...Array.isArray(b.learnedRules) ? { learnedRules: b.learnedRules.filter((r) => r && typeof r.key === "string" && typeof r.after === "string").slice(0, 200) } : {}
           })).slice(-80);
         }
         if (raw.meta.bankImportByAccount && typeof raw.meta.bankImportByAccount === "object" && !Array.isArray(raw.meta.bankImportByAccount)) {
@@ -521,9 +522,9 @@ var LifeLedgerCore = (() => {
       return value === null ? null : value * sign;
     }
     const DATE_WORDS = [
+      { re: /(?:^|\s)(vorgestern|day before yesterday|前天)(?:\s|$)/i, offset: -2 },
       { re: /(?:^|\s)(gestern|yesterday|昨天)(?:\s|$)/i, offset: -1 },
-      { re: /(?:^|\s)(heute|today|今天)(?:\s|$)/i, offset: 0 },
-      { re: /(?:^|\s)(vorgestern|day before yesterday|前天)(?:\s|$)/i, offset: -2 }
+      { re: /(?:^|\s)(heute|today|今天)(?:\s|$)/i, offset: 0 }
     ];
     function normalizeNoteHintKey(note) {
       return String(note || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
@@ -1024,12 +1025,15 @@ var LifeLedgerCore = (() => {
       const [removed] = base.transactions.splice(index, 1);
       const rec = removed.recurringId && base.recurring.find((r) => r.id === removed.recurringId);
       if (rec && rec.cadence !== "weekly") rec.skippedMonths = [.../* @__PURE__ */ new Set([...rec.skippedMonths || [], removed.date.slice(0, 7)])].slice(-24);
+      if (rec && rec.cadence === "weekly") rec.skippedWeeks = [.../* @__PURE__ */ new Set([...rec.skippedWeeks || [], isoWeekKeyFromIso(removed.date)])].slice(-60);
       return { ledger: base, removed, index };
     }
     function restoreTransaction(ledger, tx, index) {
       const base = normalize(ledger);
+      if (tx?.id && base.transactions.some((t) => t.id === tx.id)) return base;
       const rec = tx?.recurringId && base.recurring.find((r) => r.id === tx.recurringId);
       if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter((m) => m !== tx.date.slice(0, 7));
+      if (rec?.skippedWeeks) rec.skippedWeeks = rec.skippedWeeks.filter((w) => w !== isoWeekKeyFromIso(tx.date));
       const copy = { ...tx };
       base.transactions.splice(Math.max(0, Math.min(index, base.transactions.length)), 0, copy);
       return base;
@@ -1066,7 +1070,7 @@ var LifeLedgerCore = (() => {
         createdAt: prev.createdAt,
         updatedAt: Date.now()
       };
-      delete next.categoryReason;
+      if (typeof patch.categoryId === "string" || next.categoryReason !== "fallback: no matching category rule") delete next.categoryReason;
       if (typeof patch.categoryId === "string") next.categorySource = "manual";
       if (!validTransaction(next)) return null;
       if (base.categories.some((c) => c.id === next.categoryId && c.isGroup)) return null;
@@ -1101,7 +1105,8 @@ var LifeLedgerCore = (() => {
         ...["fixed", "subscription"].includes(raw.expenseGroup) ? { expenseGroup: raw.expenseGroup } : {},
         payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : "",
         // Months whose automatic entry was deleted on purpose; auto-posting leaves them alone (M3-18).
-        ...Array.isArray(raw.skippedMonths) && raw.skippedMonths.length ? { skippedMonths: raw.skippedMonths.filter((m) => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {}
+        ...Array.isArray(raw.skippedMonths) && raw.skippedMonths.length ? { skippedMonths: raw.skippedMonths.filter((m) => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {},
+        ...Array.isArray(raw.skippedWeeks) && raw.skippedWeeks.length ? { skippedWeeks: raw.skippedWeeks.filter((w) => /^\d{4}-W\d{2}$/.test(w)).slice(-60) } : {}
       };
     }
     function isoDateFromDate(d) {
@@ -1308,9 +1313,39 @@ var LifeLedgerCore = (() => {
       const dayNum = Number(today.slice(8, 10));
       let current = normalize(ledger, options);
       const posted = [];
+      const postOne = (rec, date, stableId) => {
+        const accountId = rec.accountId || current.accounts.find((a) => !a.archived)?.id;
+        if (!accountId || !rec.categoryId) return;
+        const result = addTransaction(current, {
+          accountId,
+          categoryId: rec.categoryId,
+          amountMinor: rec.amountMinor,
+          currency: rec.currency || current.settings.defaultCurrency,
+          date,
+          note: rec.note || rec.label || "",
+          recurringId: rec.id
+        }, options);
+        if (!result) return;
+        const entry = result.ledger.transactions.find((tx) => tx.id === result.transaction.id);
+        if (entry && !result.ledger.transactions.some((tx) => tx.id === stableId)) entry.id = stableId;
+        current = result.ledger;
+        posted.push(entry || result.transaction);
+      };
+      const prevYm = shiftYm(ym, -1);
       (current.recurring || []).forEach((rec) => {
-        if (!rec?.id || rec.cadence === "weekly") return;
+        if (!rec?.id) return;
+        if (rec.cadence === "weekly") {
+          for (const occ of weeklyOccurrenceDatesInMonth(rec, ym)) {
+            if (occ > today || rec.skippedWeeks?.includes(isoWeekKeyFromIso(occ))) continue;
+            if (current.transactions.some((tx) => transactionFulfillsRecurringOccurrence(tx, rec, occ))) continue;
+            postOne(rec, occ, `auto-${rec.id}-${occ}`);
+          }
+          return;
+        }
         const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
+        if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options) && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
+          postOne(rec, `${prevYm}-${String(dom).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
+        }
         if (dayNum < dom) return;
         if (rec.skippedMonths?.includes(ym)) return;
         if (recurringPostedInMonth(current, rec, ym, options)) return;
@@ -1720,6 +1755,7 @@ var LifeLedgerCore = (() => {
       const bucket = Math.max(1, Math.ceil(sorted.length / 3));
       const high = sorted.slice(0, bucket);
       const low = sorted.slice(-bucket);
+      if (high.at(-1).completionPercent <= low[0].completionPercent) return null;
       const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
       const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
       if (highAvg === lowAvg) return null;
@@ -1738,6 +1774,7 @@ var LifeLedgerCore = (() => {
       const bucket = Math.max(1, Math.ceil(sorted.length / 3));
       const high = sorted.slice(0, bucket);
       const low = sorted.slice(-bucket);
+      if (high.at(-1).focusMinutes <= low[0].focusMinutes) return null;
       const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
       const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
       if (highAvg === lowAvg) return null;
@@ -2491,9 +2528,13 @@ var LifeLedgerCore = (() => {
       });
       return logs;
     }
-    function mergeById(left, right) {
+    function mergeById(left, right, { newerWins = false } = {}) {
       const map = new Map((left || []).filter(Boolean).map((item) => [item.id, item]));
-      (right || []).filter(Boolean).forEach((item) => map.set(item.id, { ...item }));
+      (right || []).filter(Boolean).forEach((item) => {
+        const mine = map.get(item.id);
+        if (newerWins && Number(mine?.updatedAt) > Number(item.updatedAt || 0)) return;
+        map.set(item.id, { ...item });
+      });
       return [...map.values()];
     }
     function mergeBudgetsByMonthCategory(left, right) {
@@ -2507,6 +2548,8 @@ var LifeLedgerCore = (() => {
       const base = normalize(current || null, options);
       if (!incoming) return base;
       const add = normalize(incoming, options);
+      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && base.categories.every((c) => c.defaultSlug) && !(base.meta.importBatches || []).length;
+      if (!current || pristine) return add;
       const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));
       for (const account of add.accounts) {
         if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
@@ -2527,11 +2570,13 @@ var LifeLedgerCore = (() => {
           merchantIcons: { ...base.meta.merchantIcons, ...add.meta.merchantIcons },
           recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
           aiTried: [.../* @__PURE__ */ new Set([...base.meta.aiTried || [], ...add.meta.aiTried || []])].slice(-5e3),
-          dismissedRecurringKeys: [.../* @__PURE__ */ new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])]
+          dismissedRecurringKeys: [.../* @__PURE__ */ new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
+          // Earlier imports stay undoable after the merge (M3-23).
+          importBatches: mergeById(base.meta.importBatches || [], add.meta.importBatches || [])
         },
         accounts: mergeById(base.accounts, add.accounts),
         categories: mergeById(base.categories, add.categories),
-        transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
+        transactions: mergeById(base.transactions, add.transactions, { newerWins: true }).sort((a, b) => {
           const byDate = String(a.date).localeCompare(String(b.date));
           return byDate || String(a.id).localeCompare(String(b.id));
         }),
@@ -2643,7 +2688,8 @@ var LifeLedgerCore = (() => {
     function foreignEntryDraft(draft, fx, reportingCurrency2) {
       return {
         ...draft,
-        amountMinor: Math.round(draft.amountMinor * fx.rate),
+        // Halves round away from zero both ways, so a full refund cancels its purchase to the cent (M3-31).
+        amountMinor: Math.sign(draft.amountMinor) * Math.round(Math.abs(draft.amountMinor * fx.rate)),
         currency: reportingCurrency2,
         originalAmountMinor: draft.amountMinor,
         originalCurrency: draft.currency,
@@ -2727,6 +2773,12 @@ var LifeLedgerCore = (() => {
         if (tx.date < span.first) span.first = tx.date;
         if (tx.date > span.last) span.last = tx.date;
         spans.set(tx.accountId, span);
+      }
+      const archived = new Set(ledger.accounts.filter((a) => a.archived).map((a) => a.id));
+      for (const id of archived) if (spans.size > 1) spans.delete(id);
+      const length = (span) => (Date.parse(`${span.last}T12:00:00Z`) - Date.parse(`${span.first}T12:00:00Z`)) / 864e5;
+      if ([...spans.values()].some((span) => length(span) >= 28)) {
+        for (const [id, span] of spans) if (length(span) < 28) spans.delete(id);
       }
       let start = "", end = "";
       for (const span of spans.values()) {
@@ -2917,8 +2969,11 @@ var LifeLedgerCore = (() => {
       const key = merchantKey(String(note || "").split(" \u2014 ")[0]);
       const words = key.split(/\s+/).filter(Boolean);
       const rest = PAYMENT_PROCESSORS.has(words[0]) && words.length > 1 ? words.slice(1) : words;
-      return rest.find((w) => w.length >= 4) || rest.join(" ") || key;
+      const at = rest.findIndex((w) => w.length >= 4);
+      if (at >= 0 && GENERIC_MERCHANT_WORDS.has(rest[at]) && rest[at + 1]) return `${rest[at]} ${rest[at + 1]}`;
+      return rest[at] || rest.join(" ") || key;
     }
+    const GENERIC_MERCHANT_WORDS = /* @__PURE__ */ new Set(["deutsche", "deutscher", "deutsches", "stadtwerke", "volksbank", "sparkasse", "allgemeine", "international", "verlag", "gesellschaft", "stadt", "landesbank", "the", "first"]);
     const MERCHANT_BRANDS = [
       [/\b(OPENAI|CHATGPT)\b/, "ChatGPT", "openai"],
       [/\b(ANTHROPIC|CLAUDE)\b/, "Claude", "claude"],
@@ -3077,10 +3132,6 @@ var LifeLedgerCore = (() => {
         if (tx.date > today || tx.date.slice(0, 7) < shiftYm(anchor, 1 - months) || tx.date.slice(0, 7) > anchor) return;
         const key = recurringMerchantGroupKey(tx.note || "");
         if (!key || dismissed.has(key) || sources.some((s) => matchesSubscription(tx, s))) return;
-        if ([...dismissed].some((id2) => {
-          const [kind, currency, merchant, amount] = id2.split(":");
-          return kind === "subscription" && currency === tx.currency && merchant === key && Number(amount) > 0 && Math.abs(Math.abs(tx.amountMinor) - Number(amount)) <= Number(amount) * 0.1;
-        })) return;
         const id = `${tx.currency}:${key}:${txKind(tx.note, tx.amountMinor)}`;
         if (!byKey.has(id)) byKey.set(id, []);
         byKey.get(id).push(tx);
@@ -3113,6 +3164,10 @@ var LifeLedgerCore = (() => {
           if (namedElsewhere.some((rec) => rec.currency === last.currency && rec.categoryId === last.categoryId && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) continue;
           const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
           const merchantKeyValue = recurringMerchantGroupKey(last.note);
+          if ([...dismissed].some((id) => {
+            const [kind, currency, merchant, amount] = id.split(":");
+            return kind === "subscription" && currency === last.currency && merchant === merchantKeyValue && Number(amount) > 0 && Math.abs(avg - Number(amount)) <= Number(amount) * 0.1;
+          })) continue;
           out.push({
             id: subscriptionKey({ merchantKey: merchantKeyValue, currency: last.currency, amountMinor }),
             merchantKey: merchantKeyValue,
@@ -3176,8 +3231,23 @@ var LifeLedgerCore = (() => {
       const peerIds = merchantKey2 ? base.transactions.filter((t) => t.id !== id && !t.transfer && !t.accountTransfer && Math.sign(t.amountMinor) === Math.sign(tx.amountMinor) && t.categoryReason === "fallback: no matching category rule" && reviewMerchantKey(t.note) === merchantKey2).map((t) => t.id) : [];
       return { ledger: rememberCategoryHint(result.ledger, tx.note, categoryId), peerIds, merchantKey: merchantKey2 };
     }
+    function reviewCategoryMany(ledger, ids, categoryId) {
+      const base = normalize(ledger);
+      if (!base.categories.some((c) => c.id === categoryId && !c.archived && !c.isGroup)) return null;
+      const wanted = new Set(ids || []);
+      const now = Date.now();
+      let first = null;
+      base.transactions = base.transactions.map((t) => {
+        if (!wanted.has(t.id) || t.transfer || t.categoryReason !== "fallback: no matching category rule") return t;
+        first = first || t;
+        const next = { ...t, categoryId, categorySource: "manual", updatedAt: now };
+        delete next.categoryReason;
+        return next;
+      });
+      return first ? rememberCategoryHint(base, first.note, categoryId) : base;
+    }
     function aiTidyText(text, ledger, holderNames = []) {
-      let value = String(text || "").replace(/\s+/g, " ");
+      let value = String(text || "").replace(/\s+/g, " ").replace(/[\p{L}\d._%+-]+@[\p{L}\d.-]+\.\p{L}{2,}/gu, " ");
       const names = [...ledger.settings.ownerNames || [], ...holderNames];
       for (const token of [...names, ...ledger.accounts.map((a) => a.iban || "")]) {
         if (token.trim()) value = value.replace(new RegExp(token.trim().replace(/\s+/g, " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu"), " ");
@@ -3185,7 +3255,12 @@ var LifeLedgerCore = (() => {
       const fold = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/([aou])e/g, "$1");
       const parts2 = new Set(names.flatMap((name) => (name.match(/\p{L}[\p{L}\p{M}]*/gu) || []).filter((part) => part.normalize("NFC").length >= 3).map(fold)));
       value = value.replace(/\p{L}[\p{L}\p{M}]*/gu, (word) => parts2.has(fold(word)) ? " " : word);
-      return value.replace(/\b[A-Z]{2}\s*\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b/giu, " ").replace(/\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b/g, " ").replace(/\d{6,}/g, " ").replace(/(?:[€$£¥]\s*)?\b\d+(?:[.,]\d+)*(?:\s*(?:EUR|USD|GBP|CNY|CHF|JPY))?\b/gi, " ").replace(/\b(?:EUR|USD|GBP|CNY|CHF|JPY)\b/g, " ").replace(/\d[\d.,:\-/]*/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+      for (const name of names) {
+        for (const han of String(name).match(/\p{Script=Han}{2,}/gu) || []) value = value.split(han).join(" ");
+        const words = String(name).match(/\p{L}[\p{L}\p{M}]*/gu) || [];
+        if (words.length >= 2) value = value.replace(new RegExp(`${words.at(-1)}\\s*,?\\s*${words[0]}`, "giu"), " ");
+      }
+      return value.replace(/[A-Z]{2}\s*\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b/gu, " ").replace(/\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b/g, " ").replace(/\d{6,}/g, " ").replace(/(?:[€$£¥]\s*)?\b\d+(?:[.,]\d+)*(?:\s*(?:EUR|USD|GBP|CNY|CHF|JPY))?\b/gi, " ").replace(/\b(?:EUR|USD|GBP|CNY|CHF|JPY)\b/g, " ").replace(/\d[\d.,:\-/]*/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
     }
     const AI_COMPANY = /\b(gmbh|ag|se|kg|kgaa|ug|ohg|gbr|e\.\s?v|ev|ltd|limited|inc|llc|plc|corp|s\.?a|s\.?r\.?l|b\.?v|bank|sparkasse|volksbank|versicherung|krankenkasse|kasse|stadt|stadtwerke|finanzamt|amt|verwaltung|universit\w*|hochschule|studentenwerk|studierendenwerk|verein|stiftung)\b/i;
     const AI_SHOP = /\b(markt|market|apotheke|apo|restaurant|cafe|café|bistro|bar|kebab|kebap|doener|döner|pizza|sushi|ramen|noodles?|eatery|grill|imbiss|bäckerei|baeckerei|backhaus|haus|garden|palast|keller|kitchen|asia|china|chinas|thai|vietnam\w*|gourmet|shop|store|drogerie|optik|tierarzt|praxis|klinik|tagesklinik|hotel|hostel|residenz|museum|kino|sport\w*|park|bahnhof|bhf|airport|tourist|service|markets?|lidl|aldi|rewe|edeka|netto|penny|kaufland|rossmann|dm|ikea|decathlon|saturn|uniqlo|kfc|subway|woolworth|fressnapf|douglas|globus|amazon|amzn\w*|google|apple|check24|navigo|post|stadtkasse|rundfunk|gesundheit|dak|tk|aok|barmer|mdr|sepa)\b/i;
@@ -3232,7 +3307,7 @@ var LifeLedgerCore = (() => {
         }
         const item = unique.get(key);
         item.ids.push(tx.id);
-        item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName };
+        item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName, merchantName: base.meta.merchantNames?.[aiMerchantKey(tx.note)] };
       }
       const categories = base.categories.filter((c) => !c.archived && !c.isGroup && (c.kind === "income" ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES).some((d) => d.slug === c.defaultSlug)).map((c) => ({ id: c.id, slug: c.defaultSlug, kind: c.kind }));
       const items = [...unique.values()], batches = [];
@@ -3359,6 +3434,7 @@ var LifeLedgerCore = (() => {
       for (const item of suggestions) {
         const tx = base.transactions.find((t) => t.id === item.id);
         if (!selected.has(item.id) || !tx || tx.note !== item.note || tx.categoryId !== item.original?.categoryId || tx.displayName !== item.original?.displayName || typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.length > 60 || tx.transfer || tx.accountTransfer) continue;
+        if (item.original && Object.hasOwn(item.original, "merchantName") && base.meta.merchantNames[aiMerchantKey(tx.note)] !== item.original.merchantName) continue;
         const before = { id: tx.id, note: tx.note, displayName: tx.displayName, categoryId: tx.categoryId, categoryReason: tx.categoryReason, categorySource: tx.categorySource, updatedAt: tx.updatedAt };
         const cat = base.categories.find((c) => c.id === item.categoryId && !c.archived && !c.isGroup && c.kind === (tx.amountMinor < 0 ? "expense" : "income"));
         if (cat && tx.categoryReason === "fallback: no matching category rule") base = reviewCategory(base, tx.id, cat.id)?.ledger || base;
@@ -3637,6 +3713,7 @@ var LifeLedgerCore = (() => {
       parseQuickEntry,
       inferCategoryFromNote,
       rememberCategoryHint,
+      reviewCategoryMany,
       normalizeNoteHintKey,
       weekRangeMondayLocal,
       autoPostDueMonthlyRecurring,
@@ -3836,13 +3913,14 @@ var LifeLedgerCore = (() => {
     function reflectionStreak(logs, endIso) {
       const end = parseIso(endIso || toIso(/* @__PURE__ */ new Date()));
       let streak = 0;
-      for (let i = 0; i < 500; i += 1) {
+      for (let i = 0; i < 36500; i += 1) {
         const d = new Date(end);
         d.setDate(end.getDate() - i);
         const iso2 = toIso(d);
         const log = logs?.[iso2];
         const has = Boolean(String(log?.note || "").trim() || String(log?.moodReason || "").trim());
         if (has) streak += 1;
+        else if (i === 0 && iso2 === toIso(/* @__PURE__ */ new Date())) continue;
         else break;
       }
       return streak;
@@ -3963,6 +4041,15 @@ var LifeLedgerCore = (() => {
         }
         emit(true);
       }
+      function refresh() {
+        const stored = load();
+        if (JSON.stringify(stored) !== JSON.stringify(active)) {
+          active = stored;
+          if (active?.status === "running") startTicker();
+          else stopTicker();
+        }
+        reconcile();
+      }
       function reconcile() {
         if (active?.status === "running" && remainingMs() <= 0) {
           finishPhase();
@@ -4051,7 +4138,7 @@ var LifeLedgerCore = (() => {
         emit(true);
         return snapshot();
       }
-      return { initialize, snapshot, reconcile, start, startBreak, pause, resume, endFocus, skipBreak, clear };
+      return { initialize, snapshot, reconcile, refresh, start, startBreak, pause, resume, endFocus, skipBreak, clear };
     }
     root.LifeLedgerFocusTimer = { createTimer };
   })(globalThis);
@@ -4282,14 +4369,28 @@ var LifeLedgerCore = (() => {
       if (!kind || !start || !end || end.at <= start.at) return null;
       return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
     }
+    const UNITS = { steps: {}, rhr: { "count/s": 60 }, hrv: { s: 1e3 }, vo2: { "L/min": null, "mL/min": null } };
     function qtyFromTag(tag, timeZone, since) {
       const a = attrs(tag), key = QTY[a.type?.slice(24)];
       if (!key || since && String(a.startDate) < since) return null;
-      const value = Number(a.value), start = parseTime(a.startDate, timeZone);
+      const factor = a.unit && a.unit in UNITS[key] ? UNITS[key][a.unit] : 1;
+      if (factor == null) return null;
+      const value = Number(a.value) * factor, start = parseTime(a.startDate, timeZone);
       if (!start || !(value > 0)) return null;
       if (key !== "steps") return { key, day: start.wall.slice(0, 10), value };
-      const end = parseTime(a.endDate, timeZone);
-      return { key, day: start.wall.slice(0, 10), value, start: start.at, end: Math.max(start.at, end?.at || start.at), source: a.sourceName || "" };
+      const end = parseTime(a.endDate, timeZone), source = a.sourceName || "";
+      const endAt = Math.max(start.at, end?.at || start.at);
+      if (end && end.wall.slice(0, 10) !== start.wall.slice(0, 10) && endAt > start.at) {
+        const cut = endAt - (Number(end.wall.slice(11, 13)) * 60 + Number(end.wall.slice(14, 16))) * 6e4;
+        if (cut > start.at && cut < endAt) {
+          const first = Math.round(value * (cut - start.at) / (endAt - start.at));
+          return [
+            { key, day: start.wall.slice(0, 10), value: first, start: start.at, end: cut, source },
+            { key, day: end.wall.slice(0, 10), value: value - first, start: cut, end: endAt, source }
+          ].filter((q) => q.value > 0);
+        }
+      }
+      return { key, day: start.wall.slice(0, 10), value, start: start.at, end: endAt, source };
     }
     async function scanText(chunks, onSample, timeZone, onQty, since, onExportDate) {
       let carry = "", headChunks = onExportDate ? 3 : 0;
@@ -4325,7 +4426,8 @@ var LifeLedgerCore = (() => {
             if (s) onSample(s);
           } else {
             const q = qtyFromTag(tag, timeZone, since);
-            if (q) onQty(q);
+            if (Array.isArray(q)) q.forEach(onQty);
+            else if (q) onQty(q);
           }
           pos = j + 1;
         }
@@ -4353,8 +4455,13 @@ var LifeLedgerCore = (() => {
       return out;
     }
     function sumSteps(samples) {
-      const byDay = {};
-      for (const s of samples) ((byDay[s.day] ||= {})[s.source] ||= []).push(s);
+      const byDay = {}, seen = /* @__PURE__ */ new Set();
+      for (const s of samples) {
+        const key = `${s.source}\0${s.start}\0${s.end}\0${s.value}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        ((byDay[s.day] ||= {})[s.source] ||= []).push(s);
+      }
       const out = {};
       for (const [day, bySource] of Object.entries(byDay)) {
         const vol = (list) => list.reduce((a, s) => a + s.value, 0);
@@ -4505,7 +4612,11 @@ var LifeLedgerCore = (() => {
         let night;
         if (best.asleep.length) {
           const parts2 = sessions(best.asleep);
-          const main = parts2.reduce((a, b) => minutes(b.list) > minutes(a.list) ? b : a);
+          const nightParts = parts2.filter((p) => {
+            const h = +p.list[0].start.wall.slice(11, 13);
+            return h < 10 || h >= 18;
+          });
+          const main = (nightParts.length ? nightParts : parts2).reduce((a, b) => minutes(b.list) > minutes(a.list) ? b : a);
           const inMain = (s) => s.start.at < main.end && s.end.at > main.start;
           const of = (kind) => minutes(best.list.filter((s) => s.kind === kind && inMain(s)));
           const first = main.list[0], last = main.list.reduce((m, s) => s.end.at > m.end.at ? s : m);
@@ -4549,7 +4660,9 @@ var LifeLedgerCore = (() => {
         stream = file.stream();
       }
       let exportedAt = "";
-      await scanText(textChunks(counted(stream, total, onProgress)), (s) => samples.push(s), timeZone, (q) => qty[q.key].push(q), since, (at) => {
+      await scanText(textChunks(counted(stream, total, onProgress)), (s) => {
+        if (nightOf(s.start.wall) >= since) samples.push(s);
+      }, timeZone, (q) => qty[q.key].push(q), since, (at) => {
         exportedAt = at;
       });
       return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
@@ -4589,18 +4702,20 @@ var LifeLedgerCore = (() => {
           busy = true;
           const status = input._onStatus;
           try {
-            const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
+            const timeZone = window.LifeLedgerData.read()?.health?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
             const n = Object.keys(nights).length;
-            if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
+            const hasVitals = Object.values(vitals).some((v) => Object.keys(v).length);
+            if (!n && !Object.keys(steps).length && !hasVitals) throw new Error("no-sleep");
             window.LifeLedgerData.update((data2) => {
-              data2.health = merge2(data2.health, nights, void 0, steps, vitals, exportedAt);
+              data2.health = { ...merge2(data2.health, nights, void 0, steps, vitals, exportedAt), ...timeZone ? { timeZone } : {} };
             });
             const state2 = window.LifeLedgerData.read();
             if (n) window.LifeLedgerTodayCards?.show("sleep");
             if (Object.keys(state2.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
             if (Object.keys(state2.health.vitals.rhr).length) window.LifeLedgerTodayCards?.show("vitals");
             window.LifeLedgerPage?.renderToday();
-            const sd2 = Object.keys(state2.health.steps).length;
+            const sd2 = Object.keys(steps).length;
             window.LifeLedgerPage.showToast(say(`\u5DF2\u5BFC\u5165 ${n} \u665A\u7761\u7720\u3001${sd2} \u5929\u6B65\u6570`, `Imported ${n} nights of sleep, ${sd2} days of steps`, `${n} N\xE4chte Schlaf, ${sd2} Tage Schritte importiert`));
           } catch (error) {
             console.error(error);
@@ -4921,6 +5036,7 @@ var LifeLedgerCore = (() => {
     backupPrefIsRecord: () => backupPrefIsRecord,
     backupPrefJson: () => backupPrefJson,
     backupPrefList: () => backupPrefList,
+    backupPrefPhotoFrames: () => backupPrefPhotoFrames,
     backupPrefProfile: () => backupPrefProfile,
     backupPrefRawBoolean: () => backupPrefRawBoolean,
     backupPrefRawJson: () => backupPrefRawJson,
@@ -5050,6 +5166,17 @@ var LifeLedgerCore = (() => {
     if (typeof value.fit === "string" && BACKUP_PREF_WALL_FITS.includes(value.fit)) result.fit = value.fit;
     return Object.keys(result).length ? result : void 0;
   }
+  function backupPrefPhotoFrames(value) {
+    if (!backupPrefIsRecord(value)) return void 0;
+    const result = {};
+    for (const [id, f] of Object.entries(value).slice(0, 5e3)) {
+      if (typeof id !== "string" || id.length > 120 || !backupPrefIsRecord(f)) continue;
+      const x = Number(f.x), y = Number(f.y);
+      if (!(x >= 0 && x <= 100 && y >= 0 && y <= 100)) continue;
+      result[id] = { x, y, fit: f.fit === "contain" ? "contain" : "cover" };
+    }
+    return Object.keys(result).length ? result : void 0;
+  }
   var backupPrefJson = (value) => JSON.stringify(value);
   var BACKUP_PREFERENCE_FIELDS = Object.freeze([
     { name: "language", key: "life-ledger-language", parse: backupPrefRawText, clean: backupPrefChoice(BACKUP_PREF_LANGUAGES), write: String },
@@ -5068,7 +5195,8 @@ var LifeLedgerCore = (() => {
     { name: "weekCollapsed", key: "life-ledger-week-collapsed", parse: backupPrefRawJson, clean: backupPrefList(BACKUP_PREF_WEEK_MODULES), write: backupPrefJson },
     { name: "wallPrefs1", key: "life-ledger-wall-prefs", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
     { name: "wallPrefs2", key: "life-ledger-wall-prefs-2", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
-    { name: "wallPrefs3", key: "life-ledger-wall-prefs-3", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson }
+    { name: "wallPrefs3", key: "life-ledger-wall-prefs-3", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
+    { name: "photoFrames", key: "life-ledger-photo-frames", parse: backupPrefRawJson, clean: backupPrefPhotoFrames, write: backupPrefJson }
   ]);
   function backupPreferenceStorageKey(field, suffix = "") {
     return field.key + (field.suffixed ? suffix : "");
@@ -5347,8 +5475,7 @@ var LifeLedgerCore = (() => {
     const kept = local.filter((v) => !inBase.has(v) || inRemote.has(v));
     return [...kept, ...remote.filter((v) => !inBase.has(v) && !inLocal.has(v))];
   }
-  function mergeSyncById(base, local, remote, localNewer) {
-    const id = (v) => String(v.id);
+  function mergeSyncById(base, local, remote, localNewer, id = (v) => String(v.id)) {
     const [b, l, r] = [base, local, remote].map((list) => new Map(list.map((v) => [id(v), v])));
     const localKeptOrder = syncSame(local.map(id).filter((k) => b.has(k)), base.map(id).filter((k) => l.has(k)));
     const seen = /* @__PURE__ */ new Set();
@@ -5362,12 +5489,25 @@ var LifeLedgerCore = (() => {
     }
     return out;
   }
+  var SYNC_MONEY_FIELDS = ["amountMinor", "currency", "originalAmountMinor", "originalCurrency", "fxRate", "fxSource", "fxDate"];
   function mergeSyncObject(base, local, remote, localNewer) {
     const b = syncIsObject(base) ? base : {};
+    const localAt = Number(local.updatedAt), remoteAt = Number(remote.updatedAt);
+    if (local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
+      localNewer = localAt > remoteAt;
+    }
     const out = {};
     for (const key of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
       const value = mergeSyncValue(b[key], local[key], remote[key], localNewer);
       if (value !== void 0) out[key] = value;
+    }
+    const moneyChanged = (side) => SYNC_MONEY_FIELDS.some((key) => !syncSame(side[key], b[key]));
+    if (moneyChanged(local) && moneyChanged(remote) && !SYNC_MONEY_FIELDS.every((key) => syncSame(local[key], remote[key]))) {
+      const winner = localNewer ? local : remote;
+      for (const key of SYNC_MONEY_FIELDS) {
+        if (winner[key] === void 0) delete out[key];
+        else out[key] = winner[key];
+      }
     }
     return out;
   }
@@ -5386,6 +5526,9 @@ var LifeLedgerCore = (() => {
       }
       if (lists.every((list) => list.every((v) => syncIsObject(v) && v.id != null && typeof v.id !== "object") && syncUnique(list, (v) => String(v.id)))) {
         return mergeSyncById(...lists, localNewer);
+      }
+      if (lists.every((list) => list.every((v) => syncIsObject(v) && v.id == null && typeof v.effectiveDate === "string") && syncUnique(list, (v) => v.effectiveDate)) && (local.length || remote.length)) {
+        return mergeSyncById(...lists, localNewer, (v) => v.effectiveDate);
       }
     }
     return localNewer ? local : remote;
@@ -5922,6 +6065,16 @@ var LifeLedgerCore = (() => {
     runtime.scheduleDeferredPush();
   }
   async function push(options = {}) {
+    if (!options.queued && !options.mergeAttempt) {
+      if (push.inflight) {
+        runtime.state.dirty = true;
+        return push.inflight;
+      }
+      push.inflight = push({ ...options, queued: true }).finally(() => {
+        push.inflight = null;
+      });
+      return push.inflight;
+    }
     if (cloudProvider === "cloudflare" && storageBlockPaused()) {
       hooks.status("", "save.conflictStorageFailed");
       return false;
@@ -6044,7 +6197,8 @@ var LifeLedgerCore = (() => {
       return { outcome: "storage_blocked" };
     }
     if (pullPromise) return pullPromise;
-    pullPromise = pullOnce().finally(() => {
+    pullPromise = Promise.resolve(push.inflight).catch(() => {
+    }).then(pullOnce).finally(() => {
       pullPromise = null;
     });
     return pullPromise;
@@ -6079,6 +6233,10 @@ var LifeLedgerCore = (() => {
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const remote = parts.unpack(await response.json(), texts, hashes);
+    if (cloudStateRevision(remote?.revision) < revisionTracker.getRevision()) {
+      authExpired = false;
+      return "loaded";
+    }
     const pendingResolved = resolvePendingConflictOnRemoteGet(
       remote,
       stateStorage,
@@ -6118,6 +6276,7 @@ var LifeLedgerCore = (() => {
   }
   async function pullOnce() {
     hooks.status("syncing", "save.connecting");
+    let pullError = null;
     try {
       const result = await runtime.pullLifecycle({
         performGet: async () => {
@@ -6125,6 +6284,7 @@ var LifeLedgerCore = (() => {
             return await fetchRemoteOutcome();
           } catch (error) {
             if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) return "auth";
+            pullError = error;
             return "failure";
           }
         },
@@ -6147,7 +6307,7 @@ var LifeLedgerCore = (() => {
         }
         if (!conflictBlocksAutoPush()) runtime.scheduleDeferredPush();
       } else if (result.outcome === "failure") {
-        console.warn("Cloud pull failed");
+        console.warn("Cloud pull failed", pullError);
         if (!authExpired) {
           hooks.status("", "save.networkRetry");
           scheduleRetry();
@@ -6329,6 +6489,8 @@ var LifeLedgerCore = (() => {
         addAccount: "\uFF0B \u6DFB\u52A0\u53E6\u4E00\u4E2A Google \u8D26\u53F7",
         accountCalendars: "\u6B64\u8D26\u53F7\u7684\u65E5\u5386",
         accountLimit: "\u6700\u591A\u8FDE\u63A5\u4E24\u4E2A Google \u8D26\u53F7",
+        scopeMissing: "\u6388\u6743\u65F6\u6CA1\u6709\u5141\u8BB8\u8BFB\u53D6\u65E5\u7A0B\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u5E76\u52FE\u9009\u5168\u90E8\u6743\u9650",
+        revokeFailed: "\u5DF2\u5728\u672C\u673A\u65AD\u5F00\uFF1BGoogle \u90A3\u8FB9\u7684\u6388\u6743\u6CA1\u80FD\u64A4\u9500\uFF0C\u53EF\u5728 Google \u8D26\u53F7\u7684\u201C\u7B2C\u4E09\u65B9\u8BBF\u95EE\u201D\u91CC\u624B\u52A8\u79FB\u9664",
         disconnectAccount: "\u65AD\u5F00\u6B64\u8D26\u53F7",
         accountNeedsReconnect: "\u6B64\u8D26\u53F7\u9700\u8981\u91CD\u65B0\u8FDE\u63A5",
         hideRecurring: "\u9ED8\u8BA4\u6536\u8D77\u91CD\u590D\u65E5\u7A0B",
@@ -6797,6 +6959,7 @@ var LifeLedgerCore = (() => {
         mediaTitle: "\u5305\u542B\u7167\u7247",
         mediaHelp: "\u6309\u6708\u4EFD\u751F\u6210\u4E00\u4E2A\u53EF\u8FC1\u79FB\u7684\u7167\u7247\u5907\u4EFD\u6587\u4EF6\u3002",
         mediaOnlyMonth: "\u7167\u7247\u5907\u4EFD\u4EC5\u652F\u6301\u6307\u5B9A\u6708\u4EFD\u3002",
+        monthInvalid: "\u8BF7\u6309 2026-03 \u8FD9\u6837\u7684\u683C\u5F0F\u586B\u5199\u6708\u4EFD\u3002",
         mediaExporting: "\u6B63\u5728\u6574\u7406\u7167\u7247\u5907\u4EFD\u2026\u2026",
         mediaRestoring: "\u6B63\u5728\u6062\u590D\u7167\u7247\u2026\u2026",
         mediaDayFull: "\u5176\u4F59\u5185\u5BB9\u5DF2\u6062\u590D\uFF1B\u6709 {n} \u5F20\u7167\u7247\u6CA1\u6709\u6062\u590D\uFF0C\u56E0\u4E3A\u90A3\u4E00\u5929\u5DF2\u7ECF\u6709 3 \u5F20\u7167\u7247\u3002",
@@ -7130,6 +7293,8 @@ var LifeLedgerCore = (() => {
         addAccount: "\uFF0B Add another Google account",
         accountCalendars: "Calendars from this account",
         accountLimit: "You can connect up to two Google accounts",
+        scopeMissing: "Reading events was not allowed. Connect again and allow every permission",
+        revokeFailed: "Disconnected here; Google could not revoke the access. Remove it under third-party access in your Google account",
         disconnectAccount: "Disconnect this account",
         accountNeedsReconnect: "This account needs to reconnect",
         hideRecurring: "Collapse recurring routines",
@@ -7598,6 +7763,7 @@ var LifeLedgerCore = (() => {
         mediaTitle: "Include photos",
         mediaHelp: "Create one portable photo backup for the selected month.",
         mediaOnlyMonth: "Photo backups are available for one selected month at a time.",
+        monthInvalid: "Enter the month like 2026-03.",
         mediaExporting: "Preparing photo backup\u2026",
         mediaRestoring: "Restoring photos\u2026",
         mediaDayFull: "Everything else was restored; {n} photo(s) were left out because that day already has three photos.",
@@ -7931,6 +8097,8 @@ var LifeLedgerCore = (() => {
         addAccount: "\uFF0B Weiteres Google-Konto hinzuf\xFCgen",
         accountCalendars: "Kalender dieses Kontos",
         accountLimit: "Du kannst bis zu zwei Google-Konten verbinden",
+        scopeMissing: "Das Lesen der Termine wurde nicht erlaubt. Verbinde erneut und erlaube alle Berechtigungen",
+        revokeFailed: "Hier getrennt; Google konnte den Zugriff nicht widerrufen. Entferne ihn im Google-Konto unter Drittanbieter-Zugriff",
         disconnectAccount: "Dieses Konto trennen",
         accountNeedsReconnect: "Dieses Konto muss erneut verbunden werden",
         hideRecurring: "Wiederkehrende Routinen einklappen",
@@ -8399,6 +8567,7 @@ var LifeLedgerCore = (() => {
         mediaTitle: "Fotos einschlie\xDFen",
         mediaHelp: "Erstellt eine \xFCbertragbare Fotosicherung f\xFCr den gew\xE4hlten Monat.",
         mediaOnlyMonth: "Fotosicherungen sind jeweils f\xFCr einen ausgew\xE4hlten Monat verf\xFCgbar.",
+        monthInvalid: "Gib den Monat im Format 2026-03 ein.",
         mediaExporting: "Fotosicherung wird vorbereitet \u2026",
         mediaRestoring: "Fotos werden wiederhergestellt \u2026",
         mediaDayFull: "Alles andere wurde wiederhergestellt; {n} Foto(s) fehlen, weil dieser Tag schon drei Fotos hat.",
@@ -8804,7 +8973,13 @@ var LifeLedgerCore = (() => {
   }
   function importInto(state2, json, now = Date.now(), images) {
     const { week, items } = parse(json, images), d = data(state2);
-    state2.insights = { weeks: { ...d.weeks, [week]: { importedAt: now, items } }, marks: { ...d.marks }, deleted: { ...d.deleted } };
+    const before = new Map((d.weeks[week]?.items || []).map((i) => [i.id, i]));
+    items.forEach((i) => {
+      const old = before.get(i.id);
+      if (!(i.images || []).length && old?.images?.length) i.images = old.images;
+    });
+    const generatedAt = Number(json?.generatedAt) || void 0;
+    state2.insights = { weeks: { ...d.weeks, [week]: { importedAt: now, ...generatedAt ? { generatedAt } : {}, items } }, marks: { ...d.marks }, deleted: { ...d.deleted } };
     return { week, count: items.length };
   }
   var top = (state2, week) => live(data(state2), week).filter((i) => i.top).slice(0, 3);
@@ -8856,7 +9031,9 @@ var LifeLedgerCore = (() => {
     const selected = date || dayKey(now);
     let start = null, end = null;
     if (scope === "month") {
-      const value = month || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      const typed = String(month || "").trim().match(/^(\d{4})-(\d{1,2})$/);
+      if (month && (!typed || Number(typed[2]) < 1 || Number(typed[2]) > 12)) throw new Error("invalid-month");
+      const value = typed ? `${typed[1]}-${pad(Number(typed[2]))}` : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
       const [year, m] = value.split("-").map(Number);
       start = `${value}-01`;
       end = dayKey(new Date(year, m, 0, 12));
@@ -8897,6 +9074,11 @@ var LifeLedgerCore = (() => {
       });
     }
     result.focusSessions = (state2.focusSessions || []).filter((session) => withinRange(session.date, range)).map(cloneData);
+    if (range.scope !== "all") {
+      result.longTermGoals = [];
+      delete result.focusSettings;
+      delete result.quoteSettings;
+    }
     const ledger = globalThis.LifeLedgerLedger;
     if (state2.ledger && ledger?.scopeLedgerForBackup) {
       result.ledger = ledger.scopeLedgerForBackup(
@@ -8915,6 +9097,8 @@ var LifeLedgerCore = (() => {
     const storage2 = options.storage || globalThis.localStorage;
     const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
     const preferences = backupPreferencesForScope(scope, storage2, { suffix });
+    const syncedProfile = backupPrefProfile(options.state?.profile);
+    if (preferences?.values && !preferences.values.deviceProfile && syncedProfile) preferences.values.deviceProfile = syncedProfile;
     return {
       format: BACKUP_FORMAT,
       schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -9209,8 +9393,13 @@ ${b}`;
     if (!state2.logs || typeof state2.logs !== "object") state2.logs = {};
     for (const { date, completed } of snapshot.logs || []) {
       const log = state2.logs[date];
-      if (log && typeof log === "object") log.completed = [...completed];
-      else state2.logs[date] = { completed: [...completed], mood: null, note: "" };
+      if (!log || typeof log !== "object") {
+        state2.logs[date] = { completed: [...completed], mood: null, note: "" };
+        continue;
+      }
+      if (!completed.includes(habit.id)) continue;
+      const now = Array.isArray(log.completed) ? log.completed.filter((id) => id !== habit.id) : [];
+      log.completed = [...completed.filter((id) => id === habit.id || now.includes(id)), ...now.filter((id) => !completed.includes(id))];
     }
     return habit;
   }
