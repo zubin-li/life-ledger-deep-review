@@ -11,7 +11,10 @@ import { restartClass } from "../motion.js";
 const FLAGS = { zh: "🇨🇳", de: "🇩🇪", en: "🇬🇧" };
 // The list grows with time instead of stopping at 2035; a year already open always appears (M5-41).
 const LAST_YEAR = Math.max(2035, new Date().getFullYear() + 5);
-const yearsFor = shown => Array.from({ length: LAST_YEAR - Math.min(2026, shown || 2026) + 1 }, (_, i) => Math.min(2026, shown || 2026) + i);
+const yearsFor = shown => {
+  const first = Math.min(2026, shown || 2026), last = Math.max(LAST_YEAR, shown || LAST_YEAR);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+};
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
 

@@ -1487,7 +1487,9 @@
       // already running the month before (it was posted then), so a new item never back-fills (M3-44).
       if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options)
         && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
-        postOne(rec, `${prevYm}-${String(dom).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
+        // A 31st item falls on the last day of a shorter month, never on a date that does not exist.
+        const [py, pm] = prevYm.split("-").map(Number), lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+        postOne(rec, `${prevYm}-${String(Math.min(dom, lastDay)).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
       }
       if (dayNum < dom) return;
       if (rec.skippedMonths?.includes(ym)) return;
@@ -2806,8 +2808,11 @@
     const add = normalize(incoming, options);
     // A device with nothing of its own yet takes the backup as it is, instead of adding the backup's accounts and
     // categories next to a fresh default set with other ids (M3-23).
+    // "Nothing of its own" means accounts, categories and settings still exactly as a new device makes them
+    // (ids aside); a renamed account or category, an IBAN or a changed setting is kept by merging instead.
+    const shape = l => JSON.stringify([l.accounts, l.categories, l.settings], (k, v) => (typeof v === "string" && /^ledger-\d+-[0-9a-f]+$/.test(v) ? "#" : v));
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
-      && base.categories.every(c => c.defaultSlug) && !(base.meta.importBatches || []).length;
+      && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
     if (!current || pristine) return add;
     // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
     const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));

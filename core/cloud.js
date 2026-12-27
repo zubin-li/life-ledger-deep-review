@@ -239,7 +239,7 @@ export async function push(options = {}) {
         const adoptedPlan = commit.plan;
         // Changes made after this conflict was planned are newer than the plan, even with clock skew.
         const latest = getState();
-        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, "always");
         adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
         replaceState(adopted);
         writeLocal();

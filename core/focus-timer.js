@@ -115,6 +115,7 @@
       const stored = load();
       if (JSON.stringify(stored) !== JSON.stringify(active)) {
         active = stored;
+        lastSecond = null; // the state changed, so the next emit repaints even within the same second
         if (active?.status === "running") startTicker(); else stopTicker();
       }
       reconcile();

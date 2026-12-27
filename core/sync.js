@@ -233,8 +233,9 @@ const SYNC_MONEY_FIELDS = ["amountMinor", "currency", "originalAmountMinor", "or
 export function mergeSyncObject(base, local, remote, localNewer) {
   const b = syncIsObject(base) ? base : {};
   // A record with its own edit time settles a clash by that time, not by when the whole copy was saved (M2-35).
+  // "always" (a conflict plan merged with edits made after it) keeps this device's side regardless of clocks.
   const localAt = Number(local.updatedAt), remoteAt = Number(remote.updatedAt);
-  if (local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
+  if (localNewer !== "always" && local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
     localNewer = localAt > remoteAt;
   }
   const out = {};

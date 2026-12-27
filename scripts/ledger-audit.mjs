@@ -12,7 +12,7 @@ export function auditLedger(raw, { from = '', to = '9999-12' } = {}) {
   // that do not exist, transfers without their other half, and amounts in a currency the totals leave out.
   const rawLedger = raw.ledger || raw;
   const rawTx = Array.isArray(rawLedger?.transactions) ? rawLedger.transactions : [];
-  const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+  const realDate = d => { const t = /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(`${d}T12:00:00Z`) : null; return !!t && !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
   const warnings = [];
   const normalized = L.normalize(rawLedger);
   const raw0 = { month: 'all', actual: 0, expected: 0 };

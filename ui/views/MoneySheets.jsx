@@ -226,7 +226,7 @@ export function EditSheet({ ledger, tx }) {
       ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
       date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(),
       // A row still "to review" stays there when only its note or amount changed (M4-9).
-      ...(categoryId === tx.categoryId && tx.categoryReason === "fallback: no matching category rule" ? {} : { categoryId }),
+      ...(!form.elements.categoryPicked?.value && categoryId === tx.categoryId && tx.categoryReason === "fallback: no matching category rule" ? {} : { categoryId }),
       accountId: form.elements.account?.value || tx.accountId,
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
@@ -254,7 +254,7 @@ export function EditSheet({ ledger, tx }) {
           <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={tx.date} max={tx.date > ctx.iso(new Date()) ? tx.date : ctx.iso(new Date())} /></label>
           <label className="money-field"><span>{t("备注", "Note", "Notiz")}</span><input name="note" defaultValue={tx.note || ""} /></label>
           <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchant(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
-          <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
+          <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><input type="hidden" name="categoryPicked" value={picked ? "1" : ""} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
           {tx.categoryReason && !picked ? <p className="sub" data-category-reason="">{t("自动：", "Auto: ", "Automatisch: ") + categoryReasonText(tx.categoryReason)}</p> : null}
           {s.perEntryCurrency ? <label className="money-field"><span>{t("币种", "Currency", "Währung")}</span><select name="currency" disabled defaultValue={tx.originalCurrency || tx.currency}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label> : null}
           {accounts.length > 1 ? <label className="money-field"><span>{t("账户", "Account", "Konto")}</span><select name="account" defaultValue={tx.accountId}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label> : null}
@@ -434,7 +434,7 @@ export function SettingsSheet({ ledger }) {
   return (
     <>
       <div className="money-scrim" data-close-sheet="" onClick={closeSheet}></div>
-      <div className="money-sheet money-sheet--settings money-sheet--ios" role="dialog" aria-modal="true" aria-labelledby="moneySettingsTitle">
+      <div className="money-sheet money-sheet--settings money-sheet--ios" role="dialog" aria-modal="true" aria-labelledby="moneySettingsTitle" tabIndex={-1}>
         <header className="money-sheet-head"><h3 id="moneySettingsTitle">{t("设置", "Settings", "Einstellungen")}</h3>
         <button className="icon-button" type="button" data-close-sheet="" aria-label={t("关闭", "Close", "Schließen")} onClick={closeSheet}>×</button></header>
         <div className="money-ios-body" id="moneySettings">
