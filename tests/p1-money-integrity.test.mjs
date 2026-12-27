@@ -15,7 +15,7 @@ const plain = v => JSON.parse(JSON.stringify(v));
 test("M3-12: one amount rule in the form, quick entry and bank import", () => {
   for (const [text, minor] of [["1.200", 120000], ["1,200", 120000], ["12,50", 1250], ["12.5", 1250], ["1.234,56", 123456], ["1,234.56", 123456]]) {
     assert.equal(L.parseMoneyInput(text), minor, `form ${text}`);
-    assert.equal(Math.abs(L.parseQuickEntry(`${text} Test`).amountMinor), minor, `quick ${text}`);
+    assert.equal(L.parseAmountToken(text), minor, `quick/edit ${text}`);
     assert.equal(B.parseGermanAmount(text), minor, `import ${text}`);
   }
 });

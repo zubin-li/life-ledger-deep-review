@@ -145,7 +145,8 @@ export function dictateInto(field, button) {
 }
 // Month pickers jump the calendar cursor straight to a month.
 export function jumpToMonth(year, month) {
-  pageState.cursor.setFullYear(year, month);
+  // Day 15, not the current day: from the 31st, "June" must not roll over into July (M5-x month jump).
+  pageState.cursor.setFullYear(year, month, 15);
   renderAll();
   void loadGoogleCalendarMonth(pageState.cursor);
 }
@@ -292,6 +293,12 @@ function showCelebration() {
   restartClass(celebration, "show", 1900);
 }
 
+// Check-ins still waiting for their 420 ms pop are saved at once if the page is hidden or closed (M5-16).
+const pendingHabitCommits = new Set();
+const flushHabitCommits = () => [...pendingHabitCommits].forEach(run => run());
+globalThis.addEventListener?.("pagehide", flushHabitCommits);
+globalThis.document?.addEventListener("visibilitychange", () => { if (document.hidden) flushHabitCommits(); });
+
 export function toggleHabit(date, id) {
   if (isFutureDate(date)) return;
   if (document.querySelector(`#todayHabits .habit-card:is(.just-checked, .just-unchecked)[data-id="${CSS.escape(id)}"]`)) return; // pop in flight
@@ -316,10 +323,13 @@ export function toggleHabit(date, id) {
   if (card && nowDone && !reducedMotion()) {
     applyHabitCardPulse(card, true);
     pulseProgressOrbit();
-    setTimeout(() => {
+    const run = () => {
+      if (!pendingHabitCommits.delete(run)) return;
       card.classList.remove("just-checked", "just-unchecked");
       commit();
-    }, 420);
+    };
+    pendingHabitCommits.add(run);
+    setTimeout(run, 420);
   } else commit();
   const isComplete = scored.length > 0 && scored.every(habit => log.completed.includes(habit.id));
   if (!wasComplete && isComplete) showCelebration();
@@ -334,7 +344,8 @@ export function pulseMoodButton(button) {
 export function setMood(date, mood, promptReason = true, sourceButton = null) {
   if (isFutureDate(date)) return;
   const current = getLog(date);
-  updateData(data => { data.logs[date] = { ...current, mood, moodReason: current.mood === mood ? current.moodReason || "" : "" }; });
+  // The written reason survives a mood change; the reason dialog opens with it so it can be edited (M5-27).
+  updateData(data => { data.logs[date] = { ...current, mood, moodReason: current.moodReason || "" }; });
   pulseMoodButton(sourceButton);
   renderAll();
   if (drawerOpen()) renderDrawer();

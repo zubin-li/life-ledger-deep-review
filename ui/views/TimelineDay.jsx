@@ -158,7 +158,7 @@ function DayPage({ date }) {
     afterEdit();
   };
   const pickMood = (mood, button) => {
-    updateData(data => { const current = getLog(date); data.logs[date] = { ...current, mood, moodReason: current.mood === mood ? current.moodReason || "" : "" }; });
+    updateData(data => { const current = getLog(date); data.logs[date] = { ...current, mood, moodReason: current.moodReason || "" }; });
     redraw(n => n + 1);
     pop(button); showToast(tr("toast.mood"));
     afterEdit();

@@ -936,7 +936,9 @@
       if (!tx.accountId || tx.accountId === accountId) {
         if (Math.sign(tx.amountMinor) !== Math.sign(row.amountMinor)) continue;
         if (!amountMatchesExact(row.amountMinor, tx, options?.foreignTolerance ?? 0.03)) continue;
-        if (dayDiff(tx.date, row.date) > windowDays) continue;
+        // An automatically posted fixed charge sits on its planned day; the bank may book it a week either
+        // side, so the bank row replaces it instead of being counted a second time (M3-45).
+        if (dayDiff(tx.date, row.date) > (tx.recurringId ? Math.max(windowDays, 10) : windowDays)) continue;
         out.push(tx);
       }
     }

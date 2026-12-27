@@ -1094,11 +1094,15 @@
     const index = base.transactions.findIndex(t => t.id === id);
     if (index < 0) return null;
     const [removed] = base.transactions.splice(index, 1);
+    const rec = removed.recurringId && base.recurring.find(r => r.id === removed.recurringId);
+    if (rec && rec.cadence !== "weekly") rec.skippedMonths = [...new Set([...(rec.skippedMonths || []), removed.date.slice(0, 7)])].slice(-24);
     return { ledger: base, removed, index };
   }
 
   function restoreTransaction(ledger, tx, index) {
     const base = normalize(ledger);
+    const rec = tx?.recurringId && base.recurring.find(r => r.id === tx.recurringId);
+    if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter(m => m !== tx.date.slice(0, 7));
     const copy = { ...tx };
     base.transactions.splice(Math.max(0, Math.min(index, base.transactions.length)), 0, copy);
     return base;
@@ -1175,6 +1179,9 @@
       note: typeof raw.note === "string" ? raw.note.slice(0, 500) : "",
       ...(["fixed", "subscription"].includes(raw.expenseGroup) ? { expenseGroup: raw.expenseGroup } : {}),
       payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : "",
+      // Months whose automatic entry was deleted on purpose; auto-posting leaves them alone (M3-18).
+      ...(Array.isArray(raw.skippedMonths) && raw.skippedMonths.length
+        ? { skippedMonths: raw.skippedMonths.filter(m => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {}),
     };
   }
 
@@ -1300,8 +1307,16 @@
     if (!tx || !rec || !ISO_DATE.test(occurrenceIso)) return false;
     if (typeof tx.date !== "string" || !ISO_DATE.test(tx.date)) return false;
     if (isoWeekKeyFromIso(tx.date) !== isoWeekKeyFromIso(occurrenceIso)) return false;
-    if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+    if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+    return sameRecurringShape(tx, rec);
+  }
+
+  // An entry already posted for another fixed item never counts for this one, and an unlinked entry must match
+  // category, amount, account and currency: two €10 subscriptions in one category are two charges (M3-20).
+  function sameRecurringShape(tx, rec) {
+    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor
+      && (!rec.accountId || !tx.accountId || tx.accountId === rec.accountId)
+      && (!rec.currency || !tx.currency || tx.currency === rec.currency);
   }
 
   function transactionFulfillsRecurring(tx, rec, ym) {
@@ -1311,8 +1326,8 @@
         occ => transactionFulfillsRecurringOccurrence(tx, rec, occ),
       );
     }
-    if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-    return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+    if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+    return sameRecurringShape(tx, rec);
   }
 
   function recurringPostedInMonth(ledger, rec, ym, options = {}) {
@@ -1401,6 +1416,7 @@
       if (!rec?.id || rec.cadence === "weekly") return;
       const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
       if (dayNum < dom) return;
+      if (rec.skippedMonths?.includes(ym)) return;
       if (recurringPostedInMonth(current, rec, ym, options)) return;
       const date = `${ym}-${String(dom).padStart(2, "0")}`;
       const accountId = rec.accountId || current.accounts.find(a => !a.archived)?.id;
