@@ -97,24 +97,25 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   async function testAiConnection(form, button, setStatus, setModels) {
     const key = aiFormKey(form);
     if (!key) { setStatus(key === null ? otherProviderKey() : aiError("key")); return; }
+    const provider = aiFormProvider(form); // read once with the key: the form stays editable while requests run
     cancelAi();
     const run = aiRun, controller = aiController = new AbortController();
     aiBusy = true; button.disabled = true;
     controller.signal.addEventListener("abort", () => { button.disabled = false; }, { once: true });
     setStatus(t("正在连接…", "Connecting…", "Verbindung wird hergestellt…"));
     try {
-      const models = await core().requestAiModels(key, aiFormProvider(form), undefined, controller.signal).catch(() => []);
+      const models = await core().requestAiModels(key, provider, undefined, controller.signal).catch(() => []);
       if (run === aiRun) setModels(models);
-      const model = aiFormProvider(form).model;
+      const { model } = provider;
       if (run === aiRun && models.length && !models.includes(model)) { setStatus(t(`已连接，但这家没有模型“${model}”。请在模型栏从 ${models.length} 个可用模型里选一个。`, `Connected, but this provider has no model "${model}". Pick one of its ${models.length} models in the model field.`, `Verbunden, aber dieser Anbieter hat kein Modell „${model}“. Wähle eines der ${models.length} Modelle im Modellfeld.`)); return; }
-      await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, aiFormProvider(form));
+      await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, provider);
       if (run === aiRun) setStatus(models.length ? t(`连接成功。模型栏可选这家的 ${models.length} 个模型。`, `Connected. The model field now lists ${models.length} models from this provider.`, `Verbunden. Das Modellfeld zeigt jetzt ${models.length} Modelle dieses Anbieters.`) : t("连接成功。", "Connection successful.", "Verbindung erfolgreich."));
     } catch (error) { if (run === aiRun) setStatus(aiError(error.message)); }
     finally { if (run === aiRun) { aiBusy = false; aiController = null; button.disabled = false; } }
   }
   /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
   async function autoTidy() {
-    const key = aiKey();
+    const key = aiKey(), provider = aiProvider(); // one pair for all batches, even if another tab changes it
     if (!key || aiBusy || !aiAutoEnabled()) return;
     const ledger = ledgerState();
     let deviceName = "";
@@ -127,7 +128,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       const suggestions = [];
       for (const batch of batches) {
         if (run !== aiRun || !aiAutoEnabled()) return;
-        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider()));
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, provider));
       }
       if (run !== aiRun || !aiAutoEnabled()) return;
       const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
@@ -139,7 +140,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     finally { if (run === aiRun) { aiBusy = false; aiController = null; } }
   }
   async function suggestAi(namesOnly, button) {
-    const key = aiKey();
+    const key = aiKey(), provider = aiProvider(); // one pair for all batches, even if another tab changes it
     if (!key) return;
     cancelAi();
     const ledger = ledgerState(), host = ui.sheetHost, run = aiRun;
@@ -159,7 +160,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       suggestions.usage = 0;
       for (const batch of batches) {
         if (run !== aiRun) return;
-        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider());
+        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, provider);
         suggestions.push(...rows); suggestions.usage += rows.usage || 0;
       }
       if (run === aiRun && ui.sheetHost === host && aiKey() === key) {

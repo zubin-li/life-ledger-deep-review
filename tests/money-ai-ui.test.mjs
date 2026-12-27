@@ -141,6 +141,22 @@ test('M4-4: a saved key is never sent to, or saved for, another provider address
   assert.equal(f.storage.get('ll-device-ai-model'), 'new-model');
 });
 
+test('M4-4: changing the address while a request runs never redirects the key', async () => {
+  const f = fixture(), sent = [];
+  f.storage.set('ll-device-ai-endpoint', 'https://api.deepseek.com');
+  f.storage.set('ll-device-ai-model', 'm');
+  const form = f.element('[data-ai-key-form]');
+  Object.assign(form.elements, { aiEndpoint: { value: 'https://api.deepseek.com' }, aiModel: { value: 'm' } });
+  f.core.requestAiModels = async (_key, provider) => { sent.push(provider.endpoint); form.elements.aiEndpoint.value = 'https://other.example/v1'; return []; };
+  f.core.requestAiTidy = async (_batch, _key, _fetch, _signal, provider) => { sent.push(provider.endpoint); f.storage.set('ll-device-ai-endpoint', 'https://other.example/v1'); return []; };
+  await f.api.testAiConnection(form, f.element('[data-ai-test]'), () => {}, () => {});
+  assert.deepEqual(sent, ['https://api.deepseek.com', 'https://api.deepseek.com']);
+  f.storage.set('ll-device-ai-endpoint', 'https://api.deepseek.com'); sent.length = 0;
+  f.core.aiTidyBatches = () => [{ items: [] }, { items: [] }];
+  await f.api.suggestAi(true, f.element('[data-ai-tidy]'));
+  assert.deepEqual(sent, ['https://api.deepseek.com', 'https://api.deepseek.com']);
+});
+
 test('P0 M4-5: a saved key alone never sends text; explicit automation consent is required', async () => {
   const f = fixture();
   const autoTidy = vm.runInContext('autoTidy', f.context);
