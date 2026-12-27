@@ -101,7 +101,11 @@ export async function initializeCloudSync() {
     if (calendarResult === "connected" && pageState.googleCalendar.connected) {
       showToast(tr("calendarSync.connected"));
       void openGoogleCalendarSettings();
-    } else if (calendarResult === "denied") {
+    } else if (calendarResult === "limit") {
+      showToast(tr("calendarSync.accountLimit"));
+    } else if (calendarResult === "scope") {
+      showToast(tr("calendarSync.scopeMissing"));
+    } else if (calendarResult === "denied" || calendarResult === "error") {
       showToast(tr("calendarSync.error"));
     }
   }

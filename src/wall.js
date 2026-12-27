@@ -39,6 +39,8 @@ async function handleWallRequest(request, env, keyHash) {
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (!bytes.length || bytes.length > MAX_WALL_BYTES) throw new PhotoRequestError("Media is too large", 413, "WALL_TOO_LARGE");
     if (!wallSignature(bytes, type)) throw new PhotoRequestError("File content does not match its type", 415, "WALL_TYPE_MISMATCH");
+    // Every bucket call counts against the month's budget, the existence check included (M1-21).
+    await reserveOperation(env, "read");
     if (await env.PHOTOS.head(key)) return json({ ok: true, id, existing: true });
     await reserveOperation(env, "write");
     await reserveStorage(env, bytes.length);
@@ -58,7 +60,8 @@ async function handleWallRequest(request, env, keyHash) {
       headers: {
         "content-type": object.httpMetadata?.contentType || "application/octet-stream",
         "content-length": String(object.size),
-        "cache-control": "private, max-age=604800",
+        // Same as day photos: nothing stays in a shared browser's cache after signing out (M1-24).
+        "cache-control": "private, no-store",
         "content-security-policy": "default-src 'none'",
         "x-content-type-options": "nosniff",
         etag: object.httpEtag,
@@ -66,6 +69,7 @@ async function handleWallRequest(request, env, keyHash) {
     });
   }
   if (request.method === "DELETE") {
+    await reserveOperation(env, "read");
     const head = await env.PHOTOS.head(key);
     if (!head) return json({ ok: true });
     await env.PHOTOS.delete(key);

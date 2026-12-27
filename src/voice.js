@@ -1,4 +1,10 @@
-import { Buffer } from "node:buffer";
+// Web-standard base64 (no node:buffer), so the same file also runs as a Pages Function.
+function base64Of(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let text = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) text += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  return btoa(text);
+}
 
 const TRANSCRIPTION_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const REFINEMENT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -83,6 +89,7 @@ function validateVoiceForm(form) {
     language: normalizedLanguage(String(form.get("language") || "")),
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(form.get("date") || "")) ? String(form.get("date")) : "",
     contextTerms: normalizeVoiceContext(form.get("contextTerms")),
+    timeZone: String(form.get("timeZone") || "").slice(0, 64),
   };
 }
 
@@ -146,8 +153,24 @@ function parseReflection(result) {
   }
 }
 
-async function reserveVoiceUsage(env, keyHash, durationSeconds, now = new Date()) {
-  const usageDay = now.toISOString().slice(0, 10);
+// The day's allowance resets at the owner's midnight, not at UTC midnight (M1-32).
+function voiceUsageDay(now, timeZone = "") {
+  try {
+    if (timeZone) return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {}
+  return now.toISOString().slice(0, 10);
+}
+
+async function releaseVoiceUsage(env, keyHash, usageDay, durationSeconds) {
+  await env.DB.prepare(`
+    UPDATE voice_usage SET request_count = MAX(0, request_count - 1),
+      reserved_seconds = MAX(0, reserved_seconds - ?), updated_at = ?
+    WHERE key_hash = ? AND usage_day = ?
+  `).bind(durationSeconds, Date.now(), keyHash, usageDay).run().catch(() => {});
+}
+
+async function reserveVoiceUsage(env, keyHash, durationSeconds, now = new Date(), timeZone = "") {
+  const usageDay = voiceUsageDay(now, timeZone);
   const result = await env.DB.prepare(`
     INSERT INTO voice_usage (key_hash, usage_day, request_count, reserved_seconds, updated_at)
     VALUES (?, ?, 1, ?, ?)
@@ -168,13 +191,17 @@ async function reserveVoiceUsage(env, keyHash, durationSeconds, now = new Date()
     "SELECT request_count, reserved_seconds FROM voice_usage WHERE key_hash = ? AND usage_day = ?",
   ).bind(keyHash, usageDay).first();
   return {
+    usageDay,
     requestsRemaining: Math.max(0, DAILY_REQUESTS - Number(row?.request_count || 0)),
     secondsRemaining: Math.max(0, DAILY_RECORDING_SECONDS - Number(row?.reserved_seconds || 0)),
   };
 }
 
+// A draft cut off at the token limit is not a whole draft (M1-19).
+const truncated = result => Number(result?.usage?.completion_tokens || 0) >= 1600;
+
 async function transcribe(env, audio, language, contextTerms = []) {
-  const bytes = Buffer.from(await audio.arrayBuffer()).toString("base64");
+  const bytes = base64Of(await audio.arrayBuffer());
   const result = await env.AI.run(TRANSCRIPTION_MODEL, {
     audio: bytes,
     task: "transcribe",
@@ -208,7 +235,7 @@ async function refine(env, context) {
       max_tokens: 1600,
       response_format: { type: "json_schema", json_schema: schema },
     });
-    const reflection = parseReflection(result);
+    const reflection = truncated(result) ? "" : parseReflection(result);
     if (reflection) return reflection;
   } catch {
     // Retry once without JSON mode. This still returns only an editable draft.
@@ -219,7 +246,7 @@ async function refine(env, context) {
     temperature: 0.2,
     max_tokens: 1600,
   });
-  const reflection = parseReflection(fallback);
+  const reflection = truncated(fallback) ? "" : parseReflection(fallback);
   if (!reflection) throw new VoiceRequestError("The reflection draft could not be created", 502, "VOICE_REFINEMENT_FAILED");
   return reflection;
 }
@@ -233,17 +260,30 @@ async function handleVoiceReview(request, env, keyHash) {
     throw new VoiceRequestError("Invalid multipart form", 400, "VOICE_FORM_INVALID");
   }
   const input = validateVoiceForm(form);
-  const allowance = await reserveVoiceUsage(env, keyHash, input.durationSeconds);
-  const { transcript, detectedLanguage } = await transcribe(env, input.audio, input.language, input.contextTerms);
-  const reflection = await refine(env, {
-    transcript,
-    language: input.language,
-    date: input.date,
-    contextTerms: input.contextTerms,
-  });
+  const { usageDay, ...allowance } = await reserveVoiceUsage(env, keyHash, input.durationSeconds, new Date(), input.timeZone);
+  let transcribed;
+  try {
+    transcribed = await transcribe(env, input.audio, input.language, input.contextTerms);
+  } catch (error) {
+    // A failed transcription gives the try back (M1-16).
+    await releaseVoiceUsage(env, keyHash, usageDay, input.durationSeconds);
+    allowance.requestsRemaining += 1;
+    allowance.secondsRemaining += input.durationSeconds;
+    throw error;
+  }
+  const { transcript, detectedLanguage } = transcribed;
+  let reflection = "", refined = true;
+  try {
+    reflection = await refine(env, { transcript, language: input.language, date: input.date, contextTerms: input.contextTerms });
+  } catch {
+    // The words are already there: hand back the transcript as the draft instead of failing the request (M1-31).
+    reflection = transcript;
+    refined = false;
+  }
   return {
     transcript,
     reflection,
+    refined,
     detectedLanguage,
     allowance,
     audioStored: false,
