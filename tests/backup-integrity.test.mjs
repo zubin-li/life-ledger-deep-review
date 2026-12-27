@@ -57,3 +57,14 @@ test("partial ledger export excludes out-of-range undo data, personal hints and 
   assert.deepEqual(merged.settings.ownerNames, ["PRIVATE"]);
   assert.equal(ledger.transactions.length, 2);
 });
+
+test("restoring insights keeps only http(s) source links", () => {
+  const items = ["https://example.org/a", "javascript:alert(1)", ["https://example.org/b"]]
+    .map((url, i) => ({ id: `w:${i}`, title: "t", fact: { status: "s", note: "n", url } }));
+  const insights = { weeks: { "2026-W52": { importedAt: 1, items: [...items, null, { id: "w:x", fact: "odd" }] } }, marks: {}, deleted: {} };
+  const restored = importedPayload({ habits: [], logs: {}, insights }).data.insights.weeks["2026-W52"].items;
+  assert.deepEqual(restored.slice(0, 3).map(item => item.fact.url), ["https://example.org/a", "", ""]);
+  assert.equal(restored[1].fact.note, "n");
+  assert.equal(restored.length, 5);
+  assert.equal(items[1].fact.url, "javascript:alert(1)");
+});

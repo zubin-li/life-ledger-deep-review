@@ -4,7 +4,7 @@
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
 import { backupPreferencesForScope, importedBackupPreferences, backupPrefProfile } from "./preferences.js";
 import { validPlanning } from "./planning.js";
-import { merge as mergeInsights } from "./insights.js";
+import { merge as mergeInsights, safeUrl } from "./insights.js";
 
 const pad = value => String(value).padStart(2, "0");
 const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -116,6 +116,15 @@ export function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// A restore skips the insights importer, so its link rule is applied here too.
+function cleanedInsights(value) {
+  const insights = cloneData(value);
+  for (const week of Object.values(insights.weeks)) {
+    for (const item of Array.isArray(week?.items) ? week.items : []) if (isRecord(item?.fact)) item.fact.url = safeUrl(item.fact.url);
+  }
+  return insights;
+}
+
 // Validates a parsed backup (current format or the older bare state) and returns { modern, scope, exportedAt,
 // preferences, data } with every part normalised; throws on anything malformed.
 export function importedPayload(raw) {
@@ -156,7 +165,7 @@ export function importedPayload(raw) {
       focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
       ...(isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {}),
       ...(isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {}),
-      ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cloneData(payload.insights) } : {}),
+      ...(isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cleanedInsights(payload.insights) } : {}),
       ...(isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}),
     },
   };
