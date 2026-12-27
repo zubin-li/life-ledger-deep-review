@@ -3,6 +3,8 @@ name: macOS Desktop Verification
 on:
   workflow_dispatch:
   pull_request:
+    # Platform builds are slow/queued: skip drafts, run once the PR is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "desktop/**"
       - "src-tauri/**"
@@ -14,11 +16,17 @@ on:
       - "tests/desktop-*.test.mjs"
       - ".github/workflows/macos-desktop.yml"
 
+# A newer push to the same PR supersedes the running checks.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
   macos-desktop:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-15
     timeout-minutes: 60
 
@@ -44,6 +52,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build UI bundles from source
+        run: npm run build:ui
 
       - name: Run web test suite
         run: npm test
