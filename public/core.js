@@ -187,16 +187,20 @@ var LifeLedgerCore = (() => {
       const pool = cat.kind === "income" ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
       return pool.find((def) => categoryMatchesDefault(cat, def)) || null;
     }
-    function repairDefaultCategoryNames(categories) {
+    function repairDefaultCategoryNames(categories, once = true) {
       if (!Array.isArray(categories)) return categories;
       return categories.map((cat) => {
         const def = defaultDefForCategory(cat);
         if (!def) return cat;
         const next = { ...cat };
+        if (!once) {
+          if (!next.nameZh) next.nameZh = def.zh;
+          if (!next.nameDe) next.nameDe = def.de;
+          return next;
+        }
         const old = def.old || {};
         const nameWasLocalized = next.name === def.zh || next.name === def.de || (old.name || []).includes(next.name) || (old.zh || []).includes(next.name) || (old.de || []).includes(next.name);
-        const localizedFieldsMatch = next.nameZh === def.zh || next.nameDe === def.de;
-        if (nameWasLocalized || next.name !== def.name && localizedFieldsMatch) next.name = def.name;
+        if (nameWasLocalized) next.name = def.name;
         if (!next.nameZh || (old.zh || []).includes(next.nameZh)) next.nameZh = def.zh;
         if (!next.nameDe || (old.de || []).includes(next.nameDe)) next.nameDe = def.de;
         return next;
@@ -315,6 +319,7 @@ var LifeLedgerCore = (() => {
         defaultFixedCategories(fresh);
         ensurePrimaryAccount(fresh);
         applyCategoryGroups(fresh);
+        fresh.meta.categoryNamesRepairedV1 = true;
         return fresh;
       }
       const ledger = emptyLedger();
@@ -413,6 +418,8 @@ var LifeLedgerCore = (() => {
           ledger.meta.supplementedSlugs = raw.meta.supplementedSlugs.filter((x) => typeof x === "string");
         }
         if (raw.meta.categoryGroupsV1 === true) ledger.meta.categoryGroupsV1 = true;
+        if (raw.meta.categoryGroupsV2 === true) ledger.meta.categoryGroupsV2 = true;
+        if (raw.meta.categoryNamesRepairedV1 === true) ledger.meta.categoryNamesRepairedV1 = true;
         if (Array.isArray(raw.meta.importBatches)) {
           ledger.meta.importBatches = raw.meta.importBatches.filter((b) => b && typeof b.id === "string").map((b) => ({
             id: b.id,
@@ -440,7 +447,8 @@ var LifeLedgerCore = (() => {
         }
       }
       if (!Array.isArray(ledger.meta.dismissedRecurringKeys)) ledger.meta.dismissedRecurringKeys = [];
-      ledger.categories = repairDefaultCategoryNames(ledger.categories);
+      ledger.categories = repairDefaultCategoryNames(ledger.categories, ledger.meta.categoryNamesRepairedV1 !== true);
+      ledger.meta.categoryNamesRepairedV1 = true;
       ledger.categories = seedDefaultCategories(ledger.categories, options.lang);
       supplementDefaultCategories(ledger);
       applyCategoryGroups(ledger);
@@ -489,6 +497,18 @@ var LifeLedgerCore = (() => {
       ledger.settings.fixedCategoryIds = housing ? [housing.id] : [];
       return ledger;
     }
+    function unsignedAmountMinor(s) {
+      if (!/^\d[\d.,]*$/.test(s)) return null;
+      const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+      const digits = s.length - lastSep - 1;
+      const decimal = lastSep >= 0 && digits >= 1 && digits <= 2;
+      const whole = decimal ? s.slice(0, lastSep) : s;
+      if (/[.,]/.test(whole) && (/\./.test(whole) && /,/.test(whole) || !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+      if (decimal && whole.includes(s[lastSep])) return null;
+      const plain = decimal ? `${whole.replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}` : whole.replace(/[.,]/g, "");
+      const v = Math.round(Number(plain) * 100);
+      return Number.isSafeInteger(v) ? v : null;
+    }
     function parseAmountToken(token) {
       let s = token.trim().replace(/\s/g, "");
       let sign = 1;
@@ -497,14 +517,8 @@ var LifeLedgerCore = (() => {
         sign = -1;
         s = s.slice(1);
       }
-      if (!s) return null;
-      if (s.includes(",") && s.includes(".")) {
-        if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
-        else s = s.replace(/,/g, "");
-      } else if (s.includes(",")) s = s.replace(",", ".");
-      const value = Number(s);
-      if (!Number.isFinite(value)) return null;
-      return Math.round(value * 100) * sign;
+      const value = unsignedAmountMinor(s);
+      return value === null ? null : value * sign;
     }
     const DATE_WORDS = [
       { re: /(?:^|\s)(gestern|yesterday|昨天)(?:\s|$)/i, offset: -1 },
@@ -533,7 +547,7 @@ var LifeLedgerCore = (() => {
       { slug: "salary", kind: "income", words: ["\u5DE5\u8D44", "gehalt", "salary", "lohn", "payroll", "einkommen", "entgelt", "bez\xFCge", "verg\xFCtung", "remuneration", "aufwandsentsch", "aufwandentsch", "honorar", "stipendium"] }
     ].map((rule) => ({ ...rule, pattern: new RegExp(rule.words.map((word) => word.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")) }));
     function inferenceText(note) {
-      return normalizeNoteHintKey(note).replace(/\bedk\s*\*/g, "edeka ").replace(/\b(?:paypal|sumup|zettle|uzr|sq)[\s_*]+/g, " ").replace(/\bdm\b/g, "dm-drogerie");
+      return normalizeNoteHintKey(note).replace(/\bedk\s*\*/g, "edeka ").replace(/\b(?:paypal|sumup|zettle|uzr|sq)[\s_*]+/g, " ").replace(/\b(?:google|apple|samsung)\s*pay\b/g, " ").replace(/\bdm\b/g, "dm-drogerie");
     }
     function categoryByDefaultSlug(categories, slug, kind) {
       const pool = kind === "income" ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
@@ -543,6 +557,7 @@ var LifeLedgerCore = (() => {
     }
     function matchesCategoryWord(text, word) {
       const w = word.trim();
+      if (w === "aldi") return /(^|[^\p{L}\p{N}])aldi/u.test(text);
       if (!["rent", "otto", "tk", "aok", "o2", "visa", "uber", "cts", "obi"].includes(w)) return text.includes(word);
       const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}${/[\p{L}\p{N}]$/u.test(w) ? "(?=$|[^\\p{L}\\p{N}])" : ""}`, "u").test(text);
@@ -605,14 +620,20 @@ var LifeLedgerCore = (() => {
           if (cat) return cat;
         }
       }
+      let weak = null;
       for (const rule of NOTE_INFERENCE_RULES) {
         if (rule.kind !== kind || !rule.pattern.test(hay)) continue;
-        const word = rule.words.find((w) => matchesCategoryWord(hay, w));
+        const word = rule.words.find((w) => w !== "essen" && matchesCategoryWord(hay, w)) || (rule.words.includes("essen") && /(^|[^h])essen/.test(hay) ? "essen" : "");
+        if (word === "essen") {
+          weak ||= rule;
+          continue;
+        }
         if (word) {
           const cat = bySlug(rule.slug, rule.kind, `matched '${word.trim()}'`);
           if (cat) return cat;
         }
       }
+      if (weak) return bySlug(weak.slug, weak.kind, "matched 'essen'");
       return null;
     }
     function rememberCategoryHint(ledger, note, categoryId) {
@@ -1001,10 +1022,14 @@ var LifeLedgerCore = (() => {
       const index = base.transactions.findIndex((t) => t.id === id);
       if (index < 0) return null;
       const [removed] = base.transactions.splice(index, 1);
+      const rec = removed.recurringId && base.recurring.find((r) => r.id === removed.recurringId);
+      if (rec && rec.cadence !== "weekly") rec.skippedMonths = [.../* @__PURE__ */ new Set([...rec.skippedMonths || [], removed.date.slice(0, 7)])].slice(-24);
       return { ledger: base, removed, index };
     }
     function restoreTransaction(ledger, tx, index) {
       const base = normalize(ledger);
+      const rec = tx?.recurringId && base.recurring.find((r) => r.id === tx.recurringId);
+      if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter((m) => m !== tx.date.slice(0, 7));
       const copy = { ...tx };
       base.transactions.splice(Math.max(0, Math.min(index, base.transactions.length)), 0, copy);
       return base;
@@ -1074,7 +1099,9 @@ var LifeLedgerCore = (() => {
         weekday: raw.cadence === "weekly" ? Math.min(6, Math.max(0, Number.isInteger(raw.weekday) ? raw.weekday : (/* @__PURE__ */ new Date()).getDay())) : void 0,
         note: typeof raw.note === "string" ? raw.note.slice(0, 500) : "",
         ...["fixed", "subscription"].includes(raw.expenseGroup) ? { expenseGroup: raw.expenseGroup } : {},
-        payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : ""
+        payee: typeof raw.payee === "string" ? raw.payee.slice(0, 120) : "",
+        // Months whose automatic entry was deleted on purpose; auto-posting leaves them alone (M3-18).
+        ...Array.isArray(raw.skippedMonths) && raw.skippedMonths.length ? { skippedMonths: raw.skippedMonths.filter((m) => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {}
       };
     }
     function isoDateFromDate(d) {
@@ -1184,8 +1211,11 @@ var LifeLedgerCore = (() => {
       if (!tx || !rec || !ISO_DATE.test(occurrenceIso)) return false;
       if (typeof tx.date !== "string" || !ISO_DATE.test(tx.date)) return false;
       if (isoWeekKeyFromIso(tx.date) !== isoWeekKeyFromIso(occurrenceIso)) return false;
-      if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-      return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+      if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+      return sameRecurringShape(tx, rec);
+    }
+    function sameRecurringShape(tx, rec) {
+      return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor && (!rec.accountId || !tx.accountId || tx.accountId === rec.accountId) && (!rec.currency || !tx.currency || tx.currency === rec.currency);
     }
     function transactionFulfillsRecurring(tx, rec, ym) {
       if (!tx || !rec || typeof tx.date !== "string" || !tx.date.startsWith(ym)) return false;
@@ -1194,8 +1224,8 @@ var LifeLedgerCore = (() => {
           (occ) => transactionFulfillsRecurringOccurrence(tx, rec, occ)
         );
       }
-      if (typeof tx.recurringId === "string" && tx.recurringId === rec.id) return true;
-      return tx.categoryId === rec.categoryId && tx.amountMinor === rec.amountMinor;
+      if (typeof tx.recurringId === "string" && tx.recurringId) return tx.recurringId === rec.id;
+      return sameRecurringShape(tx, rec);
     }
     function recurringPostedInMonth(ledger, rec, ym, options = {}) {
       if (rec.cadence === "weekly") {
@@ -1207,7 +1237,13 @@ var LifeLedgerCore = (() => {
         ));
       }
       const base = readNormalized(ledger, options);
-      return base.transactions.some((tx) => transactionFulfillsRecurring(tx, rec, ym));
+      const inMonth = (tx) => typeof tx?.date === "string" && tx.date.startsWith(ym);
+      if (base.transactions.some((tx) => inMonth(tx) && tx.recurringId === rec.id)) return true;
+      const unlinked = base.transactions.filter((tx) => inMonth(tx) && !tx.recurringId && sameRecurringShape(tx, rec)).length;
+      if (!unlinked) return false;
+      const at = base.recurring.findIndex((r) => r.id === rec.id);
+      const ahead = base.recurring.slice(0, Math.max(0, at)).filter((r) => r.cadence !== "weekly" && sameRecurringShape(r, rec) && !r.skippedMonths?.includes(ym) && !base.transactions.some((tx) => inMonth(tx) && tx.recurringId === r.id)).length;
+      return unlinked > ahead;
     }
     function recurringPendingForMonth(ledger, ym, options = {}) {
       if (!/^\d{4}-\d{2}$/.test(ym || "")) return [];
@@ -1276,6 +1312,7 @@ var LifeLedgerCore = (() => {
         if (!rec?.id || rec.cadence === "weekly") return;
         const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
         if (dayNum < dom) return;
+        if (rec.skippedMonths?.includes(ym)) return;
         if (recurringPostedInMonth(current, rec, ym, options)) return;
         const date = `${ym}-${String(dom).padStart(2, "0")}`;
         const accountId = rec.accountId || current.accounts.find((a) => !a.archived)?.id;
@@ -1290,8 +1327,11 @@ var LifeLedgerCore = (() => {
           recurringId: rec.id
         }, options);
         if (!result) return;
+        const stableId = `auto-${rec.id}-${ym}`;
+        const entry = result.ledger.transactions.find((tx) => tx.id === result.transaction.id);
+        if (entry && !result.ledger.transactions.some((tx) => tx.id === stableId)) entry.id = stableId;
         current = result.ledger;
-        posted.push(result.transaction);
+        posted.push(entry || result.transaction);
       });
       return posted.length ? { ledger: current, transactions: posted } : null;
     }
@@ -3088,7 +3128,9 @@ var LifeLedgerCore = (() => {
       return out;
     }
     function reviewMerchantKey(note) {
-      return merchantKey(String(note || "").split(" \u2014 ")[0]);
+      const payee = String(note || "").split(" \u2014 ")[0];
+      const key = merchantKey(payee);
+      return PAYMENT_PROCESSORS.has(key.split(" ")[0]) && !payee.includes("*") ? merchantKey(note) : key;
     }
     function reviewQueue(ledger, accountIds) {
       const base = scopeMoneyAccounts(ledger, accountIds);
@@ -3487,16 +3529,8 @@ var LifeLedgerCore = (() => {
       return [...groups.values()];
     }
     function parseMoneyInput(text) {
-      let s = String(text || "").replace(/[\s€$¥]/g, "");
-      if (!/^\d[\d.,]*$/.test(s)) return null;
-      const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
-      if (lastSep >= 0 && s.length - lastSep - 1 <= 2) {
-        s = `${s.slice(0, lastSep).replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`;
-      } else {
-        s = s.replace(/[.,]/g, "");
-      }
-      const v = Math.round(Number(s) * 100);
-      return Number.isFinite(v) && v > 0 ? v : null;
+      const v = unsignedAmountMinor(String(text || "").replace(/\s/g, "").replace(/[€$¥]|^eur|eur$/gi, ""));
+      return v > 0 ? v : null;
     }
     function categoryUsed(ledger, id) {
       return ledger.transactions.some((tx) => tx.categoryId === id) || ledger.budgets.some((b) => b.categoryId === id) || ledger.recurring.some((r) => r.categoryId === id);
@@ -4074,11 +4108,16 @@ var LifeLedgerCore = (() => {
         createdAt: photo.createdAt || 0
       };
     }
-    async function inspectPhoto(photo, fetcher = fetch) {
+    async function readPhoto(photo, fetcher) {
       const response = await fetcher(photo.url, { credentials: "same-origin" });
-      if (!response.ok) throw new Error(`Unable to read photo ${photo.id}`);
+      if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
       const blob = await response.blob();
-      return photoManifestEntry(photo, blob);
+      const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
+      if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+      return blob;
+    }
+    async function inspectPhoto(photo, fetcher = fetch) {
+      return photoManifestEntry(photo, await readPhoto(photo, fetcher));
     }
     async function writeBundle(sink, backup, photos, fetcher = fetch) {
       const photoMeta = [];
@@ -4099,9 +4138,7 @@ var LifeLedgerCore = (() => {
       await sink.write(manifestBytes);
       for (let index = 0; index < photos.length; index += 1) {
         const photo = photos[index];
-        const response = await fetcher(photo.url, { credentials: "same-origin" });
-        if (!response.ok) throw new Error(`Unable to read photo ${photo.id}`);
-        const blob = await response.blob();
+        const blob = await readPhoto(photo, fetcher);
         try {
           if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
           await copyBlobInChunks(blob, sink);
@@ -4254,11 +4291,20 @@ var LifeLedgerCore = (() => {
       const end = parseTime(a.endDate, timeZone);
       return { key, day: start.wall.slice(0, 10), value, start: start.at, end: Math.max(start.at, end?.at || start.at), source: a.sourceName || "" };
     }
-    async function scanText(chunks, onSample, timeZone, onQty, since) {
-      let carry = "";
+    async function scanText(chunks, onSample, timeZone, onQty, since, onExportDate) {
+      let carry = "", headChunks = onExportDate ? 3 : 0;
       const needles = onQty ? [SLEEP, QTY_TAG] : [SLEEP];
       for await (const chunk of chunks) {
         const text = carry + chunk;
+        if (headChunks > 0) {
+          headChunks--;
+          const m = text.match(/<ExportDate value="(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})"/);
+          if (m) {
+            headChunks = 0;
+            const at = Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`);
+            if (at) onExportDate(new Date(at).toISOString());
+          }
+        }
         let pos = 0, keepFrom = -1;
         const next = needles.map((n) => text.indexOf(n));
         for (; ; ) {
@@ -4502,21 +4548,27 @@ var LifeLedgerCore = (() => {
       } else {
         stream = file.stream();
       }
-      await scanText(textChunks(counted(stream, total, onProgress)), (s) => samples.push(s), timeZone, (q) => qty[q.key].push(q), since);
-      return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) } };
+      let exportedAt = "";
+      await scanText(textChunks(counted(stream, total, onProgress)), (s) => samples.push(s), timeZone, (q) => qty[q.key].push(q), since, (at) => {
+        exportedAt = at;
+      });
+      return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
     }
-    function merge2(prev, nights, now = (/* @__PURE__ */ new Date()).toISOString(), steps = {}, vitals = {}) {
+    function merge2(prev, nights, now = (/* @__PURE__ */ new Date()).toISOString(), steps = {}, vitals = {}, exportedAt = "") {
       const cutoff = new Date(Date.parse(now) - 400 * 864e5).toISOString().slice(0, 10);
       const recent = (all) => Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
       const old = prev && typeof prev === "object" ? prev : {};
       const days = Object.keys(nights).filter((d) => d >= cutoff).sort();
+      const older = !!(exportedAt && old.exportedAt && exportedAt < old.exportedAt);
+      const join = (had = {}, got = {}) => older ? { ...got, ...had } : { ...had, ...got };
       const v = {};
-      for (const k of ["rhr", "hrv", "vo2"]) v[k] = recent({ ...old.vitals?.[k] || {}, ...vitals[k] || {} });
+      for (const k of ["rhr", "hrv", "vo2"]) v[k] = recent(join(old.vitals?.[k], vitals[k]));
       return {
         ...old,
-        sleep: recent({ ...old.sleep || {}, ...nights }),
-        steps: recent({ ...old.steps || {}, ...steps }),
+        sleep: recent(join(old.sleep, nights)),
+        steps: recent(join(old.steps, steps)),
         vitals: v,
+        ...exportedAt && !older ? { exportedAt } : {},
         importedAt: now,
         lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" }
       };
@@ -4537,11 +4589,11 @@ var LifeLedgerCore = (() => {
           busy = true;
           const status = input._onStatus;
           try {
-            const { sleep: nights, steps, vitals } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
+            const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)));
             const n = Object.keys(nights).length;
             if (!n && !Object.keys(steps).length) throw new Error("no-sleep");
             window.LifeLedgerData.update((data2) => {
-              data2.health = merge2(data2.health, nights, void 0, steps, vitals);
+              data2.health = merge2(data2.health, nights, void 0, steps, vitals, exportedAt);
             });
             const state2 = window.LifeLedgerData.read();
             if (n) window.LifeLedgerTodayCards?.show("sleep");
@@ -4622,7 +4674,7 @@ var LifeLedgerCore = (() => {
   var FOCUS_ACTIVE_KEY = "life-ledger-focus-active" + workspaceSuffix;
   var BACKUP_FORMAT = "life-ledger-backup";
   var BACKUP_SCHEMA_VERSION = 4;
-  var MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+  var MAX_IMPORT_BYTES = 50 * 1024 * 1024;
   var CLOUD_API = "./api/state";
   var CLOUD_PARTS = ["ledger", "insights"];
   var NAV_PAGES = ["today", "week", "longrange", "timeline", "insights", "ledger", "review"];
@@ -4673,6 +4725,7 @@ var LifeLedgerCore = (() => {
     connectSyncGate: () => connectSyncGate,
     getRevision: () => getRevision,
     getState: () => getState,
+    lastSaveSucceeded: () => lastSaveSucceeded,
     loadState: () => loadState,
     migrateLocalStarterPack: () => migrateLocalStarterPack,
     notify: () => notify,
@@ -4709,7 +4762,12 @@ var LifeLedgerCore = (() => {
       if (!stored?.habits) return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
       const hydrated = { ...cloneData(seed), ...stored, dailyGoals: stored.dailyGoals || {}, weeklyGoals: stored.weeklyGoals || {}, longTermGoals: stored.longTermGoals || [], weeklyOutputs: stored.weeklyOutputs || {}, weeklyReviews: stored.weeklyReviews || {} };
       const migrated = migrateLocalStarterPack(hydrated);
-      if (migrated !== hydrated) stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      if (migrated !== hydrated) {
+        try {
+          stateStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        } catch {
+        }
+      }
       return migrated;
     } catch {
       return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
@@ -4758,19 +4816,26 @@ var LifeLedgerCore = (() => {
       console.warn("Persistent storage request was not granted", error);
     }
   }
+  var lastSaveOk = true;
+  function lastSaveSucceeded() {
+    return lastSaveOk;
+  }
   function save(options = {}) {
     globalThis.LifeLedgerLedger?.invalidateReadCache();
     const priorUpdatedAt = state.meta?.updatedAt || 0;
     const touchUpdatedAt = syncGate.shouldTouchUpdatedAt(options);
     state.meta = { ...state.meta || {}, updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
+    lastSaveOk = true;
     try {
       writeLocal();
     } catch (error) {
+      lastSaveOk = false;
       onSaveError(error);
     }
     requestPersistentStorage();
     syncGate.afterLocalSave(options);
     notify();
+    return lastSaveOk;
   }
   function update(change, options) {
     const result = change(state);
@@ -5848,8 +5913,11 @@ var LifeLedgerCore = (() => {
     retryDelay = 0;
     clearTimeout(retryTimer);
     runtime.afterPushSuccess();
-    hooks.status("cloud", "save.cloudSaved");
-    if (JSON.stringify(getState()) === sentText) return;
+    if (JSON.stringify(getState()) === sentText) {
+      hooks.status("cloud", "save.cloudSaved");
+      return;
+    }
+    hooks.status("cloud", "save.syncing");
     runtime.state.dirty = true;
     runtime.scheduleDeferredPush();
   }
@@ -6072,7 +6140,7 @@ var LifeLedgerCore = (() => {
           retryDelay = 0;
           clearTimeout(retryTimer);
         }
-        hooks.status("cloud", "save.cloudSaved");
+        hooks.status("cloud", runtime.state.dirty ? "save.syncing" : "save.cloudSaved");
         if (ledgerBackfillPending && !conflictBlocksAutoPush()) {
           ledgerBackfillPending = false;
           save({ bumpUpdatedAt: true });
@@ -6731,6 +6799,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "\u7167\u7247\u5907\u4EFD\u4EC5\u652F\u6301\u6307\u5B9A\u6708\u4EFD\u3002",
         mediaExporting: "\u6B63\u5728\u6574\u7406\u7167\u7247\u5907\u4EFD\u2026\u2026",
         mediaRestoring: "\u6B63\u5728\u6062\u590D\u7167\u7247\u2026\u2026",
+        mediaDayFull: "\u5176\u4F59\u5185\u5BB9\u5DF2\u6062\u590D\uFF1B\u6709 {n} \u5F20\u7167\u7247\u6CA1\u6709\u6062\u590D\uFF0C\u56E0\u4E3A\u90A3\u4E00\u5929\u5DF2\u7ECF\u6709 3 \u5F20\u7167\u7247\u3002",
         mediaInvalid: "\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u7167\u7247\u5907\u4EFD\u3002\u8BF7\u9009\u62E9 Life Ledger \u5BFC\u51FA\u7684 .llmedia \u6587\u4EF6\u3002",
         summary: "{scope} \xB7 {habits} \u4E2A\u4E60\u60EF \xB7 {days} \u5929\u8BB0\u5F55 \xB7 \u5BFC\u51FA\u4E8E {date}",
         scopeAll: "\u5B8C\u6574\u5907\u4EFD",
@@ -7531,6 +7600,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "Photo backups are available for one selected month at a time.",
         mediaExporting: "Preparing photo backup\u2026",
         mediaRestoring: "Restoring photos\u2026",
+        mediaDayFull: "Everything else was restored; {n} photo(s) were left out because that day already has three photos.",
         mediaInvalid: "This photo backup could not be read. Choose a .llmedia file exported by Life Ledger.",
         summary: "{scope} \xB7 {habits} habits \xB7 {days} recorded days \xB7 exported {date}",
         scopeAll: "Complete backup",
@@ -8331,6 +8401,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "Fotosicherungen sind jeweils f\xFCr einen ausgew\xE4hlten Monat verf\xFCgbar.",
         mediaExporting: "Fotosicherung wird vorbereitet \u2026",
         mediaRestoring: "Fotos werden wiederhergestellt \u2026",
+        mediaDayFull: "Alles andere wurde wiederhergestellt; {n} Foto(s) fehlen, weil dieser Tag schon drei Fotos hat.",
         mediaInvalid: "Diese Fotosicherung konnte nicht gelesen werden. W\xE4hle eine von Life Ledger exportierte .llmedia-Datei.",
         summary: "{scope} \xB7 {habits} Gewohnheiten \xB7 {days} Tage mit Eintr\xE4gen \xB7 exportiert {date}",
         scopeAll: "Vollst\xE4ndige Sicherung",
@@ -8692,6 +8763,21 @@ var LifeLedgerCore = (() => {
     const week = str(json?.week, 10);
     if (json?.format !== "life-ledger-insights" || !/^\d{4}-W\d{2}$/.test(week) || !Array.isArray(json.items)) throw new Error("invalid-insights");
     const items = json.items.map((i) => cleanItem(i, week, images)).filter(Boolean);
+    const taken = new Set(items.map((i) => i.id)), kept = /* @__PURE__ */ new Set();
+    for (const it of items) {
+      if (!kept.has(it.id)) {
+        kept.add(it.id);
+        continue;
+      }
+      let n = 2, id;
+      do
+        id = `${it.id}~${n++}`;
+      while (taken.has(id));
+      taken.add(id);
+      kept.add(id);
+      it.id = id;
+      it.images = [];
+    }
     if (!items.length) throw new Error("invalid-insights");
     return { week, items };
   }
@@ -8889,6 +8975,30 @@ var LifeLedgerCore = (() => {
     return (/* @__PURE__ */ new Set([...Object.keys(candidate.data.logs || {}), ...Object.keys(candidate.data.dailyGoals || {})])).size;
   }
   function mergeBackupData(current, incoming, lang) {
+    function mergeText(here, backup) {
+      const a = String(here || ""), b = String(backup || "");
+      if (!b.trim() || a.includes(b)) return a;
+      if (!a.trim() || b.includes(a)) return b;
+      return `${a}
+
+${b}`;
+    }
+    const blank = (v) => v === void 0 || v === null || v === "" || Array.isArray(v) && !v.length;
+    function mergeDayLog(here, backup) {
+      if (!here || typeof here !== "object") return cloneData(backup);
+      if (!backup || typeof backup !== "object") return cloneData(here);
+      const out = cloneData(here);
+      for (const [key, value] of Object.entries(backup)) if (blank(out[key]) && !blank(value)) out[key] = cloneData(value);
+      out.completed = [.../* @__PURE__ */ new Set([...here.completed || [], ...backup.completed || []])];
+      out.moodReason = mergeText(here.moodReason, backup.moodReason);
+      out.note = mergeText(here.note, backup.note);
+      return out;
+    }
+    function mergeDayLogs(here = {}, backup = {}) {
+      const out = { ...here };
+      for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
+      return out;
+    }
     const habits = new Map((current.habits || []).map((habit) => [habit.id, cloneData(habit)]));
     (incoming.habits || []).forEach((habit) => {
       const existing = habits.get(habit.id);
@@ -8906,7 +9016,7 @@ var LifeLedgerCore = (() => {
     return {
       ...cloneData(current),
       habits: [...habits.values()],
-      logs: { ...current.logs || {}, ...incoming.logs || {} },
+      logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
       reviews: { ...current.reviews || {}, ...incoming.reviews || {} },
       dailyGoals: { ...current.dailyGoals || {}, ...incoming.dailyGoals || {} },
       weeklyGoals: { ...current.weeklyGoals || {}, ...incoming.weeklyGoals || {} },
