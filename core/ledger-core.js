@@ -1166,11 +1166,11 @@
       createdAt: prev.createdAt,
       updatedAt: Date.now(),
     };
-    // Only a real category change counts as the user's choice; editing the note keeps a row "to review" (M4-9).
-    if (typeof patch.categoryId === "string" && patch.categoryId !== prev.categoryId) {
-      delete next.categoryReason;
-      next.categorySource = "manual";
-    }
+    // Any hand edit drops the automatic reason (it marks the row as edited), except that a row still "to review"
+    // stays there when the patch has no category, like a note edit (M4-9; the edit sheet leaves an unchanged review
+    // category out). A category in the patch is the user's choice, also "keep Other".
+    if (typeof patch.categoryId === "string" || next.categoryReason !== "fallback: no matching category rule") delete next.categoryReason;
+    if (typeof patch.categoryId === "string") next.categorySource = "manual";
     if (!validTransaction(next)) return null;
     if (base.categories.some(c => c.id === next.categoryId && c.isGroup)) return null;
     base.transactions[index] = next;
@@ -3453,11 +3453,6 @@
       if (tx.date > today || tx.date.slice(0, 7) < shiftYm(anchor, 1 - months) || tx.date.slice(0, 7) > anchor) return;
       const key = recurringMerchantGroupKey(tx.note || "");
       if (!key || dismissed.has(key) || sources.some(s => matchesSubscription(tx, s))) return;
-      if ([...dismissed].some(id => {
-        const [kind, currency, merchant, amount] = id.split(":");
-        return kind === "subscription" && currency === tx.currency && merchant === key && Number(amount) > 0
-          && Math.abs(Math.abs(tx.amountMinor) - Number(amount)) <= Number(amount) * 0.1;
-      })) return;
       // One company can hold several contracts (Allianz: legal + pet insurance); each kind is its own candidate.
       const id = `${tx.currency}:${key}:${txKind(tx.note, tx.amountMinor)}`;
       if (!byKey.has(id)) byKey.set(id, []);
@@ -3496,6 +3491,13 @@
           && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) continue;
         const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
         const merchantKeyValue = recurringMerchantGroupKey(last.note);
+        // A dismissed suggestion stays dismissed as a whole group: compare its amount with the group's average,
+        // not each charge, so a varying bill cannot leave a remainder that comes back as a "new" one (M4-36).
+        if ([...dismissed].some(id => {
+          const [kind, currency, merchant, amount] = id.split(":");
+          return kind === "subscription" && currency === last.currency && merchant === merchantKeyValue && Number(amount) > 0
+            && Math.abs(avg - Number(amount)) <= Number(amount) * 0.1;
+        })) continue;
         out.push({
           id: subscriptionKey({ merchantKey: merchantKeyValue, currency: last.currency, amountMinor }),
           merchantKey: merchantKeyValue,

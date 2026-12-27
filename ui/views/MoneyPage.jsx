@@ -460,7 +460,8 @@ function List({ ledger, ym }) {
         </section>
       )) : <p className="money-empty">{chips.length || f.search || Object.values(f).some(Boolean) ? t("没有符合筛选的记录。", "No entries match these filters.", "Keine passenden Einträge.") : t("这个月还没有记录。", "No entries this month.", "Noch keine Einträge in diesem Monat.")}</p>}
       {listCut ? <button className="secondary-button money-list-more" type="button" data-money-list-more="" onClick={() => { ui.listExpanded = true; render(); }}>{t("显示更多", "Show more", "Mehr anzeigen")}</button> : null}
-      <div className="money-list-foot"><span>{t("外币按记账当日汇率折算", "Foreign amounts converted at the entry-date rate", "Fremdwährungen zum Kurs am Buchungstag umgerechnet")}</span></div>
+      {/* Totals leave other-currency entries out; say so instead of claiming they were converted (M4-7). */}
+      {(() => { const cur = ledger.settings.defaultCurrency || "EUR"; const n = ledger.transactions.filter(tx => tx.date?.startsWith(ym) && (tx.currency || cur) !== cur).length; return n ? <div className="money-list-foot"><span>{t(`${n} 笔外币记录未计入合计`, `${n} entr${n === 1 ? "y" : "ies"} in another currency not included in the totals`, `${n} ${n === 1 ? "Eintrag" : "Einträge"} in anderer Währung nicht in den Summen`)}</span></div> : null; })()}
     </article>
   );
 }

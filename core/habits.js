@@ -28,8 +28,10 @@ export function restoreHabit(state, snapshot) {
   if (!state.logs || typeof state.logs !== "object") state.logs = {};
   for (const { date, completed } of snapshot.logs || []) {
     const log = state.logs[date];
-    if (log && typeof log === "object") log.completed = [...completed];
-    else state.logs[date] = { completed: [...completed], mood: null, note: "" };
+    // Only this habit's check-ins come back; other habits ticked since the delete stay as they are (M5-7).
+    if (!completed.includes(habit.id)) continue;
+    if (log && typeof log === "object") log.completed = [...new Set([...(Array.isArray(log.completed) ? log.completed : []), habit.id])];
+    else state.logs[date] = { completed: [habit.id], mood: null, note: "" };
   }
   return habit;
 }

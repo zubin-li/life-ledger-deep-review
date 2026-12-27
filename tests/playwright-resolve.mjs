@@ -20,6 +20,8 @@ export const playwrightRoot = resolvePlaywrightRoot();
 // Inside the Codex seatbelt sandbox, WebKit/Chromium abort on WindowServer registration and
 // macOS pops a crash dialog per launch. Skip there; Hermes runs browser tests outside the sandbox.
 export const hasPlaywright = Boolean(playwrightRoot) && !process.env.CODEX_SANDBOX;
+// In CI a missing browser must fail loudly, not turn every browser test into a silent skip (M8-12).
+if (process.env.CI && !hasPlaywright) throw new Error("Browser tests unavailable in CI: Playwright not found");
 
 // Playwright's WebKit (Playwright.app) can also abort at launch when started from a background agent
 // process on the owner's Mac, and each abort pops a crash dialog on his screen. Every browser test

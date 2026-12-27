@@ -373,6 +373,7 @@ async function fetchRemoteOutcome() {
 
 async function pullOnce() {
   hooks.status("syncing", "save.connecting");
+  let pullError = null; // the real cause, so a broken merge is not logged as a bare "network" failure (ARCH-17)
   try {
     const result = await runtime.pullLifecycle({
       performGet: async () => {
@@ -380,6 +381,7 @@ async function pullOnce() {
           return await fetchRemoteOutcome();
         } catch (error) {
           if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) return "auth";
+          pullError = error;
           return "failure";
         }
       },
@@ -404,7 +406,7 @@ async function pullOnce() {
       if (!conflictBlocksAutoPush()) runtime.scheduleDeferredPush();
     }
     else if (result.outcome === "failure") {
-      console.warn("Cloud pull failed");
+      console.warn("Cloud pull failed", pullError);
       // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
       if (!authExpired) {
         hooks.status("", "save.networkRetry");

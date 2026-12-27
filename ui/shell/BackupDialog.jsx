@@ -61,7 +61,7 @@ export function BackupDialog() {
     if (!opened) return;
     setMonth(thisMonth());
     setDate(isoDate(new Date()));
-    setTab("export");
+    setTab(pageState.backupTab || "export"); // the Mac menu's Import opens on the import tab (M7-23)
   }, [opened]);
   const pickTab = next => {
     if (next !== tab) pulseBackupTabSwitch(next);

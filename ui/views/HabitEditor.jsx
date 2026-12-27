@@ -324,7 +324,7 @@ function inspectorDraft(habit) {
 }
 const solidColor = value => (/^#[0-9a-fA-F]{6}$/.test(value) ? value : colors.sage.solid);
 
-function PeriodStepper({ value, onChange }) {
+function PeriodStepper({ value, onChange, frequency }) {
   const valueRef = useRef(null);
   useLayoutEffect(() => {
     const el = valueRef.current;
@@ -332,7 +332,7 @@ function PeriodStepper({ value, onChange }) {
   });
   const step = delta => {
     const el = valueRef.current, previous = el.textContent;
-    const next = clampStepper((Number(value) || 1) + delta, 1, 7, 1);
+    const next = clampStepper((Number(value) || 1) + delta, 1, frequency === "monthly" ? 31 : 7, 1); // monthly goals up to 31 (M5-4)
     onChange(next);
     rollText(el, String(next), previous);
   };
@@ -487,7 +487,7 @@ export function HabitInspector() {
         <label className="habit-form-row" id="habitInspectorPeriodTargetField" style={d.frequency === "daily" ? { display: "none" } : undefined}>
           {label("habitInspectorPeriodTargetLabel", live ? tr("dialog.periodTarget") : "Period target")}
           <input type="number" min="1" max="31" {...field("periodTarget")} />
-          <div id="habitInspectorPeriodStepper">{live && d.frequency !== "daily" && <PeriodStepper value={d.periodTarget} onChange={value => set({ periodTarget: String(value) })} />}</div>
+          <div id="habitInspectorPeriodStepper">{live && d.frequency !== "daily" && <PeriodStepper frequency={d.frequency} value={d.periodTarget} onChange={value => set({ periodTarget: String(value) })} />}</div>
         </label>
         {" "}
         <label className="habit-form-row">

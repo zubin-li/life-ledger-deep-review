@@ -42,7 +42,7 @@ let pickerSeq = 0;
 export const resetPickers = () => { pickerSeq = 0; };
 export function CategoryPicker({ value, kind = "", ledger, onPick, token = "", warn = false }) {
   const spec = { value: value || "", kind, onPick, ledger, token };
-  return <span className={`money-picker${warn ? " is-uncat" : ""}`} data-money-picker={pickerSeq++}><button type="button" className="money-picker-btn" data-picker-btn="" data-picker-token={token} onClick={e => openBoundPicker(e.currentTarget, spec)}>{value ? catName(ledgerState(), value) : t("选择类别", "Choose category", "Kategorie wählen")}</button></span>;
+  return <span className={`money-picker${warn ? " is-uncat" : ""}`} data-money-picker={pickerSeq++}><button type="button" className="money-picker-btn" data-picker-btn="" data-picker-token={token} onClick={e => openBoundPicker(e.currentTarget, spec)}>{value ? catName(ledger || ledgerState(), value) : t("选择类别", "Choose category", "Kategorie wählen")}</button></span>;
 }
 
 const closeButtons = () => <button className="secondary-button" type="button" data-close-sheet="" onClick={closeSheet}>{t("取消", "Cancel", "Abbrechen")}</button>;
@@ -224,7 +224,9 @@ export function EditSheet({ ledger, tx }) {
         ? amountMinor === tx.originalAmountMinor ? tx.amountMinor : Math.round(amountMinor * Number(tx.fxRate))
         : amountMinor,
       ...(tx.originalCurrency ? { originalAmountMinor: amountMinor } : {}),
-      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(), categoryId,
+      date: form.elements.date.value || tx.date, note: form.elements.note.value.trim(),
+      // A row still "to review" stays there when only its note or amount changed (M4-9).
+      ...(categoryId === tx.categoryId && tx.categoryReason === "fallback: no matching category rule" ? {} : { categoryId }),
       accountId: form.elements.account?.value || tx.accountId,
       ...(form.elements.merchantName.value.trim() !== form.elements.merchantName.defaultValue ? { merchantName: form.elements.merchantName.value } : {}),
     }, { lang: ctx.lang?.() });
@@ -407,7 +409,7 @@ export function SettingsSheet({ ledger }) {
   const setRow = (label, control, sub) => <div className="money-ios-row">{sub ? <div className="money-ios-label"><span>{label}</span><small>{sub}</small></div> : <span className="money-ios-label">{label}</span>}<span className="money-ios-control">{control}</span></div>;
   const batches = (ledger.meta.importBatches || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const B = bank();
-  const setSetting = (key, value) => { const l = ledgerState(); l.settings[key] = value; commit(l); openSettingsSheet(); };
+  const setSetting = (key, value) => { const l = ledgerState(); l.settings[key] = value; commit(l); render(); openSettingsSheet(); }; // page behind updates too (M4-22)
   const toggle = key => <button className="money-switch" type="button" role="switch" aria-checked={String(!!s[key])} data-setting-toggle={key} onClick={() => setSetting(key, !ledgerState().settings[key])}></button>;
   const undoImport = id => {
     const res = B?.undoImport(ledgerState(), id);

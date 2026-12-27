@@ -372,20 +372,21 @@ function moodBudgetText(L, insight) {
   const posHot = Math.round((insight.positiveHotRate || 0) * 100), posOther = Math.round((insight.positiveOtherRate || 0) * 100);
   const lowShares = () => t(`在这些分类有支出的日子里，「低落」占比 ${hot}%，其它支出日 ${other}%。`, `Low mood on those spend days ${hot}% vs ${other}% on other spending days.`, `„Schwer“ an diesen Tagen ${hot} % vs ${other} % an anderen Ausgabetagen.`);
   const goodShares = () => t(`在这些分类有支出的日子里，「很好 / 平静」占比 ${posHot}%，其它支出日 ${posOther}%。`, `Calm or good mood on those days ${posHot}% vs ${posOther}% on other spending days.`, `„Gut / ruhig“ an diesen Tagen ${posHot} % vs ${posOther} % an anderen Ausgabetagen.`);
+  // A 0 % side has no meaningful "x % more": the plain shares are shown instead (M6-13).
   if (insight.hotRate > insight.otherRate + 0.08) {
-    const extra = L.spendInsightDeltaPercent(hot, Math.max(1, other));
+    const extra = L.spendInsightDeltaPercent(hot, other);
     return extra ? t(`在这些分类有支出的日子里，记录「低落」的比例约高出 ${extra}%。`, `On days you spent in those categories, low mood was logged about ${extra}% more often.`, `An Tagen mit Ausgaben dort war „schwer“ etwa ${extra} % häufiger.`) : lowShares();
   }
   if (insight.otherRate > insight.hotRate + 0.08) {
-    const extra = L.spendInsightDeltaPercent(other, Math.max(1, hot));
+    const extra = L.spendInsightDeltaPercent(other, hot);
     return extra ? t(`在这些分类有支出的日子里，「低落」记录约少 ${extra}%。`, `On those category spend days, low mood was logged about ${extra}% less often.`, `An diesen Kategorie-Tagen wurde „schwer“ etwa ${extra} % seltener notiert.`) : lowShares();
   }
   if (insight.positiveHotRate > insight.positiveOtherRate + 0.08) {
-    const extra = L.spendInsightDeltaPercent(posHot, Math.max(1, posOther));
+    const extra = L.spendInsightDeltaPercent(posHot, posOther);
     return extra ? t(`在这些分类有支出的日子里，「很好 / 平静」约多出 ${extra}%。`, `On those category spend days, calm or good mood was logged about ${extra}% more often.`, `An diesen Kategorie-Tagen waren „gut / ruhig“ etwa ${extra} % häufiger.`) : goodShares();
   }
   if (insight.positiveOtherRate > insight.positiveHotRate + 0.08) {
-    const extra = L.spendInsightDeltaPercent(posOther, Math.max(1, posHot));
+    const extra = L.spendInsightDeltaPercent(posOther, posHot);
     return extra ? t(`在其它支出日，「很好 / 平静」约多出 ${extra}%。`, `On other spending days, calm or good mood was logged about ${extra}% more often.`, `An anderen Ausgabetagen waren „gut / ruhig“ etwa ${extra} % häufiger.`) : goodShares();
   }
   return "";

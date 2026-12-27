@@ -33,6 +33,8 @@ function bindLedgerShortcuts() {
   document.addEventListener("keydown", event => {
     if (document.body.dataset.activeView !== "ledger") return;
     if (document.querySelector(".ledger-edit-popover, .ledger-recurring-popover, .ledger-import-popover")) return;
+    // "N" inside an open sheet must not reopen (and reset) it (M4-14).
+    if (document.querySelector("#moneySheetRoot.money-open, #moneyImportSheetRoot.money-open, #moneyCatSheetRoot.money-open")) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const typing = isLedgerTypingTarget(event.target);
     if (event.key === "/" && !typing) {
@@ -395,8 +397,13 @@ export function renderLedgerPage(options) {
   render();
 }
 
+// Also moves the selected day and clears a day filter, or the next render pulls the month back (M4-15).
 export function setViewMonth(ym) {
-  if (typeof ym === "string" && /^\d{4}-\d{2}$/.test(ym)) viewMonth = ym;
+  if (typeof ym !== "string" || !/^\d{4}-\d{2}$/.test(ym)) return;
+  viewMonth = ym;
+  const today = ctx?.iso(new Date()) || "";
+  viewDay = ym === today.slice(0, 7) ? today : `${ym}-01`;
+  listDayFilter = "";
 }
 
 export const ledgerReady = () => moneyLoading || Promise.resolve();

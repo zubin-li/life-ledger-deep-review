@@ -6,6 +6,12 @@ import { TimelineEntryList, TimelineDetail, JournalPhotoLibrary, JournalCalendar
 import { JournalCalendarTitle, JournalCalendarGrid, JournalCalendarMarks, ViewSwitch, Weekdays, Legend } from "./MonthCalendar.jsx";
 import { JournalAllMonths, JournalFeed, JournalFeedHeading, JournalLoadMore, JournalMonthFilterLabel } from "./JournalFeed.jsx";
 import { renderTimeline } from "../page-render.js";
+
+// The journal calendar's month arrows (M5-18: they had no handler).
+function shiftJournalMonth(step) {
+  pageState.timelineCursor.setMonth(pageState.timelineCursor.getMonth() + step, 1);
+  void renderTimeline();
+}
 import { pulseJournalFeedFilter, journalMonths, formatLocalizedDate } from "../week-journal.js";
 import { useData, dataReady } from "../data-store.js";
 import { languageText } from "../i18n.js";
@@ -59,13 +65,13 @@ export function TimelineView() {
               <div className="calendar-controls">
                 <ViewSwitch id="journalCalendarViewSwitch" channel="journalCalendar" />
                 <div className="calendar-month-nav">
-                  <Tx as="button" className="icon-button" id="journalPrevMonth" aria-label="上个月" attrs={{ "aria-label": "calendar.prev" }}>
+                  <Tx as="button" className="icon-button" id="journalPrevMonth" aria-label="上个月" attrs={{ "aria-label": "calendar.prev" }} onClick={() => shiftJournalMonth(-1)}>
                     <svg className="ui-icon" viewBox="0 0 24 24">
                       <path d="m14 7-5 5 5 5" />
                     </svg>
                   </Tx>
                   {" "}
-                  <Tx as="button" className="icon-button" id="journalNextMonth" aria-label="下个月" attrs={{ "aria-label": "calendar.next" }}>
+                  <Tx as="button" className="icon-button" id="journalNextMonth" aria-label="下个月" attrs={{ "aria-label": "calendar.next" }} onClick={() => shiftJournalMonth(1)}>
                     <svg className="ui-icon" viewBox="0 0 24 24">
                       <path d="m10 7 5 5-5 5" />
                     </svg>

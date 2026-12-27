@@ -378,7 +378,8 @@ export function create(options) {
   }
 
   function setContext(context) {
-    currentContext = { ...currentContext, ...context };
+    // A new context replaces the old one; names from an earlier day are not sent along (M6-12).
+    currentContext = { date: "", isToday: false, disabled: true, terms: [], ...context };
     setView({ available: options.enabled !== false && !currentContext.disabled });
   }
 

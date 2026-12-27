@@ -37,7 +37,8 @@ function reportModel(tick) {
     dates.forEach(d => { const mood = getLog(d).mood; if (mood in moods) moods[mood] += 1; });
     model = {
       ...model, current, previous, hasPrev: previous.eligible > 0, moods,
-      minutes: minutesIn(dates), prevMinutes: minutesIn(prevDates),
+      // A month still running is compared with the same days of last month, not all of it (M6-20).
+      minutes: minutesIn(dates), prevMinutes: minutesIn(model.canGoNext ? prevDates : prevDates.slice(0, dates.length)),
       sessions: focusSessionsBetween(dates[0], dates.at(-1)).length,
     };
   }

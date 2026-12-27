@@ -82,6 +82,18 @@ export function backupPrefWallPrefs(value) {
   if (typeof value.fit === "string" && BACKUP_PREF_WALL_FITS.includes(value.fit)) result.fit = value.fit;
   return Object.keys(result).length ? result : undefined;
 }
+// Photo framing per photo id: { x, y } percent and "cover"/"contain" (ARCH-1: was synced but not in backups).
+export function backupPrefPhotoFrames(value) {
+  if (!backupPrefIsRecord(value)) return undefined;
+  const result = {};
+  for (const [id, f] of Object.entries(value).slice(0, 5000)) {
+    if (typeof id !== "string" || id.length > 120 || !backupPrefIsRecord(f)) continue;
+    const x = Number(f.x), y = Number(f.y);
+    if (!(x >= 0 && x <= 100 && y >= 0 && y <= 100)) continue;
+    result[id] = { x, y, fit: f.fit === "contain" ? "contain" : "cover" };
+  }
+  return Object.keys(result).length ? result : undefined;
+}
 // name: key inside the envelope · key: localStorage key · suffixed: key carries the preview-workspace suffix ·
 // parse: stored string → candidate · clean: candidate → normalised value or undefined · write: value → stored string
 export const backupPrefJson = value => JSON.stringify(value);
@@ -103,6 +115,7 @@ export const BACKUP_PREFERENCE_FIELDS = Object.freeze([
   { name: "wallPrefs1", key: "life-ledger-wall-prefs", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
   { name: "wallPrefs2", key: "life-ledger-wall-prefs-2", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
   { name: "wallPrefs3", key: "life-ledger-wall-prefs-3", suffixed: true, parse: backupPrefRawJson, clean: backupPrefWallPrefs, write: backupPrefJson },
+  { name: "photoFrames", key: "life-ledger-photo-frames", parse: backupPrefRawJson, clean: backupPrefPhotoFrames, write: backupPrefJson },
 ]);
 export function backupPreferenceStorageKey(field, suffix = "") {
   return field.key + (field.suffixed ? suffix : "");

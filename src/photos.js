@@ -112,7 +112,8 @@ async function uploadPhoto(request, env, keyHash) {
   if (!validDate(date)) throw new PhotoRequestError("A valid entry date is required");
   if (!ALLOWED_PHOTO_TYPES.has(file.type)) throw new PhotoRequestError("Unsupported photo format", 415, "PHOTO_FORMAT_UNSUPPORTED");
   if (!file.size || file.size > MAX_PHOTO_BYTES) throw new PhotoRequestError("Photo is too large", 413, "PHOTO_TOO_LARGE");
-  if (requestedSourceId && !/^[0-9a-f-]{36}$/i.test(requestedSourceId)) throw new PhotoRequestError("Invalid backup photo identifier");
+  // Local-edition photo ids (local-<time>-<random>) are accepted too, so a backup made on the Mac restores to the cloud (M6-11).
+  if (requestedSourceId && !/^(?:[0-9a-f-]{36}|local-[a-z0-9]{1,16}-[a-z0-9]{1,8})$/i.test(requestedSourceId)) throw new PhotoRequestError("Invalid backup photo identifier");
 
   if (requestedSourceId) {
     const existing = await env.DB.prepare(`

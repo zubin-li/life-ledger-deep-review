@@ -5686,7 +5686,7 @@ html.motion-reduced .tw-spend-week-bars i { transition: none; }
 .page-art .ll-art { width: min(120px, 24vw); max-height: 110px; color: var(--muted); }
 .page-art .ll-art svg { width: 100%; height: auto; display: block; }
 .hero-card { position: relative; }
-.page-art--hero { position: absolute; right: 28px; bottom: 26px; pointer-events: none; }
+.page-art--hero, .hero-card.apple-interactive > .page-art--hero { position: absolute; right: 28px; bottom: 26px; pointer-events: none; } /* beats the generic relative layer (M5-45) */
 .page-art--hero .ll-art { width: 110px; color: rgba(255, 255, 255, 0.5); }
 @media (max-width: 900px) { .page-art--hero { display: none; } }
 #weekView .week-page-header { position: relative; }

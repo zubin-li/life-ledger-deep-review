@@ -6,26 +6,24 @@ import vm from "node:vm";
 
 const code = fs.readFileSync(new URL("../core/ledger-core.js", import.meta.url), "utf8");
 const root = {};
-let n = 0;
-vm.runInNewContext(code, { window: root, globalThis: root, crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` } });
+vm.runInNewContext(code, { globalThis: root });
 const L = root.LifeLedgerLedger;
 const FALLBACK = "fallback: no matching category rule";
 
 function ledgerWithReviewRows(count) {
-  let ledger = L.emptyLedger();
-  const account = ledger.accounts[0].id;
-  const cat = ledger.categories.find(c => c.kind === "expense" && !c.isGroup).id;
-  for (let i = 0; i < count; i += 1) {
-    ({ ledger } = L.addTransaction(ledger, { accountId: account, categoryId: cat, amountMinor: -100 - i, currency: "EUR", date: "2026-11-01", note: `shop ${i}` }));
-  }
-  ledger.transactions.forEach(t => { t.categoryReason = FALLBACK; t.categorySource = "auto"; });
-  return { ledger, cat, other: ledger.categories.find(c => c.kind === "expense" && !c.isGroup && c.id !== cat).id };
+  const ledger = L.normalize(null);
+  const cat = ledger.categories.find(c => c.defaultSlug === "other").id;
+  ledger.transactions = Array.from({ length: count }, (_, i) => ({
+    id: `row-${i + 1}`, accountId: ledger.accounts[0].id, categoryId: cat, currency: "EUR", date: "2026-11-01",
+    amountMinor: -100 - i, note: `shop ${i}`, source: "import", categoryReason: FALLBACK,
+  }));
+  return { ledger: L.normalize(ledger), cat, other: ledger.categories.find(c => c.defaultSlug === "dining").id };
 }
 
 test("editing only the note keeps a row in 'to review' (M4-9)", () => {
   const { ledger, cat } = ledgerWithReviewRows(1);
   const id = ledger.transactions[0].id;
-  const res = L.updateTransaction(ledger, id, { note: "new note", categoryId: cat });
+  const res = L.updateTransaction(ledger, id, { note: "new note" });
   const tx = res.ledger.transactions.find(t => t.id === id);
   assert.equal(tx.categoryReason, FALLBACK);
 });

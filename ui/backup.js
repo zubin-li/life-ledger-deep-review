@@ -55,8 +55,9 @@ export async function dismissStoredConflictRecovery() {
   pageState.clearSyncConflictRecord(pageState.stateStorage);
   refreshConflictRecoveryVisibility();
 }
-export function openBackupDialog() {
+export function openBackupDialog(tab = "export") {
   clearImportSelection();
+  pageState.backupTab = tab === "import" ? "import" : "export";
   window.LifeLedgerViews.render("backupOpen");
   pulseModalDialog($("#exportDialog"));
   $("#exportDialog").showModal();
@@ -230,7 +231,8 @@ export async function chooseBackupFile(input) {
     if (String(error?.message || error || "").includes("backup-cancelled")) return;
     console.warn("Native backup import failed", error);
     clearImportSelection();
-    showImportError(String(error?.message || "").includes("file-too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
+    // The Mac bridge rejects with a plain string, not an Error (M7-18).
+    showImportError(String(error?.message || error || "").includes("file-too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
   }
 }
 export async function previewAndroidImport() {

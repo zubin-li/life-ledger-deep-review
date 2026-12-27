@@ -105,13 +105,16 @@ export function create(options) {
 
   async function upload(file) {
     if (!view.enabled || view.busy || !date || photos().length >= MAX_PER_DAY) return;
+    // The day is fixed when the photo is picked; switching days while it compresses does not move it (M6-2).
+    const uploadDate = date;
     setView({ busy: true, status: t("processing"), error: false });
     try {
       const compressed = await compressPhoto(file);
       setStatus(t("uploading"));
-      const saved = await store.save(date, compressed.blob, compressed.width, compressed.height);
-      setView({ photos: [...photos(), saved], status: t("saved"), error: false });
-      options.onChange?.({ date, photos: [...photos()] });
+      const saved = await store.save(uploadDate, compressed.blob, compressed.width, compressed.height);
+      if (date === uploadDate) setView({ photos: [...photos(), saved], status: t("saved"), error: false });
+      else setView({ status: t("saved"), error: false });
+      options.onChange?.({ date: uploadDate, photos: date === uploadDate ? [...photos()] : undefined });
       options.onToast?.(t("saved"));
     } catch (error) {
       console.warn("Photo save failed", error);
@@ -164,6 +167,8 @@ export function create(options) {
       if (!host || host.hidden || !host.offsetParent || !view.enabled || view.busy) return;
       const file = [...(event.clipboardData?.items || [])].find(item => item.kind === "file" && item.type.startsWith("image/"))?.getAsFile();
       if (!file) return;
+      // Text copied together with an image (Word, web pages) goes into the box being typed in (M6-27).
+      if (event.clipboardData?.getData("text/plain") && event.target?.closest?.("textarea, input, [contenteditable]")) return;
       event.preventDefault();
       actions.upload(file);
     });

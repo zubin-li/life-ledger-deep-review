@@ -219,13 +219,23 @@ export function localStore() {
       return (records || []).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map(row);
     },
     async save(date, blob, width, height, backupId = "") {
-      const sameDay = await this.list(date, date);
-      if (backupId) { const existing = sameDay.find(photo => photo.backupId === backupId); if (existing) return existing; }
-      if (sameDay.length >= MAX_PER_DAY) throw Object.assign(new Error("Day limit"), { code: "PHOTO_DAY_LIMIT" });
       const record = { id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, backupId: backupId || "", date, bytes: await blob.arrayBuffer(), type: blob.type || "image/jpeg", width: width || 0, height: height || 0, createdAt: Date.now() };
       record.backupId ||= record.id;
-      await run("readwrite", store => store.add(record));
-      return row(record);
+      // Check and add in one transaction, so two tabs cannot both pass the day limit or store one backup twice (M6-21).
+      let outcome = null;
+      await run("readwrite", store => {
+        const same = store.index("date").getAll(IDBKeyRange.only(date));
+        same.onsuccess = () => {
+          const rows = same.result || [];
+          const existing = backupId && rows.find(r => r.backupId === backupId);
+          if (existing) outcome = existing;
+          else if (rows.length >= MAX_PER_DAY) outcome = "limit";
+          else { store.add(record); outcome = record; }
+        };
+        return same;
+      });
+      if (outcome === "limit") throw Object.assign(new Error("Day limit"), { code: "PHOTO_DAY_LIMIT" });
+      return row(outcome);
     },
     async remove(id) {
       await run("readwrite", store => store.delete(id));

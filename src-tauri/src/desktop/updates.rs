@@ -100,8 +100,12 @@ pub async fn check(app: AppHandle, manual: bool) {
     }
     CHECKING.store(false, Ordering::SeqCst);
     if let Err(error) = result {
-        if manual {
-            notice(text("failed"), text("failed_body").replace("{err}", &error)).await;
+        // After "Install" was clicked the user is waiting for it, so a failed download is shown even for an
+        // automatic check (M7-24).
+        let accepted = error.starts_with(INSTALL_FAILED);
+        if manual || accepted {
+            let error = error.trim_start_matches(INSTALL_FAILED);
+            notice(text("failed"), text("failed_body").replace("{err}", error)).await;
         }
     }
 }
@@ -148,12 +152,15 @@ async fn run_check(app: &AppHandle, manual: bool) -> Result<(), String> {
         *POSTPONED.lock().unwrap() = (update.version.clone(), now());
         return Ok(());
     }
+    // ponytail: no download progress bar yet; updates are a few MB. Add one through a window event if they grow.
     update
         .download_and_install(|_, _| {}, || {})
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("{INSTALL_FAILED}{e}"))?;
     app.restart();
 }
+
+const INSTALL_FAILED: &str = "install-failed: ";
 
 /// Launch check (after the windows are up), then an hourly tick that checks once 6 h of real time have passed.
 pub fn schedule(app: AppHandle) {

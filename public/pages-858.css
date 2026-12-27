@@ -2800,7 +2800,7 @@ html:not([data-workspace]) #timelineDetail .tl-habit > span { white-space: nowra
 #reviewView .rv-panel header p { margin: 4px 0 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 #reviewView .rv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #reviewView .rv-table th, #reviewView .rv-table td { padding: 7px 6px; text-align: left; border-top: 1px solid var(--line); font-weight: 500; white-space: nowrap; }
-#reviewView .rv-table tbody th { vertical-align: middle; line-height: 1.35; }
+#reviewView .rv-table tbody th { vertical-align: middle; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; } /* long habit names wrap on tablets instead of pushing the table wider (M6-30) */
 #reviewView .rv-table .insight-habit-icon { display: inline-grid; width: 24px; height: 24px; vertical-align: middle; margin-inline-end: 8px; }
 #reviewView .rv-table td:has(.rv-bar) { vertical-align: middle; }
 #reviewView .rv-table td .rv-bar { display: inline-block; vertical-align: middle; max-width: 72px; width: 42%; min-width: 28px; margin-inline-end: 6px; }

@@ -96,7 +96,7 @@ test(
         const key = [...Object.keys(localStorage), ...(window.LifeLedgerStateStore?.keys?.() ?? [])].find(k => k === "life-ledger-v1" || k === "life-ledger-preview-demo-showcase-v1");
         if (!key) return;
         const state = JSON.parse((window.LifeLedgerStateStore ?? localStorage).getItem(key));
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, like the app (M8-32)
         state.logs[today] = { note: "Note only", completed: [], mood: null };
         (window.LifeLedgerStateStore ?? localStorage).setItem(key, JSON.stringify(state));
       });
