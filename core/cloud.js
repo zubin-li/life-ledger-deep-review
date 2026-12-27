@@ -12,7 +12,7 @@ import {
   createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeSyncObject, mergeRemoteCloudPayload,
   shouldBackfillCloudLedger, planCloudStateConflict, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
   readSyncConflictRecord, writeSyncConflictRecord, syncConflictRecordPendingRemote, activateSyncConflictStorageBlock,
-  cloudSyncStorageBlockPaused,
+  cloudSyncStorageBlockPaused, cloudStateRevision,
 } from "./sync.js";
 
 export const cloudMode = cloudProvider !== "local";
@@ -164,7 +164,17 @@ function afterPushSuccess(sentText) {
   runtime.scheduleDeferredPush();
 }
 
-export async function push(options = {}) {
+// One upload at a time: a second one sent before the first answered carried the same base revision and
+// collided with it (M2-31). A save made meanwhile is picked up when the running upload finishes (afterPushSuccess).
+let pushPromise = null;
+export function push(options = {}) {
+  if (options.mergeAttempt) return pushOnce(options);
+  if (pushPromise) { runtime.state.dirty = true; return pushPromise; }
+  pushPromise = pushOnce(options).finally(() => { pushPromise = null; });
+  return pushPromise;
+}
+
+async function pushOnce(options = {}) {
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
     return false;
@@ -247,7 +257,7 @@ export async function push(options = {}) {
           return true;
         }
         runtime.state.dirty = true;
-        if ((options.mergeAttempt || 0) < 3) return push({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
+        if ((options.mergeAttempt || 0) < 3) return pushOnce({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
         // Still racing after three merges: the edits stay queued and are retried with backoff.
         runtime.afterPushFailure();
         hooks.status("", "save.networkRetry");
@@ -287,7 +297,8 @@ export async function pull() {
     return { outcome: "storage_blocked" };
   }
   if (pullPromise) return pullPromise;
-  pullPromise = pullOnce().finally(() => { pullPromise = null; });
+  // A download started while an upload is out could answer with the copy from before it (M2-23).
+  pullPromise = Promise.resolve(pushPromise).catch(() => {}).then(pullOnce).finally(() => { pullPromise = null; });
   return pullPromise;
 }
 
@@ -321,6 +332,8 @@ async function fetchRemoteOutcome() {
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const remote = parts.unpack(await response.json(), texts, hashes);
+  // Older than what this device already saved (an answer that overtook a later upload): not applied (M2-23).
+  if (cloudStateRevision(remote?.revision) < revisionTracker.getRevision()) { authExpired = false; return "loaded"; }
   const pendingResolved = resolvePendingConflictOnRemoteGet(
     remote,
     stateStorage,

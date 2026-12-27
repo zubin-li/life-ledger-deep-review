@@ -212,8 +212,7 @@ export function mergeSyncSet(base, local, remote) {
   const kept = local.filter(v => !inBase.has(v) || inRemote.has(v));
   return [...kept, ...remote.filter(v => !inBase.has(v) && !inLocal.has(v))];
 }
-export function mergeSyncById(base, local, remote, localNewer) {
-  const id = v => String(v.id);
+export function mergeSyncById(base, local, remote, localNewer, id = v => String(v.id)) {
   const [b, l, r] = [base, local, remote].map(list => new Map(list.map(v => [id(v), v])));
   // Follow the order of the side that reordered; items only the other side added go last.
   const localKeptOrder = syncSame(local.map(id).filter(k => b.has(k)), base.map(id).filter(k => l.has(k)));
@@ -228,12 +227,28 @@ export function mergeSyncById(base, local, remote, localNewer) {
   }
   return out;
 }
+// Amount, currency and exchange rate of one entry are one value: two devices changing them differently get one
+// side's set, never the amount of one with the currency of the other (M2-33).
+const SYNC_MONEY_FIELDS = ["amountMinor", "currency", "originalAmountMinor", "originalCurrency", "fxRate", "fxSource", "fxDate"];
 export function mergeSyncObject(base, local, remote, localNewer) {
   const b = syncIsObject(base) ? base : {};
+  // A record with its own edit time settles a clash by that time, not by when the whole copy was saved (M2-35).
+  const localAt = Number(local.updatedAt), remoteAt = Number(remote.updatedAt);
+  if (local.updatedAt != null && remote.updatedAt != null && Number.isFinite(localAt) && Number.isFinite(remoteAt) && localAt !== remoteAt) {
+    localNewer = localAt > remoteAt;
+  }
   const out = {};
   for (const key of new Set([...Object.keys(local), ...Object.keys(remote)])) {
     const value = mergeSyncValue(b[key], local[key], remote[key], localNewer);
     if (value !== undefined) out[key] = value;
+  }
+  const moneyChanged = side => SYNC_MONEY_FIELDS.some(key => !syncSame(side[key], b[key]));
+  if (moneyChanged(local) && moneyChanged(remote) && !SYNC_MONEY_FIELDS.every(key => syncSame(local[key], remote[key]))) {
+    const winner = localNewer ? local : remote;
+    for (const key of SYNC_MONEY_FIELDS) {
+      if (winner[key] === undefined) delete out[key];
+      else out[key] = winner[key];
+    }
   }
   return out;
 }
@@ -254,6 +269,11 @@ export function mergeSyncValue(base, local, remote, localNewer) {
     if (lists.every(list => list.every(v => syncIsObject(v) && v.id != null && typeof v.id !== "object")
       && syncUnique(list, v => String(v.id)))) {
       return mergeSyncById(...lists, localNewer);
+    }
+    // Habit versions have no id but one per start date: merged per version, not as one whole list (M2-21).
+    if (lists.every(list => list.every(v => syncIsObject(v) && v.id == null && typeof v.effectiveDate === "string")
+      && syncUnique(list, v => v.effectiveDate)) && (local.length || remote.length)) {
+      return mergeSyncById(...lists, localNewer, v => v.effectiveDate);
     }
   }
   return localNewer ? local : remote;

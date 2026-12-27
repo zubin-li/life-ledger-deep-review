@@ -175,6 +175,17 @@ self.addEventListener("activate", event => {
   );
 });
 
+// Copies a good response into the cache. The copy is taken before the page reads the body, and the write is
+// kept alive until it lands, so the offline copy is never silently skipped (M2-30). A login page served in
+// place of a script or style (a redirect, or HTML where code was asked for) is never stored as app code (M2-28).
+function keepCopy(event, key, response, { html = false } = {}) {
+  const type = response.headers.get("content-type") || "";
+  if (!response.ok || response.redirected || type.includes("text/html") !== html) return;
+  const copy = response.clone();
+  const write = caches.open(CACHE_NAME).then(cache => cache.put(key, copy)).catch(() => {});
+  try { event.waitUntil?.(write); } catch {}
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
@@ -184,14 +195,12 @@ self.addEventListener("fetch", event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          const contentType = response.headers.get("content-type") || "";
-          if (response.ok && contentType.includes("text/html") && !response.redirected) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
-          }
+          // Only the app's own start page becomes the offline start page; the privacy page is not the app (M2-29).
+          const scope = new URL(self.registration?.scope || self.location.origin + "/").pathname;
+          if (url.pathname === scope || url.pathname === `${scope}index.html`) keepCopy(event, "./index.html", response, { html: true });
           return response;
         })
-        .catch(async () => (await caches.match("./index.html")) || caches.match("./"))
+        .catch(async () => (await caches.match(request)) || (await caches.match("./index.html")) || caches.match("./"))
     );
     return;
   }
@@ -204,7 +213,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+          keepCopy(event, request, response);
           return response;
         })
         .catch(() => caches.match(request))
@@ -215,7 +224,7 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     caches.match(request).then(cached => {
       const fresh = fetch(request).then(response => {
-        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+        keepCopy(event, request, response);
         return response;
       });
       return cached || fresh;

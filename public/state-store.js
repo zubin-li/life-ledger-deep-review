@@ -85,6 +85,9 @@
       const check = await request(database.transaction(STORE).objectStore(STORE).get(key));
       if (check !== (keepCurrent ? current : legacy)) throw new Error(`IndexedDB copy of ${key} did not verify`);
       memory.set(key, check);
+      // Marked before the first original goes: a failure on a later key must not fall back to a localStorage
+      // that no longer holds this one and show an empty app (M2-12).
+      root.localStorage.setItem(MOVED_KEY, "1");
       root.localStorage.removeItem(key);
     }
   }
@@ -132,6 +135,7 @@
 
   async function drain() {
     writing = true;
+    let reopened = false;
     while (pending.size && db) {
       const batch = [...pending];
       pending.clear();
@@ -157,6 +161,11 @@
       } catch (error) {
         // Keep the unsaved values (unless a newer one is queued) so the next save retries them.
         for (const [key, value] of batch) if (!pending.has(key)) pending.set(key, value);
+        // A connection the browser closed (storage pressure, another tab upgrading) is opened again once (M2-24).
+        if (error?.name === "InvalidStateError" && !reopened) {
+          reopened = true;
+          try { db = await openDb(); continue; } catch {}
+        }
         lastError = error;
         errorHandler?.(error);
         break;
@@ -189,6 +198,8 @@
     keys() { return db ? [...memory.keys()] : []; },
     // Resolves with the last write error (null when everything reached disk).
     flush() {
+      // Waiting for a save retries what an earlier failure left queued, instead of answering with the old error (M2-24).
+      if (!writing && pending.size && db) void drain();
       if (!writing) return Promise.resolve(lastError);
       return new Promise(resolve => flushWaiters.push(resolve));
     },

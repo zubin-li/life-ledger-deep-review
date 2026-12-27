@@ -74,7 +74,11 @@ export function calendarMonthRange(date) {
   return { key: `${year}-${String(month + 1).padStart(2, "0")}`, start, end };
 }
 
+// Bumped on every reset: a month that was still loading when the calendar was disconnected or refreshed is
+// dropped when it answers, instead of bringing the old events back (M2-27).
+let calendarGeneration = 0;
 export function resetCalendarEventCache() {
+  calendarGeneration += 1;
   googleCalendarEvents.clear();
   googleCalendarLoadedMonths.clear();
   googleCalendarLoadingMonths.clear();
@@ -132,6 +136,7 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
   const range = calendarMonthRange(date);
   if (!options.force && (googleCalendarLoadedMonths.has(range.key) || googleCalendarLoadingMonths.has(range.key))) return;
   googleCalendarLoadingMonths.add(range.key);
+  const generation = calendarGeneration;
   renderDaySchedule();
   globalThis.LifeLedgerViews.render("weekCalendar");
   try {
@@ -141,6 +146,7 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
     });
     const payload = await calendarApi(`events?${query}`);
+    if (generation !== calendarGeneration) return;
     const startKey = isoDate(range.start), endKey = isoDate(range.end);
     for (const [id, event] of googleCalendarEvents) {
       if (event.date >= startKey && event.date < endKey) googleCalendarEvents.delete(id);
