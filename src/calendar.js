@@ -490,10 +490,32 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
   let connections = await connectionsFor(env, keyHash);
   // A connection carried over from the one-account version has a placeholder identity; when its token has
   // expired it never learns the real one. Reconnecting adopts that row instead of adding a twin (M1-33).
-  // Only when it is the same Google account: the old row had this account's own primary calendar selected (a shared
-  // or holiday calendar is no proof). Another account gets its own row instead of taking the old one over.
-  const legacy = !existing && connections.find(connection => String(connection.provider_account_id || "").startsWith("legacy:")
-    && parsedCalendarIds(connection.selected_calendar_ids).includes(identity.providerAccountId));
+  // Identity is proven by the old row's own token, never guessed from its calendar list (a calendar shared from
+  // another account looks the same): a working token names its account, and a row of another account learns its
+  // real identity and stays. Only a row whose token is dead (unusable either way) is taken over, keeping just the
+  // calendars this account can actually see.
+  let legacy = null, legacyDead = false;
+  for (const connection of existing ? [] : connections) {
+    if (!String(connection.provider_account_id || "").startsWith("legacy:")) continue;
+    let own = null;
+    try { own = calendarAccountIdentity(await listCalendars((await accessTokenFor(env, connection)).accessToken)); } catch { /* dead token */ }
+    if (own && own.providerAccountId !== identity.providerAccountId) {
+      await refreshConnectionIdentity(env, keyHash, connection, [{ id: own.providerAccountId, primary: true, name: own.accountLabel }]);
+      continue;
+    }
+    legacy = connection;
+    legacyDead = !own;
+    break;
+  }
+  if (legacy && legacyDead) {
+    const visible = new Set(calendarItems.map(item => item.id));
+    const kept = parsedCalendarIds(legacy.selected_calendar_ids).filter(id => visible.has(id));
+    const ids = kept.length ? kept : calendarItems.filter(item => item.primary || item.selected).map(item => item.id);
+    legacy.selected_calendar_ids = ids.length ? JSON.stringify(ids) : "";
+    await env.DB.prepare(`
+      UPDATE calendar_connections SET selected_calendar_ids = ? WHERE key_hash = ? AND connection_id = ?
+    `).bind(legacy.selected_calendar_ids, keyHash, legacy.connection_id).run();
+  }
   if (legacy) {
     await env.DB.prepare(`
       UPDATE calendar_connections SET provider_account_id = ?, updated_at = ? WHERE key_hash = ? AND connection_id = ?
