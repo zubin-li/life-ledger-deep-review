@@ -105,3 +105,18 @@ test("calendar storage supports exactly two independent Google connections", () 
   assert.match(migration, /UNIQUE \(key_hash, provider, provider_account_id\)/);
   assert.match(migration, /PRIMARY KEY \(key_hash, connection_id, calendar_id, instance_key\)/);
 });
+
+test("another identity's callback leaves the owner's OAuth state in place (M1-17)", async () => {
+  const states = [{ key_hash: "owner" }];
+  const DB = { prepare: sql => ({ bind: (...values) => ({
+    first: async () => states[0] || null,
+    run: async () => {
+      if (sql.startsWith("DELETE FROM calendar_oauth_states") && !(sql.includes("key_hash") && values[1] !== states[0]?.key_hash)) states.pop();
+    },
+  }) }) };
+  const env = { DB, GOOGLE_CALENDAR_CLIENT_ID: "id", GOOGLE_CALENDAR_CLIENT_SECRET: "secret", CALENDAR_TOKEN_KEY: tokenKey };
+  const request = new Request("https://ledger.example/api/calendar/callback?state=s&code=c");
+  const response = await handleCalendarRequest(request, env, "intruder");
+  assert.match(response.headers.get("location"), /calendar=error/);
+  assert.equal(states.length, 1);
+});
