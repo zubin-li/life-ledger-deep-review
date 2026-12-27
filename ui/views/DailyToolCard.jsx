@@ -274,7 +274,7 @@ export function openMoodReasonDialog(date, mood) {
   setPending({ date, mood });
   const log = getLog(date);
   const text = document.querySelector("#moodReasonText");
-  text.value = log.mood === mood ? log.moodReason || "" : "";
+  text.value = log.moodReason || "";
   void pageState.photoMemories?.load(date);
   document.querySelector("#moodReasonDialog").showModal();
   if (matchMedia("(hover: hover) and (pointer: fine)").matches) setTimeout(() => text.focus({ preventScroll: true }), 60);

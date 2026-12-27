@@ -34,8 +34,24 @@ export function bindPageEvents() {
     lastReturnPull = Date.now();
     void pullCloudState();
   };
-  window.addEventListener("focus", pullOnReturn);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) pullOnReturn(); });
+  // A window left open overnight moves to the new day (M5-2): if Today was showing yesterday's date, it now shows
+  // today, so a morning check-in or mood is not filed under yesterday. A deliberately chosen other date stays.
+  let shownToday = isoDate(new Date());
+  const followNewDay = () => {
+    const now = isoDate(new Date());
+    if (now === shownToday) return;
+    const wasOnToday = pageState.selectedPlanningDate === shownToday;
+    shownToday = now;
+    if (wasOnToday) {
+      pageState.cursor = new Date();
+      pageState.cursor.setHours(12, 0, 0, 0);
+      pageState.selectedPlanningDate = now;
+    }
+    renderAll();
+  };
+  setInterval(followNewDay, 60000);
+  window.addEventListener("focus", () => { followNewDay(); pullOnReturn(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { followNewDay(); pullOnReturn(); } });
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     pageState.deferredInstallPrompt = event;
