@@ -36,6 +36,8 @@ test("M6-4/M6-28: plan dialogs write into the stored copy; a reworded step keeps
   assert.deepEqual(keepSteps(old, ["Run 5k", "Buy shoes"]).map(s => s.id), ["s2", "s1"], "reordered steps keep their ids");
   const replaced = keepSteps(old, ["Call the bank", "Run 5k"]);
   assert.deepEqual(replaced.map(s => [s.id, s.done]), [["new", false], ["s2", false]], "a different step does not inherit done");
+  const rent = keepSteps([{ id: "r", text: "Pay rent", done: true }], ["Pay taxes"]);
+  assert.deepEqual([rent[0].id, rent[0].done], ["new", false], "a new task with a shared first word is a new step");
 });
 
 test("M6-7: an older Health export only fills missing days", () => {

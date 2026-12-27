@@ -28,6 +28,16 @@ test("M3-20: one hand-entered €10 pays only one of two €10 fixed items", () 
   const withManual = plain(L.addTransaction(ledger, { accountId: "giro", categoryId: cat, currency: "EUR", amountMinor: -1000, date: "2026-11-02", note: "paid by hand" }).ledger);
   const out = L.autoPostDueMonthlyRecurring(withManual, { today: "2026-11-06" });
   assert.deepEqual(plain(out.transactions).map(t => t.recurringId), ["b"]);
+  withManual.recurring[0].skippedMonths = ["2026-11"];
+  assert.equal(L.autoPostDueMonthlyRecurring(withManual, { today: "2026-11-06" }), null, "a skipped item does not take the manual entry");
+});
+
+test("M3-22: a rename to an old default label survives later loads", () => {
+  const first = plain(L.normalize(undefined, { lang: "en" }));
+  const groceries = first.categories.find(c => c.defaultSlug === "groceries");
+  groceries.name = "日用"; // an old default label, chosen by the owner after the one-time repair
+  const again = plain(L.normalize(first, { lang: "en" }));
+  assert.equal(again.categories.find(c => c.id === groceries.id).name, "日用");
 });
 
 test("M6-9: a generated suffix never takes a later real id", () => {
