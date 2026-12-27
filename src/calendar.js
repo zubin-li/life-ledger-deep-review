@@ -240,7 +240,8 @@ async function listCalendars(accessToken) {
     }
     pageToken = payload.nextPageToken || "";
   } while (pageToken && calendars.length < 500);
-  return calendars.slice(0, MAX_CALENDARS);
+  // The account's own primary calendar is kept first, so the cut never drops the one entry that names the account.
+  return calendars.sort((a, b) => Number(b.primary) - Number(a.primary)).slice(0, MAX_CALENDARS);
 }
 
 function calendarAccountIdentity(calendars) {
@@ -488,8 +489,7 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
   const identity = calendarAccountIdentity(calendarItems);
   let existing = await connectionForProviderAccount(env, keyHash, identity.providerAccountId);
   let connections = await connectionsFor(env, keyHash);
-  // A connection carried over from the one-account version has a placeholder identity; when its token has
-  // expired it never learns the real one. Reconnecting adopts that row instead of adding a twin (M1-33).
+  // A connection carried over from the one-account version has a placeholder identity (M1-33).
   // Identity is proven by the old row's own token, never guessed (a shared calendar looks the same in any list):
   // a working token naming this account means it is the same connection; one naming another account just gets its
   // real identity recorded. A row whose token cannot answer (revoked, or Google/network down) is left as it is and
@@ -498,7 +498,11 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
   for (const connection of existing ? [] : connections) {
     if (!String(connection.provider_account_id || "").startsWith("legacy:")) continue;
     let own = null;
-    try { own = calendarAccountIdentity(await listCalendars((await accessTokenFor(env, connection)).accessToken)); } catch { continue; }
+    try {
+      const list = await listCalendars((await accessTokenFor(env, connection)).accessToken);
+      if (!list.some(calendar => calendar.primary)) continue; // only the primary calendar names the account
+      own = calendarAccountIdentity(list);
+    } catch { continue; }
     if (own.providerAccountId === identity.providerAccountId) { legacy = connection; break; }
     await refreshConnectionIdentity(env, keyHash, connection, [{ id: own.providerAccountId, primary: true, name: own.accountLabel }]);
   }
