@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const mainRs = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
 const libRs = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
@@ -47,4 +48,26 @@ test("every workspace open is remembered, and sign-out follows the cloud window"
   assert.match(body("sign_out_of_cloud"), /logout_url\(&CLOUD_URL/);
   assert.doesNotMatch(body("sign_out_of_cloud"), /last_workspace/);
   assert.match(body("forget_workspace"), /Some\(Workspace::Cloud\(_\)\)/);
+});
+
+test("menu commands go to one window and the shell listens as that window only", () => {
+  assert.match(libRs, /window\.emit_to\(window\.label\(\), MENU_EVENT, action\)/);
+  assert.doesNotMatch(libRs, /\.emit\(MENU_EVENT/);
+  const listened = [];
+  const actions = [];
+  const window = {
+    __TAURI__: {
+      // a global listen would also receive the other window's commands
+      event: { listen: () => assert.fail("global listen") },
+      webviewWindow: { getCurrentWebviewWindow: () => ({ listen: (name, fn) => listened.push([name, fn]) }) },
+    },
+    dispatchEvent: event => actions.push(event.detail),
+  };
+  window.top = window;
+  const document = { documentElement: { classList: { add() {} } }, readyState: "loading", addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+  runInNewContext(readFileSync(new URL("../desktop/mac/shell.js", import.meta.url), "utf8"),
+    { window, document, addEventListener() {}, CustomEvent: class { constructor(type, init) { this.detail = init.detail; } } });
+  assert.deepEqual(listened.map(([name]) => name), ["menu://action"]);
+  listened[0][1]({ payload: "settings" });
+  assert.deepEqual(actions, ["settings"]);
 });

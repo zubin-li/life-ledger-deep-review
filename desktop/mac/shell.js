@@ -88,5 +88,6 @@
     }
   }
   window.LifeLedgerMac = { handle };
-  T?.event?.listen?.("menu://action", e => handle(String(e.payload || "")));
+  // Listen as this window: a global listen also receives events sent to the other window (M7-7).
+  T?.webviewWindow?.getCurrentWebviewWindow?.().listen("menu://action", e => handle(String(e.payload || "")));
 })();

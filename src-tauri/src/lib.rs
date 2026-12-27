@@ -290,7 +290,8 @@ fn emit_menu_action(app: &AppHandle, action: &str) {
         return;
     }
     if let Some(window) = focused_main_window(app) {
-        let _ = window.emit(MENU_EVENT, action);
+        // that window only: a plain emit reaches every window (M7-7)
+        let _ = window.emit_to(window.label(), MENU_EVENT, action);
     }
 }
 
