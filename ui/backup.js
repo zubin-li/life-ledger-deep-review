@@ -55,8 +55,9 @@ export async function dismissStoredConflictRecovery() {
   pageState.clearSyncConflictRecord(pageState.stateStorage);
   refreshConflictRecoveryVisibility();
 }
-export function openBackupDialog() {
+export function openBackupDialog(tab = "export") {
   clearImportSelection();
+  pageState.backupTab = tab === "import" ? "import" : "export";
   window.LifeLedgerViews.render("backupOpen");
   pulseModalDialog($("#exportDialog"));
   $("#exportDialog").showModal();
@@ -132,8 +133,9 @@ export async function saveBackupBlob(blob, filename) {
 }
 // Export from the dialog: { scope, month, date, includePhotos }.
 export async function exportBackup({ scope, month, date, includePhotos }) {
-  const backup = createBackupFile(scope, { month, date });
+  let backup;
   try {
+    backup = createBackupFile(scope, { month, date });
     if (includePhotos) {
       if (scope !== "month") throw new Error("photo-backup-month-only");
       const photos = await pageState.photoMemories?.listRange(backup.range.start, backup.range.end) || [];
@@ -154,7 +156,8 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
     }
   } catch (error) {
     console.warn("Backup export failed", error);
-    void window.appAlert(error?.message === "photo-backup-month-only" ? tr("backup.mediaOnlyMonth") : tr("backup.mediaInvalid"));
+    void window.appAlert(error?.message === "photo-backup-month-only" ? tr("backup.mediaOnlyMonth")
+      : error?.message === "invalid-month" ? tr("backup.monthInvalid") : tr("backup.mediaInvalid"));
   }
 }
 
@@ -228,7 +231,8 @@ export async function chooseBackupFile(input) {
     if (String(error?.message || error || "").includes("backup-cancelled")) return;
     console.warn("Native backup import failed", error);
     clearImportSelection();
-    showImportError(String(error?.message || "").includes("file-too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
+    // The Mac bridge rejects with a plain string, not an Error (M7-18).
+    showImportError(String(error?.message || error || "").includes("file-too-large") ? tr("backup.tooLarge") : tr("backup.invalid"));
   }
 }
 export async function previewAndroidImport() {
@@ -288,7 +292,8 @@ export function syncBackupPreferencesToRuntime() {
     let frame = pageState.profileFrame();
     try { frame = pageState.profileFrame(JSON.parse(localStorage.getItem(pageState.PROFILE_KEY) || "{}").frame); } catch { frame = pageState.profileFrame(); }
     const { profile, ...records } = readData();
-    pageState.coreStore.replaceState(localProfile.name || localProfile.avatar ? { ...records, profile: { ...localProfile, frame } } : records);
+    // A backup without a name or photo keeps the synced one instead of clearing it on every device (M2-25).
+    pageState.coreStore.replaceState(localProfile.name || localProfile.avatar ? { ...records, profile: { ...localProfile, frame } } : profile ? { ...records, profile } : records);
   }
   renderDeviceProfile();
   renderNavOrderSettings();
@@ -343,6 +348,10 @@ export async function restorePendingImport() {
   // other devices put it back on the next sync (M2-15).
   if (isComplete && !demoWasActive && restored.ledger === undefined && readData().ledger !== undefined) {
     restored.ledger = pageState.cloneData(readData().ledger);
+  }
+  // Same for the synced name and photo: a backup never carries the record's copy, so keep it (M2-25).
+  if (isComplete && !demoWasActive && restored.profile === undefined && readData().profile !== undefined) {
+    restored.profile = pageState.cloneData(readData().profile);
   }
   // A day that already holds three photos must not stop the restore there and skip every later day: that one
   // photo is left out and counted, the rest go on (M2-18). Any other failure still stops before the records are

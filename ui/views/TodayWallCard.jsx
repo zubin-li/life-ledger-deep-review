@@ -55,12 +55,15 @@ function makeWall(id, suffix) {
           rows = list() || [];
         }
         const out = [];
-        for (const row of rows) { try { out.push({ ...row, blob: await blob(row) }); } catch { /* unreadable file: skipped */ } }
+        let failed = 0;
+        for (const row of rows) { try { out.push({ ...row, blob: await blob(row) }); } catch { failed += 1; /* tried again below */ } }
+        out.failed = failed;
         return out;
       },
       async put(row) {
+        if (!(list() || []).some(r => r.id === row.id)) await upload(row);
+        // The list is read after the upload, so photos synced in meanwhile are kept (M5-8).
         const rows = list() || [], known = rows.some(r => r.id === row.id);
-        if (!known) await upload(row);
         writeList(known ? rows.map(r => (r.id === row.id ? row : r)) : rows.concat(row));
       },
       async delete(mediaId) {
@@ -86,8 +89,12 @@ function makeWall(id, suffix) {
       if (w.loaded || cardEl(id)?.hidden !== false) return;
       w.loaded = true; w.sig = cloudOn() ? JSON.stringify(cloud.list()) : "";
       store.all().then(rows => {
+        const failed = rows.failed || 0;
         w.rows = rows.sort((a, b) => a.created - b.created); w.at = Math.min(w.at, Math.max(0, w.rows.length - 1)); w.emit();
-      }).catch(() => {});
+        // Some files did not download (offline, hiccup): load again a few times, and when back online (M5-36).
+        if (failed && (w.retries = (w.retries || 0) + 1) <= 3) setTimeout(() => { w.loaded = false; w.load(); }, 20000);
+        else if (!failed) w.retries = 0;
+      }).catch(() => { w.loaded = false; });
     },
     async add(files) {
       try {
@@ -97,7 +104,7 @@ function makeWall(id, suffix) {
         const now = Date.now();
         for (const [i, f] of files.entries()) { const row = { id: crypto.randomUUID(), name: f.name, type: f.type, blob: f, created: now + i, x: 50, y: 50 }; await store.put(row); w.rows.push(row); }
         w.at = Math.max(0, w.rows.length - files.length);
-        return "wallLocal";
+        return cloudOn() ? "wallCloud" : "wallLocal"; // says where it was really saved (M5-25)
       } catch (e) { return e.message === "invalid" ? "invalidMedia" : "storageError"; }
       finally { w.emit(); }
     },
@@ -105,7 +112,8 @@ function makeWall(id, suffix) {
     async remove() {
       const row = w.rows[w.at];
       if (!row) return;
-      await store.delete(row.id).catch(() => {});
+      // Kept on screen when the delete failed, so it does not come back later by surprise (M5-17).
+      try { await store.delete(row.id); } catch { return "storageError"; }
       w.rows.splice(w.at, 1); w.at = Math.max(0, Math.min(w.at, w.rows.length - 1)); w.emit();
     },
     // The sample workspace starts with a filled, visible photo wall (persona photos stored like user media).
@@ -123,6 +131,7 @@ function makeWall(id, suffix) {
 }
 
 export const walls = { wall: makeWall("wall", ""), wall2: makeWall("wall2", "-2"), wall3: makeWall("wall3", "-3") };
+if (typeof window !== "undefined") window.addEventListener("online", () => Object.values(walls).forEach(w => { if (w.retries) { w.retries = 0; w.loaded = false; w.load(); } }));
 const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.version);
 
 // Page code still calls these: repaint the extra cards, and reload walls after a cloud pull.
@@ -258,7 +267,7 @@ function WallSettings({ id }) {
     row.x = Math.min(100, Math.max(0, (row.x ?? 50) + d[0])); row.y = Math.min(100, Math.max(0, (row.y ?? 50) + d[1]));
     w.commit();
   };
-  const remove = async () => { if (row && await globalThis.appConfirm(t("removeConfirm"))) await w.remove(); };
+  const remove = async () => { if (row && await globalThis.appConfirm(t("removeConfirm"))) { const failed = await w.remove(); if (failed) setStatus(failed); } };
   return (
     <div className="tw-wall-set">
       <div className="tw-wall-set-head">

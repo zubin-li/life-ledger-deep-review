@@ -48,7 +48,11 @@ export function merge(a,b){
 }
 export function importInto(state,json,now=Date.now(),images){
   const {week,items}=parse(json,images), d=data(state);
-  state.insights={weeks:{...d.weeks,[week]:{importedAt:now,items}},marks:{...d.marks},deleted:{...d.deleted}};
+  // Re-importing a week whose screenshots failed this time keeps the ones stored before (M6-8).
+  const before=new Map((d.weeks[week]?.items||[]).map(i=>[i.id,i]));
+  items.forEach(i=>{const old=before.get(i.id);if(!(i.images||[]).length&&old?.images?.length)i.images=old.images;});
+  const generatedAt=Number(json?.generatedAt)||undefined;
+  state.insights={weeks:{...d.weeks,[week]:{importedAt:now,...(generatedAt?{generatedAt}:{}),items}},marks:{...d.marks},deleted:{...d.deleted}};
   return {week,count:items.length};
 }
 export const top=(state,week)=>live(data(state),week).filter(i=>i.top).slice(0,3);

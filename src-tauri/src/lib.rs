@@ -162,6 +162,7 @@ fn watch_window_lifecycle(app: &AppHandle, window: &WebviewWindow, restore_launc
             if let Some(geometry) = take_pending_geometry(&pending) {
                 flush_window_state(&app_handle, &label, geometry);
             }
+            // Only an existing start window is shown here: building one while the app quits could keep it open.
             if restore_launcher_on_close {
                 if let Some(launcher) = app_handle.get_webview_window("launcher") {
                     let _ = launcher.show();
@@ -173,8 +174,34 @@ fn watch_window_lifecycle(app: &AppHandle, window: &WebviewWindow, restore_launc
     });
 }
 
+/// The start window. Built at launch and again if it was closed, so "Switch mode" and the Dock can always
+/// bring it back (M7-8).
+fn create_launcher(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let mut builder = WebviewWindowBuilder::new(app, "launcher", WebviewUrl::App("launcher.html".into()))
+        .title("Life Ledger")
+        .min_inner_size(700.0, 620.0);
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(20.0, 28.0));
+    }
+
+    builder = match load_window_state(app, "launcher") {
+        Some((x, y, width, height)) => builder.position(x, y).inner_size(width.max(700.0), height.max(620.0)),
+        None => builder.inner_size(900.0, 760.0),
+    };
+
+    let window = builder.build()?;
+    watch_window_lifecycle(app, &window, false);
+    Ok(window)
+}
+
 fn show_launcher(app: &AppHandle) {
-    if let Some(launcher) = app.get_webview_window("launcher") {
+    let launcher = app.get_webview_window("launcher").or_else(|| create_launcher(app).ok());
+    if let Some(launcher) = launcher {
         let _ = launcher.show();
         let _ = launcher.set_focus();
     }
@@ -968,12 +995,7 @@ fn reopen_main_window(app: &AppHandle) {
         Some(Workspace::Cloud(url)) => {
             let _ = open_cloud_window(app.clone(), url);
         }
-        None => {
-            if let Some(launcher) = app.get_webview_window("launcher") {
-                let _ = launcher.show();
-                let _ = launcher.set_focus();
-            }
-        }
+        None => show_launcher(app),
     }
 }
 
@@ -1084,25 +1106,7 @@ pub fn run() {
             });
 
             if app.get_webview_window("launcher").is_none() {
-                let mut builder = WebviewWindowBuilder::new(app, "launcher", WebviewUrl::App("launcher.html".into()))
-                    .title("Life Ledger")
-                    .min_inner_size(700.0, 620.0);
-
-                #[cfg(target_os = "macos")]
-                {
-                    builder = builder
-                        .title_bar_style(tauri::TitleBarStyle::Overlay)
-                        .hidden_title(true)
-                        .traffic_light_position(tauri::LogicalPosition::new(20.0, 28.0));
-                }
-
-                builder = match load_window_state(app.handle(), "launcher") {
-                    Some((x, y, width, height)) => builder.position(x, y).inner_size(width.max(700.0), height.max(620.0)),
-                    None => builder.inner_size(900.0, 760.0),
-                };
-
-                let window = builder.build()?;
-                watch_window_lifecycle(app.handle(), &window, false);
+                create_launcher(app.handle())?;
             }
 
             if let Some(workspace) = load_last_workspace(app.handle()) {

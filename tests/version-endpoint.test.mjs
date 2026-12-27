@@ -33,7 +33,7 @@ function accessEnv(overrides = {}) {
   };
 }
 
-function createD1({ revisionColumn = true } = {}) {
+function createD1({ revisionColumn = true, partsTable = true } = {}) {
   return {
     prepare(sql) {
       const text = sql.replace(/\s+/g, " ").trim();
@@ -41,7 +41,7 @@ function createD1({ revisionColumn = true } = {}) {
         bind: () => ({
           first: async () => {
             if (text.includes("pragma_table_info")) {
-              return { column_count: revisionColumn ? 1 : 0 };
+              return { column_count: revisionColumn ? 1 : 0, parts_table_count: partsTable ? 1 : 0 };
             }
             throw new Error(`Unexpected SQL: ${text}`);
           },
@@ -140,4 +140,10 @@ test("auth failure short-circuits before readiness", async () => {
     { identityOrResponse: identity401, json },
   );
   assert.equal(response.status, 401);
+});
+
+test("schema probe reports not ready when the state_parts migration is missing (M1-6)", async () => {
+  const probe = await probeD1SchemaReadiness(createD1({ partsTable: false }));
+  assert.equal(probe.revisionColumnReady, false);
+  assert.equal(probe.d1SchemaRevision, null);
 });

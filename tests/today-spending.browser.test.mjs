@@ -94,10 +94,10 @@ test(
         const account = ledger.accounts[0]?.id;
         const cat = ledger.categories.find(c => c.kind === "expense")?.id;
         if (!account || !cat) return;
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, like the app (M8-32)
         const y = new Date();
         y.setDate(y.getDate() - 1);
-        const yesterday = y.toISOString().slice(0, 10);
+        const yesterday = new Date(y.getTime() - y.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         ledger = { ...ledger, transactions: [] };
         ({ ledger } = L.addTransaction(ledger, {
           accountId: account,

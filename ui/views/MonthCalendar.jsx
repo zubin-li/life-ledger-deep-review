@@ -202,7 +202,7 @@ export function MonthButton({ id, step }) {
   const { live } = useCalendar("calendar");
   return (
     <button className="icon-button" id={id} aria-label={live ? tr(step < 0 ? "calendar.prev" : "calendar.next") : step < 0 ? "上个月" : "下个月"}
-      onClick={() => { pageState.cursor.setMonth(pageState.cursor.getMonth() + step); renderAll(); void loadGoogleCalendarMonth(pageState.cursor); }}>{step < 0 ? "←" : "→"}</button>
+      onClick={() => { pageState.cursor.setMonth(pageState.cursor.getMonth() + step, 15); renderAll(); /* day 15: from the 31st no month is skipped (M5-3) */ void loadGoogleCalendarMonth(pageState.cursor); }}>{step < 0 ? "←" : "→"}</button>
   );
 }
 

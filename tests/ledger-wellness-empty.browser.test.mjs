@@ -31,7 +31,7 @@ async function seedScatterEmptyLedger(page) {
       return;
     }
     const L = window.LifeLedgerLedger;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // local day, like the app (M8-32)
     state.meta = { ...(state.meta || {}), demo: { active: false } };
     state.habits = [];
     state.focusSessions = [];

@@ -219,13 +219,23 @@ export function localStore() {
       return (records || []).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map(row);
     },
     async save(date, blob, width, height, backupId = "") {
-      const sameDay = await this.list(date, date);
-      if (backupId) { const existing = sameDay.find(photo => photo.backupId === backupId); if (existing) return existing; }
-      if (sameDay.length >= MAX_PER_DAY) throw Object.assign(new Error("Day limit"), { code: "PHOTO_DAY_LIMIT" });
       const record = { id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, backupId: backupId || "", date, bytes: await blob.arrayBuffer(), type: blob.type || "image/jpeg", width: width || 0, height: height || 0, createdAt: Date.now() };
       record.backupId ||= record.id;
-      await run("readwrite", store => store.add(record));
-      return row(record);
+      // Check and add in one transaction, so two tabs cannot both pass the day limit or store one backup twice (M6-21).
+      let outcome = null;
+      await run("readwrite", store => {
+        const same = store.index("date").getAll(IDBKeyRange.only(date));
+        same.onsuccess = () => {
+          const rows = same.result || [];
+          const existing = backupId && rows.find(r => r.backupId === backupId);
+          if (existing) outcome = existing;
+          else if (rows.length >= MAX_PER_DAY) outcome = "limit";
+          else { store.add(record); outcome = record; }
+        };
+        return same;
+      });
+      if (outcome === "limit") throw Object.assign(new Error("Day limit"), { code: "PHOTO_DAY_LIMIT" });
+      return row(outcome);
     },
     async remove(id) {
       await run("readwrite", store => store.delete(id));
@@ -234,11 +244,22 @@ export function localStore() {
   };
 }
 
+async function contentId(date, blob) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await new Blob([date, blob]).arrayBuffer()));
+  const hex = [...bytes.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 export function cloudStore() {
   return {
     async list(from, to) {
-      const data = await responseJson(await fetch(`/api/photos?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { credentials: "same-origin" }));
-      return data.photos || [];
+      const photos = [];
+      for (let page = 0; page < 50; page++) {
+        const data = await responseJson(await fetch(`/api/photos?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&offset=${photos.length}`, { credentials: "same-origin" }));
+        photos.push(...(data.photos || []));
+        if (!data.more) break; // the library has more than one page: keep reading (M1-13)
+      }
+      return photos;
     },
     async save(date, blob, width, height, backupId = "") {
       const form = new FormData();
@@ -246,7 +267,8 @@ export function cloudStore() {
       form.set("date", date);
       form.set("width", String(width || 1));
       form.set("height", String(height || 1));
-      if (backupId) form.set("sourceId", backupId);
+      // A retried upload of the same picture for the same day carries the same id, so it is stored once (M1-8).
+      form.set("sourceId", backupId || await contentId(date, blob));
       const data = await responseJson(await fetch("/api/photos", { method: "POST", body: form, credentials: "same-origin" }));
       return data.photo;
     },

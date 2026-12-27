@@ -729,6 +729,8 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
   z-index: 4;
   pointer-events: none;
 }
+/* The same trap for the card body: without its own layer, the body's controls (z-index 4) sit above the card hit (M5-43). */
+.tw-card.apple-interactive:has(> .tc-card-hit) > .tw-body { z-index: auto; }
 .tw-card.apple-interactive:has(> .tc-card-hit) > .daily-goals-heading :is(button, a, input, select, textarea),
 .mood-card.apple-interactive:has(> .tc-card-hit) > .daily-goals-heading :is(button, a, input, select, textarea) {
   pointer-events: auto;

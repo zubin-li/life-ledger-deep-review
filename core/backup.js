@@ -2,7 +2,7 @@
 // normalises an imported file, merges a partial restore into the current data, and reads/writes the native file
 // bridges (Mac: Tauri frame, Android: chunked document handles). No page code; the backup dialog calls these.
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
-import { backupPreferencesForScope, importedBackupPreferences } from "./preferences.js";
+import { backupPreferencesForScope, importedBackupPreferences, backupPrefProfile } from "./preferences.js";
 import { validPlanning } from "./planning.js";
 import { merge as mergeInsights } from "./insights.js";
 
@@ -31,7 +31,11 @@ export function exportRange(scope, { month, date } = {}) {
   const selected = date || dayKey(now);
   let start = null, end = null;
   if (scope === "month") {
-    const value = month || `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+    // Safari and the Mac app show a plain text box for the month: "2026-3" is read as March, anything that is
+    // not a month stops the export instead of writing an empty file (M2-38).
+    const typed = String(month || "").trim().match(/^(\d{4})-(\d{1,2})$/);
+    if (month && (!typed || Number(typed[2]) < 1 || Number(typed[2]) > 12)) throw new Error("invalid-month");
+    const value = typed ? `${typed[1]}-${pad(Number(typed[2]))}` : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
     const [year, m] = value.split("-").map(Number);
     start = `${value}-01`;
     end = dayKey(new Date(year, m, 0, 12));
@@ -48,7 +52,9 @@ export function exportRange(scope, { month, date } = {}) {
 
 export function withinRange(date, range) { return range.scope === "all" || (date >= range.start && date <= range.end); }
 
-// The part of `state` inside `range` (habits, goals, settings always travel whole).
+// The part of `state` inside `range`. Habits travel whole (the day's check-ins point at them). Long-term goals,
+// focus and quote settings only go into a complete backup: a partial restore never used them, and a day exported
+// for someone else no longer carries them (M2-20).
 export function scopedState(state, range, lang) {
   const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
   if (range.scope === "all" && state.planning !== undefined) result.planning = cloneData(state.planning);
@@ -66,6 +72,11 @@ export function scopedState(state, range, lang) {
     Object.entries(state[part] || {}).forEach(([key, value]) => { if (weekOverlaps(key)) result[part][key] = value; });
   }
   result.focusSessions = (state.focusSessions || []).filter(session => withinRange(session.date, range)).map(cloneData);
+  if (range.scope !== "all") {
+    result.longTermGoals = [];
+    delete result.focusSettings;
+    delete result.quoteSettings;
+  }
   const ledger = globalThis.LifeLedgerLedger;
   if (state.ledger && ledger?.scopeLedgerForBackup) {
     result.ledger = ledger.scopeLedgerForBackup(
@@ -86,6 +97,9 @@ export function createBackup(scope, options = {}) {
   const storage = options.storage || globalThis.localStorage;
   const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
   const preferences = backupPreferencesForScope(scope, storage, { suffix });
+  // A second device has the name and photo only in the synced record, not in its own settings (M2-37).
+  const syncedProfile = backupPrefProfile(options.state?.profile);
+  if (preferences?.values && !preferences.values.deviceProfile && syncedProfile) preferences.values.deviceProfile = syncedProfile;
   return {
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,

@@ -157,7 +157,7 @@ export function SettingsDialog() {
             globalThis.LifeLedgerHealth?.pickAndImport(text => { if (text) showToast(text); });
           }}>
             <span id="settingsHealthLabel"><L zh="导入 Apple 健康睡眠" en="Import Apple Health sleep" de="Apple-Health-Schlaf importieren">{"导入 Apple 健康睡眠"}</L></span>
-            <small id="settingsHealthHelp"><L zh="选 iPhone“健康”导出的 export.zip，只读取睡眠" en="Pick the export.zip from iPhone Health; only sleep is read" de="export.zip aus iPhone Health wählen; nur Schlaf wird gelesen">{"选 iPhone“健康”导出的 export.zip，只读取睡眠"}</L></small>
+            <small id="settingsHealthHelp"><L zh="选 iPhone“健康”导出的 export.zip；读取睡眠、步数、静息心率、HRV、最大摄氧量和来源设备名，按天汇总后随同步保存" en="Pick the export.zip from iPhone Health; reads sleep, steps, resting heart rate, HRV, VO₂ max and the source device name, saved as daily summaries that sync" de="export.zip aus iPhone Health wählen; liest Schlaf, Schritte, Ruhepuls, HRV, VO₂max und den Gerätenamen, gespeichert als Tageswerte, die synchronisiert werden">{"选 iPhone“健康”导出的 export.zip；读取睡眠、步数、静息心率、HRV、最大摄氧量和来源设备名，按天汇总后随同步保存"}</L></small>
           </button>
           {" "}
           <button type="button" className="settings-action" id="settingsSwitchMode" onClick={() => openModeSwitch()}>
@@ -342,10 +342,11 @@ export function ModeDialog() {
   const guide = s.lang === "zh" ? "self-hosting.zh-CN.md" : "self-hosting.md";
   return (
     <dialog id="modeDialog" className="settings-dialog profile-dialog mode-dialog" aria-labelledby="modeDialogTitle">
-      <form method="dialog" className="settings-form" id="modeForm">
+      {/* Enter in the address field opens the edition instead of closing the dialog (M5-37). */}
+      <form method="dialog" className="settings-form" id="modeForm" onSubmit={event => { if (event.nativeEvent.submitter?.value === "cancel") return; event.preventDefault(); document.querySelector("#modeGo")?.click(); }}>
         <header>
           <h2 id="modeDialogTitle">{opened ? (cloud ? pick(s.lang, "切换到同步模式", "Switch to sync mode", "Zum Sync-Modus wechseln") : pick(s.lang, "切换到本机模式", "Switch to local mode", "Zum lokalen Modus wechseln")) : "切换到同步模式"}</h2>
-          <button className="icon-button close-settings" type="submit" value="cancel" aria-label="关闭">{"×"}</button>
+          <button className="icon-button close-settings" type="button" value="cancel" aria-label="关闭" onClick={() => document.querySelector("#modeDialog")?.close()}>{"×"}</button>
         </header>
         <p className="mode-intro" id="modeIntro">{cloud
           ? p("同步模式打开你自己部署的 Life Ledger：用邮箱验证码登录，手机、电脑和 Mac 应用看到同一份记录。", "Sync mode opens your own Life Ledger deployment: sign in with an email code and your phone, computer and Mac app share the same records.", "Der Sync-Modus öffnet deine eigene Life-Ledger-Bereitstellung: mit E-Mail-Code anmelden, Handy, Computer und Mac-App teilen dieselben Einträge.")

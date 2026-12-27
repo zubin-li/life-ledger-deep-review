@@ -15,7 +15,9 @@ async function mediaId(blob) {
 
 async function shrink(blob) {
   const bmp = await createImageBitmap(blob), size = { w: bmp.width, h: bmp.height };
-  if (blob.size <= BIG) { bmp.close?.(); return { blob, ...size, shrunk: false }; }
+  // Camera formats can carry location and device data: always redrawn, so only pixels are stored (M6-10).
+  const camera = /jpe?g|heic|heif/i.test(blob.type);
+  if (blob.size <= BIG && !camera) { bmp.close?.(); return { blob, ...size, shrunk: false }; }
   // Keep full resolution (text must stay sharp on a computer screen); only cap huge photos at 4000px.
   // WebP q.9 keeps text crisp at ~1/3 of a PNG; browsers that can't encode WebP fall back to JPEG.
   const scale = Math.min(1, 4000 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
@@ -24,7 +26,7 @@ async function shrink(blob) {
   let out = null;
   for (const q of [.9, .85, .8]) { out = await new Promise(ok => c.toBlob(ok, "image/webp", q)); if (!out || out.type !== "image/webp") break; if (out.size <= BIG) break; }
   if (!out || out.type !== "image/webp") out = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9));
-  if (!out || out.size >= blob.size) return { blob, ...size, shrunk: false }; // re-encoding didn't help: keep the original
+  if (!out || (out.size >= blob.size && !camera)) return { blob, ...size, shrunk: false }; // re-encoding didn't help: keep the original
   return { blob: out, w: c.width, h: c.height, shrunk: true };
 }
 
@@ -65,6 +67,23 @@ export async function storeImages(json) {
     out[key] = list;
   }
   return { images: out, big, failed };
+}
+
+// Screenshots of insights deleted over 30 days ago are removed from storage unless a kept insight
+// still shows the same image (ids are content hashes and can be shared) (M6-22).
+export async function purgeDeletedImages(d, now = Date.now()) {
+  const ids = item => (item.images || []).flatMap(m => [m.id, m.thumb]).filter(Boolean);
+  const items = Object.values(d?.weeks || {}).flatMap(w => w.items || []);
+  const keep = new Set(items.filter(i => !d.deleted?.[i.id]).flatMap(ids));
+  const drop = new Set(items.filter(i => d.deleted?.[i.id] && now - d.deleted[i.id] > 30 * 864e5).flatMap(ids).filter(id => !keep.has(id)));
+  // ponytail: on-device copies only. In the cloud edition this device's copy of the data may be older than the
+  // server's (a restore not pulled yet could still use an image), and the server deletes without checking, so cloud
+  // images stay; a server-side sweep that checks references is the upgrade if their space ever matters.
+  if (cloud()) return 0;
+  for (const id of drop) {
+    try { await run(ns(), "readwrite", s => s.delete(id)); } catch { /* tried again next time */ }
+  }
+  return drop.size;
 }
 
 const urls = new Map();

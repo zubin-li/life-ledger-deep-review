@@ -2,7 +2,7 @@
 // hundreds of bare global names the old public/app.js published. New code imports the modules instead.
 import { pageState } from "./page.js";
 import { tr } from "./i18n.js";
-import { isoDate, parseDate, monthKey, versionFor, periodTargetFor } from "../core/model.js";
+import { isoDate, parseDate, monthKey, versionFor, periodTargetFor, isoWeekKey } from "../core/model.js";
 import { getLog, activeHabits, dailyHabits, focusTodayStats } from "./habit-model.js";
 import { escapeHtml, renderAll, renderWeeklyWorkspace } from "./page-render.js";
 import { weekdayShortName, renderIcon, displayHabitName } from "./page-language.js";
@@ -10,13 +10,13 @@ import { colors } from "./runtime.js";
 import { switchToView } from "./boot.js";
 import { mergeDemoTimelinePhotos } from "./demo.js";
 import { openDrawer } from "./views/DayDrawer.jsx";
-import { isFutureDate, selectPlanningDate, renderToday } from "./today-actions.js";
+import { isFutureDate, selectPlanningDate, renderToday, shiftPlanningDay } from "./today-actions.js";
 import { handleFocusQuickPrimary } from "./views/Focus.jsx";
 import { setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { renderReview, setCalendarViewMode } from "./calendar-review.js";
-import { changeLanguage } from "./page-events.js";
+import { changeLanguage, goToToday } from "./page-events.js";
 import { showToast } from "./toast-store.js";
-import { triggerFileDownload } from "./backup.js";
+import { triggerFileDownload, openBackupDialog } from "./backup.js";
 import { twText } from "./views/today-widget-text.js";
 import { text as healthText, partial as healthPartial, sleepNote } from "./health-charts.js";
 import { observeScrollReveal } from "./motion.js";
@@ -29,6 +29,15 @@ export function publishPageApi() {
     displayHabitName, switchToView, mergeDemoTimelinePhotos, openDrawer, isFutureDate,
     selectPlanningDate, renderToday, handleFocusQuickPrimary, setDailyToolPage, renderReview, setCalendarViewMode,
     changeLanguage, showToast, triggerFileDownload, healthText, healthPartial, sleepNote, twText, observeScrollReveal,
-    openLedgerDay,
+    openLedgerDay, openBackupDialog, shiftPlanningDay, goToTodayIn,
   };
+}
+
+// Mac menu "Today": each page goes back to its own today, not only the Today page's day (M7-25).
+function goToTodayIn(view) {
+  const now = new Date();
+  if (view === "week") { pageState.selectedWorkspaceWeek = isoWeekKey(now); renderWeeklyWorkspace(); return; }
+  if (view === "timeline") { pageState.timelineCursor = new Date(now.getFullYear(), now.getMonth(), 1, 12); renderAll(); return; }
+  if (view === "ledger") { openLedgerDay(isoDate(now)); return; }
+  goToToday();
 }

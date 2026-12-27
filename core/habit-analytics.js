@@ -95,13 +95,14 @@
   function reflectionStreak(logs, endIso) {
     const end = parseIso(endIso || toIso(new Date()));
     let streak = 0;
-    for (let i = 0; i < 500; i += 1) {
+    for (let i = 0; i < 36500; i += 1) { // stops at the first day without a reflection (M5-23)
       const d = new Date(end);
       d.setDate(end.getDate() - i);
       const iso = toIso(d);
       const log = logs?.[iso];
       const has = Boolean(String(log?.note || "").trim() || String(log?.moodReason || "").trim());
       if (has) streak += 1;
+      else if (i === 0 && iso === toIso(new Date())) continue; // today not written yet: not a break (M5-5)
       else break;
     }
     return streak;

@@ -12,7 +12,7 @@ import {
   createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeSyncObject, mergeRemoteCloudPayload,
   shouldBackfillCloudLedger, planCloudStateConflict, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
   readSyncConflictRecord, writeSyncConflictRecord, syncConflictRecordPendingRemote, activateSyncConflictStorageBlock,
-  cloudSyncStorageBlockPaused,
+  cloudSyncStorageBlockPaused, cloudStateRevision,
 } from "./sync.js";
 
 export const cloudMode = cloudProvider !== "local";
@@ -164,7 +164,16 @@ function afterPushSuccess(sentText) {
   runtime.scheduleDeferredPush();
 }
 
+// One upload at a time: a second one sent before the first answered carried the same base revision and
+// collided with it (M2-31). A save made meanwhile is picked up when the running upload finishes (afterPushSuccess).
 export async function push(options = {}) {
+  // One upload at a time; a second call while one runs marks "dirty" and waits for it (M2-31). Kept on the
+  // function itself so the body stays self-contained.
+  if (!options.queued && !options.mergeAttempt) {
+    if (push.inflight) { runtime.state.dirty = true; return push.inflight; }
+    push.inflight = push({ ...options, queued: true }).finally(() => { push.inflight = null; });
+    return push.inflight;
+  }
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
     return false;
@@ -230,7 +239,7 @@ export async function push(options = {}) {
         const adoptedPlan = commit.plan;
         // Changes made after this conflict was planned are newer than the plan, even with clock skew.
         const latest = getState();
-        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, true);
+        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, "always");
         adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
         replaceState(adopted);
         writeLocal();
@@ -287,7 +296,8 @@ export async function pull() {
     return { outcome: "storage_blocked" };
   }
   if (pullPromise) return pullPromise;
-  pullPromise = pullOnce().finally(() => { pullPromise = null; });
+  // A download started while an upload is out could answer with the copy from before it (M2-23).
+  pullPromise = Promise.resolve(push.inflight).catch(() => {}).then(pullOnce).finally(() => { pullPromise = null; });
   return pullPromise;
 }
 
@@ -321,6 +331,8 @@ async function fetchRemoteOutcome() {
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const remote = parts.unpack(await response.json(), texts, hashes);
+  // Older than what this device already saved (an answer that overtook a later upload): not applied (M2-23).
+  if (cloudStateRevision(remote?.revision) < revisionTracker.getRevision()) { authExpired = false; return "loaded"; }
   const pendingResolved = resolvePendingConflictOnRemoteGet(
     remote,
     stateStorage,
@@ -361,6 +373,7 @@ async function fetchRemoteOutcome() {
 
 async function pullOnce() {
   hooks.status("syncing", "save.connecting");
+  let pullError = null; // the real cause, so a broken merge is not logged as a bare "network" failure (ARCH-17)
   try {
     const result = await runtime.pullLifecycle({
       performGet: async () => {
@@ -368,6 +381,7 @@ async function pullOnce() {
           return await fetchRemoteOutcome();
         } catch (error) {
           if (cloudProvider === "cloudbase" && isCloudBaseAuthError(error)) return "auth";
+          pullError = error;
           return "failure";
         }
       },
@@ -392,7 +406,7 @@ async function pullOnce() {
       if (!conflictBlocksAutoPush()) runtime.scheduleDeferredPush();
     }
     else if (result.outcome === "failure") {
-      console.warn("Cloud pull failed");
+      console.warn("Cloud pull failed", pullError);
       // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
       if (!authExpired) {
         hooks.status("", "save.networkRetry");

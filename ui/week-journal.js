@@ -92,10 +92,11 @@ export function temporalSpendCompareHint(cmp, keys) {
 export function habitStreak(habitId, date) {
   let streak = 0;
   const cursorDate = parseDate(date);
-  for (let i = 0; i < 365; i++) {
+  for (let i = 0; i < 36500; i++) { // stops at the first missed day; the cap is only a safety net (M5-23)
     const key = isoDate(cursorDate);
     const log = getLog(key);
-    if (!log.completed.includes(habitId)) break;
+    // Today not ticked yet does not end the streak; it only does not add to it (M5-5).
+    if (!log.completed.includes(habitId)) { if (i === 0 && key === isoDate(new Date())) { cursorDate.setDate(cursorDate.getDate() - 1); continue; } break; }
     streak += 1;
     cursorDate.setDate(cursorDate.getDate() - 1);
   }

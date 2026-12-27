@@ -14,6 +14,9 @@ export async function importInsightsWeek(db, keyHash, body, { read, swap, now = 
     const current = await read(db, keyHash);
     if (current.status !== 200) return { status: 409, body: { error: "Open Life Ledger once in the cloud edition first", code: "NO_STATE" } };
     const payload = current.body.payload;
+    // A delayed retry of an older run never replaces a newer import of the same week (M1-15).
+    const sentAt = Number(body?.generatedAt || 0), storedAt = Number(payload?.insights?.weeks?.[body?.week]?.generatedAt || 0);
+    if (sentAt && storedAt > sentAt) return { status: 200, body: { ok: true, week: body.week, skipped: "older" } };
     let result;
     try { result = insights.importInto(payload, body, now, images); }
     catch { return { status: 400, body: { error: "Invalid insights week", code: "INVALID_INSIGHTS" } }; }

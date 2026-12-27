@@ -99,9 +99,13 @@ export async function initializeCloudSync() {
     url.searchParams.delete("calendar");
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     if (calendarResult === "connected" && pageState.googleCalendar.connected) {
-      showToast(tr("calendarSync.connected"));
+      showToast(tr("calendarSync.connected", { count: pageState.googleCalendar.accounts.length })); // the text needs {count} (M5-28)
       void openGoogleCalendarSettings();
-    } else if (calendarResult === "denied") {
+    } else if (calendarResult === "limit") {
+      showToast(tr("calendarSync.accountLimit"));
+    } else if (calendarResult === "scope") {
+      showToast(tr("calendarSync.scopeMissing"));
+    } else if (calendarResult === "denied" || calendarResult === "error") {
       showToast(tr("calendarSync.error"));
     }
   }

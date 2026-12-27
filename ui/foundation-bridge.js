@@ -66,9 +66,19 @@ export function init() {
       act(key, id, action) {
         const goals = readData().weeklyGoals[key] || [];
         if (!goals.some(goal => goal.id === id)) return;
+        const index = goals.findIndex(goal => goal.id === id), removed = goals[index];
         updateData(data => {
           data.weeklyGoals[key] = action === "delete" ? goals.filter(goal => goal.id !== id) :
             goals.map(goal => goal.id === id ? { ...goal, done: !goal.done } : goal);
+        });
+        // One tap deletes a goal: offer Undo, which puts back only that goal into the current list (M5-11).
+        if (action === "delete") showToast(tr("habits.deleted", { habit: removed.text }), {
+          actionLabel: languageText("撤销", "Undo", "Rückgängig"),
+          onAction: () => updateData(data => {
+            const now = data.weeklyGoals[key] || [];
+            if (now.some(goal => goal.id === id)) return;
+            data.weeklyGoals[key] = [...now.slice(0, index), removed, ...now.slice(index)];
+          }),
         });
       },
       write(key, text) {

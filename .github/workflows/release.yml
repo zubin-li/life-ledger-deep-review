@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# One release at a time, so two tags cannot race on the shared update feed (M8-11).
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -80,17 +85,28 @@ jobs:
       - name: Create GitHub release with unsigned macOS artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+        # A re-run (e.g. after the Mac runner timed out) uploads to the existing release instead of failing (M8-11).
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --verify-tag \
-            --title "Life Ledger · Deep Review ${GITHUB_REF_NAME#v}" \
-            --notes-file ".github/releases/${GITHUB_REF_NAME}.md" \
-            release-assets/dmg/*.dmg \
-            release-assets/macos/*.zip
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release-assets/dmg/*.dmg release-assets/macos/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag \
+              --title "Life Ledger · Deep Review ${GITHUB_REF_NAME#v}" \
+              --notes-file ".github/releases/${GITHUB_REF_NAME}.md" \
+              release-assets/dmg/*.dmg \
+              release-assets/macos/*.zip
+          fi
       - name: Publish the in-app update (fixed mac-updates release read by installed apps)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd release-assets/macos
           gh release view mac-updates >/dev/null 2>&1 || gh release create mac-updates --title "Mac app update feed" --notes "Read by the Life Ledger Mac app to offer in-app updates. Download the app from the latest version release instead." --latest=false
+          # Never replace a newer feed with an older version (a late re-run of an old tag) (M8-11).
+          new=$(jq -r .version latest.json)
+          cur=$(gh release download mac-updates -p latest.json -O - 2>/dev/null | jq -r .version 2>/dev/null || true)
+          if [ -n "$cur" ] && [ "$cur" != "null" ] && [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "Feed already offers $cur, newer than $new: left unchanged"; exit 0
+          fi
           gh release upload mac-updates *.app.tar.gz *.app.tar.gz.sig latest.json --clobber

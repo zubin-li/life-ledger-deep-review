@@ -20,7 +20,9 @@ test("in-app updates use a signed feed over https and never install silently", (
   // The only other install path is the QA-only auto-accept, compiled into `--features qa` test builds, never releases.
   const released = updates.replace(/#\[cfg\(feature = "qa"\)\]\n\s*if std::env::var_os\("LL_QA_ACCEPT_UPDATE"\)[\s\S]*?\n    \}\n/, "");
   assert.notEqual(released, updates, "QA block found and excluded");
-  assert.ok(released.indexOf("crate::confirmed(&answer, &install)") < released.indexOf("download_and_install"), "install only after yes");
+  // Both must exist, or a renamed guard would pass as "-1 < n" (M8-14).
+  const guard = released.indexOf("super::confirmed(&answer, &install)"), install = released.indexOf("download_and_install");
+  assert.ok(guard >= 0 && install >= 0 && guard < install, "install only after yes");
   assert.match(lib, /\.plugin\(tauri_plugin_updater::Builder::new\(\)\.build\(\)\)/);
   assert.match(lib, /updates::schedule\(app\.handle\(\)\.clone\(\)\);/);
 });

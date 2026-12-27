@@ -93,6 +93,7 @@ const SAFE_KEYS = [
   "life-ledger-sidebar-collapsed", "life-ledger-calendar-view", "life-ledger-reminder", "life-ledger-device-profile",
   "life-ledger-nav-order", "life-ledger-web-today-cards-v4", "life-ledger-weather-city", "life-ledger-heatmap-palette",
   "life-ledger-freq-habit", "life-ledger-week-collapsed", "life-ledger-wall-prefs", "life-ledger-wall-prefs-2", "life-ledger-wall-prefs-3",
+  "life-ledger-photo-frames",
 ];
 const STORED = {
   "life-ledger-language": "de",
@@ -115,6 +116,7 @@ const STORED = {
   "life-ledger-wall-prefs": JSON.stringify({ auto: false, fit: "contain", x: 1 }),
   "life-ledger-wall-prefs-2": JSON.stringify({ fit: "cover" }),
   "life-ledger-wall-prefs-3": JSON.stringify({ auto: true }),
+  "life-ledger-photo-frames": JSON.stringify({ "local-a1-b2": { x: 30, y: 70, fit: "contain" }, bad: { x: 500, y: 1 } }),
 };
 const EXPECTED_VALUES = {
   language: "de",
@@ -134,6 +136,7 @@ const EXPECTED_VALUES = {
   wallPrefs1: { auto: false, fit: "contain" },
   wallPrefs2: { fit: "cover" },
   wallPrefs3: { auto: true },
+  photoFrames: { "local-a1-b2": { x: 30, y: 70, fit: "contain" } },
 };
 const FORBIDDEN = {
   "life-ledger-cloud-url": "SECRET-cloud-url",
@@ -160,6 +163,7 @@ test("schema version is 4 and the codec exposes exactly the approved settings", 
   assert.deepEqual(plain(api.fields.map(field => field.name)), [
     "language", "languageExplicit", "theme", "font", "sidebarCollapsed", "calendarView", "reminder", "deviceProfile",
     "navOrder", "todayCards", "weatherCity", "heatmapPalette", "frequencyHabit", "weekCollapsed", "wallPrefs1", "wallPrefs2", "wallPrefs3",
+    "photoFrames",
   ]);
   assert.doesNotMatch(block, /Object\.(?:keys|entries)\(localStorage\)|localStorage\.key\(|localStorage\.length/, "no generic key iteration");
 });

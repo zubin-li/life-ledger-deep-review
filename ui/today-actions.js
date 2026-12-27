@@ -129,14 +129,21 @@ function appendToField(field, text) {
 export function dictateInto(field, button) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!field || field.disabled) return;
-  if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+  if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
   if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
   if (button.recognition) { button.recognition.stop(); return; }
   const recognition = new Speech();
   recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
   recognition.interimResults = false;
   recognition.continuous = true;
-  recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+  // The day note field is reused when the day changes: text spoken for one day is saved to that day (M5-26).
+  const targetDay = field.id === "homeDayNote" ? pageState.selectedPlanningDate : "";
+  recognition.onresult = event => {
+    const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join("");
+    if (!text.trim()) return;
+    if (!targetDay || targetDay === pageState.selectedPlanningDate) { appendToField(field, text); return; }
+    updateData(data => { const note = (getLog(targetDay).note || "").trimEnd(); data.logs[targetDay] = { ...getLog(targetDay), note: note ? `${note}\n${text.trim()}` : text.trim() }; });
+  };
   recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
   recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
   button.recognition = recognition;
@@ -164,7 +171,7 @@ export function attachVoiceInput(field, existingButton) {
   shell.subscribe(label); // language change (the button lives as long as the page)
   let recognition = null;
   button.addEventListener("click", () => {
-    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
     recognition = new Speech();
@@ -211,6 +218,8 @@ export function initVoiceReflection() {
 // Today's own Quick record button always writes the day note.
 export function openVoiceReflection() {
   voiceTarget = null;
+  // Back to the selected day: an earlier dictation into another field had switched it to today (M6-3).
+  pageState.voiceReflection?.setContext(voiceContext());
   pageState.voiceReflection?.open();
 }
 
@@ -221,7 +230,7 @@ export function initPhotoMemories() {
     language: pageState.currentLang,
     onToast: showToast,
     onChange: ({ date, photos }) => {
-      calendarPhotosByDate.set(date, photos);
+      if (photos) calendarPhotosByDate.set(date, photos); else calendarPhotosByDate.delete(date);
       calendarPhotoLoadedMonths.delete(date.slice(0, 7));
       renderCalendar();
       if (drawerOpen() && pageState.selectedDate === date) renderDrawer(date);

@@ -109,6 +109,18 @@
       emit(true);
     }
 
+    // Another tab may have paused, finished or started a session meanwhile: read the shared state, then
+    // reconcile (M5-19). Called on tab focus and storage events, not by the ticker.
+    function refresh() {
+      const stored = load();
+      if (JSON.stringify(stored) !== JSON.stringify(active)) {
+        active = stored;
+        lastSecond = null; // the state changed, so the next emit repaints even within the same second
+        if (active?.status === "running") startTicker(); else stopTicker();
+      }
+      reconcile();
+    }
+
     function reconcile() {
       if (active?.status === "running" && remainingMs() <= 0) {
         finishPhase();
@@ -206,7 +218,7 @@
       return snapshot();
     }
 
-    return { initialize, snapshot, reconcile, start, startBreak, pause, resume, endFocus, skipBreak, clear };
+    return { initialize, snapshot, reconcile, refresh, start, startBreak, pause, resume, endFocus, skipBreak, clear };
   }
 
   root.LifeLedgerFocusTimer = { createTimer };

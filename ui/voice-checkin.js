@@ -307,6 +307,7 @@ export function create(options) {
     form.append("durationMs", String(Math.max(1000, Math.min(recordedMs, MAX_DURATION_MS))));
     form.append("language", view.language);
     form.append("date", currentContext.date);
+    form.append("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
     form.append("contextTerms", JSON.stringify(Array.isArray(currentContext.terms) ? currentContext.terms : []));
     try {
       refinementTimer = setTimeout(() => { if (phase() === "transcribing") setPhase("refining"); }, 900);
@@ -377,7 +378,8 @@ export function create(options) {
   }
 
   function setContext(context) {
-    currentContext = { ...currentContext, ...context };
+    // A new context replaces the old one; names from an earlier day are not sent along (M6-12).
+    currentContext = { date: "", isToday: false, disabled: true, terms: [], ...context };
     setView({ available: options.enabled !== false && !currentContext.disabled });
   }
 

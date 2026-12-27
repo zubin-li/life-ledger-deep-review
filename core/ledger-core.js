@@ -427,6 +427,7 @@
             ...(Array.isArray(b.undoAfter) ? { undoAfter: b.undoAfter.filter(t => t && typeof t.id === "string") } : {}),
             transferLinks: Array.isArray(b.transferLinks) ? b.transferLinks : [],
             createdAccountIds: Array.isArray(b.createdAccountIds) ? b.createdAccountIds.filter(id => typeof id === "string") : [],
+            ...(Array.isArray(b.learnedRules) ? { learnedRules: b.learnedRules.filter(r => r && typeof r.key === "string" && typeof r.after === "string").slice(0, 200) } : {}),
           }))
           .slice(-80);
       }
@@ -540,10 +541,11 @@
     return value === null ? null : value * sign;
   }
 
+  // "day before yesterday" is checked before "yesterday", which it contains (M3-33).
   const DATE_WORDS = [
+    { re: /(?:^|\s)(vorgestern|day before yesterday|前天)(?:\s|$)/i, offset: -2 },
     { re: /(?:^|\s)(gestern|yesterday|昨天)(?:\s|$)/i, offset: -1 },
     { re: /(?:^|\s)(heute|today|今天)(?:\s|$)/i, offset: 0 },
-    { re: /(?:^|\s)(vorgestern|day before yesterday|前天)(?:\s|$)/i, offset: -2 },
   ];
 
   function normalizeNoteHintKey(note) {
@@ -1114,13 +1116,18 @@
     const [removed] = base.transactions.splice(index, 1);
     const rec = removed.recurringId && base.recurring.find(r => r.id === removed.recurringId);
     if (rec && rec.cadence !== "weekly") rec.skippedMonths = [...new Set([...(rec.skippedMonths || []), removed.date.slice(0, 7)])].slice(-24);
+    // A weekly entry deleted on purpose is not posted again for that week (M3-43).
+    if (rec && rec.cadence === "weekly") rec.skippedWeeks = [...new Set([...(rec.skippedWeeks || []), isoWeekKeyFromIso(removed.date)])].slice(-60);
     return { ledger: base, removed, index };
   }
 
   function restoreTransaction(ledger, tx, index) {
     const base = normalize(ledger);
+    // Already back (another device restored it, or undo ran twice): no second copy (M4-20).
+    if (tx?.id && base.transactions.some(t => t.id === tx.id)) return base;
     const rec = tx?.recurringId && base.recurring.find(r => r.id === tx.recurringId);
     if (rec?.skippedMonths) rec.skippedMonths = rec.skippedMonths.filter(m => m !== tx.date.slice(0, 7));
+    if (rec?.skippedWeeks) rec.skippedWeeks = rec.skippedWeeks.filter(w => w !== isoWeekKeyFromIso(tx.date));
     const copy = { ...tx };
     base.transactions.splice(Math.max(0, Math.min(index, base.transactions.length)), 0, copy);
     return base;
@@ -1159,7 +1166,10 @@
       createdAt: prev.createdAt,
       updatedAt: Date.now(),
     };
-    delete next.categoryReason;
+    // Any hand edit drops the automatic reason (it marks the row as edited), except that a row still "to review"
+    // stays there when the patch has no category, like a note edit (M4-9; the edit sheet leaves an unchanged review
+    // category out). A category in the patch is the user's choice, also "keep Other".
+    if (typeof patch.categoryId === "string" || next.categoryReason !== "fallback: no matching category rule") delete next.categoryReason;
     if (typeof patch.categoryId === "string") next.categorySource = "manual";
     if (!validTransaction(next)) return null;
     if (base.categories.some(c => c.id === next.categoryId && c.isGroup)) return null;
@@ -1200,6 +1210,8 @@
       // Months whose automatic entry was deleted on purpose; auto-posting leaves them alone (M3-18).
       ...(Array.isArray(raw.skippedMonths) && raw.skippedMonths.length
         ? { skippedMonths: raw.skippedMonths.filter(m => /^\d{4}-\d{2}$/.test(m)).slice(-24) } : {}),
+      ...(Array.isArray(raw.skippedWeeks) && raw.skippedWeeks.length
+        ? { skippedWeeks: raw.skippedWeeks.filter(w => /^\d{4}-W\d{2}$/.test(w)).slice(-60) } : {}),
     };
   }
 
@@ -1440,9 +1452,45 @@
     const dayNum = Number(today.slice(8, 10));
     let current = normalize(ledger, options);
     const posted = [];
+    const postOne = (rec, date, stableId) => {
+      const accountId = rec.accountId || current.accounts.find(a => !a.archived)?.id;
+      if (!accountId || !rec.categoryId) return;
+      const result = addTransaction(current, {
+        accountId,
+        categoryId: rec.categoryId,
+        amountMinor: rec.amountMinor,
+        currency: rec.currency || current.settings.defaultCurrency,
+        date,
+        note: rec.note || rec.label || "",
+        recurringId: rec.id,
+      }, options);
+      if (!result) return;
+      const entry = result.ledger.transactions.find(tx => tx.id === result.transaction.id);
+      if (entry && !result.ledger.transactions.some(tx => tx.id === stableId)) entry.id = stableId;
+      current = result.ledger;
+      posted.push(entry || result.transaction);
+    };
+    const prevYm = shiftYm(ym, -1);
     (current.recurring || []).forEach(rec => {
-      if (!rec?.id || rec.cadence === "weekly") return;
+      if (!rec?.id) return;
+      if (rec.cadence === "weekly") {
+        // Weekly items are posted too, once per week on their weekday, this month only (M3-43).
+        for (const occ of weeklyOccurrenceDatesInMonth(rec, ym)) {
+          if (occ > today || rec.skippedWeeks?.includes(isoWeekKeyFromIso(occ))) continue;
+          if (current.transactions.some(tx => transactionFulfillsRecurringOccurrence(tx, rec, occ))) continue;
+          postOne(rec, occ, `auto-${rec.id}-${occ}`);
+        }
+        return;
+      }
       const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
+      // Last month is caught up when the app was not opened after its due day, but only for an item that was
+      // already running the month before (it was posted then), so a new item never back-fills (M3-44).
+      if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options)
+        && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
+        // A 31st item falls on the last day of a shorter month, never on a date that does not exist.
+        const [py, pm] = prevYm.split("-").map(Number), lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+        postOne(rec, `${prevYm}-${String(Math.min(dom, lastDay)).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
+      }
       if (dayNum < dom) return;
       if (rec.skippedMonths?.includes(ym)) return;
       if (recurringPostedInMonth(current, rec, ym, options)) return;
@@ -1898,6 +1946,8 @@
     const bucket = Math.max(1, Math.ceil(sorted.length / 3));
     const high = sorted.slice(0, bucket);
     const low = sorted.slice(-bucket);
+    // The two groups must really differ: the lowest "high" day above the highest "low" day (M3-40).
+    if (high.at(-1).completionPercent <= low[0].completionPercent) return null;
     const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
     const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
     if (highAvg === lowAvg) return null;
@@ -1918,6 +1968,8 @@
     const bucket = Math.max(1, Math.ceil(sorted.length / 3));
     const high = sorted.slice(0, bucket);
     const low = sorted.slice(-bucket);
+    // Someone who never used the focus timer has no "more focus" days (M3-40).
+    if (high.at(-1).focusMinutes <= low[0].focusMinutes) return null;
     const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
     const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
     if (highAvg === lowAvg) return null;
@@ -2731,9 +2783,14 @@
     return logs;
   }
 
-  function mergeById(left, right) {
+  function mergeById(left, right, { newerWins = false } = {}) {
     const map = new Map((left || []).filter(Boolean).map(item => [item.id, item]));
-    (right || []).filter(Boolean).forEach(item => map.set(item.id, { ...item }));
+    (right || []).filter(Boolean).forEach(item => {
+      // An entry changed here after the backup was made keeps the newer change (M3-24).
+      const mine = map.get(item.id);
+      if (newerWins && Number(mine?.updatedAt) > Number(item.updatedAt || 0)) return;
+      map.set(item.id, { ...item });
+    });
     return [...map.values()];
   }
 
@@ -2749,6 +2806,25 @@
     const base = normalize(current || null, options);
     if (!incoming) return base;
     const add = normalize(incoming, options);
+    // A device with nothing of its own yet takes the backup as it is, instead of adding the backup's accounts and
+    // categories next to a fresh default set with other ids (M3-23).
+    // "Nothing of its own" means accounts, categories and settings still exactly as a new device makes them
+    // (ids aside); a renamed account or category, an IBAN or a changed setting is kept by merging instead.
+    // Ids (UUIDs, or ledger-<time>-<random> without crypto) become their order of first use, so references still match.
+    const ID = /^(?:ledger-\d+-[0-9a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+    const shape = l => {
+      const seen = new Map();
+      // The learned and user-made parts of meta count too (payee rules, merchant names/icons, recurring groups…).
+      const m = l.meta || {}, learned = ["noteCategoryHints", "merchantNames", "merchantIcons", "recurringGroups", "dismissedRecurringKeys", "lastEntryAt"].map(key => m[key]);
+      return JSON.stringify([l.accounts, l.categories, l.settings, learned], (k, v) => {
+        if (typeof v !== "string" || !ID.test(v)) return v;
+        if (!seen.has(v)) seen.set(v, seen.size);
+        return `#${seen.get(v)}`;
+      });
+    };
+    const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
+      && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
+    if (!current || pristine) return add;
     // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
     const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
     for (const account of add.accounts) {
@@ -2768,10 +2844,12 @@
         recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
         aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
         dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
+        // Earlier imports stay undoable after the merge (M3-23).
+        importBatches: mergeById(base.meta.importBatches || [], add.meta.importBatches || []),
       },
       accounts: mergeById(base.accounts, add.accounts),
       categories: mergeById(base.categories, add.categories),
-      transactions: mergeById(base.transactions, add.transactions).sort((a, b) => {
+      transactions: mergeById(base.transactions, add.transactions, { newerWins: true }).sort((a, b) => {
         const byDate = String(a.date).localeCompare(String(b.date));
         return byDate || String(a.id).localeCompare(String(b.id));
       }),
@@ -2911,7 +2989,8 @@
   function foreignEntryDraft(draft, fx, reportingCurrency) {
     return {
       ...draft,
-      amountMinor: Math.round(draft.amountMinor * fx.rate),
+      // Halves round away from zero both ways, so a full refund cancels its purchase to the cent (M3-31).
+      amountMinor: Math.sign(draft.amountMinor) * Math.round(Math.abs(draft.amountMinor * fx.rate)),
       currency: reportingCurrency,
       originalAmountMinor: draft.amountMinor,
       originalCurrency: draft.currency,
@@ -3003,6 +3082,14 @@
       if (tx.date < span.first) span.first = tx.date;
       if (tx.date > span.last) span.last = tx.date;
       spans.set(tx.accountId, span);
+    }
+    // A closed account, or one that only had a short piece imported next to accounts with months of statements,
+    // no longer cuts the whole analysis down to its few days (M3-46).
+    const archived = new Set(ledger.accounts.filter(a => a.archived).map(a => a.id));
+    for (const id of archived) if (spans.size > 1) spans.delete(id);
+    const length = span => (Date.parse(`${span.last}T12:00:00Z`) - Date.parse(`${span.first}T12:00:00Z`)) / 864e5;
+    if ([...spans.values()].some(span => length(span) >= 28)) {
+      for (const [id, span] of spans) if (length(span) < 28) spans.delete(id);
     }
     let start = "", end = "";
     for (const span of spans.values()) {
@@ -3216,8 +3303,13 @@
     const key = merchantKey(String(note || "").split(" — ")[0]);
     const words = key.split(/\s+/).filter(Boolean);
     const rest = PAYMENT_PROCESSORS.has(words[0]) && words.length > 1 ? words.slice(1) : words;
-    return rest.find(w => w.length >= 4) || rest.join(" ") || key;
+    // "Deutsche Telekom", "Deutsche Bahn", "Deutsche Post" are three companies: a generic first word keeps the
+    // word after it (M3-39).
+    const at = rest.findIndex(w => w.length >= 4);
+    if (at >= 0 && GENERIC_MERCHANT_WORDS.has(rest[at]) && rest[at + 1]) return `${rest[at]} ${rest[at + 1]}`;
+    return rest[at] || rest.join(" ") || key;
   }
+  const GENERIC_MERCHANT_WORDS = new Set(["deutsche", "deutscher", "deutsches", "stadtwerke", "volksbank", "sparkasse", "allgemeine", "international", "verlag", "gesellschaft", "stadt", "landesbank", "the", "first"]);
 
   // Known merchants → brand name + Simple Icons slug (money-ui BRAND_ICONS). Matched on the upper-cased payee.
   const MERCHANT_BRANDS = [
@@ -3377,11 +3469,6 @@
       if (tx.date > today || tx.date.slice(0, 7) < shiftYm(anchor, 1 - months) || tx.date.slice(0, 7) > anchor) return;
       const key = recurringMerchantGroupKey(tx.note || "");
       if (!key || dismissed.has(key) || sources.some(s => matchesSubscription(tx, s))) return;
-      if ([...dismissed].some(id => {
-        const [kind, currency, merchant, amount] = id.split(":");
-        return kind === "subscription" && currency === tx.currency && merchant === key && Number(amount) > 0
-          && Math.abs(Math.abs(tx.amountMinor) - Number(amount)) <= Number(amount) * 0.1;
-      })) return;
       // One company can hold several contracts (Allianz: legal + pet insurance); each kind is its own candidate.
       const id = `${tx.currency}:${key}:${txKind(tx.note, tx.amountMinor)}`;
       if (!byKey.has(id)) byKey.set(id, []);
@@ -3420,6 +3507,13 @@
           && Math.abs(Math.abs(rec.amountMinor) - avg) <= avg * 0.1)) continue;
         const amountMinor = Math.round(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
         const merchantKeyValue = recurringMerchantGroupKey(last.note);
+        // A dismissed suggestion stays dismissed as a whole group: compare its amount with the group's average,
+        // not each charge, so a varying bill cannot leave a remainder that comes back as a "new" one (M4-36).
+        if ([...dismissed].some(id => {
+          const [kind, currency, merchant, amount] = id.split(":");
+          return kind === "subscription" && currency === last.currency && merchant === merchantKeyValue && Number(amount) > 0
+            && Math.abs(avg - Number(amount)) <= Number(amount) * 0.1;
+        })) continue;
         out.push({
           id: subscriptionKey({ merchantKey: merchantKeyValue, currency: last.currency, amountMinor }),
           merchantKey: merchantKeyValue,
@@ -3494,9 +3588,28 @@
     return { ledger: rememberCategoryHint(result.ledger, tx.note, categoryId), peerIds, merchantKey };
   }
 
+  // The same choice for many "to review" rows at once: one pass over the ledger instead of one per row, which froze
+  // the page for a few hundred peers (M4-16).
+  function reviewCategoryMany(ledger, ids, categoryId) {
+    const base = normalize(ledger);
+    if (!base.categories.some(c => c.id === categoryId && !c.archived && !c.isGroup)) return null;
+    const wanted = new Set(ids || []);
+    const now = Date.now();
+    let first = null;
+    base.transactions = base.transactions.map(t => {
+      if (!wanted.has(t.id) || t.transfer || t.categoryReason !== "fallback: no matching category rule") return t;
+      first = first || t;
+      const next = { ...t, categoryId, categorySource: "manual", updatedAt: now };
+      delete next.categoryReason;
+      return next;
+    });
+    return first ? rememberCategoryHint(base, first.note, categoryId) : base;
+  }
+
   // Privacy boundary: only this sanitized string may enter an AI request, never a transaction object.
   function aiTidyText(text, ledger, holderNames = []) {
-    let value = String(text || "").replace(/\s+/g, " ");
+    // E-mail addresses go first, before name parts could cut them in half (M3-25).
+    let value = String(text || "").replace(/\s+/g, " ").replace(/[\p{L}\d._%+-]+@[\p{L}\d.-]+\.\p{L}{2,}/gu, " ");
     const names = [...(ledger.settings.ownerNames || []), ...holderNames];
     for (const token of [...names, ...ledger.accounts.map(a => a.iban || "")]) {
       if (token.trim()) value = value.replace(new RegExp(token.trim().replace(/\s+/g, " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu"), " ");
@@ -3504,7 +3617,15 @@
     const fold = name => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/([aou])e/g, "$1");
     const parts = new Set(names.flatMap(name => (name.match(/\p{L}[\p{L}\p{M}]*/gu) || []).filter(part => part.normalize("NFC").length >= 3).map(fold)));
     value = value.replace(/\p{L}[\p{L}\p{M}]*/gu, word => parts.has(fold(word)) ? " " : word);
-    return value.replace(/\b[A-Z]{2}\s*\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b/giu, " ")
+    // Chinese names are two or three characters inside a run of text, and "Muster, Max" puts the family name
+    // first: both are taken out as text, not only as whole words (M3-25).
+    for (const name of names) {
+      for (const han of String(name).match(/\p{Script=Han}{2,}/gu) || []) value = value.split(han).join(" ");
+      const words = String(name).match(/\p{L}[\p{L}\p{M}]*/gu) || [];
+      if (words.length >= 2) value = value.replace(new RegExp(`${words.at(-1)}\\s*,?\\s*${words[0]}`, "giu"), " ");
+    }
+    // An IBAN glued to the word before it (no word boundary in front) (M3-25).
+    return value.replace(/[A-Z]{2}\s*\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b/gu, " ")
       .replace(/\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b/g, " ")
       .replace(/\d{6,}/g, " ")
       .replace(/(?:[€$£¥]\s*)?\b\d+(?:[.,]\d+)*(?:\s*(?:EUR|USD|GBP|CNY|CHF|JPY))?\b/gi, " ")
@@ -3572,7 +3693,7 @@
         unique.set(key, { text, key, ids: [], originals: {} });
       }
       const item = unique.get(key);
-      item.ids.push(tx.id); item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName };
+      item.ids.push(tx.id); item.originals[tx.id] = { note: tx.note, categoryId: tx.categoryId, displayName: tx.displayName, merchantName: base.meta.merchantNames?.[aiMerchantKey(tx.note)] };
     }
     // Send only the built-in taxonomy. Custom labels can contain private names; keep them on device.
     const categories = base.categories.filter(c => !c.archived && !c.isGroup
@@ -3682,6 +3803,8 @@
       const tx = base.transactions.find(t => t.id === item.id);
       if (!selected.has(item.id) || !tx || tx.note !== item.note || tx.categoryId !== item.original?.categoryId || tx.displayName !== item.original?.displayName || typeof item.displayName !== "string" || !item.displayName.trim()
         || item.displayName.length > 60 || tx.transfer || tx.accountTransfer) continue;
+      // The shop was renamed by hand while the AI was answering: that name stays (M4-18).
+      if (item.original && Object.hasOwn(item.original, "merchantName") && base.meta.merchantNames[aiMerchantKey(tx.note)] !== item.original.merchantName) continue;
       const before = { id: tx.id, note: tx.note, displayName: tx.displayName, categoryId: tx.categoryId, categoryReason: tx.categoryReason, categorySource: tx.categorySource, updatedAt: tx.updatedAt };
       const cat = base.categories.find(c => c.id === item.categoryId && !c.archived && !c.isGroup && c.kind === (tx.amountMinor < 0 ? "expense" : "income"));
       if (cat && tx.categoryReason === "fallback: no matching category rule") base = reviewCategory(base, tx.id, cat.id)?.ledger || base;
@@ -3973,6 +4096,7 @@
     parseQuickEntry,
     inferCategoryFromNote,
     rememberCategoryHint,
+    reviewCategoryMany,
     normalizeNoteHintKey,
     weekRangeMondayLocal,
     autoPostDueMonthlyRecurring,

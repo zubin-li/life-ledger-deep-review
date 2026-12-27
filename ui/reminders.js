@@ -64,8 +64,11 @@ export async function sendReminderNotification(isTest = false) {
     tag: isTest ? "life-ledger-reminder-test" : `life-ledger-reminder-${isoDate(new Date())}`,
     renotify: false,
   };
-  if ("serviceWorker" in navigator) {
-    const registration = await navigator.serviceWorker.ready;
+  // No active service worker (blocked, still installing): don't wait forever, fall back after 3 s (M5-20).
+  const registration = "serviceWorker" in navigator
+    ? await Promise.race([navigator.serviceWorker.ready, new Promise(resolve => setTimeout(resolve, 3000, null))])
+    : null;
+  if (registration) {
     await registration.showNotification(tr("title"), options);
   } else {
     new Notification(tr("title"), options);
@@ -74,12 +77,15 @@ export async function sendReminderNotification(isTest = false) {
 }
 
 export async function maybeSendDailyReminder() {
+  // Settings changed in another tab count: re-read before deciding, and only add lastSent afterwards (M5-21).
+  const latest = loadReminderSettings();
+  if (JSON.stringify(latest) !== JSON.stringify(settings)) { settings = latest; emit(); }
   if (!settings.enabled || reminderPermission() !== "granted") return;
   const now = new Date();
   const today = isoDate(now);
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   if (currentTime < settings.time || settings.lastSent === today) return;
-  if (await sendReminderNotification()) write({ ...settings, lastSent: today });
+  if (await sendReminderNotification()) write({ ...loadReminderSettings(), lastSent: today });
 }
 
 function armReminderClock() {

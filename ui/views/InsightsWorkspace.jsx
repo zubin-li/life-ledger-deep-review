@@ -4,11 +4,11 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../../core/insights.js";
 import { isoWeekKey } from "../../core/model.js";
-import { readData, updateData, useViewTick } from "../data-store.js";
+import { dataReady, readData, updateData, useViewTick } from "../data-store.js";
 import { languageText as t } from "../i18n.js";
 import { showToast } from "../toast-store.js";
 import { dateLocale } from "../week-journal.js";
-import { imageUrl, storeImages } from "../insight-media.js";
+import { imageUrl, purgeDeletedImages, storeImages } from "../insight-media.js";
 import { afterRender, restartClass } from "../motion.js";
 import { PageArt } from "../kit/PageArt.jsx";
 
@@ -223,6 +223,13 @@ export function InsightsWorkspace() {
   const [box, setBox] = useState(null);
   const host = useRef(null), body = useRef(null), qTimer = useRef(0);
   const repaint = animate => setPaint(p => ({ n: p.n + 1, animate }));
+  // Once, the first time the page paints real data (the core and the cloud mode are ready by then) (M6-22).
+  const purged = useRef(false);
+  useEffect(() => {
+    if (!tick || purged.current || !dataReady()) return;
+    purged.current = true;
+    purgeDeletedImages(I.data(readData())).catch(() => {});
+  }, [tick]);
 
   const d = tick ? I.data(readData()) : I.empty();
   const live = w => (d.weeks[w]?.items || []).filter(i => !d.deleted[i.id] || leaving.has(i.id));

@@ -69,7 +69,12 @@ export function bindPageEvents() {
     autoGrowTextarea($("#weeklyOutputText"));
     setDailyToolPage(window.LifeLedgerDailyTool.page(), { smooth: false });
   }, { passive: true });
-  document.addEventListener("keydown", event => { if (event.key === "Escape") closeDrawer(); }, true);
+  // Esc closes only the top layer: a dialog or sheet above the drawer handles it itself (M5-38).
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (document.querySelector("dialog[open], .money-open, .today-ledger-sheet.is-open")) return;
+    closeDrawer();
+  }, true);
   bindGlobalKeyboardShortcuts();
 }
 

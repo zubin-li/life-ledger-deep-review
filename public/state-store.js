@@ -85,6 +85,9 @@
       const check = await request(database.transaction(STORE).objectStore(STORE).get(key));
       if (check !== (keepCurrent ? current : legacy)) throw new Error(`IndexedDB copy of ${key} did not verify`);
       memory.set(key, check);
+      // Marked before the first original goes: a failure on a later key must not fall back to a localStorage
+      // that no longer holds this one and show an empty app (M2-12).
+      root.localStorage.setItem(MOVED_KEY, "1");
       root.localStorage.removeItem(key);
     }
   }
@@ -132,6 +135,7 @@
 
   async function drain() {
     writing = true;
+    let reopened = false;
     while (pending.size && db) {
       const batch = [...pending];
       pending.clear();
@@ -157,6 +161,11 @@
       } catch (error) {
         // Keep the unsaved values (unless a newer one is queued) so the next save retries them.
         for (const [key, value] of batch) if (!pending.has(key)) pending.set(key, value);
+        // A connection the browser closed (storage pressure, another tab upgrading) is opened again once (M2-24).
+        if (error?.name === "InvalidStateError" && !reopened) {
+          reopened = true;
+          try { db = await openDb(); continue; } catch {}
+        }
         lastError = error;
         errorHandler?.(error);
         break;
@@ -189,6 +198,8 @@
     keys() { return db ? [...memory.keys()] : []; },
     // Resolves with the last write error (null when everything reached disk).
     flush() {
+      // Waiting for a save retries what an earlier failure left queued, instead of answering with the old error (M2-24).
+      if (!writing && pending.size && db) void drain();
       if (!writing) return Promise.resolve(lastError);
       return new Promise(resolve => flushWaiters.push(resolve));
     },
@@ -211,12 +222,14 @@
     let loadFired = document.readyState === "complete";
     void loaded.then(() => { loadFired = true; });
     Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
-    const add = tag => new Promise(resolve => {
+    const add = tag => new Promise((resolve, reject) => {
       const script = document.createElement("script");
       if (tag.type) script.type = tag.type;
       script.src = tag.getAttribute("src");
       script.async = false;
-      script.onload = script.onerror = () => resolve();
+      script.onload = () => resolve();
+      // A page script that fails to load stops the start with a visible message instead of a half-working page (ARCH-18).
+      script.onerror = () => reject(new Error(`Script load failed: ${script.src}`));
       document.body.appendChild(script);
     });
     // React renders the whole document first (ui/app.jsx), so every page script finds its elements; then
@@ -239,6 +252,16 @@
         delete document.readyState;
         document.dispatchEvent(new Event("DOMContentLoaded"));
         if (loadFired) root.dispatchEvent(new Event("load"));
+      })
+      .catch(error => {
+        delete document.readyState;
+        console.error("Life Ledger failed to start", error);
+        const note = document.createElement("div");
+        note.setAttribute("role", "alert");
+        note.style.cssText = "position:fixed;inset:auto 16px 16px;z-index:99999;padding:12px 16px;border-radius:10px;background:#7f1d1d;color:#fff;font:14px system-ui";
+        note.textContent = "Life Ledger could not finish loading. Please reload the page. / 加载未完成，请刷新页面。";
+        document.body.appendChild(note);
+        throw error;
       });
   }
 

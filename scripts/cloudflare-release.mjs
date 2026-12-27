@@ -145,7 +145,8 @@ function defaultRunner(cmd, cmdArgs, options = {}) {
   });
   return {
     status: result.status ?? 1,
-    stdout: redactText(result.stdout || ""),
+    // Machine-read output (deployment JSON) is kept whole; only what is printed gets shortened (M8-7).
+    stdout: redactText(result.stdout || "", Number.MAX_SAFE_INTEGER),
     stderr: redactText(result.stderr || ""),
   };
 }
@@ -317,7 +318,10 @@ export function runPreflight(deps = {}) {
     remoteInventory,
   };
   const path = writeManifest(manifest, deps.manifestDir || MANIFEST_DIR);
-  const ok = localGates.ok && (remoteInventory.ok || remoteInventory.skipped);
+  // Live deployments but no single one to roll back to (e.g. a 50/50 split): stop before any migration (M8-6).
+  const ambiguousRollback = !remoteInventory.skipped && Array.isArray(remoteInventoryRaw.deployments)
+    && remoteInventoryRaw.deployments.length > 0 && !manifest.previousDeployment;
+  const ok = localGates.ok && (remoteInventory.ok || remoteInventory.skipped) && !ambiguousRollback;
   return { ok, path, manifest: allowlistManifest(manifest) };
 }
 
@@ -484,9 +488,12 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   if (command === "deploy") {
+    // The page bundle must match its sources, or an old build would go live (M8-5).
+    await (await import("./build-ui.mjs")).assertUIBuilt();
     const result = runDeploy({ confirm: flags.confirm });
     if (!result.ok) {
-      console.error(redactText(result.error || "deploy failed"));
+      // The real cause from wrangler, not only "deploy failed" (M8-30).
+      console.error(redactText([result.error || "deploy failed", result.migration?.stderr, result.deploy?.stderr].filter(Boolean).join("\n")));
       process.exit(2);
     }
     console.log(result.preflightPath);
@@ -494,7 +501,8 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   if (command === "verify") {
-    const result = await runVerify({ url: flags.url, env: process.env });
+    // Verify against the commit being released, so an older build answering cannot pass (M8-4).
+    const result = await runVerify({ url: flags.url, env: process.env, expected: { buildSha: process.env.BUILD_SHA || gitCommitSha() } });
     if (!result.ok) {
       console.error(redactText(JSON.stringify(result.failures || result.error)));
       process.exit(2);

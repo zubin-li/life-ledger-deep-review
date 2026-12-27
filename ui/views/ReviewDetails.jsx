@@ -35,13 +35,20 @@ function monthModel() {
     const version = versionFor(h, dates.at(-1));
     const count = elapsed.filter(date => getLog(date).completed.includes(h.id)).length;
     if (version?.frequency === "daily") {
-      const denominator = Math.max(1, elapsed.length);
-      return { habit: h, daily: true, count, denominator, rate: Math.round(count / denominator * 100) };
+      // Only days the habit applied to count, same as the habit page and analytics (ARCH-5).
+      const eligible = elapsed.filter(date => versionFor(h, date)?.frequency === "daily");
+      const done = eligible.filter(date => getLog(date).completed.includes(h.id)).length;
+      const denominator = Math.max(1, eligible.length);
+      return { habit: h, daily: true, count: done, denominator, rate: Math.round(done / denominator * 100) };
     }
     const groups = periodDateGroups(elapsed, version?.frequency);
     const target = periodTargetFor(version);
-    const met = groups.filter(group => group.filter(date => getLog(date).completed.includes(h.id)).length >= target).length;
-    return { habit: h, daily: false, count, met, periods: groups.length, rate: Math.round(met / Math.max(1, groups.length) * 100) };
+    const hit = group => group.filter(date => getLog(date).completed.includes(h.id)).length >= target;
+    // A week cut by the month edge or still running is not a miss yet: it counts only once met (M6-26).
+    const whole = group => (version?.frequency === "monthly" ? group.length === dates.length : group.length === 7);
+    const met = groups.filter(hit).length;
+    const periods = groups.filter(group => hit(group) || whole(group)).length;
+    return { habit: h, daily: false, count, met, periods, rate: Math.round(met / Math.max(1, periods) * 100) };
   });
   return { year, month, dates, habits, scores };
 }
@@ -152,7 +159,10 @@ function focusModel({ year, month }) {
     const sessions = focusSessionsBetween(`${pageState.selectedFocusReviewMonth}-01`, isoDate(new Date(y, m, 0, 12)));
     const total = minutesOf(sessions);
     const previous = new Date(y, m - 2, 1, 12), previousKey = monthKey(previous);
-    const difference = Math.round(total - minutesOf(focusSessionsBetween(`${previousKey}-01`, isoDate(new Date(previous.getFullYear(), previous.getMonth() + 1, 0, 12)))));
+    // This month so far vs the same days of last month; past months compare whole months (M6-20).
+    const prevLast = new Date(previous.getFullYear(), previous.getMonth() + 1, 0, 12);
+    const prevEnd = pageState.selectedFocusReviewMonth === monthKey(new Date()) ? new Date(previous.getFullYear(), previous.getMonth(), Math.min(new Date().getDate(), prevLast.getDate()), 12) : prevLast;
+    const difference = Math.round(total - minutesOf(focusSessionsBetween(`${previousKey}-01`, isoDate(prevEnd))));
     const activeDays = daily.filter(item => item.minutes > 0).length;
     const max = Math.max(1, ...daily.map(item => item.minutes));
     return {
@@ -194,7 +204,7 @@ function focusModel({ year, month }) {
   };
 }
 
-const MONTH_OPTIONS = Array.from({ length: 120 }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
+const MONTH_OPTIONS = Array.from({ length: 12 * (Math.max(2035, new Date().getFullYear() + 5) - 2025) }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
 
 function FocusReview({ model, tick, lang }) {
   const focus = model ? focusModel(model) : null;
