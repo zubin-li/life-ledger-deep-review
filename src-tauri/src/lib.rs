@@ -213,12 +213,32 @@ fn show_launcher(app: &AppHandle) {
 /// Settings → "Switch to local / sync mode": forget the remembered workspace (so the next start asks again)
 /// and bring back the start window. The current window stays open until the user picks.
 #[tauri::command]
-fn switch_workspace(app: AppHandle) -> Result<(), String> {
-    if let Some(path) = last_workspace_path(&app) {
-        let _ = fs::remove_file(path);
+fn switch_workspace(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    let removed = last_workspace_path(&app).map_or(Ok(()), |path| remove_remembered(&path));
+    if removed.is_err() {
+        // the Settings page ignores the result, so say it here (M7-9)
+        show_alert(window, menu_label(&current_menu_language(), "switch_failed").into());
     }
     show_launcher(&app);
-    Ok(())
+    removed
+}
+
+/// Removes the remembered workspace. Already gone counts as done; any other failure is reported (M7-9).
+fn remove_remembered(path: &std::path::Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// "Forget" drops a remembered cloud address only; a remembered local workspace stays.
+fn forget_cloud(path: &std::path::Path) -> Result<(), String> {
+    match fs::read_to_string(path) {
+        Ok(saved) if !matches!(classify_workspace(&saved), Some(Workspace::Cloud(_))) => Ok(()),
+        // unreadable is not the same as forgotten
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => remove_remembered(path),
+    }
 }
 
 fn hide_launcher(app: &AppHandle) {
@@ -336,6 +356,11 @@ fn menu_label(lang: &str, key: &str) -> &'static str {
         "import_backup" => ["导入备份…", "Import Backup…", "Backup importieren …"],
         "workspace_switch" => ["切换工作区…", "Switch Workspace…", "Arbeitsbereich wechseln …"],
         "cloud_sign_out" => ["退出云端登录", "Sign Out of Cloud", "Von der Cloud abmelden"],
+        "switch_failed" => [
+            "无法清除记住的工作区，下次启动时可能仍会打开它。",
+            "Couldn't clear the remembered workspace, so the next start may still open it.",
+            "Der gemerkte Arbeitsbereich konnte nicht gelöscht werden. Beim nächsten Start wird er eventuell wieder geöffnet.",
+        ],
         "close" => ["关闭窗口", "Close Window", "Fenster schließen"],
         "edit" => ["编辑", "Edit", "Bearbeiten"],
         "undo" => ["撤销", "Undo", "Widerrufen"],
@@ -540,11 +565,7 @@ fn open_setup_guide(lang: String) -> Result<(), String> {
 
 #[tauri::command]
 fn forget_workspace(app: AppHandle) -> Result<(), String> {
-    // "Forget" drops the cloud address only; a remembered local workspace stays.
-    if let (Some(Workspace::Cloud(_)), Some(path)) = (load_last_workspace(&app), last_workspace_path(&app)) {
-        let _ = fs::remove_file(path);
-    }
-    Ok(())
+    last_workspace_path(&app).map_or(Ok(()), |path| forget_cloud(&path))
 }
 
 #[cfg(all(feature = "qa", target_os = "macos"))]
@@ -1190,7 +1211,7 @@ mod tests {
     #[test]
     fn menu_labels_cover_every_language() {
         use super::menu_label;
-        for key in ["settings", "file", "new_habit", "view_longrange", "sidebar_toggle", "window", "zoom"] {
+        for key in ["switch_failed", "settings", "file", "new_habit", "view_longrange", "sidebar_toggle", "window", "zoom"] {
             for lang in ["zh", "en", "de"] {
                 assert!(!menu_label(lang, key).is_empty(), "{key} {lang}");
             }
@@ -1348,6 +1369,26 @@ mod tests {
         let url = super::logout_url("https://b.example.com:8443/app?tenant=acme#x").unwrap();
         assert_eq!(url.as_str(), "https://b.example.com:8443/cdn-cgi/access/logout");
         assert_eq!(super::logout_url(""), None);
+    }
+
+    #[test]
+    fn forgetting_reports_failures_and_keeps_a_local_workspace() {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ll-forget-test-{}-{}", std::process::id(), nonce));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("last-workspace.txt");
+        assert_eq!(super::remove_remembered(&file), Ok(()), "already gone");
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        std::fs::write(&file, "local").unwrap();
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        assert!(file.exists(), "a remembered local workspace stays");
+        std::fs::write(&file, "https://example.com/app").unwrap();
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        assert!(!file.exists());
+        // a directory can be neither read nor removed as a file
+        assert!(super::remove_remembered(&dir).is_err());
+        assert!(super::forget_cloud(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

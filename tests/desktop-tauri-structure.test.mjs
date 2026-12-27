@@ -47,7 +47,8 @@ test("every workspace open is remembered, and sign-out follows the cloud window"
   assert.match(body("remember_cloud"), /CLOUD_URL[^;]*= url\.clone\(\);\s*save_last_workspace\(app, &Workspace::Cloud\(url\)\)/);
   assert.match(body("sign_out_of_cloud"), /logout_url\(&CLOUD_URL/);
   assert.doesNotMatch(body("sign_out_of_cloud"), /last_workspace/);
-  assert.match(body("forget_workspace"), /Some\(Workspace::Cloud\(_\)\)/);
+  assert.match(body("forget_workspace"), /forget_cloud\(&path\)/);
+  assert.match(body("forget_cloud"), /Some\(Workspace::Cloud\(_\)\)/);
 });
 
 test("menu commands go to one window and the shell listens as that window only", () => {

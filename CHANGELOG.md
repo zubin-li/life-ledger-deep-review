@@ -11,6 +11,7 @@ All notable changes are documented here.
 - Desktop: the app's own windows run under a Content Security Policy (scripts from the app only; https endpoints stay reachable); the cloud window is unchanged (M7-16).
 - Mac app: switching workspace with a window already open is remembered, "Sign Out of Cloud" acts on the deployment the cloud window shows, and "Forget" no longer drops a remembered local workspace (M7-5, M7-6).
 - Mac app: with the local and cloud windows both open, a menu command now runs only in the window it was meant for (M7-7).
+- Mac app: "Forget" and "Switch Workspace" now say so when the remembered workspace could not be removed, instead of reporting success (M7-9).
 
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 
