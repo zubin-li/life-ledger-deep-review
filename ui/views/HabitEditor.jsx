@@ -70,7 +70,7 @@ const frequencyOptions = () => (
 );
 
 // ── Dialog ───────────────────────────────────────────────────────────────────────────────────────────────
-const BLANK = { name: "", note: "", icon: "target", color: "sage", target: 30, unit: "分钟", trackingMode: "check", frequency: "daily", scheduleTime: "", periodTarget: 3, countsTowardDaily: false, effectiveDate: "" };
+const BLANK = { name: "", note: "", icon: "target", color: "sage", target: 30, unit: "", trackingMode: "check", frequency: "daily", scheduleTime: "", periodTarget: 3, countsTowardDaily: false, effectiveDate: "" };
 const dialog = store({ draft: BLANK, opened: 0, habitId: null });
 
 export function openHabitDialog(id = null) {
@@ -86,7 +86,7 @@ export function openHabitDialog(id = null) {
       icon: habit ? iconKey(habit) : "target",
       color: habit?.color || "sage",
       target: v?.target || 30,
-      unit: v?.unit || "分钟",
+      unit: v?.unit || languageText("分钟", "min", "Min."), // the default unit follows the app language (M5-42)
       trackingMode: v ? trackingModeFor(v) : "check",
       frequency: v?.frequency || "daily",
       scheduleTime: v?.scheduleTime || String(v?.unit || "").match(/^(\d{1,2}:\d{2})/)?.[1] || "",

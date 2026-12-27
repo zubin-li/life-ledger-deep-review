@@ -74,7 +74,11 @@ export function calendarMonthRange(date) {
   return { key: `${year}-${String(month + 1).padStart(2, "0")}`, start, end };
 }
 
+// Bumped on every reset: a month that was still loading when the calendar was disconnected or refreshed is
+// dropped when it answers, instead of bringing the old events back (M2-27).
+let calendarGeneration = 0;
 export function resetCalendarEventCache() {
+  calendarGeneration += 1;
   googleCalendarEvents.clear();
   googleCalendarLoadedMonths.clear();
   googleCalendarLoadingMonths.clear();
@@ -89,12 +93,35 @@ export function calendarEventTime(value, allDay) {
   }).format(date);
 }
 
+// The day an event belongs to is read in this device's zone (a New York 20:00 is the next morning in Berlin), and
+// an event over several days shows on each of them (M1-25, M1-26).
+function localDayOf(value) {
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? String(value || "").slice(0, 10) : isoDate(at);
+}
+function eventCoversDate(event, date) {
+  let first, last;
+  if (event.allDay) {
+    first = String(event.start || event.date || "").slice(0, 10);
+    const end = parseDate(String(event.end || first).slice(0, 10));
+    end.setDate(end.getDate() - 1); // an all-day end date is the day after
+    last = isoDate(end);
+  } else {
+    first = localDayOf(event.start);
+    const end = new Date(new Date(event.end || event.start).getTime() - 1);
+    last = Number.isNaN(end.getTime()) ? first : isoDate(end);
+  }
+  if (!first) first = event.date;
+  if (!last || last < first) last = first;
+  return date >= first && date <= last;
+}
+
 export function calendarEventsForDate(date) {
   if (pageState.dayPlanPrototype) return calendarPreviewEvents(date);
   // sample workspace: the persona's own calendar, until a real calendar is connected
   if (!pageState.googleCalendar.connected && demoWorkspaceApi()?.isDemoActive(readData())) return demoWorkspaceApi().demoScheduleFor(pageState.currentLang, date, new Date());
   return [...googleCalendarEvents.values()]
-    .filter(event => event.date === date)
+    .filter(event => eventCoversDate(event, date))
     .map(event => ({
       ...event,
       routine: Boolean(event.recurring),
@@ -109,11 +136,17 @@ export async function loadGoogleCalendarMonth(date, options = {}) {
   const range = calendarMonthRange(date);
   if (!options.force && (googleCalendarLoadedMonths.has(range.key) || googleCalendarLoadingMonths.has(range.key))) return;
   googleCalendarLoadingMonths.add(range.key);
+  const generation = calendarGeneration;
   renderDaySchedule();
   globalThis.LifeLedgerViews.render("weekCalendar");
   try {
-    const query = new URLSearchParams({ timeMin: range.start.toISOString(), timeMax: range.end.toISOString() });
+    const query = new URLSearchParams({
+      timeMin: range.start.toISOString(), timeMax: range.end.toISOString(),
+      startDate: isoDate(range.start), endDate: isoDate(range.end),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    });
     const payload = await calendarApi(`events?${query}`);
+    if (generation !== calendarGeneration) return;
     const startKey = isoDate(range.start), endKey = isoDate(range.end);
     for (const [id, event] of googleCalendarEvents) {
       if (event.date >= startKey && event.date < endKey) googleCalendarEvents.delete(id);
@@ -183,7 +216,8 @@ export async function openGoogleCalendarSettings() {
 }
 
 export async function connectGoogleCalendar() {
-  if (pageState.googleCalendar.accounts.length >= 2) {
+  // At the limit an account whose access expired can still be re-authorised in place (M1-20).
+  if (pageState.googleCalendar.accounts.length >= 2 && !pageState.googleCalendar.accounts.some(account => account.errorCode)) {
     setCalendarSettingsStatus(tr("calendarSync.accountLimit"), true);
     return;
   }
@@ -200,10 +234,14 @@ export async function connectGoogleCalendar() {
 }
 
 export async function saveGoogleCalendarPreferences() {
-  const accounts = $$(".calendar-account-card", $("#calendarAccountsList")).map(card => ({
-    connectionId: card.dataset.connectionId,
-    selectedCalendarIds: $$('input:checked', card).map(input => input.value),
-  }));
+  // An account that could not be read shows no calendars; leaving it out keeps its saved choice (M1-4).
+  const unreadable = new Set(pageState.googleCalendar.accounts.filter(account => account.errorCode).map(account => account.connectionId));
+  const accounts = $$(".calendar-account-card", $("#calendarAccountsList"))
+    .filter(card => !unreadable.has(card.dataset.connectionId))
+    .map(card => ({
+      connectionId: card.dataset.connectionId,
+      selectedCalendarIds: $$('input:checked', card).map(input => input.value),
+    }));
   if (!accounts.some(account => account.selectedCalendarIds.length)) {
     setCalendarSettingsStatus(tr("calendarSync.noCalendars"), true);
     return;
@@ -248,7 +286,7 @@ export async function disconnectGoogleCalendar(connectionId) {
     renderCalendarConnection();
     renderDailyGoals();
     renderCalendar();
-    showToast(tr("calendarSync.disconnected"));
+    showToast(tr(payload.revokeFailed ? "calendarSync.revokeFailed" : "calendarSync.disconnected"));
   } catch (error) {
     setCalendarSettingsStatus(tr("calendarSync.error"), true);
   }

@@ -414,7 +414,17 @@ function List({ ledger, ym }) {
   // Uncontrolled search box (typing re-renders after a pause); follow resets such as Escape.
   useLayoutEffect(() => { if (search.current && search.current.value !== f.search) search.current.value = f.search; });
   const groupsAll = core().filterMoneyRows(ledger, ym, listFilterOpts(ledger));
-  const groups = ui.listExpanded ? groupsAll : groupsAll.slice(0, 7);
+  // Collapsed: 7 days and at most ~120 rows, so one day with hundreds of imports still opens quickly (M4-29).
+  const groups = ui.listExpanded ? groupsAll : (() => {
+    const out = []; let budget = 120;
+    for (const g of groupsAll.slice(0, 7)) {
+      if (budget <= 0) break;
+      out.push(g.rows.length > budget ? { ...g, rows: g.rows.slice(0, budget) } : g);
+      budget -= g.rows.length;
+    }
+    return out;
+  })();
+  const listCut = !ui.listExpanded && (groupsAll.length > groups.length || groups.some((g, i) => g.rows.length < groupsAll[i].rows.length));
   const rows = groupsAll.flatMap(g => g.rows);
   const count = rows.length;
   const spend = rows.filter(tx => tx.currency === ledger.settings.defaultCurrency && core().isExpenseTx(ledger, tx)).reduce((s, tx) => s - tx.amountMinor, 0);
@@ -437,7 +447,8 @@ function List({ ledger, ym }) {
       <header className="module-header"><div><span className="kicker">{t("全部记录", "All entries", "Alle Einträge")}</span><h3 className="module-title">{head}</h3></div></header>
       <div className="money-filters money-filters--calm">
         <input ref={search} className="money-input money-search" type="search" data-filter="search" defaultValue={f.search} placeholder={t("搜索", "Search", "Suche")} aria-label={t("搜索", "Search", "Suche")}
-          onChange={e => { ui.filters.search = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(render, 180); }} />
+          onChange={e => { ui.filters.search = e.target.value; clearTimeout(searchTimer); if (!e.nativeEvent.isComposing) searchTimer = setTimeout(render, 180); }}
+          onCompositionEnd={e => { ui.filters.search = e.currentTarget.value; clearTimeout(searchTimer); searchTimer = setTimeout(render, 180); }} />{/* no redraw mid-IME (pinyin) input (M4-21) */}
         <button className="secondary-button money-filter-btn" type="button" data-filter-open="" aria-expanded={ui.filterOpen} onClick={() => { ui.filterOpen = !ui.filterOpen; render(); }}>{t("筛选", "Filter", "Filter")}</button>
         {pop}
       </div>
@@ -448,7 +459,7 @@ function List({ ledger, ym }) {
           <ul className="money-rows">{g.rows.map(tx => <TxRow key={tx.id} ledger={ledger} tx={tx} />)}</ul>
         </section>
       )) : <p className="money-empty">{chips.length || f.search || Object.values(f).some(Boolean) ? t("没有符合筛选的记录。", "No entries match these filters.", "Keine passenden Einträge.") : t("这个月还没有记录。", "No entries this month.", "Noch keine Einträge in diesem Monat.")}</p>}
-      {!ui.listExpanded && groupsAll.length > 7 ? <button className="secondary-button money-list-more" type="button" data-money-list-more="" onClick={() => { ui.listExpanded = true; render(); }}>{t("显示更多", "Show more", "Mehr anzeigen")}</button> : null}
+      {listCut ? <button className="secondary-button money-list-more" type="button" data-money-list-more="" onClick={() => { ui.listExpanded = true; render(); }}>{t("显示更多", "Show more", "Mehr anzeigen")}</button> : null}
       <div className="money-list-foot"><span>{t("外币按记账当日汇率折算", "Foreign amounts converted at the entry-date rate", "Fremdwährungen zum Kurs am Buchungstag umgerechnet")}</span></div>
     </article>
   );

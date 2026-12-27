@@ -234,11 +234,22 @@ export function localStore() {
   };
 }
 
+async function contentId(date, blob) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await new Blob([date, blob]).arrayBuffer()));
+  const hex = [...bytes.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 export function cloudStore() {
   return {
     async list(from, to) {
-      const data = await responseJson(await fetch(`/api/photos?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { credentials: "same-origin" }));
-      return data.photos || [];
+      const photos = [];
+      for (let page = 0; page < 50; page++) {
+        const data = await responseJson(await fetch(`/api/photos?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&offset=${photos.length}`, { credentials: "same-origin" }));
+        photos.push(...(data.photos || []));
+        if (!data.more) break; // the library has more than one page: keep reading (M1-13)
+      }
+      return photos;
     },
     async save(date, blob, width, height, backupId = "") {
       const form = new FormData();
@@ -246,7 +257,8 @@ export function cloudStore() {
       form.set("date", date);
       form.set("width", String(width || 1));
       form.set("height", String(height || 1));
-      if (backupId) form.set("sourceId", backupId);
+      // A retried upload of the same picture for the same day carries the same id, so it is stored once (M1-8).
+      form.set("sourceId", backupId || await contentId(date, blob));
       const data = await responseJson(await fetch("/api/photos", { method: "POST", body: form, credentials: "same-origin" }));
       return data.photo;
     },

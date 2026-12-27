@@ -30,14 +30,17 @@ export async function probeD1SchemaReadiness(db) {
     return { bindingPresent: false, revisionColumnReady: false, error: "D1 binding missing" };
   }
   try {
+    // Migration 0007 (state_parts) is checked too: without it a growing ledger stops saving (M1-6).
     const row = await db.prepare(
-      "SELECT COUNT(*) AS column_count FROM pragma_table_info('states') WHERE name = 'revision'",
+      "SELECT (SELECT COUNT(*) FROM pragma_table_info('states') WHERE name = 'revision') AS column_count, "
+      + "(SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'state_parts') AS parts_table_count",
     ).bind().first();
     const columnCount = Number(row?.column_count ?? 0);
+    const ready = columnCount === 1 && Number(row?.parts_table_count ?? 0) === 1;
     return {
       bindingPresent: true,
-      revisionColumnReady: columnCount === 1,
-      d1SchemaRevision: columnCount === 1 ? D1_SCHEMA_REVISION : null,
+      revisionColumnReady: ready,
+      d1SchemaRevision: ready ? D1_SCHEMA_REVISION : null,
     };
   } catch (error) {
     return {

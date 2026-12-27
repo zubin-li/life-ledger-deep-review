@@ -9,7 +9,9 @@ import { resetPreviewDemoWorkspace, clearDemoWorkspace } from "../demo.js";
 import { restartClass } from "../motion.js";
 
 const FLAGS = { zh: "🇨🇳", de: "🇩🇪", en: "🇬🇧" };
-const YEARS = Array.from({ length: 10 }, (_, i) => 2026 + i);
+// The list grows with time instead of stopping at 2035; a year already open always appears (M5-41).
+const LAST_YEAR = Math.max(2035, new Date().getFullYear() + 5);
+const yearsFor = shown => Array.from({ length: LAST_YEAR - Math.min(2026, shown || 2026) + 1 }, (_, i) => Math.min(2026, shown || 2026) + i);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
 
@@ -80,7 +82,7 @@ export function Topbar() {
           <div className="date-jump">
             <select id="yearSelect" aria-label={pick(s.lang, "选择年份", "Select year", "Jahr wählen")} value={s.year}
               onChange={event => jumpToMonth(Number(event.target.value), s.month)}>
-              {YEARS.map(year => <option key={year} value={year}>{year}</option>)}
+              {yearsFor(s.year).map(year => <option key={year} value={year}>{year}</option>)}
             </select>
             <span>{t("yearSuffix")}</span>
             <select id="monthSelect" aria-label={pick(s.lang, "选择月份", "Select month", "Monat wählen")} value={s.month}

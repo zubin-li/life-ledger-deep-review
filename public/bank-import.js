@@ -32,6 +32,9 @@
 
   function decodeBytes(uint8) {
     const u8 = uint8 instanceof Uint8Array ? uint8 : new Uint8Array(uint8 || []);
+    // Excel's "Unicode text" export is UTF-16 with a byte-order mark (M3-34).
+    if (u8[0] === 0xff && u8[1] === 0xfe) return new TextDecoder("utf-16le").decode(u8.subarray(2));
+    if (u8[0] === 0xfe && u8[1] === 0xff) return new TextDecoder("utf-16be").decode(u8.subarray(2));
     // Valid UTF-8 is UTF-8: a real Windows-1252 export with any umlaut or € fails the strict decode.
     try {
       return new TextDecoder("utf-8", { fatal: true }).decode(u8);
@@ -50,6 +53,9 @@
   }
 
   async function parseFile(bytes, name = "") {
+    // A bank statement is far below 8 MB; anything larger would freeze the page while it is paired (M3-30).
+    const size = bytes?.byteLength ?? bytes?.length ?? 0;
+    if (!/\.xlsx$/i.test(name) && size > 8 * 1024 * 1024) throw new Error("Statement file is too large (over 8 MB). Export a shorter date range.");
     if (!/\.xlsx$/i.test(name)) return parseStatement(decodeBytes(bytes));
     // Read the ZIP directory so files written with data descriptors also work.
     const data = new Uint8Array(bytes);
@@ -143,14 +149,27 @@
     return parsed;
   }
 
+  // Only a day that exists on the calendar: 31.02. is unreadable, not booked as a date that never was (M3-15).
+  function realIso(iso) {
+    // A year like 9999 is a typo; listed as unreadable instead of stretching every month range to it (M3-16).
+    if (!ISO_DATE.test(iso) || iso < "1970" || iso > "2199") return "";
+    const at = new Date(`${iso}T12:00:00Z`);
+    return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === iso ? iso : "";
+  }
+
   function parseGermanDate(value) {
     const s = String(value || "").trim().replace(/^"|"$/g, "");
+    // An Excel date cell holds a day count from 1899-12-30 (M3-48); 20000–80000 is 1954–2119.
+    if (/^\d{5}(?:\.\d+)?$/.test(s) && Number(s) >= 20000 && Number(s) <= 80000) {
+      return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 864e5).toISOString().slice(0, 10);
+    }
     let m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
     if (m) {
-      const day = m[1].padStart(2, "0");
-      const month = m[2].padStart(2, "0");
-      const iso = `${m[3]}-${month}-${day}`;
-      return ISO_DATE.test(iso) ? iso : "";
+      // German order (day first) unless that cannot be a date and the US order can: 12/31/2026 (M3-15).
+      let [first, second] = [Number(m[1]), Number(m[2])];
+      if (s.includes("/") && second > 12 && first <= 12) [first, second] = [second, first];
+      const iso = `${m[3]}-${String(second).padStart(2, "0")}-${String(first).padStart(2, "0")}`;
+      return realIso(iso);
     }
     m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2})$/);
     if (m) {
@@ -159,10 +178,9 @@
       const day = m[1].padStart(2, "0");
       const month = m[2].padStart(2, "0");
       const iso = `${full}-${month}-${day}`;
-      return ISO_DATE.test(iso) ? iso : "";
+      return realIso(iso);
     }
-    if (ISO_DATE.test(s)) return s;
-    return "";
+    return realIso(s);
   }
 
   // ponytail: 10 billion in any currency; larger values are typos or overflow, listed as unreadable.
@@ -375,6 +393,10 @@
   function detectDelimiter(lines) {
     let semi = 0;
     let comma = 0;
+    // Excel's Unicode-text export separates columns with tabs (M3-34).
+    const tabs = lines.slice(0, 40).filter(line => line.includes("\t")).length;
+    if (tabs && tabs >= lines.slice(0, 40).filter(line => line.trim()).length / 2
+      && !lines.slice(0, 40).some(line => line.includes(";"))) return "\t";
     for (const line of lines.slice(0, 40)) {
       if (!line.trim()) continue;
       const qSemi = (line.match(/;/g) || []).length;
@@ -617,7 +639,7 @@
 
   function isCardPaymentCredit(row, ledger) {
     if (row.amountMinor <= 0 || !ledger.accounts.some(a => a.id === row.accountId && a.kind === "credit")) return false;
-    const text = [row.payee, row.text, row.note].filter(Boolean).join(" ").normalize("NFD").replace(/\p{M}/gu, "");
+    const text = [row.payee, row.text, row.purpose, row.note].filter(Boolean).join(" ").normalize("NFD").replace(/\p{M}/gu, "");
     return /(?:zahlung|uberweisung)(?:\s*\/\s*(?:zahlung|uberweisung))?\s+erhalten|payment\s+received/i.test(text);
   }
 
@@ -739,7 +761,8 @@
     return {
       date: ix(/buchung|beleg|datum|date/i),
       bookingDate: ix(/wertstell|value/i),
-      payee: ix(/partner|empf|auftraggeber|beguenstigter/i),
+      // Not "IBAN Auftraggeberkonto" or another account-number column (M3-47).
+      payee: columns.findIndex(c => /partner|empf|auftraggeber|beguenstigter/i.test(c) && !/iban|konto|account|bic/i.test(c)),
       text: ix(/verwendungszweck|beschreibung|reference|zweck/i),
       amount: ix(/betrag|amount/i),
       soll: ix(/^soll$/i),
@@ -791,8 +814,7 @@
         const date = String(cols[ix.date] || "").trim();
         const amountMinor = parseDecimalAmount(cols[ix.amount]);
         // A zero amount is a real "nothing moved" line; a bad date or amount is listed, never dropped (M3-14).
-        const parsedDate = new Date(`${date}T12:00:00Z`);
-        const realDate = ISO_DATE.test(date) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+        const realDate = !!realIso(date);
         if (amountMinor === 0 && realDate) continue;
         if (!realDate || amountMinor === null) { parsed.unreadable.push({ raw: cols.join(",") }); continue; }
         const currency = String(cols[ix.currency] || "EUR").trim().toUpperCase().slice(0, 3) || "EUR";
@@ -830,6 +852,12 @@
       const currency = colVal(cols, m.currency, "EUR") || "EUR";
       const bankId = colVal(cols, m.bankId, "") || "";
       const row = { date, bookingDate, amountMinor, currency, payee, text, pending, accountId, sourceId: options.sourceId || "", bankId: bankId || undefined };
+      // ING puts the booking type in "Buchungstext" and the payment purpose in "Verwendungszweck": the purpose goes
+      // into the note too. Kept out of `text` so rows imported before still match on re-import (M3-41).
+      if (parsed.presetId === "ing") {
+        const purpose = String(colVal(cols, m.text2) || "").trim();
+        if (purpose && purpose !== text) row.purpose = purpose;
+      }
       const partnerIban = String(colVal(cols, m.iban) || "").replace(/\s/g, "");
       if (partnerIban) row.counterpartyIban = partnerIban;
       if (partnerIban || /moneybeam/i.test(status)) row.bankTransfer = true;
@@ -960,6 +988,8 @@
       if (tx.bankFingerprint || tx.importBatchId) continue;
       if (tx.accountId && tx.accountId !== accountId) continue;
       if (Math.sign(tx.amountMinor) !== Math.sign(row.amountMinor)) continue;
+      // 10 dollars on the statement are not the 10 euros written down by hand (M3-10).
+      if (moneyCurrency(tx) !== moneyCurrency(row)) continue;
       const days = dayDiff(tx.date, row.date);
       if (days > 10) continue;
       const exactAmt = amountMatchesExact(row.amountMinor, tx);
@@ -1081,6 +1111,8 @@
       return countsCache.get(accId);
     };
 
+    const bookedAtPreview = {};
+    for (const tx of base.transactions || []) if (tx.bankFingerprint) bookedAtPreview[tx.bankFingerprint] = (bookedAtPreview[tx.bankFingerprint] || 0) + 1;
     const result = {
       new: [],
       matched: [],
@@ -1088,6 +1120,7 @@
       possibleDuplicates: [],
       transfers: [],
       skipped: [],
+      bookedAtPreview,
     };
 
     const fallbackAccount = accountId || (base.accounts || []).find(a => !a.archived)?.id || "";
@@ -1232,7 +1265,7 @@
   }
 
   function guessCategory(ledger, row, lite = null) {
-    const note = core().cleanNote([row.payee, row.text].filter(Boolean).join(" — ")) || row.note || "Import";
+    const note = core().cleanNote([row.payee, row.text, row.purpose].filter(Boolean).join(" — ")) || row.note || "Import";
     if (core().isLivingExpenseIncome(row)) return { note, categoryId: fallbackCategoryId(ledger, row.amountMinor), categoryReason: "matched living expenses" };
     if (row.categoryId) return { note, categoryId: row.categoryId, categoryReason: "statement category" };
     const g = core()?.guessCategory?.(lite || ruleLedger(ledger), note, row.amountMinor, { bankImport: true, normalized: true });
@@ -1341,6 +1374,13 @@
       next.bankFingerprint = item.fingerprint || fingerprint(row);
       if (row.bankTransfer) next.bankTransfer = true;
       if (row.bankId) next.bankId = row.bankId;
+      // A category picked in the preview for a row merged into a hand-written entry is kept too (M4-33).
+      const override = (selections.categoryOverrides || {})[item.index];
+      if (typeof override === "string" && override) {
+        next.categoryId = override;
+        next.categorySource = "manual";
+        delete next.categoryReason;
+      }
       rememberBefore(prev, next.bankFingerprint);
       base.transactions[idx] = next;
     };
@@ -1400,10 +1440,24 @@
       if (mergedTxIds.has(op.txId)) throw new Error("duplicate-merge-target");
       mergedTxIds.add(op.txId);
     }
+    // Bank rows already in the ledger now: a preview left open while the same statement arrived from another device
+    // or another import counts again here, and those rows are not booked a second time (M3-27/M3-28).
+    const bookedNow = new Map();
+    for (const tx of base.transactions || []) if (tx.bankFingerprint) bookedNow.set(tx.bankFingerprint, (bookedNow.get(tx.bankFingerprint) || 0) + 1);
     for (const op of mergeOps) applyMerge(op.item, op.txId);
 
+    // Rows that arrived since the preview are taken off the new ones with the same fingerprint.
+    const arrived = new Map();
+    if (plan.bookedAtPreview) {
+      for (const [fp, count] of bookedNow) arrived.set(fp, Math.max(0, count - (plan.bookedAtPreview[fp] || 0)));
+    }
     const importItems = []
-      .concat((plan.new || []).filter(n => takeNew.has(n.index)))
+      .concat((plan.new || []).filter(n => takeNew.has(n.index)).filter(n => {
+        const fp = n.fingerprint || fingerprint(n.row);
+        if (!(arrived.get(fp) > 0)) return true;
+        arrived.set(fp, arrived.get(fp) - 1);
+        return false;
+      }))
       .concat((plan.possibleDuplicates || []).filter(d => takeDupes.has(d.index)));
 
     const categoryOverrides = selections.categoryOverrides || {};
@@ -1594,6 +1648,12 @@
     base.accounts = base.accounts.filter(a => !(batch.createdAccountIds || []).includes(a.id)
       || base.transactions.some(t => t.accountId === a.id || t.transferAccountId === a.id)
       || base.recurring?.some(r => r.accountId === a.id));
+    // Rules this import taught go back to what they were, unless changed again since (M4-12).
+    for (const rule of batch.learnedRules || []) {
+      const hints = base.meta.noteCategoryHints || {};
+      if (hints[rule.key] !== rule.after) continue;
+      if (rule.before === undefined) delete hints[rule.key]; else hints[rule.key] = rule.before;
+    }
     base.meta.importBatches = base.meta.importBatches.filter(b => b.id !== batchId);
     if (L?.normalize) base = L.normalize(base);
     return { ledger: base, undone: true };
@@ -1604,8 +1664,11 @@
     if (!account) return 0;
     let bal = Number.isInteger(account.openingBalanceMinor) ? account.openingBalanceMinor : 0;
     const open = account.openingDate || "";
+    // Only amounts in the account's own currency: -50 EUR and +12 USD are not -38 EUR (M3-17).
+    const currency = String(account.currency || ledger.settings?.defaultCurrency || "EUR").toUpperCase();
     for (const tx of ledger.transactions || []) {
       if (tx.accountId !== accountId) continue;
+      if (String(tx.currency || currency).toUpperCase() !== currency) continue;
       if (open && ISO_DATE.test(open) && tx.date < open) continue;
       if (asOfDate && ISO_DATE.test(asOfDate) && tx.date > asOfDate) continue;
       bal += tx.amountMinor;

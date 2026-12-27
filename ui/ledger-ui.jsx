@@ -9,7 +9,7 @@ import { openImportWizard, ingestImportFiles } from "./money-ui.js";
 const core = () => globalThis.LifeLedgerLedger;
 let ctx = null;
 let viewMonth = "";
-let listDayFilter = "";
+let listDayFilter = "", dayOpens = 0;
 let viewDay = "";
 let popoverEscapeHandler = null;
 let ledgerShortcutBound = false;
@@ -364,6 +364,7 @@ function render() {
   globalThis.LifeLedgerMoneyUI?.render(host, ctx, {
     month: viewMonth,
     day: listDayFilter,
+    dayOpen: dayOpens,
     setMonth: next => { viewMonth = next; viewDay = `${next}-01`; listDayFilter = ""; render(); },
   });
 }
@@ -373,6 +374,7 @@ export function openToDay(isoDate) {
   viewDay = isoDate;
   viewMonth = isoDate.slice(0, 7);
   listDayFilter = isoDate;
+  dayOpens += 1; // the same day picked again after clearing the chip still applies (M4-39)
   if (ctx) render();
 }
 

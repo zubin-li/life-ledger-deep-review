@@ -563,7 +563,9 @@ html.motion-reduced .money-category-flip, html.motion-reduced .money-category-fa
 .money-ai-row > label > span { min-width: 0; overflow-wrap: anywhere; }
 .money-ai-row input[type="checkbox"] { flex: 0 0 auto; margin-top: 4px; }
 
-.money-coverage { margin: 8px 0 0; color: var(--desk-warn, #f5b971); font-size: 13px; }
+/* Light pages need the darker amber to stay readable; the light amber is for dark mode only (M4-30). */
+.money-coverage { margin: 8px 0 0; color: var(--desk-warn, #b45309); font-size: 13px; }
+html[data-theme="dark"] .money-coverage { color: var(--desk-warn, #f5b971); }
 
 /* Subscriptions use the same one-line rows as fixed costs (tiles wasted the narrow column). */
 .money-fixed-open.money-sub { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; }

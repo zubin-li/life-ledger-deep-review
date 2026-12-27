@@ -116,10 +116,15 @@ async function uploadPhoto(request, env, keyHash) {
 
   if (requestedSourceId) {
     const existing = await env.DB.prepare(`
-      SELECT id, source_id, entry_date, content_type, size_bytes, width, height, created_at
+      SELECT id, source_id, entry_date, object_key, content_type, size_bytes, width, height, created_at
       FROM photo_attachments WHERE key_hash = ? AND source_id = ?
     `).bind(keyHash, requestedSourceId).first();
-    if (existing) return json({ photo: publicPhoto(existing), restored: false });
+    // A row whose file is gone (a delete that stopped halfway) is not a photo: drop it and store the upload (M1-9).
+    if (existing && await env.PHOTOS.head(existing.object_key)) return json({ photo: publicPhoto(existing), restored: false });
+    if (existing) {
+      const dropped = await env.DB.prepare("DELETE FROM photo_attachments WHERE id = ? AND key_hash = ?").bind(existing.id, keyHash).run();
+      if (dropped.meta?.changes) await releaseStorage(env, Number(existing.size_bytes)).catch(() => {});
+    }
   }
 
   const count = await env.DB.prepare(`
@@ -148,12 +153,27 @@ async function uploadPhoto(request, env, keyHash) {
     await env.PHOTOS.put(objectKey, body, {
       httpMetadata: { contentType: file.type, cacheControl: "private, no-store" },
     });
+    // Count and insert in one statement, so two devices cannot both store a fourth photo; the same source id
+    // (a retried upload) is stored once (M1-8).
     const inserted = await env.DB.prepare(`
       INSERT INTO photo_attachments
         (id, source_id, key_hash, entry_date, object_key, content_type, size_bytes, width, height, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, sourceId, keyHash, date, objectKey, file.type, file.size, width, height, createdAt).run();
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM photo_attachments WHERE key_hash = ? AND entry_date = ?) < ?
+        AND NOT EXISTS (SELECT 1 FROM photo_attachments WHERE key_hash = ? AND source_id = ?)
+    `).bind(id, sourceId, keyHash, date, objectKey, file.type, file.size, width, height, createdAt,
+      keyHash, date, MAX_PHOTOS_PER_DAY, keyHash, sourceId).run();
     if (!inserted.success) throw new Error("Photo metadata insert failed");
+    if (!inserted.meta?.changes) {
+      const twin = await env.DB.prepare(`
+        SELECT id, source_id, entry_date, content_type, size_bytes, width, height, created_at
+        FROM photo_attachments WHERE key_hash = ? AND source_id = ?
+      `).bind(keyHash, sourceId).first();
+      await env.PHOTOS.delete(objectKey).catch(() => {});
+      await releaseStorage(env, file.size).catch(() => {});
+      if (twin) return json({ photo: publicPhoto(twin), restored: false });
+      throw new PhotoRequestError("This day already has three photos", 409, "PHOTO_DAY_LIMIT");
+    }
   } catch (error) {
     await env.PHOTOS.delete(objectKey).catch(() => {});
     await releaseStorage(env, file.size).catch(() => {});
@@ -170,6 +190,7 @@ async function listPhotos(url, env, keyHash) {
   const date = url.searchParams.get("date");
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
+  const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0));
   let statement;
   if (date) {
     if (!validDate(date)) throw new PhotoRequestError("Invalid date");
@@ -184,13 +205,16 @@ async function listPhotos(url, env, keyHash) {
       FROM photo_attachments
       WHERE key_hash = ? AND entry_date >= ? AND entry_date <= ?
       ORDER BY entry_date DESC, created_at
-      LIMIT 2000
-    `).bind(keyHash, from, to);
+      LIMIT 2001 OFFSET ?
+    `).bind(keyHash, from, to, offset);
   }
   const result = await statement.all();
+  const rows = result.results || [];
   const usage = await env.DB.prepare("SELECT total_bytes FROM photo_usage WHERE key_hash = ?").bind(BUCKET_USAGE_KEY).first();
   return json({
-    photos: (result.results || []).map(publicPhoto),
+    // Pages of 2000; "more" tells the library to ask for the next page instead of stopping silently (M1-13).
+    photos: rows.slice(0, 2000).map(publicPhoto),
+    more: !date && rows.length > 2000,
     usage: { bytes: Number(usage?.total_bytes || 0), limit: MAX_LIBRARY_BYTES },
   });
 }
@@ -220,10 +244,13 @@ async function deletePhoto(id, env, keyHash) {
     SELECT object_key, size_bytes FROM photo_attachments WHERE id = ? AND key_hash = ?
   `).bind(id, keyHash).first();
   if (!row) throw new PhotoRequestError("Photo not found", 404, "PHOTO_NOT_FOUND");
-  await env.PHOTOS.delete(row.object_key);
+  // The list entry goes first: a stop halfway leaves an unlisted file (space, no broken photo). Only the request
+  // that removed the row gives the space back, so two deletes never release it twice (M1-7, M1-9).
   const removed = await env.DB.prepare("DELETE FROM photo_attachments WHERE id = ? AND key_hash = ?")
     .bind(id, keyHash).run();
   if (!removed.success) throw new PhotoRequestError("Photo could not be deleted", 500, "PHOTO_DELETE_FAILED");
+  if (!removed.meta?.changes) return json({ ok: true });
+  await env.PHOTOS.delete(row.object_key).catch(() => {});
   await releaseStorage(env, Number(row.size_bytes));
   return json({ ok: true });
 }

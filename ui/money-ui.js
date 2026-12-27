@@ -22,7 +22,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   const charts = {};
   let ctx = null;
   let nav = null;
-  let appliedNavDay = "";
+  let appliedNavDay = "", appliedDayOpen = 0;
   let escapeBound = false;
 
   const core = () => root.LifeLedgerLedger;
@@ -175,7 +175,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     beginPickers();
     const root_ = showSheet(createElement(AiPreviewSheet, { ledger, suggestions, groups, namesOnly }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
-    root_.querySelector(".money-sheet").focus();
+    root_.querySelector(".money-sheet").focus({ preventScroll: true });
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
   /** Apply the ticked AI rows once; a second click while the sheet closes does nothing. */
@@ -305,7 +305,8 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
 
   function dayHeaderLabel(iso) {
     const today = ctx.iso(new Date());
-    const yest = ctx.iso(new Date(Date.now() - 86400000));
+    const y = new Date(); y.setDate(y.getDate() - 1); // a calendar day, not 24 hours (DST, M4-40)
+    const yest = ctx.iso(y);
     if (iso === today) return t("今天", "Today", "Heute");
     if (iso === yest) return t("昨天", "Yesterday", "Gestern");
     return dayLabel(iso, false);
@@ -476,7 +477,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     beginPickers();
     const root_ = showSheet(createElement(ReviewSheet, { ledger, groups, n, peerIds, apply, ai: !!aiKey() }));
     root_.onkeydown = e => { if (e.key === "Escape") { if (pickerOpen) closeCategoryPicker(true); else closeSheet(); } };
-    root_.querySelector(".money-sheet").focus();
+    root_.querySelector(".money-sheet").focus({ preventScroll: true });
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
   function reviewPick(tx, categoryId) {
@@ -487,7 +488,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
   function reviewApplyPeers(peerIds, apply) {
     let next = ledgerState();
-    peerIds.forEach(id => { next = core().reviewCategory(next, id, apply.categoryId)?.ledger || next; });
+    next = core().reviewCategoryMany(next, peerIds, apply.categoryId) || next;
     ui.reviewApply = null; commit(next); render(); openReviewSheet();
   }
 
@@ -985,7 +986,9 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
   function setImportAccount(i, accountId) {
     ui.import.parsedFiles[i].accountId = accountId;
+    const picks = ui.import.picks;
     rebuildImportPlan();
+    Object.assign(ui.import.picks, picks); // choices already made in the preview stay (M4-10)
     mountImportSheet();
   }
   function setImportOwner(name) {
@@ -1031,9 +1034,10 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       };
       nextButton.disabled = true;
       try {
-        for (const [i, f] of imp.files.entries()) {
+        for (const [i, f] of imp.files.slice().entries()) {
           const parsed = await B.parseFile(f.bytes, f.name);
           if (ui.import !== imp) return;
+          if (!imp.files.includes(f)) continue; // removed while it was being read: not imported (M4-19)
           const bad = pushParsed(f.name, `file:${i}:${f.name}`, parsed);
           if (bad) throw new Error("header");
         }
@@ -1078,6 +1082,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const imp = ui.import;
     const B = bank();
     const plan = imp.plan;
+    if (plan?.committedBatchId) return; // a second tap on the same preview (M3-27)
     const picks = imp.picks;
     const newIndices = (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).map(n => n.index);
     const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);
@@ -1107,6 +1112,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     });
     let next = out.ledger;
     const batchId = out.batchId;
+    plan.committedBatchId = batchId; // a second tap on the same preview books nothing (M3-27)
     // Two identical rows (same day, amount, shop) share a fingerprint: each pick claims its own entry, so
     // "Dining" and "Groceries" do not both land on the first one (M4-11).
     const claimed = new Set();
@@ -1124,11 +1130,18 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     (plan.new || []).filter(n => newIndices.includes(n.index)).forEach(applyCat);
     (plan.possibleDuplicates || []).filter(d => duplicateIndices.includes(d.index)).forEach(applyCat);
     const learned = new Set();
+    const learnedRules = [];
     Object.values(picks).forEach(p => {
       if (!p?.learn || !p.categoryId || !p.learnKey || learned.has(p.learnKey)) return;
       learned.add(p.learnKey);
+      const key = core().merchantKey(p.learnKey);
+      const before = next.meta?.noteCategoryHints?.[key];
       next = core().learnCategoryRule(next, p.learnKey, p.categoryId);
+      if (key && before !== p.categoryId) learnedRules.push({ key, after: p.categoryId, ...(before === undefined ? {} : { before }) });
     });
+    // Undoing the import also forgets the rules it taught (M4-12).
+    const batchRec = next.meta?.importBatches?.find(b => b.id === batchId);
+    if (batchRec && learnedRules.length) batchRec.learnedRules = learnedRules;
     next = B.sealImportUndo(next, batchId); // wizard picks are part of the import, not later edits
     commit(next);
     const n = (out.ledger.meta.importBatches?.find(b => b.id === batchId)?.newTxIds?.length || 0)
@@ -1205,7 +1218,9 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.editRecId = "";
     if (!keepSettings) ui.showSettings = false;
     setTimeout(() => { if (!ui.sheetHost) { dropSheetRoot(); el.innerHTML = ""; } }, 220);
-    document.querySelector("#ledgerView [data-money-add]")?.focus();
+    const back = ui.sheetOpener?.isConnected && !el.contains(ui.sheetOpener) ? ui.sheetOpener : document.querySelector("#ledgerView [data-money-add]");
+    ui.sheetOpener = null;
+    back?.focus({ preventScroll: true });
   }
 
   function openSettingsSheet() {
@@ -1213,6 +1228,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     ui.sheetHost = "settings";
     ui.showSettings = true;
     const root_ = showSheet(createElement(SettingsSheet, { ledger: ledgerState() }));
+    root_.onkeydown = sheetEscape; // Esc closes settings like every other sheet (M4-37)
     requestAnimationFrame(() => root_.classList.add("money-open"));
   }
 
@@ -1414,8 +1430,9 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const ledger = core().scopeMoneyAccounts(storedLedger, selectedAccounts(storedLedger));
     const ym = nav.month;
     const today = ctx.iso(new Date());
-    if ((nav.day || "") !== appliedNavDay) {
+    if ((nav.day || "") !== appliedNavDay || (nav.dayOpen || 0) !== appliedDayOpen) {
       appliedNavDay = nav.day || "";
+      appliedDayOpen = nav.dayOpen || 0;
       ui.pickedDay = appliedNavDay;
     }
     const mm = core().moneyMonth(ledger, ym, { today });

@@ -48,7 +48,8 @@ export function merge(a,b){
 }
 export function importInto(state,json,now=Date.now(),images){
   const {week,items}=parse(json,images), d=data(state);
-  state.insights={weeks:{...d.weeks,[week]:{importedAt:now,items}},marks:{...d.marks},deleted:{...d.deleted}};
+  const generatedAt=Number(json?.generatedAt)||undefined;
+  state.insights={weeks:{...d.weeks,[week]:{importedAt:now,...(generatedAt?{generatedAt}:{}),items}},marks:{...d.marks},deleted:{...d.deleted}};
   return {week,count:items.length};
 }
 export const top=(state,week)=>live(data(state),week).filter(i=>i.top).slice(0,3);

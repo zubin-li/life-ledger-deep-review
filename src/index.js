@@ -87,6 +87,11 @@ async function identify(request, env, allowService = false) {
     return hashIdentity(payload.email);
   } catch (error) {
     if (error instanceof AccessError) throw error;
+    // Fetching Access's signing keys failing is an outage, not an expired login: "try again", not "sign in" (M1-18).
+    const code = String(error?.code || "");
+    if (code === "ERR_JWKS_TIMEOUT" || code === "ERR_JWKS_INVALID" || !code.startsWith("ERR_")) {
+      throw new AccessError("Sign-in check is temporarily unavailable", 503);
+    }
     throw new AccessError("Invalid Cloudflare Access token", 401);
   }
 }
@@ -203,6 +208,12 @@ export default {
     if (isVersionPath(url.pathname)) {
       return handleVersionRequest(request, env, { identityOrResponse, json });
     }
+    // Uploads above their route's limit are turned away before the body is read into memory (M1-22).
+    const declared = Number(request.headers.get("content-length") || 0);
+    const cap = url.pathname.startsWith("/api/photos") ? 4 * 1024 * 1024
+      : url.pathname === "/api/voice-review" ? 10 * 1024 * 1024
+      : url.pathname.startsWith("/api/wall/") ? 51 * 1024 * 1024 : 0;
+    if (cap && declared > cap) return json({ error: "Upload is too large", code: "PAYLOAD_TOO_LARGE" }, 413);
     if (url.pathname === "/api/state") return handleApi(request, env);
     if (url.pathname === "/api/voice-review") return handleVoiceApi(request, env);
     if (url.pathname.startsWith("/api/calendar/")) return handleCalendarApi(request, env);

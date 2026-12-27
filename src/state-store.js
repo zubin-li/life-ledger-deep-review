@@ -127,7 +127,18 @@ async function cleanupParts(db, keyHash, refs, now = Date.now()) {
 // Reads the stored state row. Returns an `{ status, body }` result (no JWT involved).
 // Parts are filled in unless `have[name]` is their hash (the client has them) or true
 // (server-side callers that do not touch that section). `parts` lists the current hashes.
-async function readStateRow(db, keyHash, have = {}) {
+// A write that lands between reading the row and reading its parts may clean up a part the row still named;
+// the read then starts over once on the new row instead of failing the sync (M1-11).
+async function readStateRow(db, keyHash, have = {}, retried = false) {
+  try {
+    return await readStateRowOnce(db, keyHash, have);
+  } catch (error) {
+    if (retried || !/State part .* is missing/.test(error?.message || "")) throw error;
+    return readStateRow(db, keyHash, have, true);
+  }
+}
+
+async function readStateRowOnce(db, keyHash, have = {}) {
   const row = await db.prepare(
     "SELECT payload, updated_at, revision FROM states WHERE key_hash = ?",
   ).bind(keyHash).first();

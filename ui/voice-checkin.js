@@ -307,6 +307,7 @@ export function create(options) {
     form.append("durationMs", String(Math.max(1000, Math.min(recordedMs, MAX_DURATION_MS))));
     form.append("language", view.language);
     form.append("date", currentContext.date);
+    form.append("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
     form.append("contextTerms", JSON.stringify(Array.isArray(currentContext.terms) ? currentContext.terms : []));
     try {
       refinementTimer = setTimeout(() => { if (phase() === "transcribing") setPhase("refining"); }, 900);

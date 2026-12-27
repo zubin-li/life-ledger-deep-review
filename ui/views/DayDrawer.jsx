@@ -27,14 +27,21 @@ export function renderDrawer() {
   renderView("drawer");
   renderView("drawerSchedule");
 }
+let drawerOpener = null;
 export function openDrawer(date) {
   pageState.selectedDate = date;
+  const wasOpen = open;
+  if (!wasOpen) drawerOpener = document.activeElement;
   open = true;
   renderDrawer();
+  // Keyboard focus moves into the drawer and comes back to where it was on close (M5-39).
+  if (!wasOpen) requestAnimationFrame(() => document.querySelector("#closeDrawer")?.focus({ preventScroll: true }));
 }
 export function closeDrawer() {
   open = false;
   renderDrawer();
+  if (drawerOpener?.isConnected) drawerOpener.focus({ preventScroll: true });
+  drawerOpener = null;
   renderDailyGoals();
   if (document.querySelector("#timelineView")?.classList.contains("active")) void renderTimelineDetail();
 }
@@ -165,7 +172,7 @@ export function DayDrawer() {
   const complete = () => { closeDrawer(); renderAll(); showToast(tr("drawer.completeToast")); };
 
   return (
-    <aside className={`day-drawer${open ? " open" : ""}`} id="dayDrawer" aria-hidden={open ? "false" : "true"}>
+    <aside className={`day-drawer${open ? " open" : ""}`} id="dayDrawer" aria-hidden={open ? "false" : "true"} role="dialog" aria-modal={open ? "true" : undefined} aria-labelledby="drawerDate" inert={!open}>
       <header>
         <div>
           <span className="kicker" id="drawerWeekday">{weekdayName(d.getDay()).toUpperCase()}</span>
@@ -195,7 +202,7 @@ export function DayDrawer() {
           <div className="drawer-section-title"><h3>{tr("drawer.moodTitle")}</h3></div>
           <div className="mood-options compact" id="drawerMood">
             {MOODS.map(([mood, tone]) => (
-              <button data-mood={mood} key={mood} className={log.mood === mood ? "selected" : ""} disabled={future}
+              <button data-mood={mood} key={mood} className={log.mood === mood ? "selected" : ""} aria-pressed={log.mood === mood} disabled={future}
                 onClick={event => setMood(date, mood, true, event.currentTarget)}>
                 <span className={`mood-option-icon mood-${tone}`} dangerouslySetInnerHTML={{ __html: moodCalendarIcon(mood) }} />
                 {moodLabel(mood)}

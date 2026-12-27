@@ -12,14 +12,24 @@ import {
 } from "../money-ui.js";
 import { IconButton, MerchantIcon, merchant } from "./MoneyPage.jsx";
 
+// A budget keeps its cents, and shows the ledger's own currency instead of always € (M4-27).
+const budgetText = minor => !minor ? "" : (minor / 100).toFixed(minor % 100 ? 2 : 0);
+const currencySign = code => ({ EUR: "€", USD: "$", GBP: "£", CNY: "¥", JPY: "¥", CHF: "CHF" })[code] || code || "€";
+
 let sheetRoot = null, shown = null, opened = 0;
 /** Renders a sheet into #moneySheetRoot (fresh state per open). */
 export function showSheet(node) {
   const el = sheetHost();
   if (!sheetRoot) { el.replaceChildren(); sheetRoot = createRoot(el); }
+  // Re-drawing an open sheet (a pick in review, adding an account) keeps its scroll place (M4-34); a fresh
+  // sheet remembers what had focus so closing goes back there, not to the top of the page (M4-35).
+  const wasOpen = el.classList.contains("money-open");
+  const scroll = wasOpen ? el.querySelector(".money-sheet")?.scrollTop || 0 : 0;
+  if (!wasOpen) ui.sheetOpener = document.activeElement;
   shown = cloneElement(node, { key: ++opened });
   resetPickers();
   flushSync(() => sheetRoot.render(shown));
+  if (scroll) { const sheet = el.querySelector(".money-sheet"); if (sheet) sheet.scrollTop = scroll; }
   return el;
 }
 /** String sheets write innerHTML into the same host: hand it back first. */
@@ -105,6 +115,8 @@ export function EntrySheet({ ledger, day, today }) {
     let led = ledgerState();
     const amt = core().parseMoneyInput(amount);
     if (!amt) { setError(t("请输入金额", "Enter an amount", "Betrag eingeben")); f.elements.amount.focus(); return; }
+    // The date field says "not after today"; the form skips browser checks, so say it here (M4-28).
+    if (date && date > ctx.iso(new Date())) { setError(t("日期不能晚于今天", "The date can't be after today", "Das Datum darf nicht nach heute liegen")); return; }
     const categoryId = category || fallbackExpense(led);
     const cat = led.categories.find(c => c.id === categoryId);
     if (!cat || cat.isGroup) { setError(t("请选择类别", "Pick a category", "Kategorie wählen")); return; }
@@ -192,6 +204,8 @@ export function EditSheet({ ledger, tx }) {
     const form = e.currentTarget;
     const token = core().parseAmountToken(form.elements.amount.value);
     if (token == null) { setError(t("请输入金额", "Enter an amount", "Betrag eingeben")); return; }
+    const newDate = form.elements.date.value;
+    if (newDate && newDate !== tx.date && newDate > ctx.iso(new Date())) { setError(t("日期不能晚于今天", "The date can't be after today", "Das Datum darf nicht nach heute liegen")); return; }
     const categoryId = category || tx.categoryId;
     const cat = ledgerState().categories.find(c => c.id === categoryId);
     // Money that came in stays money in: +€50 moved to Shopping is a refund, not a €50 charge (M4-8). An outgoing
@@ -235,7 +249,7 @@ export function EditSheet({ ledger, tx }) {
         <h3 id="moneyEditTitle"><IconButton ledger={ledgerState()} note={tx.note} categoryId={tx.categoryId} />{` ${t("编辑记录", "Edit entry", "Eintrag bearbeiten")}`}</h3>
         <form className="money-sheet-form" data-edit-form="" noValidate onSubmit={save}>
           <label className="money-field"><span>{t("金额", "Amount", "Betrag")}</span><input name="amount" inputMode="decimal" defaultValue={amountDisplay} required /></label>
-          <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={tx.date} /></label>
+          <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={tx.date} max={tx.date > ctx.iso(new Date()) ? tx.date : ctx.iso(new Date())} /></label>
           <label className="money-field"><span>{t("备注", "Note", "Notiz")}</span><input name="note" defaultValue={tx.note || ""} /></label>
           <label className="money-field"><span>{t("显示名称", "Display name", "Anzeigename")}</span><input name="merchantName" maxLength={60} defaultValue={merchant(ledger, tx.note, tx.categoryId, tx.source === "import", tx.displayName).name} /></label>
           <label className="money-field"><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={id => { setCategory(id || ""); setPicked(true); }} /></label>
@@ -431,16 +445,16 @@ export function SettingsSheet({ ledger }) {
           </section>
           <section className="money-ios-group"><h4 className="money-ios-cap">{t("预算", "Budget", "Budget")}</h4>
             <div className="money-ios-card">
-              {setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), <span className="money-budget-wrap"><input className="money-input money-budget-input" inputMode="decimal" data-setting="monthlyBudgetMinor" defaultValue={s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : ""} placeholder={t("未设置", "Off", "Aus")} ref={onCommit(e => {
+              {setRow(t("月度可变预算", "Monthly variable budget", "Monatliches Budget"), <span className="money-budget-wrap"><input className="money-input money-budget-input" inputMode="decimal" data-setting="monthlyBudgetMinor" defaultValue={budgetText(s.monthlyBudgetMinor)} placeholder={t("未设置", "Off", "Aus")} ref={onCommit(e => {
                 // Empty clears the budget; text that is not an amount keeps the old one and says so (M4-38).
                 const typed = e.target.value.trim(), value = core().parseMoneyInput(typed);
                 if (typed && !value) {
-                  e.target.value = s.monthlyBudgetMinor ? (s.monthlyBudgetMinor / 100).toFixed(0) : "";
+                  e.target.value = budgetText(s.monthlyBudgetMinor);
                   ctx.toast?.(t("没看懂这个金额，预算未改", "Not an amount — budget unchanged", "Kein Betrag – Budget unverändert"));
                   return;
                 }
                 setSetting("monthlyBudgetMinor", value || 0);
-              })} /><span className="money-budget-suf">€</span></span>, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
+              })} /><span className="money-budget-suf">{currencySign(s.defaultCurrency)}</span></span>, hint ? t(`近 3 个月可变支出（不含固定开销）中位数 ${money(hint, null, 0)}`, `Median variable spending (excl. fixed costs), last 3 months: ${money(hint, null, 0)}`, `Median variable Ausgaben (ohne Fixkosten), letzte 3 Monate: ${money(hint, null, 0)}`) : "")}
             </div>
           </section>
           <section className="money-ios-group"><h4 className="money-ios-cap">{t("类别", "Categories", "Kategorien")}</h4>
@@ -592,7 +606,7 @@ function CatEditor({ ledger, edit }) {
         <label className="money-field"><span>{t("名称", "Name", "Name")}</span><input className="money-input" name="name" required defaultValue={editLabel(edit)} /></label>
         <div className="money-colors" role="group" aria-label={t("颜色", "Colour", "Farbe")}>{[1, 2, 3, 4, 5, 6, 7, 8].map(n => <button key={n} type="button" className={`money-color${edit.color === `cat-${n}` ? " is-on" : ""}`} data-cat-color={`cat-${n}`} style={{ "--c": `var(--cat-${n})` }} aria-pressed={edit.color === `cat-${n}` ? "true" : "false"} onClick={e => catColorPick(`cat-${n}`, form(e).elements.name?.value)}></button>)}</div>
         {edit.kind === "income" ? null : <label className="money-field"><span>{t("分组", "Group", "Gruppe")}</span>
-          <select className="money-select" name="parent" defaultValue={groups.some(g => g.id === edit.parentId) ? edit.parentId : ""}><option value="">{t("无", "None", "Keine")}</option>{groups.map(g => <option key={g.id} value={g.id}>{catName(ledger, g.id)}</option>)}</select>
+          <select className="money-select" name="parent" defaultValue={groups.some(g => g.id === edit.parentId) ? edit.parentId : ""} onChange={e => { edit.parentId = e.target.value; /* survives a colour click (M4-23) */ }}><option value="">{t("无", "None", "Keine")}</option>{groups.map(g => <option key={g.id} value={g.id}>{catName(ledger, g.id)}</option>)}</select>
         </label>}
         <label className="money-toggle"><span>{t("固定开销", "Fixed cost", "Fixkosten")}</span><button className="money-switch" type="button" role="switch" aria-checked={edit.fixed ? "true" : "false"} data-cat-fixed="" onClick={catToggleFixed}></button></label>
         <p className="money-hint">{t("固定开销不计入每日图和可变预算。", "Fixed costs stay out of the daily chart and the variable budget.", "Fixkosten zählen nicht zum Tagesdiagramm und zum variablen Budget.")}</p>

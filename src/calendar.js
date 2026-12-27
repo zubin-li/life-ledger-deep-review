@@ -232,7 +232,8 @@ async function listCalendars(accessToken) {
         id: item.id,
         name: item.summaryOverride || item.summary || "Calendar",
         primary: Boolean(item.primary),
-        selected: item.selected !== false,
+        // Google leaves "selected" out for calendars hidden in its own list (M1-30).
+        selected: item.selected === true,
         color: item.backgroundColor || "#6f95c8",
         accessRole: item.accessRole || "reader",
       });
@@ -312,6 +313,8 @@ async function listEventsForCalendar(accessToken, calendar, range, connection) {
     url.searchParams.set("showDeleted", "false");
     url.searchParams.set("orderBy", "startTime");
     url.searchParams.set("maxResults", "2500");
+    // Times come back in the device's zone, so the stored day is the day the owner sees (M1-25).
+    if (range.timeZone) url.searchParams.set("timeZone", range.timeZone);
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const payload = await googleJson(url, accessToken);
     for (const item of payload.items || []) {
@@ -332,7 +335,17 @@ function validatedRange(url) {
   if (!timeMin || !timeMax || !Number.isFinite(days) || days <= 0 || days > MAX_EVENT_RANGE_DAYS) {
     throw new CalendarRequestError("Calendar range must be between 1 and 93 days", 400, "CALENDAR_RANGE_INVALID");
   }
-  return { timeMin: start.toISOString(), timeMax: end.toISOString(), startDate: timeMin.slice(0, 10), endDate: timeMax.slice(0, 10) };
+  // The page sends its own day keys and zone; the UTC slice of a local midnight is the previous day east of
+  // Greenwich and left the month's last day out of the offline cache (M1-14).
+  const dayKey = value => /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? value : "";
+  const zone = url.searchParams.get("timeZone") || "";
+  let timeZone = "";
+  try { if (zone && zone.length <= 64) timeZone = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone; } catch {}
+  return {
+    timeMin: start.toISOString(), timeMax: end.toISOString(), timeZone,
+    startDate: dayKey(url.searchParams.get("startDate")) || timeMin.slice(0, 10),
+    endDate: dayKey(url.searchParams.get("endDate")) || timeMax.slice(0, 10),
+  };
 }
 
 async function writeEventCache(env, keyHash, connection, calendar, range, events, syncedAt) {
@@ -403,9 +416,8 @@ async function cachedEvents(env, keyHash, range, connectionId = "") {
 
 async function connect(request, env, keyHash) {
   if (!configured(env)) throw new CalendarRequestError("Google Calendar is not configured", 503, "CALENDAR_NOT_CONFIGURED");
-  if ((await connectionsFor(env, keyHash)).length >= 2) {
-    throw new CalendarRequestError("Only two Google accounts can be connected", 409, "CALENDAR_ACCOUNT_LIMIT");
-  }
+  // The two-account limit is checked in the callback, once Google says which account it is: re-authorising a
+  // connected account at the limit must work without disconnecting it first (M1-20).
   const state = randomToken(32);
   const verifier = randomToken(48);
   const stateHash = await sha256Base64Url(state);
@@ -431,8 +443,19 @@ async function connect(request, env, keyHash) {
   return json({ authorizationUrl: authorizationUrl.toString() });
 }
 
+// Any failure after Google sends the owner back lands in the app with a message, not on a page of JSON (M1-28).
 async function callback(request, env, keyHash) {
   const url = new URL(request.url);
+  let returnTo = CALENDAR_RETURN_WEB;
+  try {
+    return await finishCallback(request, env, keyHash, url, path => { returnTo = path; });
+  } catch (error) {
+    const result = error?.code === "CALENDAR_ACCOUNT_LIMIT" ? "limit" : error?.code === "CALENDAR_SCOPE_MISSING" ? "scope" : "error";
+    return Response.redirect(`${url.origin}${safeCalendarRedirectPath(returnTo).replace("calendar=connected", `calendar=${result}`)}`, 302);
+  }
+}
+
+async function finishCallback(request, env, keyHash, url, setReturn) {
   const state = url.searchParams.get("state") || "";
   const code = url.searchParams.get("code") || "";
   if (url.searchParams.get("error")) {
@@ -445,6 +468,7 @@ async function callback(request, env, keyHash) {
     FROM calendar_oauth_states WHERE state_hash = ?
   `).bind(stateHash).first();
   await env.DB.prepare("DELETE FROM calendar_oauth_states WHERE state_hash = ?").bind(stateHash).run();
+  if (record?.key_hash === keyHash) setReturn(record.return_to);
   if (!record || record.key_hash !== keyHash || Number(record.expires_at) < Date.now()) {
     throw new CalendarRequestError("Google Calendar connection expired. Try again.", 400, "CALENDAR_STATE_INVALID");
   }
@@ -455,10 +479,25 @@ async function callback(request, env, keyHash) {
     code_verifier: record.code_verifier,
     redirect_uri: redirectUri(request, env),
   }, env);
+  // An unticked permission on Google's consent page would connect an account whose events never load (M1-27).
+  const granted = String(tokens.scope || "").split(/\s+/);
+  if (tokens.scope && !CALENDAR_SCOPES.every(scope => granted.includes(scope))) {
+    throw new CalendarRequestError("Calendar permission was not granted", 400, "CALENDAR_SCOPE_MISSING");
+  }
   const calendarItems = await listCalendars(tokens.access_token);
   const identity = calendarAccountIdentity(calendarItems);
-  const existing = await connectionForProviderAccount(env, keyHash, identity.providerAccountId);
-  const connections = await connectionsFor(env, keyHash);
+  let existing = await connectionForProviderAccount(env, keyHash, identity.providerAccountId);
+  let connections = await connectionsFor(env, keyHash);
+  // A connection carried over from the one-account version has a placeholder identity; when its token has
+  // expired it never learns the real one. Reconnecting adopts that row instead of adding a twin (M1-33).
+  const legacy = !existing && connections.find(connection => String(connection.provider_account_id || "").startsWith("legacy:"));
+  if (legacy) {
+    await env.DB.prepare(`
+      UPDATE calendar_connections SET provider_account_id = ?, updated_at = ? WHERE key_hash = ? AND connection_id = ?
+    `).bind(identity.providerAccountId, Date.now(), keyHash, legacy.connection_id).run();
+    existing = { ...legacy, provider_account_id: identity.providerAccountId };
+    connections = await connectionsFor(env, keyHash);
+  }
   if (!existing && connections.length >= 2) {
     throw new CalendarRequestError("Only two Google accounts can be connected", 409, "CALENDAR_ACCOUNT_LIMIT");
   }
@@ -488,7 +527,7 @@ async function callback(request, env, keyHash) {
   `).bind(
     connectionId, keyHash, identity.providerAccountId, identity.accountLabel,
     encrypted.encryptedToken, encrypted.nonce, CALENDAR_SCOPES.join(" "),
-    JSON.stringify(selectedCalendarIds), existing?.hide_recurring === 0 ? 0 : 1,
+    existing ? existing.selected_calendar_ids : selectedCalendarIds.length ? JSON.stringify(selectedCalendarIds) : "", existing?.hide_recurring === 0 ? 0 : 1,
     Number(existing?.connected_at || now), now,
   ).run();
   return Response.redirect(`${url.origin}${safeCalendarRedirectPath(record.return_to)}`, 302);
@@ -517,7 +556,9 @@ async function calendars(env, keyHash) {
       const items = await listCalendars(accessToken);
       const connection = await refreshConnectionIdentity(env, keyHash, original, items);
       let selectedCalendarIds = parsedCalendarIds(connection.selected_calendar_ids);
-      if (!selectedCalendarIds.length) {
+      // Only a selection that was never saved ("" or the column default "[]") gets defaults; an account the
+      // owner emptied is stored as "none" and stays empty (M1-4).
+      if (!connection.selected_calendar_ids || connection.selected_calendar_ids === "[]") {
         selectedCalendarIds = items.filter(item => item.primary || item.selected).map(item => item.id);
         await env.DB.prepare(`
           UPDATE calendar_connections SET selected_calendar_ids = ?, updated_at = ?
@@ -538,12 +579,18 @@ async function updatePreferences(request, env, keyHash) {
   const body = await request.json().catch(() => null);
   const requested = Array.isArray(body?.accounts) ? body.accounts : [];
   const owned = new Map(connections.map(connection => [connection.connection_id, connection]));
-  const updates = requested.map(account => ({
-    connectionId: String(account?.connectionId || ""),
-    selectedCalendarIds: [...new Set((Array.isArray(account?.selectedCalendarIds) ? account.selectedCalendarIds : [])
-      .filter(id => typeof id === "string" && id.length <= 512))].slice(0, MAX_CALENDARS),
-  })).filter(account => owned.has(account.connectionId));
-  if (updates.length !== connections.length || !updates.some(account => account.selectedCalendarIds.length)) {
+  const sent = new Map(requested.map(account => [String(account?.connectionId || ""), account]));
+  // An account the page could not read this time is left out of the request and keeps its saved choice (M1-4).
+  const updates = connections.map(connection => {
+    const account = sent.get(connection.connection_id);
+    if (!account) return { connectionId: connection.connection_id, selectedCalendarIds: parsedCalendarIds(connection.selected_calendar_ids), raw: connection.selected_calendar_ids };
+    return {
+      connectionId: connection.connection_id,
+      selectedCalendarIds: [...new Set((Array.isArray(account?.selectedCalendarIds) ? account.selectedCalendarIds : [])
+        .filter(id => typeof id === "string" && id.length <= 512))].slice(0, MAX_CALENDARS),
+    };
+  });
+  if (![...sent.keys()].some(id => owned.has(id)) || !updates.some(account => account.selectedCalendarIds.length)) {
     throw new CalendarRequestError("Select at least one calendar", 400, "CALENDAR_SELECTION_REQUIRED");
   }
   const hideRecurring = body.hideRecurring !== false;
@@ -551,8 +598,9 @@ async function updatePreferences(request, env, keyHash) {
     UPDATE calendar_connections
     SET selected_calendar_ids = ?, hide_recurring = ?, updated_at = ?
     WHERE key_hash = ? AND connection_id = ?
-  `).bind(JSON.stringify(account.selectedCalendarIds), hideRecurring ? 1 : 0, Date.now(), keyHash, account.connectionId)));
-  return json({ ok: true, accounts: updates, hideRecurring });
+  `).bind(account.raw ?? (account.selectedCalendarIds.length ? JSON.stringify(account.selectedCalendarIds) : "none"),
+    hideRecurring ? 1 : 0, Date.now(), keyHash, account.connectionId)));
+  return json({ ok: true, accounts: updates.map(({ raw, ...account }) => account), hideRecurring });
 }
 
 async function events(request, env, keyHash) {
@@ -571,14 +619,23 @@ async function events(request, env, keyHash) {
       const available = await listCalendars(accessToken);
       const connection = await refreshConnectionIdentity(env, keyHash, original, available);
       const selected = available.filter(item => selectedIds.includes(item.id));
-      const groups = await Promise.all(selected.map(calendar => listEventsForCalendar(accessToken, calendar, range, connection)));
+      // One shared calendar failing no longer drops the others: each calendar falls back to its own cache (M1-29).
+      const groups = await Promise.allSettled(selected.map(calendar => listEventsForCalendar(accessToken, calendar, range, connection)));
       for (let index = 0; index < selected.length; index += 1) {
-        await writeEventCache(env, keyHash, connection, selected[index], range, groups[index], syncedAt);
+        const group = groups[index];
+        if (group.status === "fulfilled") {
+          await writeEventCache(env, keyHash, connection, selected[index], range, group.value, syncedAt);
+          items.push(...group.value);
+          continue;
+        }
+        accountErrors.push({ connectionId: original.connection_id, calendarId: selected[index].id, code: group.reason?.code || "CALENDAR_GOOGLE_ERROR" });
+        const cached = (await cachedEvents(env, keyHash, range, original.connection_id)).filter(event => event.calendarId === selected[index].id);
+        if (cached.length) { stale = true; items.push(...cached); }
       }
-      items.push(...groups.flat());
     } catch (error) {
       accountErrors.push({ connectionId: original.connection_id, code: error.code || "CALENDAR_GOOGLE_ERROR" });
-      const cached = await cachedEvents(env, keyHash, range, original.connection_id);
+      // Offline copies follow the current choice: a calendar unticked since is not shown from the cache (M1-4).
+      const cached = (await cachedEvents(env, keyHash, range, original.connection_id)).filter(event => selectedIds.includes(event.calendarId));
       if (cached.length) {
         stale = true;
         items.push(...cached);
@@ -600,15 +657,19 @@ async function disconnect(request, env, keyHash) {
   const accounts = connectionId
     ? [await connectionFor(env, keyHash, connectionId)].filter(Boolean)
     : await connectionsFor(env, keyHash);
+  let revokeFailed = false;
   for (const account of accounts) {
     try {
       const refreshToken = await decryptToken(account.encrypted_refresh_token, account.token_nonce, env);
-      await fetch(`${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(refreshToken)}`, {
+      const revoked = await fetch(`${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(refreshToken)}`, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
       });
+      // Google answers 400 for a token it already dropped: that is revoked too (M1-5).
+      if (!revoked.ok && revoked.status !== 400) revokeFailed = true;
     } catch {
       // Local deletion is authoritative even when Google revocation is temporarily unavailable.
+      revokeFailed = true;
     }
   }
   const statements = accounts.flatMap(account => [
@@ -617,8 +678,15 @@ async function disconnect(request, env, keyHash) {
   ]);
   if (!connectionId) statements.push(env.DB.prepare("DELETE FROM calendar_oauth_states WHERE key_hash = ?").bind(keyHash));
   if (statements.length) await env.DB.batch(statements);
+  // The one-account tables from before the upgrade held a token and cached titles too (M1-5). They may not
+  // exist on a fresh database.
+  if (!connectionId || accounts.some(account => String(account.connection_id).startsWith("legacy-"))) {
+    for (const table of ["calendar_accounts", "calendar_event_cache"]) {
+      try { await env.DB.prepare(`DELETE FROM ${table} WHERE key_hash = ?`).bind(keyHash).run(); } catch {}
+    }
+  }
   const remaining = await connectionsFor(env, keyHash);
-  return json({ ok: true, connected: remaining.length > 0, accounts: remaining.map(publicConnection) });
+  return json({ ok: true, connected: remaining.length > 0, accounts: remaining.map(publicConnection), revokeFailed });
 }
 
 async function handleCalendarRequest(request, env, keyHash) {
