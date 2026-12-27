@@ -164,16 +164,17 @@ export function mergeBackupData(current, incoming, lang) {
     if (!a.trim() || b.includes(a)) return b;
     return `${a}\n\n${b}`;
   }
+  // The backup is an older snapshot: it fills what is empty here and never overwrites a value set here.
+  const blank = v => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
   function mergeDayLog(here, backup) {
     if (!here || typeof here !== "object") return cloneData(backup);
     if (!backup || typeof backup !== "object") return cloneData(here);
-    return {
-      ...cloneData(here), ...cloneData(backup),
-      completed: [...new Set([...(here.completed || []), ...(backup.completed || [])])],
-      mood: backup.mood || here.mood || "",
-      moodReason: mergeText(here.moodReason, backup.moodReason),
-      note: mergeText(here.note, backup.note),
-    };
+    const out = cloneData(here);
+    for (const [key, value] of Object.entries(backup)) if (blank(out[key]) && !blank(value)) out[key] = cloneData(value);
+    out.completed = [...new Set([...(here.completed || []), ...(backup.completed || [])])];
+    out.moodReason = mergeText(here.moodReason, backup.moodReason);
+    out.note = mergeText(here.note, backup.note);
+    return out;
   }
   function mergeDayLogs(here = {}, backup = {}) {
     const out = { ...here };

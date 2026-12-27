@@ -28,12 +28,14 @@ test("M6-4/M6-28: plan dialogs write into the stored copy; a reworded step keeps
   assert.match(src, /const plan = \(\) => repairPlanning\(readData\(\)\.planning\)/);
   assert.match(src, /const cur = goalsOf\(\)\.find\(g => g\.id === id\) \|\| goal;/);
   assert.match(src, /const old = plan\(\), cur = old\.phases\.find\(item => item\.id === p\.id\);/);
-  const body = src.slice(src.indexOf("export function keepSteps"), src.indexOf("function QuietEmpty"));
-  const keepSteps = new Function("newId", `${body.replace("export function keepSteps", "return function keepSteps")}`)(() => "new");
+  const body = src.slice(src.indexOf("function reworded"), src.indexOf("function QuietEmpty"));
+  const keepSteps = new Function("newId", `${body.replace("export function keepSteps", "function keepSteps")}\nreturn keepSteps;`)(() => "new");
   const old = [{ id: "s1", text: "Buy shoes", done: true, doneAt: "2026-11-01" }, { id: "s2", text: "Run 5k", done: false }];
   const out = keepSteps(old, ["Buy running shoes", "Run 5k"]);
   assert.deepEqual(out.map(s => [s.id, s.text, s.done]), [["s1", "Buy running shoes", true], ["s2", "Run 5k", false]]);
   assert.deepEqual(keepSteps(old, ["Run 5k", "Buy shoes"]).map(s => s.id), ["s2", "s1"], "reordered steps keep their ids");
+  const replaced = keepSteps(old, ["Call the bank", "Run 5k"]);
+  assert.deepEqual(replaced.map(s => [s.id, s.done]), [["new", false], ["s2", false]], "a different step does not inherit done");
 });
 
 test("M6-7: an older Health export only fills missing days", () => {

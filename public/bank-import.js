@@ -190,6 +190,7 @@
     const whole = lastSep >= 0 && decimals >= 1 && decimals <= 2 ? s.slice(0, lastSep) : s;
     // Thousands groups must be real groups ("1.200.000"), so a date such as "31.10.2026" is not an amount.
     if (/[.,]/.test(whole) && (/[.]/.test(whole) && /[,]/.test(whole) || !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+    if (whole !== s && whole.includes(s[lastSep])) return null; // "1.234.56": the decimal mark cannot also group
     s = whole === s ? s.replace(/[.,]/g, "") : `${whole.replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`;
     const minor = Math.round(Number(s || "0") * 100);
     if (!Number.isFinite(minor) || Math.abs(minor) > MAX_AMOUNT_MINOR) return null;
@@ -1106,7 +1107,7 @@
       loose.get(key).push({ fp, words: words(text), sourceId, claimed: new Set(), bankId: fp.split("\u241e")[4] || "" });
     };
     // Two bookings the bank numbered differently are two purchases, however alike their text (M3-9).
-    const otherBooking = (e, row) => !!(e.bankId && row.bankId && e.bankId !== row.bankId);
+    const otherBooking = (e, row) => !!(e.bankId && row.bankId && String(e.bankId).trim() !== String(row.bankId).trim());
     const seedLoose = accId => {
       if (looseSeeded.has(accId)) return;
       looseSeeded.add(accId);

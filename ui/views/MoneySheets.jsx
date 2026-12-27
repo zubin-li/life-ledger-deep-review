@@ -133,10 +133,12 @@ export function EntrySheet({ ledger, day, today }) {
     const learnOn = f.querySelector("[data-learn] input")?.checked;
     // Only a category someone chose or the guess found becomes a merchant rule; the "Other" stand-in never does (M4-32).
     if (text && category && (!ui.catTouched || learnOn)) led = core().learnCategoryRule(led, text, categoryId);
-    // Storage full: keep the sheet open with the typed entry instead of claiming it was saved (M4-13).
-    if (!commit(led)) return;
+    // Storage full: the entry is in the open app (and goes to the cloud when signed in) but not on this device yet.
+    // Close the sheet so a second tap cannot add it twice, and leave the storage-full warning instead of
+    // claiming it was saved (M4-13).
+    const stored = commit(led);
     closeSheet();
-    ctx.toast?.(t("已记一笔", "Entry saved", "Eintrag gespeichert"));
+    if (stored) ctx.toast?.(t("已记一笔", "Entry saved", "Eintrag gespeichert"));
     if (!draft.date.startsWith(navNow().month)) navNow().setMonth(draft.date.slice(0, 7));
     else render();
   };

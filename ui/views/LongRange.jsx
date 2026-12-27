@@ -94,13 +94,21 @@ function GoalCard({ goal, readOnly, onEdit }) {
 
 // Steps keep their id, done mark and date when their text is unchanged, and also when a line was only reworded in
 // place (a typo fix must not reopen a finished step, M6-28). A line whose old text still appears elsewhere moved.
+// A reword keeps most of the old text at its start and end ("Buy shoes" → "Buy running shoes"); a different step
+// in the same place does not, and must not inherit the old step's done mark.
+function reworded(a, b) {
+  let p = 0, q = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  return p + q >= Math.min(a.length, b.length) / 2;
+}
 export function keepSteps(old, lines) {
   const used = new Set();
   const same = lines.map(text => { const hit = old.find(s => s.text === text && !used.has(s.id)); if (hit) used.add(hit.id); return hit; });
   return lines.map((text, i) => {
     if (same[i]) return same[i];
     const there = old[i];
-    if (there && !used.has(there.id) && !lines.includes(there.text)) { used.add(there.id); return { ...there, text }; }
+    if (there && !used.has(there.id) && !lines.includes(there.text) && reworded(there.text, text)) { used.add(there.id); return { ...there, text }; }
     return { id: newId(), text, done: false };
   });
 }
