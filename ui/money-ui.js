@@ -239,9 +239,11 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return st.ledger;
   }
 
+  // Returns false when this device could not store the change; the storage-full toast is already showing.
   function commit(ledger) {
     updateData(data => { data.ledger = ledger; });
     ctx.changed?.();
+    return globalThis.LifeLedgerData?.saved?.() !== false;
   }
 
   const money = (minor, cur, digits) => {

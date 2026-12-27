@@ -71,16 +71,22 @@ async function requestPersistentStorage() {
 }
 
 // options: skipCloud (do not upload), preserveUpdatedAt / bumpUpdatedAt (see createCloudSyncRuntime).
+let lastSaveOk = true;
+// False after a save this device could not write (storage full): callers must not report "saved" (M4-13).
+export function lastSaveSucceeded() { return lastSaveOk; }
+
 export function save(options = {}) {
   globalThis.LifeLedgerLedger?.invalidateReadCache();
   const priorUpdatedAt = state.meta?.updatedAt || 0;
   const touchUpdatedAt = syncGate.shouldTouchUpdatedAt(options);
   state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
+  lastSaveOk = true;
   try { writeLocal(); }
-  catch (error) { onSaveError(error); }
+  catch (error) { lastSaveOk = false; onSaveError(error); }
   requestPersistentStorage();
   syncGate.afterLocalSave(options);
   notify();
+  return lastSaveOk;
 }
 
 // The write path for views: change the state inside `change`, then it is saved, synced and broadcast.

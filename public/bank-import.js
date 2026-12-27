@@ -165,6 +165,12 @@
     return "";
   }
 
+  // ponytail: 10 billion in any currency; larger values are typos or overflow, listed as unreadable.
+  const MAX_AMOUNT_MINOR = 1e12;
+
+  // One reader for every statement amount (M3-12/M3-13): exactly one sign, digits with "." or "," separators.
+  // The last separator is the decimal point when 1–2 digits follow it, otherwise a thousands separator, so
+  // "1.200" and "1,200" are 1200 everywhere — the same rule as the entry form (core parseMoneyInput).
   function parseGermanAmount(value) {
     let s = String(value || "").trim().replace(/^"|"$/g, "").replace(/["']/g, "").replace(/\s/g, "").replace(/€|EUR$/gi, "");
     if (!s) return null;
@@ -178,25 +184,20 @@
     } else if (s.startsWith("+")) {
       s = s.slice(1);
     }
-    if (s.includes(",") && s.includes(".")) {
-      if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
-      else s = s.replace(/,/g, "");
-    } else if (s.includes(",")) s = s.replace(",", ".");
-    const n = Number(s);
-    if (!Number.isFinite(n)) return null;
-    return sign * Math.round(n * 100);
+    if (!/^\d[\d.,]*$/.test(s) && !/^[.,]\d{1,2}$/.test(s)) return null;
+    const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+    const decimals = lastSep >= 0 ? s.length - lastSep - 1 : 0;
+    const whole = lastSep >= 0 && decimals >= 1 && decimals <= 2 ? s.slice(0, lastSep) : s;
+    // Thousands groups must be real groups ("1.200.000"), so a date such as "31.10.2026" is not an amount.
+    if (/[.,]/.test(whole) && (/[.]/.test(whole) && /[,]/.test(whole) || !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+    s = whole === s ? s.replace(/[.,]/g, "") : `${whole.replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`;
+    const minor = Math.round(Number(s || "0") * 100);
+    if (!Number.isFinite(minor) || Math.abs(minor) > MAX_AMOUNT_MINOR) return null;
+    return sign * minor;
   }
 
   function parseDecimalAmount(value) {
-    let s = String(value || "").trim().replace(/^"|"$/g, "").replace(/\s/g, "");
-    if (!s) return null;
-    let sign = 1;
-    if (s.startsWith("-")) { sign = -1; s = s.slice(1); }
-    else if (s.startsWith("+")) s = s.slice(1);
-    if (s.includes(",") && !s.includes(".")) return parseGermanAmount((sign < 0 ? "-" : "") + s);
-    const n = Number(s);
-    if (!Number.isFinite(n)) return null;
-    return sign * Math.round(n * 100);
+    return parseGermanAmount(String(value || "").replace(/€|EUR$/gi, ""));
   }
 
   function splitCsvRecords(text, delimiter) {
@@ -702,13 +703,30 @@
       return { headerIndex: -1, delimiter, columns: [], rows: [], guessedMapping: {}, presetId: "generic", meta: {} };
     }
     const rows = records.slice(headerIndex + 1).filter(r => r.some(c => c !== ""));
-    const presetId = preset?.id || "generic";
-    const guessedMapping = preset ? preset.guess(columns) : guessGenericMapping(columns);
+    const amexLike = preset?.id === "amex-de" && !plainBankLayout(columns, rows) ? preset : null;
+    const known = preset?.id === "amex-de" ? amexLike : preset;
+    const presetId = known?.id || "generic";
+    const guessedMapping = known ? known.guess(columns) : guessGenericMapping(columns);
     const meta = extractMeta(records, headerIndex);
     const ownColumn = columns.findIndex(c => /^(auftragskonto|order account)$/i.test(c));
     const ownIbans = [...new Set(rows.map(r => String(r[ownColumn] || "").replace(/\s/g, "").toUpperCase()).filter(Boolean))];
     if (ownIbans.length === 1) meta.ownIban = ownIbans[0];
     return { headerIndex, delimiter, columns, rows, guessedMapping, presetId, meta };
+  }
+
+  // M3-6: AMEX lists purchases as positive amounts. A bare "Datum, Beschreibung, Betrag" file with no AMEX-only
+  // column whose amounts are mostly negative is an ordinary bank export: keep its signs instead of flipping them.
+  function plainBankLayout(columns, rows) {
+    const amexOnly = /^(karteninhaber|konto #|erweiterte details|weitere details|erscheint auf ihrer abrechnung als)$/i;
+    if (columns.some(c => amexOnly.test(String(c || "").trim()))) return false;
+    const at = columns.findIndex(c => /^betrag$/i.test(String(c || "").trim()));
+    let negative = 0, positive = 0;
+    for (const row of rows) {
+      const n = parseGermanAmount(row[at]);
+      if (n < 0) negative++;
+      else if (n > 0) positive++;
+    }
+    return negative > positive;
   }
 
   function guessGenericMapping(columns) {
@@ -763,11 +781,15 @@
       const ledger = options.ledger;
       const ix = parsed.fieldMap;
       const out = [];
+      parsed.unreadable = [];
       for (const cols of parsed.rows || []) {
         const date = String(cols[ix.date] || "").trim();
-        if (!ISO_DATE.test(date)) continue;
         const amountMinor = parseDecimalAmount(cols[ix.amount]);
-        if (amountMinor === null || amountMinor === 0) continue;
+        // A zero amount is a real "nothing moved" line; a bad date or amount is listed, never dropped (M3-14).
+        const parsedDate = new Date(`${date}T12:00:00Z`);
+        const realDate = ISO_DATE.test(date) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+        if (amountMinor === 0 && realDate) continue;
+        if (!realDate || amountMinor === null) { parsed.unreadable.push({ raw: cols.join(",") }); continue; }
         const currency = String(cols[ix.currency] || "EUR").trim().toUpperCase().slice(0, 3) || "EUR";
         const payee = String(cols[ix.payee] || "").trim();
         const text = String(cols[ix.description] || "").trim();
@@ -1589,6 +1611,7 @@
     decodeBytes,
     parseStatement,
     applyMapping,
+    parseGermanAmount,
     fingerprint,
     fingerprintCounts,
     planImport,
