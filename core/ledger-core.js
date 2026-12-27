@@ -499,19 +499,27 @@
     return ledger;
   }
 
+  // One amount rule for every typed entry (M3-12): the last "." or "," is the decimal point only when 1–2
+  // digits follow it, otherwise it groups thousands — "1.200" and "1,200" are 1200 in the form, quick entry,
+  // edit sheet and bank import alike.
+  function unsignedAmountMinor(s) {
+    if (!/^\d[\d.,]*$/.test(s)) return null;
+    const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+    const digits = s.length - lastSep - 1;
+    const plain = lastSep >= 0 && digits >= 1 && digits <= 2
+      ? `${s.slice(0, lastSep).replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`
+      : s.replace(/[.,]/g, "");
+    const v = Math.round(Number(plain) * 100);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+
   function parseAmountToken(token) {
     let s = token.trim().replace(/\s/g, "");
     let sign = 1;
     if (s.startsWith("+")) s = s.slice(1);
     else if (s.startsWith("-")) { sign = -1; s = s.slice(1); }
-    if (!s) return null;
-    if (s.includes(",") && s.includes(".")) {
-      if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
-      else s = s.replace(/,/g, "");
-    } else if (s.includes(",")) s = s.replace(",", ".");
-    const value = Number(s);
-    if (!Number.isFinite(value)) return null;
-    return Math.round(value * 100) * sign;
+    const value = unsignedAmountMinor(s);
+    return value === null ? null : value * sign;
   }
 
   const DATE_WORDS = [
@@ -547,6 +555,8 @@
     return normalizeNoteHintKey(note)
       .replace(/\bedk\s*\*/g, "edeka ")
       .replace(/\b(?:paypal|sumup|zettle|uzr|sq)[\s_*]+/g, " ")
+      // How the card was tapped is not the shop: "LIDL … Google Pay" is groceries, not a subscription (M3-37).
+      .replace(/\b(?:google|apple|samsung)\s*pay\b/g, " ")
       .replace(/\bdm\b/g, "dm-drogerie");
   }
 
@@ -560,6 +570,8 @@
   // Only known ambiguous keywords need boundaries; compounds and merchant suffixes still match.
   function matchesCategoryWord(text, word) {
     const w = word.trim();
+    // "aldi" must start a word (ALDI SÜD, ALDISUED) so "Rinaldi" is not groceries (M3-37).
+    if (w === "aldi") return /(^|[^\p{L}\p{N}])aldi/u.test(text);
     if (!["rent", "otto", "tk", "aok", "o2", "visa", "uber", "cts", "obi"].includes(w)) return text.includes(word);
     const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}${/[\p{L}\p{N}]$/u.test(w) ? "(?=$|[^\\p{L}\\p{N}])" : ""}`, "u").test(text);
@@ -630,14 +642,19 @@
         if (cat) return cat;
       }
     }
+    // "essen" is also a city (REWE Essen): any other keyword beats it; it only decides when nothing else matched.
+    let weak = null;
     for (const rule of NOTE_INFERENCE_RULES) {
       if (rule.kind !== kind || !rule.pattern.test(hay)) continue;
-      const word = rule.words.find(w => matchesCategoryWord(hay, w));
+      // Compounds still count (Abendessen); "Hessen" does not.
+      const word = rule.words.find(w => w !== "essen" && matchesCategoryWord(hay, w)) || (rule.words.includes("essen") && /(^|[^h])essen/.test(hay) ? "essen" : "");
+      if (word === "essen") { weak ||= rule; continue; }
       if (word) {
         const cat = bySlug(rule.slug, rule.kind, `matched '${word.trim()}'`);
         if (cat) return cat;
       }
     }
+    if (weak) return bySlug(weak.slug, weak.kind, "matched 'essen'");
     return null;
   }
 
@@ -3370,8 +3387,13 @@
   }
 
   // Full payee, without a changing statement purpose: do not merge unrelated payers by their first word.
+  // The payee names the merchant, except for a bare payment processor ("PayPal Europe S.a.r.l.", "Klarna Bank AB"):
+  // there the seller is in the booking text, so the whole note is the key and one PayPal choice does not
+  // recategorise every other PayPal purchase (M3-38). "PAYPAL *SPOTIFY" already names the seller.
   function reviewMerchantKey(note) {
-    return merchantKey(String(note || "").split(" — ")[0]);
+    const payee = String(note || "").split(" — ")[0];
+    const key = merchantKey(payee);
+    return PAYMENT_PROCESSORS.has(key.split(" ")[0]) && !payee.includes("*") ? merchantKey(note) : key;
   }
 
   /** Owner's monthly routine: uncategorized rows grouped by calendar month; the two newest months open, older ones folded. */
@@ -3796,16 +3818,8 @@
 
   /** "12,80" / "1.234,56" / "1,234.56" → minor units (positive), null when not a number. */
   function parseMoneyInput(text) {
-    let s = String(text || "").replace(/[\s€$¥]/g, "");
-    if (!/^\d[\d.,]*$/.test(s)) return null;
-    const lastSep = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
-    if (lastSep >= 0 && s.length - lastSep - 1 <= 2) {
-      s = `${s.slice(0, lastSep).replace(/[.,]/g, "")}.${s.slice(lastSep + 1)}`;
-    } else {
-      s = s.replace(/[.,]/g, "");
-    }
-    const v = Math.round(Number(s) * 100);
-    return Number.isFinite(v) && v > 0 ? v : null;
+    const v = unsignedAmountMinor(String(text || "").replace(/[\s€$¥]|eur$/gi, ""));
+    return v > 0 ? v : null;
   }
 
   function categoryUsed(ledger, id) {
