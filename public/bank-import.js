@@ -906,6 +906,9 @@
     const map = new Map();
     for (const tx of ledger.transactions || []) {
       if (tx.accountId !== accountId) continue;
+      // A hand-written entry not yet linked to the bank is matched to its bank row below, never counted as an
+      // earlier export of it — otherwise it stays unlinked and comes back as a duplicate later (M3-11).
+      if (!tx.bankFingerprint && tx.source !== "import") continue;
       const fp = tx.bankFingerprint || buildTxFingerprint(tx);
       if (!fp) continue;
       const list = map.get(fp) || [];
@@ -961,6 +964,17 @@
         sugs.push({ tx, near: nearAmt && !exactAmt, similar });
       }
     }
+    // A card purchase first jotted down under Cash: same amount, a few days apart, other account. Offered as a
+    // merge (off by default), never merged on its own — cash and card can really be two purchases (M3-26).
+    if (!sugs.length) {
+      for (const tx of ledger.transactions || []) {
+        if (tx.source === "import" || tx.bankFingerprint || tx.importBatchId || tx.transfer) continue;
+        if (!tx.accountId || tx.accountId === accountId) continue;
+        if (tx.amountMinor !== row.amountMinor || dayDiff(tx.date, row.date) > 3) continue;
+        if (moneyCurrency(tx) !== moneyCurrency(row)) continue;
+        sugs.push({ tx, near: false, similar: textSimilar(tx.note, [row.payee, row.text].filter(Boolean).join(" ")), otherAccount: true });
+      }
+    }
     return sugs;
   }
 
@@ -993,6 +1007,9 @@
       for (let j = i + 1; j < rows.length; j++) {
         const b = rows[j];
         if (b.pending || !b.sourceId || a.sourceId === b.sourceId) continue;
+        // A transfer leaves one account and arrives in another: a purchase and its refund in two files of the
+        // same account stay a purchase and a refund (M3-7).
+        if (a.accountId && a.accountId === b.accountId) continue;
         if (moneyCurrency(a) !== moneyCurrency(b)) continue;
         if (Math.abs(a.amountMinor) !== Math.abs(b.amountMinor)) continue;
         if (Math.sign(a.amountMinor) === Math.sign(b.amountMinor)) continue;
@@ -1020,8 +1037,12 @@
         if (tx.transfer === true && (linked.has(tx.id)
           || (tx.transferAccountId && tx.transferAccountId !== old.card?.id) || (!old.card && !old.credit))) continue;
         if (tx.source !== "import" && !tx.importBatchId) continue;
+        // A category the user picked by hand is never turned into a transfer, so it cannot be offered as one
+        // side of a pair either: the new row would count as a transfer and this one as spending (M3-8).
+        if (tx.categorySource === "manual") continue;
         const key = txSourceKey(tx);
         if (!key || key === row.sourceId) continue;
+        if (row.accountId && tx.accountId === row.accountId) continue; // same account = refund, not transfer (M3-7)
         if (moneyCurrency(tx) !== moneyCurrency(row)) continue;
         if (Math.sign(tx.amountMinor) !== -Math.sign(row.amountMinor)) continue;
         if (Math.abs(tx.amountMinor) !== Math.abs(row.amountMinor)) continue;
@@ -1086,8 +1107,10 @@
     const words = text => new Set(String(text || "").split(" ").filter(w => w.length > 1));
     const looseAdd = (key, fp, text, sourceId) => {
       if (!loose.has(key)) loose.set(key, []);
-      loose.get(key).push({ fp, words: words(text), sourceId, claimed: new Set() });
+      loose.get(key).push({ fp, words: words(text), sourceId, claimed: new Set(), bankId: fp.split("\u241e")[4] || "" });
     };
+    // Two bookings the bank numbered differently are two purchases, however alike their text (M3-9).
+    const otherBooking = (e, row) => !!(e.bankId && row.bankId && e.bankId !== row.bankId);
     const seedLoose = accId => {
       if (looseSeeded.has(accId)) return;
       looseSeeded.add(accId);
@@ -1114,7 +1137,7 @@
       seedLoose(row.accountId);
       const lk = `${row.accountId}|${row.date}|${row.amountMinor}`;
       const text = normalizeFingerprintText(row);
-      const others = (loose.get(lk) || []).filter(e => e.sourceId !== row.sourceId && !e.claimed.has(row.sourceId));
+      const others = (loose.get(lk) || []).filter(e => e.sourceId !== row.sourceId && !e.claimed.has(row.sourceId) && !otherBooking(e, row));
       const exactDup = slot <= (countsFor(row.accountId).get(fp) || 0) || seenSlots.has(slotKey);
       const twin = others.find(e => e.fp === fp) || (exactDup ? null : others.find(e => similar(e.words, words(text))));
       if (exactDup || twin) {
@@ -1171,7 +1194,7 @@
           index: row._index,
           fingerprint: fp,
           kind: "near",
-          candidates: sugs.map(s => ({ txId: s.tx.id, near: s.near, similar: s.similar })),
+          candidates: sugs.map(s => ({ txId: s.tx.id, near: s.near, similar: s.similar, ...(s.otherAccount ? { otherAccount: true } : {}) })),
         });
       }
       result.new.push({ row, index: row._index, fingerprint: fp });
@@ -1309,7 +1332,8 @@
         ...prev,
         amountMinor: row.amountMinor,
         bookingDate: row.bookingDate,
-        accountId: prev.accountId || row.accountId || selections.accountId,
+        // Merging says "this is that bank booking", so it moves to the bank's account (M3-26).
+        accountId: row.accountId || prev.accountId || selections.accountId,
         updatedAt: Date.now(),
       };
       applyBankFx(prev, next, row);
