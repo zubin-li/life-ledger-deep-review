@@ -46,7 +46,7 @@ export const runtime = createCloudSyncRuntime({
   pushDelayMs: 500,
   getCloudMode: () => cloudMode,
   getAuthExpired: () => authExpired,
-  onDeferredPush: () => { void push(); },
+  onDeferredPush: () => { void queuedPush(); },
 });
 export const syncReady = () => runtime.state.syncReady;
 connectSyncGate(runtime);
@@ -141,7 +141,7 @@ export async function reconnect() {
     try {
       const result = await pull();
       if (result.outcome === "auth") markAuthExpired();
-      if (runtime.shouldReconnectPush(result.outcome) && !conflictBlocksAutoPush()) await push();
+      if (runtime.shouldReconnectPush(result.outcome) && !conflictBlocksAutoPush()) await queuedPush();
     } catch (error) {
       console.warn("Cloud reconnect sync failed", error);
     }
@@ -167,14 +167,14 @@ function afterPushSuccess(sentText) {
 // One upload at a time: a second one sent before the first answered carried the same base revision and
 // collided with it (M2-31). A save made meanwhile is picked up when the running upload finishes (afterPushSuccess).
 let pushPromise = null;
-export function push(options = {}) {
-  if (options.mergeAttempt) return pushOnce(options);
+function queuedPush(options = {}) {
   if (pushPromise) { runtime.state.dirty = true; return pushPromise; }
-  pushPromise = pushOnce(options).finally(() => { pushPromise = null; });
+  pushPromise = push(options).finally(() => { pushPromise = null; });
   return pushPromise;
 }
+export { queuedPush as push };
 
-async function pushOnce(options = {}) {
+async function push(options = {}) {
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
     return false;
@@ -257,7 +257,7 @@ async function pushOnce(options = {}) {
           return true;
         }
         runtime.state.dirty = true;
-        if ((options.mergeAttempt || 0) < 3) return pushOnce({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
+        if ((options.mergeAttempt || 0) < 3) return push({ ...options, mergeAttempt: (options.mergeAttempt || 0) + 1 });
         // Still racing after three merges: the edits stay queued and are retried with backoff.
         runtime.afterPushFailure();
         hooks.status("", "save.networkRetry");

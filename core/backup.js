@@ -56,8 +56,7 @@ export function withinRange(date, range) { return range.scope === "all" || (date
 // focus and quote settings only go into a complete backup: a partial restore never used them, and a day exported
 // for someone else no longer carries them (M2-20).
 export function scopedState(state, range, lang) {
-  const whole = range.scope === "all";
-  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: whole ? cloneData(state.longTermGoals || []) : [], weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], ...(whole ? { focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }) } : {}), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
+  const result = { habits: cloneData(state.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state.focusSettings || seed.focusSettings), quoteSettings: cloneData(state.quoteSettings || { mode: "auto", items: [] }), ...(range.scope === "all" && state.insights ? { insights: cloneData(state.insights) } : {}), ...(range.scope === "all" && state.health ? { health: cloneData(state.health) } : {}), exportMeta: { ...range, exportedAt: new Date().toISOString() } };
   if (range.scope === "all" && state.planning !== undefined) result.planning = cloneData(state.planning);
   const weekOverlaps = key => {
     if (range.scope === "all") return true;
@@ -73,6 +72,11 @@ export function scopedState(state, range, lang) {
     Object.entries(state[part] || {}).forEach(([key, value]) => { if (weekOverlaps(key)) result[part][key] = value; });
   }
   result.focusSessions = (state.focusSessions || []).filter(session => withinRange(session.date, range)).map(cloneData);
+  if (range.scope !== "all") {
+    result.longTermGoals = [];
+    delete result.focusSettings;
+    delete result.quoteSettings;
+  }
   const ledger = globalThis.LifeLedgerLedger;
   if (state.ledger && ledger?.scopeLedgerForBackup) {
     result.ledger = ledger.scopeLedgerForBackup(
