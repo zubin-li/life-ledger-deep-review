@@ -1078,6 +1078,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const imp = ui.import;
     const B = bank();
     const plan = imp.plan;
+    if (plan?.committedBatchId) return; // a second tap on the same preview (M3-27)
     const picks = imp.picks;
     const newIndices = (plan.new || []).filter(n => picks[n.index]?.include && !picks[n.index]?.mergeTxId).map(n => n.index);
     const duplicateIndices = (plan.possibleDuplicates || []).filter(d => picks[d.index]?.include).map(d => d.index);

@@ -7,10 +7,27 @@ const L = globalThis.LifeLedgerLedger;
 
 // Match the Money page's load-time repair and all-account reporting scope.
 export function auditLedger(raw, { from = '', to = '9999-12' } = {}) {
-  const ledger = L.scopeMoneyAccounts(globalThis.LifeLedgerBankImport.refreshImportedRows(L.normalize(raw.ledger || raw)).ledger);
+  const violations = [];
+  // Checked on the file as saved, before the repair below hides it (M3-29): records the app would drop, dates
+  // that do not exist, transfers without their other half, and amounts in a currency the totals leave out.
+  const rawLedger = raw.ledger || raw;
+  const rawTx = Array.isArray(rawLedger?.transactions) ? rawLedger.transactions : [];
+  const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+  const warnings = [];
+  const normalized = L.normalize(rawLedger);
+  const raw0 = { month: 'all', actual: 0, expected: 0 };
+  if (normalized.transactions.length !== rawTx.length) warnings.push({ ...raw0, check: 'records kept on load', actual: normalized.transactions.length, expected: rawTx.length });
+  const badDates = rawTx.filter(tx => !realDate(tx?.date)).length;
+  if (badDates) warnings.push({ ...raw0, check: 'records with a real date', actual: rawTx.length - badDates, expected: rawTx.length });
+  const transfers = normalized.transactions.filter(tx => tx.transfer);
+  const oneSided = transfers.filter(tx => !transfers.some(o => o !== tx && o.accountId !== tx.accountId && o.amountMinor === -tx.amountMinor)).length;
+  if (oneSided) warnings.push({ ...raw0, check: 'transfers with both sides', actual: transfers.length - oneSided, expected: transfers.length });
+  const currency = normalized.settings.defaultCurrency;
+  const foreign = normalized.transactions.filter(tx => (tx.currency || currency) !== currency).length;
+  if (foreign) warnings.push({ ...raw0, check: `records in ${currency} (others are not in the totals)`, actual: normalized.transactions.length - foreign, expected: normalized.transactions.length });
+  const ledger = L.scopeMoneyAccounts(globalThis.LifeLedgerBankImport.refreshImportedRows(normalized).ledger);
   const months = [...new Set(ledger.transactions.map(tx => tx.date.slice(0, 7)))].filter(ym => ym >= from && ym <= to).sort();
   const history = new Map(L.moneyHistory(ledger).months.map(m => [m.ym, m]));
-  const violations = [];
   for (const ym of months) {
     const month = L.moneyMonth(ledger, ym);
     const ring = L.spendingBreakdown(ledger, month.categories);
@@ -31,14 +48,15 @@ export function auditLedger(raw, { from = '', to = '9999-12' } = {}) {
     equal('history spending == overview', history.get(ym)?.expenseMinor ?? 0, month.expenseMinor);
     equal('history income == overview', history.get(ym)?.incomeMinor ?? 0, month.incomeMinor);
   }
-  return { months, violations };
+  return { months, violations, warnings };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error('Usage: node scripts/ledger-audit.mjs <ledger.json> [from YYYY-MM] [to YYYY-MM]');
   const result = auditLedger(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), { from: process.argv[3], to: process.argv[4] });
   for (const violation of result.violations) console.log(JSON.stringify(violation));
+  for (const warning of result.warnings) console.log(`warning: ${JSON.stringify(warning)}`);
   console.log(`Audited ${result.months.length} months: ${result.months[0] || 'none'} to ${result.months.at(-1) || 'none'}`);
-  console.log(`${result.violations.length} violations`);
-  process.exitCode = result.violations.length ? 1 : 0;
+  console.log(`${result.violations.length} violations, ${result.warnings.length} warnings`);
+  process.exitCode = result.violations.length || result.warnings.length ? 1 : 0;
 }
