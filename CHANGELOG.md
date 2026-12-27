@@ -8,6 +8,7 @@ All notable changes are documented here.
 - Workflows (M8-9): actions pinned to commits, read-only token by default with write access only in the release and Pages deploy jobs (Pages build split from deploy), checkouts keep no git credentials.
 - Repository (M8-16): personal overnight files and local paths removed; the local QA cloud moved to `tests/fakecloud/`.
 - Money: a saved AI key is used only with the provider address it was saved for; another address asks for its own key (M4-4).
+- Money and backup: an unreadable currency code no longer takes the app down (it is shown as plain text; stored amounts and currencies stay unchanged), and restored insight links must be http or https (M5-6).
 - Worker: writes to `/api/` from another website are refused; scripts without browser headers still work (M1-23). Frame, nosniff and referrer headers now cover every path (M1-34). A calendar sign-in can only be used up by the person who started it (M1-17).
 - Android: the backup plugin opens only files the system picker returned in this run, separately for reading and writing (M7-14).
 - Desktop: the app's own windows run under a Content Security Policy (scripts from the app only; https endpoints stay reachable); the cloud window is unchanged (M7-16).
