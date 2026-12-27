@@ -4,7 +4,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { readData, updateData, useData, useViewTick } from "../data-store.js";
 import { isoDate, parseDate } from "../../core/model.js";
-import { emptyPlanning, validPlanning, carryGoals, snapshot } from "../../core/planning.js";
+import { repairPlanning, carryGoals, snapshot } from "../../core/planning.js";
 import { languageText as t, tr } from "../i18n.js";
 import { formatLocalizedDate } from "../week-journal.js";
 import { renderWeeklyWorkspace } from "../page-render.js";
@@ -13,7 +13,7 @@ import { Icon } from "../kit/Icon.jsx";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { PageArt } from "../kit/PageArt.jsx";
 
-const plan = () => (validPlanning(readData().planning) ? readData().planning : emptyPlanning());
+const plan = () => repairPlanning(readData().planning);
 const goalsOf = () => readData().longTermGoals || [];
 const today = () => isoDate(new Date());
 const stamp = () => new Date().toISOString();
@@ -92,6 +92,19 @@ function GoalCard({ goal, readOnly, onEdit }) {
   );
 }
 
+// Steps keep their id, done mark and date when their text is unchanged, and also when a line was only reworded in
+// place (a typo fix must not reopen a finished step, M6-28). A line whose old text still appears elsewhere moved.
+export function keepSteps(old, lines) {
+  const used = new Set();
+  const same = lines.map(text => { const hit = old.find(s => s.text === text && !used.has(s.id)); if (hit) used.add(hit.id); return hit; });
+  return lines.map((text, i) => {
+    if (same[i]) return same[i];
+    const there = old[i];
+    if (there && !used.has(there.id) && !lines.includes(there.text)) { used.add(there.id); return { ...there, text }; }
+    return { id: newId(), text, done: false };
+  });
+}
+
 function QuietEmpty({ title, help }) {
   return <div className="horizon-quiet-empty ll-polished"><HairlineEmpty empty={false} asset="./assets/hairline/horizon-plans-quiet.svg" title={title} help={help} /></div>;
 }
@@ -114,12 +127,14 @@ function HorizonDialog({ open, onClose, selectedPhase, onSaved }) {
     </>;
     submit = f => {
       if (f.endDate.value < f.startDate.value) { f.endDate.setCustomValidity(t("结束日期不能早于开始日期", "End must not precede start", "Das Ende darf nicht vor dem Beginn liegen")); f.endDate.reportValidity(); return; }
-      const now = Date.now();
-      const data = { ...(p || {}), id: p?.id || newId(), name: f.name.value.trim(), focus: f.focus.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value, status: p?.status || "active", updatedAt: now, createdAt: p?.createdAt || now, events: [...(p?.events || []), { type: p ? "edited" : "created", date: stamp(), detail: p ? `${p.startDate} → ${p.endDate} / ${f.startDate.value} → ${f.endDate.value}` : "" }] };
-      if (!data.name) return;
-      onSaved(data.id); close();
+      const now = Date.now(), id = p?.id || newId();
+      if (!f.name.value.trim()) return;
+      onSaved(id); close();
       commit(db => {
         const old = plan();
+        // The phase as it is now, not as it was when the dialog opened: a sync meanwhile must not be undone (M6-4).
+        const cur = old.phases.find(item => item.id === id) || p;
+        const data = { ...(cur || {}), id, name: f.name.value.trim(), focus: f.focus.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value, status: cur?.status || "active", updatedAt: now, createdAt: cur?.createdAt || now, events: [...(cur?.events || []), { type: cur ? "edited" : "created", date: stamp(), detail: cur ? `${cur.startDate} → ${cur.endDate} / ${f.startDate.value} → ${f.endDate.value}` : "" }] };
         db.planning = { ...old, phases: [...old.phases.filter(item => item.id !== data.id), data], currentPhaseId: f.pin.checked && data.status !== "closed" ? data.id : old.currentPhaseId === data.id ? "" : old.currentPhaseId };
         if (f.carry?.checked && last) db.longTermGoals = [...goalsOf(), ...carryGoals(goalsOf(), last.id, data, newId, stamp())];
       });
@@ -137,9 +152,11 @@ function HorizonDialog({ open, onClose, selectedPhase, onSaved }) {
       const now = stamp(), review = f.review.value.trim();
       close();
       commit(db => {
-        p.status = "closed"; p.closedAt = now; p.review = review; p.snapshot = snapshot(goalsOf().filter(g => g.phaseId === p.id)); p.updatedAt = Date.now();
-        p.events.push({ type: "closed", date: now, detail: review });
-        if (db.planning.currentPhaseId === p.id) db.planning.currentPhaseId = "";
+        // Write into the phase that is stored now; the one captured at opening may have been replaced by a sync (M6-4).
+        const old = plan(), cur = old.phases.find(item => item.id === p.id);
+        if (!cur) return;
+        const closed = { ...cur, status: "closed", closedAt: now, review, snapshot: snapshot(goalsOf().filter(g => g.phaseId === p.id)), updatedAt: Date.now(), events: [...(cur.events || []), { type: "closed", date: now, detail: review }] };
+        db.planning = { ...old, phases: old.phases.map(item => (item.id === p.id ? closed : item)), currentPhaseId: old.currentPhaseId === p.id ? "" : old.currentPhaseId };
       });
     };
   } else {
@@ -165,14 +182,19 @@ function HorizonDialog({ open, onClose, selectedPhase, onSaved }) {
       const lines = f.steps.value.split("\n").map(s => s.trim()).filter(Boolean);
       if (lines.length > 20) { f.steps.setCustomValidity(t("最多 20 个步骤", "Up to 20 steps", "Bis zu 20 Schritte")); f.steps.reportValidity(); return; }
       if (f.startDate.value && f.reviewDate.value && f.reviewDate.value < f.startDate.value) { f.reviewDate.setCustomValidity(t("回看日期不能早于开始日期", "Review date must not precede start", "Rückblickdatum darf nicht vor dem Beginn liegen")); f.reviewDate.reportValidity(); return; }
-      const area = Object.entries(areas()).find(([, label]) => label === f.area.value)?.[0] || f.area.value.trim() || "life", used = new Set();
-      const steps = lines.map(text => { const old = (goal?.steps || []).find(s => s.text === text && !used.has(s.id)); if (old) { used.add(old.id); return old; } return { id: newId(), text, done: false }; });
-      const now = stamp(), status = f.status.value;
-      const type = !goal ? "created" : status === "completed" && goal.status !== "completed" ? "completed" : status === "paused" ? "paused" : goal.status === "completed" && status === "active" ? "reopened" : "edited";
-      const data = { ...(goal || {}), id: goal?.id || newId(), name: f.name.value.trim(), area, phaseId: f.phaseId.value, nextAction: f.nextAction.value.trim(), startDate: f.startDate.value, reviewDate: f.reviewDate.value, status, steps, createdAt: goal?.createdAt || Date.now(), updatedAt: Date.now(), completedAt: status === "completed" ? (goal?.completedAt || now) : "", events: [...(goal?.events || []), { type, date: now, detail: "" }] };
-      if (!data.name) return;
+      const area = Object.entries(areas()).find(([, label]) => label === f.area.value)?.[0] || f.area.value.trim() || "life";
+      if (!f.name.value.trim()) return;
+      const id = goal?.id || newId();
       close();
-      commit(db => { db.longTermGoals = [...goalsOf().filter(g => g.id !== data.id), data]; });
+      commit(db => {
+        // The plan as stored now (a sync may have ticked steps since the dialog opened, M6-4).
+        const cur = goalsOf().find(g => g.id === id) || goal;
+        const steps = keepSteps(cur?.steps || [], lines);
+        const now = stamp(), status = f.status.value;
+        const type = !cur ? "created" : status === "completed" && cur.status !== "completed" ? "completed" : status === "paused" ? "paused" : cur.status === "completed" && status === "active" ? "reopened" : "edited";
+        const data = { ...(cur || {}), id, name: f.name.value.trim(), area, phaseId: f.phaseId.value, nextAction: f.nextAction.value.trim(), startDate: f.startDate.value, reviewDate: f.reviewDate.value, status, steps, createdAt: cur?.createdAt || Date.now(), updatedAt: Date.now(), completedAt: status === "completed" ? (cur?.completedAt || now) : "", events: [...(cur?.events || []), { type, date: now, detail: "" }] };
+        db.longTermGoals = [...goalsOf().filter(g => g.id !== id), data];
+      });
     };
   }
   return createPortal(
@@ -207,7 +229,10 @@ function Workspace({ selected, select, edit }) {
     if (field && document.activeElement !== field && field.value !== data.note) field.value = data.note;
   });
   const pick = (ev, id) => { if (ev.target.closest("button,select,a") || selectedPhase === id) return; switched.current = true; select(id); };
-  const pin = x => commit(db => { db.planning.currentPhaseId = x.id; x.events.push({ type: "pinned", date: stamp(), detail: "" }); x.updatedAt = Date.now(); });
+  const pin = x => commit(db => {
+    const old = plan(); // the stored phase, not the rendered copy (M6-4)
+    db.planning = { ...old, currentPhaseId: x.id, phases: old.phases.map(i => (i.id === x.id ? { ...i, events: [...(i.events || []), { type: "pinned", date: stamp(), detail: "" }], updatedAt: Date.now() } : i)) };
+  });
   const phaseCard = x => {
     const xc = x.status === "closed", goals = xc && Array.isArray(x.snapshot) ? x.snapshot : goalsOf().filter(g => g.phaseId === x.id), done = goals.filter(g => g.status === "completed").length;
     const steps = goals.flatMap(g => g.steps || []), pct = steps.length ? Math.round(steps.filter(s => s.done).length / steps.length * 100) : goals.length ? Math.round(done / goals.length * 100) : 0;

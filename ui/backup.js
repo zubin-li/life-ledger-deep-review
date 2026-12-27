@@ -344,6 +344,16 @@ export async function restorePendingImport() {
   if (isComplete && !demoWasActive && restored.ledger === undefined && readData().ledger !== undefined) {
     restored.ledger = pageState.cloneData(readData().ledger);
   }
+  // A day that already holds three photos must not stop the restore there and skip every later day: that one
+  // photo is left out and counted, the rest go on (M2-18). Any other failure still stops before the records are
+  // replaced; photos already written carry their backup id, so retrying does not add them twice.
+  let skippedPhotos = 0;
+  const restoreOnePhoto = async (photo, blob) => {
+    try { await pageState.photoMemories.restorePhoto(photo, blob); return 0; } catch (error) {
+      if (error?.code === "PHOTO_DAY_LIMIT") return 1;
+      throw error;
+    }
+  };
   if (media?.androidImport && media?.androidUri) {
     pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
@@ -351,9 +361,7 @@ export async function restorePendingImport() {
     try {
       source = await androidReadSource(media.androidUri);
       const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
-      for (const entry of parsed.entries) {
-        await pageState.photoMemories.restorePhoto(entry.photo, await entry.readBlob());
-      }
+      for (const entry of parsed.entries) skippedPhotos += await restoreOnePhoto(entry.photo, await entry.readBlob());
     } catch (error) {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
@@ -367,7 +375,7 @@ export async function restorePendingImport() {
     pageState.backupRestoring = tr("backup.mediaRestoring");
     window.LifeLedgerViews.render("backupDialog");
     try {
-      for (const entry of media.entries) await pageState.photoMemories.restorePhoto(entry.photo, entry.blob);
+      for (const entry of media.entries) skippedPhotos += await restoreOnePhoto(entry.photo, entry.blob);
     } catch (error) {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
@@ -408,6 +416,7 @@ export async function restorePendingImport() {
   }
   pageState.selectedAnalyticsHabitIds = [];
   pageState.backupRestoring = "";
+  if (skippedPhotos) void window.appAlert(tr("backup.mediaDayFull").replace("{n}", String(skippedPhotos)));
   clearImportSelection();
   $("#exportDialog")?.close();
   renderAll();

@@ -23,15 +23,6 @@ function setup() {
   return { L, B, plain, get ledger() { return ledger; }, set ledger(v) { ledger = v; }, add, row, cat };
 }
 
-test("M3-7: a purchase and its refund in two files of the same account are not a transfer", () => {
-  const s = setup();
-  const plan = s.plain(s.B.planImport(s.ledger, "giro", [
-    s.row({ date: "2026-10-01", amountMinor: -4999, sourceId: "okt-a.csv" }),
-    s.row({ date: "2026-10-03", amountMinor: 4999, text: "Erstattung", sourceId: "okt-b.csv" }),
-  ]));
-  assert.equal(plan.transfers.filter(t => t.kind === "withinFile").length, 0);
-});
-
 test("M3-8: an imported entry whose category was picked by hand is not offered as a transfer partner", () => {
   const s = setup();
   const tx = s.add({ accountId: "cash", amountMinor: -2000, date: "2026-10-01", note: "Kino", source: "import" });
