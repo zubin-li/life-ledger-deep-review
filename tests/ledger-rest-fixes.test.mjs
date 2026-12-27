@@ -50,3 +50,13 @@ test("undo of a delete that is already back adds no second copy (M4-20)", () => 
   const once = L.restoreTransaction(ledger, tx, 0);
   assert.equal(once.transactions.filter(t => t.id === tx.id).length, 1);
 });
+
+test("undo of a habit delete brings back only its own ticks, in their old place (M5-7)", async () => {
+  const { deletionSnapshot, removeHabit, restoreHabit } = await import("../core/habits.js");
+  const state = { habits: [{ id: "a" }, { id: "b" }, { id: "c" }], logs: { d1: { completed: ["b", "a"] } } };
+  const snap = deletionSnapshot(state, "b");
+  removeHabit(state, "b");
+  state.logs.d1.completed.push("c"); // ticked after the delete
+  restoreHabit(state, snap);
+  assert.deepEqual(state.logs.d1.completed, ["b", "a", "c"]);
+});
