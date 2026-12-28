@@ -24,6 +24,7 @@
     "test": "npm run check && node --test 'tests/!(*.browser).test.mjs'",
     "test:browser": "node --test --test-concurrency=1 --test-timeout=120000 --test-force-exit tests/*.browser.test.mjs",
     "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
+    "pages:check": "node scripts/pages-parity.mjs",
     "deploy:preflight": "node scripts/cloudflare-release.mjs preflight",
     "deploy:cloudflare": "node scripts/cloudflare-release.mjs deploy",
     "deploy:verify": "node scripts/cloudflare-release.mjs verify",

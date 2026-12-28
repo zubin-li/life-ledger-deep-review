@@ -46,6 +46,16 @@ Dashboard-managed Worker variables and secrets (`TEAM_DOMAIN`, `POLICY_AUD`, Goo
 | Access | `/api/version` with a valid Access session or service token; unauthenticated calls must not return release metadata |
 | CAS protocol | Client sends `baseRevision` on PUT; server returns `409 STATE_CONFLICT` when stale |
 
+## Cloudflare Pages edition: release gate
+
+Some owners run the Pages edition: `public/` plus Pages Functions that are copies of `src/` modules (`functions/_*.js`) behind thin wrappers in `functions/api/`. Before every `wrangler pages deploy`, run the gate on the exact folder being uploaded:
+
+```bash
+npm run pages:check -- <upload-dir>
+```
+
+It blocks the release when a server route of `src/index.js` has no Pages Function, a `functions/_*.js` copy differs from its `src/` module, a route handler runs its own code instead of a repo copy, an import points outside the upload, or `sw.js` carries another version. Routes that are deliberately Worker-only are listed with a reason in `WORKER_ONLY` inside the script. Replaying the 2.3.1 and 2.3.2 uploads blocks both (their voice handler never received `src/voice.js` fixes); 2.3.3 passes.
+
 ## npm scripts
 
 | Script | Purpose |
@@ -55,6 +65,7 @@ Dashboard-managed Worker variables and secrets (`TEAM_DOMAIN`, `POLICY_AUD`, Goo
 | `deploy:verify -- --url …` | Post-deploy `/api/version` check |
 | `deploy:rollback-command -- --manifest …` | Print rollback command only |
 | `deploy` | Same entry as `deploy:cloudflare` (requires `--confirm`) |
+| `pages:check -- <dir>` | Pages edition: block an upload whose functions are missing or stale |
 
 Legacy one-liner `npm run db:migrations:apply && wrangler deploy` is replaced by the release tool; use explicit phases above.
 
