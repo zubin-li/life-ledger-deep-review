@@ -4,7 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
-## [2.3.5] - 2026-12-28 (Mac 3.3.5)
+## [2.3.6] - 2026-12-28 (Mac 3.3.6)
+
+2.3.5 was never released (its tag points at the 2.3.4 code and its release run was cancelled).
 
 Remaining items of advisory GHSA-555x-gc7x-c258, tracked as GHSA-qqg8-6rg8-w5mc.
 
