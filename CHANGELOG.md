@@ -4,6 +4,13 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.5] - 2026-12-28 (Mac 3.3.5)
+
+Remaining items of advisory GHSA-555x-gc7x-c258, tracked as GHSA-qqg8-6rg8-w5mc.
+
+- Mac app (M7-15): after switching cloud address, the cloud window refuses to load any earlier deployment, and the app's commands (alerts, confirmations, menu language, switch workspace) refuse a page that is not the current deployment, e.g. one restored from the back-forward cache. Tauri cannot revoke the earlier capability, so both checks are needed.
+- Release (M8-9, step 2): the macOS build signs its update archive with a throwaway key; a separate `sign-update` job, the only one given the real key, installs packages without running their scripts, signs the archive with the lock-pinned Tauri CLI and checks the signature against the app's public key with minisign before the feed is written.
+
 ## [2.3.4] - 2026-12-28 (Mac 3.3.4)
 
 Security hardening from advisory GHSA-555x-gc7x-c258 (fixes by @fangxiao-dev, PR #79).
