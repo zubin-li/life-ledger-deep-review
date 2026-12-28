@@ -1,4 +1,4 @@
-//! In-app updates (user 11/02: "发布一个更新，然后我这边收到提醒了，然后可以自动更新").
+//! In-app updates (owner, 11/02: "publish an update, I get a reminder, and it updates itself").
 //! Checks the signed update feed at launch, then whenever 6 h of wall-clock time have passed (an hourly tick;
 //! monotonic sleeps stop while the Mac sleeps, so a 24 h sleep could take days), and from the menu / Settings.
 //! Never installs silently: a native sheet asks first. Updates are verified against the public key in
@@ -70,6 +70,19 @@ fn text(key: &str) -> &'static str {
     }
 }
 
+/// Release notes are English first, then `---` and a `**中文**` section (some older ones are English only).
+/// The sheet shows the part in the menu language: Chinese for zh when there is one, English otherwise.
+fn notes_for(notes: &str, lang: &str) -> String {
+    let (english, chinese) = match notes.split_once("\n---\n") {
+        Some((en, zh)) => (en, Some(zh.trim().trim_start_matches("**中文**"))),
+        None => (notes, None),
+    };
+    match chinese {
+        Some(zh) if lang == "zh" && !zh.trim().is_empty() => zh.trim().to_string(),
+        _ => english.trim().to_string(),
+    }
+}
+
 fn trim_notes(notes: &str) -> String {
     let notes = notes.trim();
     if notes.chars().count() <= MAX_NOTES {
@@ -128,7 +141,8 @@ async fn run_check(app: &AppHandle, manual: bool) -> Result<(), String> {
         return Ok(());
     }
     let mut body = text("body").replace("{new}", &update.version).replace("{cur}", &current);
-    if let Some(notes) = update.body.as_deref().map(trim_notes).filter(|n| !n.is_empty()) {
+    let notes = update.body.as_deref().map(|n| trim_notes(&notes_for(n, &lang())));
+    if let Some(notes) = notes.filter(|n| !n.is_empty()) {
         body.push_str("\n\n");
         body.push_str(&notes);
     }
@@ -177,7 +191,16 @@ pub fn schedule(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{due, snoozed, trim_notes, CHECK_EVERY, SNOOZE};
+    use super::{due, notes_for, snoozed, trim_notes, CHECK_EVERY, SNOOZE};
+
+    #[test]
+    fn release_notes_follow_the_menu_language() {
+        let both = "Security release.\n\nMore.\n\n---\n\n**中文**\n\n安全加固版。\n";
+        assert_eq!(notes_for(both, "en"), "Security release.\n\nMore.");
+        assert_eq!(notes_for(both, "de"), "Security release.\n\nMore.");
+        assert_eq!(notes_for(both, "zh"), "安全加固版。");
+        assert_eq!(notes_for("English only.", "zh"), "English only.");
+    }
 
     #[test]
     fn checks_are_due_by_wall_clock() {
