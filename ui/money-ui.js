@@ -68,9 +68,19 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return t("连接失败，请稍后重试；账本没有变化。", "Connection failed. Try again later; your ledger is unchanged.", "Verbindung fehlgeschlagen. Bitte später erneut versuchen; das Kontobuch ist unverändert.");
   }
   const aiFormProvider = form => ({ endpoint: form?.elements.aiEndpoint?.value.trim() || "", model: form?.elements.aiModel?.value.trim() || "" });
+  // A saved key belongs to the saved address: null means it must not go to the one now in the form.
+  function aiFormKey(form) {
+    const typed = form.elements.aiKey.value.trim(), saved = aiKey();
+    if (typed || !saved) return typed;
+    const url = core().aiEndpointUrl(aiFormProvider(form).endpoint);
+    // An invalid address keeps the saved key so the address error shows; nothing can be sent to it.
+    return !url || url === core().aiEndpointUrl(aiProvider().endpoint) ? saved : null;
+  }
+  const otherProviderKey = () => t("服务商地址已更换：请填写这家服务商的 API 密钥。", "The provider address changed: enter the API key for this provider.", "Die Anbieter-Adresse wurde geändert: Gib den API-Schlüssel dieses Anbieters ein.");
   /** AI settings form (ui/views/MoneySheets.jsx): each action returns the status line to show, "" for none. */
   function saveAiKey(form) {
-    const key = form.elements.aiKey.value.trim() || aiKey(), { endpoint, model } = aiFormProvider(form);
+    const key = aiFormKey(form), { endpoint, model } = aiFormProvider(form);
+    if (key === null) return otherProviderKey();
     if (!key || /\s/.test(key)) return aiError("key");
     if (!core().aiEndpointUrl(endpoint)) return aiError("endpoint");
     if (!model) return aiError("model");
@@ -85,26 +95,27 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     try { [AI_KEY, AI_ENDPOINT, AI_MODEL, AI_AUTO].forEach(name => root.localStorage.removeItem(name)); cancelAi(); form.reset(); openSettingsSheet(); return ""; } catch { return aiError("network"); }
   }
   async function testAiConnection(form, button, setStatus, setModels) {
-    const key = form.elements.aiKey.value.trim() || aiKey();
-    if (!key) { setStatus(aiError("key")); return; }
+    const key = aiFormKey(form);
+    if (!key) { setStatus(key === null ? otherProviderKey() : aiError("key")); return; }
+    const provider = aiFormProvider(form); // read once with the key: the form stays editable while requests run
     cancelAi();
     const run = aiRun, controller = aiController = new AbortController();
     aiBusy = true; button.disabled = true;
     controller.signal.addEventListener("abort", () => { button.disabled = false; }, { once: true });
     setStatus(t("正在连接…", "Connecting…", "Verbindung wird hergestellt…"));
     try {
-      const models = await core().requestAiModels(key, aiFormProvider(form), undefined, controller.signal).catch(() => []);
+      const models = await core().requestAiModels(key, provider, undefined, controller.signal).catch(() => []);
       if (run === aiRun) setModels(models);
-      const model = aiFormProvider(form).model;
+      const { model } = provider;
       if (run === aiRun && models.length && !models.includes(model)) { setStatus(t(`已连接，但这家没有模型“${model}”。请在模型栏从 ${models.length} 个可用模型里选一个。`, `Connected, but this provider has no model "${model}". Pick one of its ${models.length} models in the model field.`, `Verbunden, aber dieser Anbieter hat kein Modell „${model}“. Wähle eines der ${models.length} Modelle im Modellfeld.`)); return; }
-      await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, aiFormProvider(form));
+      await core().requestAiTidy({ items: [], categories: [], namesOnly: true }, key, undefined, controller.signal, provider);
       if (run === aiRun) setStatus(models.length ? t(`连接成功。模型栏可选这家的 ${models.length} 个模型。`, `Connected. The model field now lists ${models.length} models from this provider.`, `Verbunden. Das Modellfeld zeigt jetzt ${models.length} Modelle dieses Anbieters.`) : t("连接成功。", "Connection successful.", "Verbindung erfolgreich."));
     } catch (error) { if (run === aiRun) setStatus(aiError(error.message)); }
     finally { if (run === aiRun) { aiBusy = false; aiController = null; button.disabled = false; } }
   }
   /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
   async function autoTidy() {
-    const key = aiKey();
+    const key = aiKey(), provider = aiProvider(); // one pair for all batches, even if another tab changes it
     if (!key || aiBusy || !aiAutoEnabled()) return;
     const ledger = ledgerState();
     let deviceName = "";
@@ -117,7 +128,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       const suggestions = [];
       for (const batch of batches) {
         if (run !== aiRun || !aiAutoEnabled()) return;
-        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider()));
+        suggestions.push(...await core().requestAiTidy(batch, key, undefined, controller.signal, provider));
       }
       if (run !== aiRun || !aiAutoEnabled()) return;
       const result = core().applyAiTidy(ledgerState(), suggestions, suggestions.map(s => s.id));
@@ -129,7 +140,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     finally { if (run === aiRun) { aiBusy = false; aiController = null; } }
   }
   async function suggestAi(namesOnly, button) {
-    const key = aiKey();
+    const key = aiKey(), provider = aiProvider(); // one pair for all batches, even if another tab changes it
     if (!key) return;
     cancelAi();
     const ledger = ledgerState(), host = ui.sheetHost, run = aiRun;
@@ -149,7 +160,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
       suggestions.usage = 0;
       for (const batch of batches) {
         if (run !== aiRun) return;
-        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, aiProvider());
+        const rows = await core().requestAiTidy(batch, key, undefined, controller.signal, provider);
         suggestions.push(...rows); suggestions.usage += rows.usage || 0;
       }
       if (run === aiRun && ui.sheetHost === host && aiKey() === key) {
@@ -250,7 +261,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     const ledger = ctx.state().ledger || ledgerState();
     const c = cur || ledger.settings.defaultCurrency;
     if (digits === 0) {
-      return new Intl.NumberFormat(ctx.locale(), { style: "currency", currency: c, maximumFractionDigits: 0 }).format(Math.round(minor / 100));
+      return core().formatMoney(Math.round(minor / 100) * 100, c, ctx.locale(), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
     return core().formatMoney(minor, c, ctx.locale());
   };

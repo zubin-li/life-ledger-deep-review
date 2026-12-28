@@ -116,11 +116,15 @@ test('AI apply touches checked rows only, preserves notes, learns category and u
   assert.equal(L.applyAiTidy(ledger, suggestions, []).undo.rows.length, 0);
 });
 
-test('no connect-src CSP is introduced: the app had none, and a new one could block existing sync/voice endpoints', () => {
+// The CSP guards the app's local windows; connect-src must keep https: so sync, voice and AI tidy endpoints still work.
+test('the desktop CSP allows any https endpoint; web headers add none', () => {
   const headers = fs.readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
   const config = JSON.parse(fs.readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
   assert.doesNotMatch(headers, /Content-Security-Policy/);
-  assert.equal(config.app.security.csp, undefined);
+  const directives = Object.fromEntries(config.app.security.csp.split(';').map(d => d.trim().split(' ')).map(([name, ...values]) => [name, values]));
+  assert.ok(directives['connect-src'].includes('https:'));
+  assert.deepEqual(directives['default-src'], ["'self'"]);
+  assert.ok(!directives['script-src'].includes("'unsafe-inline'"));
 });
 
 test('names-only tidy never changes categories; stale rows and invalid categories cannot be applied', () => {

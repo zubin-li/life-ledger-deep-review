@@ -76,6 +76,9 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
     private val writeSessions = ConcurrentHashMap<Int, WriteSession>()
     private val readSessions = ConcurrentHashMap<Int, ReadSession>()
     private val nextHandle = AtomicInteger(1)
+    // Only URIs returned by the system picker may be opened; the WebView cannot name its own (M7-14).
+    private val readableUris: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val writableUris: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     @Command
@@ -111,6 +114,7 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
                         invoke.reject("No document selected")
                         return
                     }
+                    readableUris.add(uri.toString())
                     ioExecutor.execute {
                         try {
                             val displayName = queryDisplayName(uri) ?: "life-ledger-backup"
@@ -161,6 +165,7 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
                         invoke.reject("No destination selected")
                         return
                     }
+                    writableUris.add(uri.toString())
                     val ret = JSObject()
                     ret.put("cancelled", false)
                     ret.put("uri", uri.toString())
@@ -183,6 +188,10 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
         ioExecutor.execute {
             try {
                 val args = invoke.parseArgs(UriArgs::class.java)
+                if (args.uri !in readableUris) {
+                    invoke.reject("uri-not-picked")
+                    return@execute
+                }
                 val uri = Uri.parse(args.uri)
                 val length = queryLength(uri)
                 if (length < 0) {
@@ -205,6 +214,10 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
             var stream: BufferedOutputStream? = null
             try {
                 val args = invoke.parseArgs(WriteOpenArgs::class.java)
+                if (args.uri !in writableUris) {
+                    invoke.reject("uri-not-picked")
+                    return@execute
+                }
                 val uri = Uri.parse(args.uri)
                 opened = activity.contentResolver.openFileDescriptor(uri, "wt")
                 if (opened == null) {
@@ -294,6 +307,10 @@ class BackupPlugin(private val activity: Activity) : Plugin(activity) {
             var stream: BufferedInputStream? = null
             try {
                 val args = invoke.parseArgs(UriArgs::class.java)
+                if (args.uri !in readableUris) {
+                    invoke.reject("uri-not-picked")
+                    return@execute
+                }
                 val uri = Uri.parse(args.uri)
                 opened = activity.contentResolver.openFileDescriptor(uri, "r")
                 if (opened == null) {

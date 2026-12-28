@@ -36,3 +36,13 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.ok(capability.permissions.includes("allow-android-backup-open-write"));
   assert.doesNotMatch(readFileSync(new URL("../src-tauri/capabilities/local-only.json", import.meta.url), "utf8"), /allow-android/);
 });
+
+test("android backup plugin opens only URIs the system picker returned", () => {
+  const body = name => plugin.slice(plugin.indexOf(`fun ${name}(`)).split("@Command")[0];
+  assert.match(body("importPickResult"), /readableUris\.add\(uri\.toString\(\)\)/);
+  assert.match(body("exportPickResult"), /writableUris\.add\(uri\.toString\(\)\)/);
+  for (const [name, set] of [["documentLength", "readableUris"], ["openRead", "readableUris"], ["openWrite", "writableUris"]]) {
+    assert.match(body(name), new RegExp(`if \\(args\\.uri !in ${set}\\) \\{\\s*invoke\\.reject[^}]*return@execute[^}]*\\}\\s*(val uri = )?`));
+    assert.ok(body(name).indexOf(`!in ${set}`) < body(name).indexOf("Uri.parse"), `${name} must check before using the URI`);
+  }
+});

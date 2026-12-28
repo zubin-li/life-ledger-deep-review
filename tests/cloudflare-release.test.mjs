@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -277,6 +278,39 @@ test("verify rejects HTML Access login pages", async () => {
   });
   assert.equal(result.ok, false);
   assert.match(result.error, /HTML/i);
+});
+
+test("verify does not follow a redirect, so Access credentials stay on the requested origin", async t => {
+  const listen = async handler => {
+    const server = createServer(handler);
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => server.close());
+    return `http://127.0.0.1:${server.address().port}`;
+  };
+  const received = [];
+  const other = await listen((req, res) => { received.push(req.headers); res.end("{}"); });
+  const origin = await listen((req, res) => { res.writeHead(302, { location: `${other}/api/version` }); res.end(); });
+  const result = await runVerify({
+    url: origin,
+    env: { CF_ACCESS_CLIENT_ID: "fake-id", CF_ACCESS_CLIENT_SECRET: "fake-secret" },
+  });
+  assert.equal(received.length, 0);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /redirect.*Access login/i);
+});
+
+test("verify rejects remote http URLs before sending any request", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; throw new Error("sent"); };
+  for (const url of ["http://ledger.example", "http://localhost.example", "ftp://ledger.example", "ledger.example"]) {
+    const result = await runVerify({ url, fetchImpl });
+    assert.match(result.error, /https/, url);
+  }
+  assert.equal(calls, 0);
+  for (const url of ["http://localhost:1", "http://127.0.0.1:1", "http://[::1]:1", "https://ledger.example"]) {
+    await runVerify({ url, fetchImpl });
+  }
+  assert.equal(calls, 4);
 });
 
 test("verify flags mismatched version and readiness", async () => {

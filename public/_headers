@@ -1,8 +1,11 @@
-/
-  Cache-Control: no-store, no-cache, must-revalidate
+# Every path (SPA fallbacks too). Keep these out of other rules: matching rules concatenate values.
+/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+
+/
+  Cache-Control: no-store, no-cache, must-revalidate
   Permissions-Policy: camera=(), microphone=(self), geolocation=()
 
 /index.html

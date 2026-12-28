@@ -1,4 +1,4 @@
--- QA-only schema for .overnight/fakecloud.sh (local Miniflare D1). Not used in production deploy.
+-- QA-only schema for tests/fakecloud/fakecloud.sh (local Miniflare D1). Not used in production deploy.
 CREATE TABLE IF NOT EXISTS states (
   key_hash TEXT PRIMARY KEY,
   payload TEXT NOT NULL,

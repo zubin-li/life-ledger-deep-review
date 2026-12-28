@@ -30,7 +30,7 @@ test(
   "a temporary 503 on upload is retried and the edit reaches the cloud",
   { skip: !hasPlaywright, timeout: 180_000 },
   async () => {
-    const fakecloud = spawn("bash", [join(repoRoot, ".overnight/fakecloud.sh"), String(port)], {
+    const fakecloud = spawn("bash", [join(repoRoot, "tests/fakecloud/fakecloud.sh"), String(port)], {
       cwd: repoRoot, stdio: "ignore", detached: true,
     });
     try {
@@ -95,7 +95,7 @@ test(
   { skip: !hasPlaywright, timeout: 180_000 },
   async () => {
     const stormBase = `http://127.0.0.1:${stormPort}/index.html?mode=cloudflare`;
-    const fakecloud = spawn("bash", [join(repoRoot, ".overnight/fakecloud.sh"), String(stormPort)], {
+    const fakecloud = spawn("bash", [join(repoRoot, "tests/fakecloud/fakecloud.sh"), String(stormPort)], {
       cwd: repoRoot, stdio: "ignore", detached: true,
     });
     try {

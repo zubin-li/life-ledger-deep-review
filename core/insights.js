@@ -13,6 +13,7 @@ function cleanImages(list){
   return (Array.isArray(list)?list:[]).filter(x=>x&&MEDIA_ID.test(x.id)).slice(0,12)
     .map(x=>({id:x.id.toLowerCase(),type:str(x.type,20)||'image/jpeg',size:Number(x.size)||0,w:Number(x.w)||0,h:Number(x.h)||0,thumb:MEDIA_ID.test(x.thumb||'')?x.thumb.toLowerCase():'',shrunk:x.shrunk===true,original:Number(x.original)||0}));
 }
+export const safeUrl=u=>typeof u==='string'&&/^https?:\/\//.test(u)?u:'';
 export function cleanItem(raw,week,images){
   if(!raw||typeof raw!=='object'||!str(raw.id,80)||!str(raw.title,300))return null;
   const r=raw.review&&typeof raw.review==='object'?raw.review:null, f=raw.fact_check&&typeof raw.fact_check==='object'?raw.fact_check:null;
@@ -22,7 +23,7 @@ export function cleanItem(raw,week,images){
     capturedAt:/^\d{4}-\d{2}-\d{2}$/.test(cap)?cap:'',
     review:r?{verdict:str(r.verdict,20),flaws:Array.isArray(r.flaws)?r.flaws.filter(x=>typeof x==='string').slice(0,5).map(x=>x.slice(0,20)):[],
       generalisation:str(r.generalisation,1000),boundary:str(r.boundary,1000),meaning:str(r.meaning,1500)}:null,
-    fact:f?{status:str(f.status,20),note:str(f.note,1000),url:/^https?:\/\//.test(url)?url:''}:null,
+    fact:f?{status:str(f.status,20),note:str(f.note,1000),url:safeUrl(url)}:null,
     images:cleanImages(images?.[id])};
 }
 export function parse(json,images){

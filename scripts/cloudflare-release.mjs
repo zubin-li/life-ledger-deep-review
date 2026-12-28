@@ -412,6 +412,13 @@ export async function runVerify(options = {}) {
   const url = (options.url || options.env?.LIFE_LEDGER_DEPLOY_URL || "").replace(/\/$/, "");
   if (!url) return { ok: false, error: "Verify requires --url or LIFE_LEDGER_DEPLOY_URL" };
 
+  // The request carries the Access secret, so it must not travel in clear text.
+  const target = URL.canParse(url) ? new URL(url) : null;
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(target?.hostname);
+  if (target?.protocol !== "https:" && !(target?.protocol === "http:" && loopback)) {
+    return { ok: false, error: "Verify requires an https:// URL (http:// only for localhost)" };
+  }
+
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const headers = {
     accept: "application/json",
@@ -419,9 +426,14 @@ export async function runVerify(options = {}) {
   };
   let response;
   try {
-    response = await fetchImpl(`${url}/api/version`, { method: "GET", headers });
+    response = await fetchImpl(`${url}/api/version`, { method: "GET", headers, redirect: "manual" });
   } catch (error) {
     return { ok: false, error: redactText(error.message) };
+  }
+
+  // Following a redirect would hand the Access credentials to another origin.
+  if (response.status >= 300 && response.status < 400) {
+    return { ok: false, error: `Unexpected redirect (HTTP ${response.status}), likely to the Access login; not followed` };
   }
 
   const contentType = response.headers.get("content-type") || "";

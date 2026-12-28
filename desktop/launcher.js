@@ -25,6 +25,7 @@ const copy = {
     forgetCloud: "Forget",
     setupGuide: "How to set up your own cloud",
     invalid: "Use HTTPS. HTTP is allowed only for localhost/127.0.0.1 development.",
+    forgetFailed: "Couldn't forget the address. Please try again.",
   },
   zh: {
     languageLabel: "语言",
@@ -39,6 +40,7 @@ const copy = {
     forgetCloud: "忘记地址",
     setupGuide: "怎样搭建自己的云端",
     invalid: "生产环境请使用 HTTPS。仅 localhost/127.0.0.1 开发地址可用 HTTP。",
+    forgetFailed: "没能忘记这个地址，请重试。",
   },
   de: {
     languageLabel: "Sprache",
@@ -53,6 +55,7 @@ const copy = {
     forgetCloud: "Vergessen",
     setupGuide: "So richtest du deine eigene Cloud ein",
     invalid: "Bitte HTTPS nutzen. HTTP ist nur für localhost/127.0.0.1 in Entwicklung erlaubt.",
+    forgetFailed: "Die Adresse konnte nicht vergessen werden. Bitte versuche es erneut.",
   },
 };
 
@@ -104,8 +107,14 @@ document.getElementById("openCloud").addEventListener("click", async () => {
   await window.__TAURI__.core.invoke("open_cloud_window", { rawUrl: result.normalized });
 });
 
-document.getElementById("forgetCloud").addEventListener("click", () => {
-  void window.__TAURI__?.core?.invoke("forget_workspace").catch(() => {});
+document.getElementById("forgetCloud").addEventListener("click", async () => {
+  try {
+    await window.__TAURI__?.core?.invoke("forget_workspace");
+  } catch {
+    // keep the address on screen: it was not forgotten (M7-9)
+    setCloudError(activeCopy.forgetFailed);
+    return;
+  }
   localStorage.removeItem(STORAGE_KEY);
   cloudUrlInput.value = "";
   setCloudError("");

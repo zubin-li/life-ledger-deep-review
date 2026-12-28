@@ -1417,3 +1417,47 @@ test("category reasons explain learned rules, issuer bills and quick-entry guess
   invalid.transactions[0].categoryReason = { invalid: true };
   assert.ok(!L.normalize(invalid).transactions[0].categoryReason);
 });
+
+test("an invalid currency code is shown as is instead of throwing", () => {
+  assert.equal(L.formatMoney(-1250, "€", "de-DE"), "-12,50 €");
+  assert.equal(L.formatMoney(1200, "EURO", "de-DE", { minimumFractionDigits: 0, maximumFractionDigits: 0 }), "12 EURO");
+});
+
+test("normalize resets invalid default currencies and keeps the records' own", () => {
+  const raw = {
+    version: 1,
+    settings: { defaultCurrency: "€", secondaryCurrency: "RMB¥" },
+    accounts: [{ id: "a", name: "A", currency: "€" }],
+    transactions: [{ id: "t", accountId: "a", categoryId: "c", date: "2026-12-01", amountMinor: -500, currency: "€", note: "x" }],
+  };
+  const ledger = L.normalize(raw);
+  assert.equal(ledger.settings.defaultCurrency, "EUR");
+  assert.equal(ledger.settings.secondaryCurrency, "CNY");
+  assert.equal(ledger.accounts[0].currency, "€");
+  assert.equal(ledger.transactions[0].currency, "€");
+  assert.equal(ledger.transactions[0].amountMinor, -500);
+  assert.equal(L.monthSummary(ledger, "2026-12").expenseMinor, 0);
+});
+
+test("hostile currency codes cannot reach HTML through formatted money", () => {
+  const evil = `<img src=x onerror="alert('&')">`;
+  const ledger = L.normalize({
+    version: 1,
+    settings: { defaultCurrency: evil },
+    accounts: [{ id: "a", name: "A", currency: evil }],
+    transactions: [{ id: "t", accountId: "a", categoryId: "c", date: "2026-12-01", amountMinor: -500, currency: evil, note: "x" }],
+  });
+  for (const code of [evil, ledger.settings.defaultCurrency, ledger.accounts[0].currency, ledger.transactions[0].currency, { toString: 1 }]) {
+    assert.doesNotMatch(L.formatMoney(-500, code, "de-DE"), /[<>&"']/);
+  }
+  const page = fs.readFileSync(new URL("../ui/views/MoneyPage.jsx", import.meta.url), "utf8");
+  const budgetRow = page.slice(page.indexOf('className="money-budget-meta"'), page.indexOf("const gaps ="));
+  assert.ok(budgetRow.includes("money(left, null, 0)"));
+  assert.ok(!budgetRow.includes("dangerouslySetInnerHTML"));
+});
+
+test("normalize rejects non-string currency settings", () => {
+  const ledger = L.normalize({ settings: { defaultCurrency: ["USD"], secondaryCurrency: { toString: 1 } } });
+  assert.equal(ledger.settings.defaultCurrency, "EUR");
+  assert.equal(ledger.settings.secondaryCurrency, "CNY");
+});

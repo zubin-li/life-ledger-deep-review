@@ -5,6 +5,7 @@ import { PhotoRequestError, handlePhotoRequest } from "./photos.js";
 import { handleWallRequest } from "./wall.js";
 import { importInsightsWeek } from "./insights-import.js";
 import { handleVersionRequest, isVersionPath } from "./version-endpoint.js";
+import { crossOriginWrite } from "./cross-origin.js";
 import { compareAndSwapState, parseHaveParts, readStateRow, validPayload, writeStateRow } from "./state-store.js";
 
 const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
@@ -202,6 +203,7 @@ async function handleInsightsImport(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (crossOriginWrite(request, url)) return json({ error: "Cross-origin request refused", code: "CROSS_ORIGIN_REQUEST" }, 403);
     if (url.pathname === "/deployment-mode.js") {
       return javascript('window.LIFE_LEDGER_DEPLOYMENT_MODE = "cloudflare";\n');
     }
