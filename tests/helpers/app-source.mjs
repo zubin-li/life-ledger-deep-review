@@ -2,6 +2,7 @@
 // that read function source or run extracted blocks in a vm. New tests should import core/ modules directly.
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 
 const read = url => readFileSync(url, "utf8");
@@ -31,7 +32,7 @@ export function uiSource() {
 // TextEncoder and a MessageChannel stub).
 const moneyText = {};
 export function moneySource({ markup = false } = {}) {
-  const dir = new URL("../../", import.meta.url).pathname;
+  const dir = fileURLToPath(new URL("../../", import.meta.url));
   moneyText[markup] ??= buildSync({
     absWorkingDir: dir, bundle: true, format: "iife", jsx: "automatic", charset: "utf8", write: false,
     stdin: { loader: "jsx", resolveDir: dir, contents: `import * as M from "./ui/money-ui.js"; import * as P from "./ui/views/MoneyPage.jsx"; import { createElement } from "react";
@@ -49,7 +50,7 @@ export const markupGlobals = { TextEncoder, MessageChannel: class { port1 = {}; 
 let indexHtml;
 export function renderedIndex() {
   if (indexHtml) return indexHtml;
-  const root = new URL("../../", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../../", import.meta.url));
   const out = buildSync({
     absWorkingDir: root, entryPoints: ["ui/app.jsx"], bundle: true, format: "cjs", platform: "node", jsx: "automatic",
     write: false, external: ["react", "react-dom", "motion"], define: { __LL_OFFLINE__: "false" },
@@ -59,7 +60,7 @@ export function renderedIndex() {
   const file = new URL(`app-render-${process.pid}.cjs`, dir);
   writeFileSync(file, out.outputFiles[0].text);
   const require = createRequire(import.meta.url);
-  const { App } = require(file.pathname);
+  const { App } = require(fileURLToPath(file));
   const markup = require("react-dom/server").renderToStaticMarkup(require("react").createElement(App));
   rmSync(file);
   indexHtml = read(new URL("../../public/index.html", import.meta.url)).replace(/<div id="app"([^>]*)><\/div>/, (_, attrs) => `<div id="app"${attrs}>${markup}</div>`);
@@ -87,5 +88,5 @@ const coreStore = { replaceState(next) { state = next; }, save(options) { saveSt
 
 /** ui/motion.js as a script that leaves its exports on globalThis.LifeLedgerMotion (run it with vm in a fake window). */
 export function motionSource() {
-  return buildSync({ entryPoints: [new URL("../../ui/motion.js", import.meta.url).pathname], bundle: true, format: "iife", globalName: "LifeLedgerMotion", write: false }).outputFiles[0].text;
+  return buildSync({ entryPoints: [fileURLToPath(new URL("../../ui/motion.js", import.meta.url))], bundle: true, format: "iife", globalName: "LifeLedgerMotion", write: false }).outputFiles[0].text;
 }

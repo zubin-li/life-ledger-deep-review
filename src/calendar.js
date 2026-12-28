@@ -470,7 +470,8 @@ async function finishCallback(request, env, keyHash, url, setReturn) {
     SELECT key_hash, code_verifier, return_to, expires_at
     FROM calendar_oauth_states WHERE state_hash = ?
   `).bind(stateHash).first();
-  await env.DB.prepare("DELETE FROM calendar_oauth_states WHERE state_hash = ?").bind(stateHash).run();
+  // Scoped to the caller, so another identity's callback cannot burn the owner's pending state.
+  await env.DB.prepare("DELETE FROM calendar_oauth_states WHERE state_hash = ? AND key_hash = ?").bind(stateHash, keyHash).run();
   if (record?.key_hash === keyHash) setReturn(record.return_to);
   if (!record || record.key_hash !== keyHash || Number(record.expires_at) < Date.now()) {
     throw new CalendarRequestError("Google Calendar connection expired. Try again.", 400, "CALENDAR_STATE_INVALID");

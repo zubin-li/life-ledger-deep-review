@@ -27,7 +27,7 @@ async function waitForHttp(url, attempts = 120) {
 }
 
 function startFakecloud() {
-  return spawn("bash", [join(repoRoot, ".overnight/fakecloud.sh"), String(port)], {
+  return spawn("bash", [join(repoRoot, "tests/fakecloud/fakecloud.sh"), String(port)], {
     cwd: repoRoot,
     stdio: "ignore",
     detached: true,

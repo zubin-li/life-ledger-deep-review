@@ -31,6 +31,9 @@ const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWe
 const ACCESS_LOGOUT_PATH: &str = "/cdn-cgi/access/logout";
 /// Menu language last reported by the page, so the menu can be rebuilt when the cloud window opens or closes.
 static MENU_LANG: Mutex<String> = Mutex::new(String::new());
+/// The deployment the cloud window was last opened with. Sign-out follows the window, not the remembered
+/// workspace, which may be "local" or forgotten while the cloud window is still open (M7-6).
+static CLOUD_URL: Mutex<String> = Mutex::new(String::new());
 /// Trailing debounce window for coalescing Moved/Resized bursts (e.g. a drag) into one write.
 const WINDOW_STATE_DEBOUNCE: Duration = Duration::from_millis(300);
 
@@ -210,12 +213,32 @@ fn show_launcher(app: &AppHandle) {
 /// Settings → "Switch to local / sync mode": forget the remembered workspace (so the next start asks again)
 /// and bring back the start window. The current window stays open until the user picks.
 #[tauri::command]
-fn switch_workspace(app: AppHandle) -> Result<(), String> {
-    if let Some(path) = last_workspace_path(&app) {
-        let _ = fs::remove_file(path);
+fn switch_workspace(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    let removed = last_workspace_path(&app).map_or(Ok(()), |path| remove_remembered(&path));
+    if removed.is_err() {
+        // the Settings page ignores the result, so say it here (M7-9)
+        show_alert(window, menu_label(&current_menu_language(), "switch_failed").into());
     }
     show_launcher(&app);
-    Ok(())
+    removed
+}
+
+/// Removes the remembered workspace. Already gone counts as done; any other failure is reported (M7-9).
+fn remove_remembered(path: &std::path::Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// "Forget" drops a remembered cloud address only; a remembered local workspace stays.
+fn forget_cloud(path: &std::path::Path) -> Result<(), String> {
+    match fs::read_to_string(path) {
+        Ok(saved) if !matches!(classify_workspace(&saved), Some(Workspace::Cloud(_))) => Ok(()),
+        // unreadable is not the same as forgotten
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => remove_remembered(path),
+    }
 }
 
 fn hide_launcher(app: &AppHandle) {
@@ -258,12 +281,6 @@ fn save_last_workspace(app: &AppHandle, workspace: &Workspace) {
     let _ = fs::write(path, contents);
 }
 
-/// Same as `load_last_workspace`, for callbacks without an `AppHandle` (the directory is cached at startup).
-fn cached_last_workspace() -> Option<Workspace> {
-    let dir = WINDOW_STATE_DIR.get()?.clone()?;
-    classify_workspace(&fs::read_to_string(dir.join(LAST_WORKSPACE_FILE)).ok()?)
-}
-
 fn load_last_workspace(app: &AppHandle) -> Option<Workspace> {
     let path = last_workspace_path(app)?;
     let contents = fs::read_to_string(path).ok()?;
@@ -293,7 +310,8 @@ fn emit_menu_action(app: &AppHandle, action: &str) {
         return;
     }
     if let Some(window) = focused_main_window(app) {
-        let _ = window.emit(MENU_EVENT, action);
+        // that window only: a plain emit reaches every window (M7-7)
+        let _ = window.emit_to(window.label(), MENU_EVENT, action);
     }
 }
 
@@ -338,6 +356,11 @@ fn menu_label(lang: &str, key: &str) -> &'static str {
         "import_backup" => ["导入备份…", "Import Backup…", "Backup importieren …"],
         "workspace_switch" => ["切换工作区…", "Switch Workspace…", "Arbeitsbereich wechseln …"],
         "cloud_sign_out" => ["退出云端登录", "Sign Out of Cloud", "Von der Cloud abmelden"],
+        "switch_failed" => [
+            "无法清除记住的工作区，下次启动时可能仍会打开它。",
+            "Couldn't clear the remembered workspace, so the next start may still open it.",
+            "Der gemerkte Arbeitsbereich konnte nicht gelöscht werden. Beim nächsten Start wird er eventuell wieder geöffnet.",
+        ],
         "close" => ["关闭窗口", "Close Window", "Fenster schließen"],
         "edit" => ["编辑", "Edit", "Bearbeiten"],
         "undo" => ["撤销", "Undo", "Widerrufen"],
@@ -520,12 +543,16 @@ fn refresh_menu(app: &AppHandle) {
 /// the deployment, which then shows the email-code login again.
 fn sign_out_of_cloud(app: &AppHandle) {
     let Some(window) = app.get_webview_window("cloud") else { return };
-    let Some(Workspace::Cloud(raw)) = load_last_workspace(app) else { return };
-    let Ok(mut url) = validate_cloud_url(&raw) else { return };
+    let Some(url) = logout_url(&CLOUD_URL.lock().unwrap()) else { return };
+    let _ = window.navigate(url);
+}
+
+fn logout_url(cloud_url: &str) -> Option<Url> {
+    let mut url = validate_cloud_url(cloud_url).ok()?;
     url.set_path(ACCESS_LOGOUT_PATH);
     url.set_query(None);
     url.set_fragment(None);
-    let _ = window.navigate(url);
+    Some(url)
 }
 
 /// Public setup guide (Cloudflare Access with email codes), in the launcher's language.
@@ -538,10 +565,7 @@ fn open_setup_guide(lang: String) -> Result<(), String> {
 
 #[tauri::command]
 fn forget_workspace(app: AppHandle) -> Result<(), String> {
-    if let Some(path) = last_workspace_path(&app) {
-        let _ = fs::remove_file(path);
-    }
-    Ok(())
+    last_workspace_path(&app).map_or(Ok(()), |path| forget_cloud(&path))
 }
 
 #[cfg(all(feature = "qa", target_os = "macos"))]
@@ -603,10 +627,9 @@ fn mac_window<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
                 && payload.url().path() == ACCESS_LOGOUT_PATH
             {
-                if let Some(Workspace::Cloud(raw)) = cached_last_workspace() {
-                    if let Ok(url) = validate_cloud_url(&raw) {
-                        let _ = window.navigate(with_desktop_cloud_flag(url));
-                    }
+                let raw = CLOUD_URL.lock().unwrap().clone();
+                if let Ok(url) = validate_cloud_url(&raw) {
+                    let _ = window.navigate(with_desktop_cloud_flag(url));
                 }
             }
         });
@@ -632,6 +655,7 @@ fn open_local_window(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("local") {
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
+        save_last_workspace(&app, &Workspace::Local);
         hide_launcher(&app);
         return Ok(());
     }
@@ -736,6 +760,12 @@ fn grant_cloud_shell(app: &AppHandle, url: &Url) -> Result<(), String> {
     app.add_capability(capability).map_err(|e| e.to_string())
 }
 
+fn remember_cloud(app: &AppHandle, raw_url: &str) {
+    let url = raw_url.trim().to_string();
+    *CLOUD_URL.lock().unwrap() = url.clone();
+    save_last_workspace(app, &Workspace::Cloud(url));
+}
+
 #[tauri::command]
 fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
     let normalized = with_desktop_cloud_flag(validate_cloud_url(&raw_url)?);
@@ -744,6 +774,7 @@ fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
         window.navigate(normalized).map_err(|e| e.to_string())?;
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
+        remember_cloud(&app, &raw_url);
         hide_launcher(&app);
         return Ok(());
     }
@@ -761,7 +792,7 @@ fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
     let window = builder.build().map_err(|e| e.to_string())?;
     show_soon(&window);
     watch_window_lifecycle(&app, &window, false);
-    save_last_workspace(&app, &Workspace::Cloud(raw_url.trim().to_string()));
+    remember_cloud(&app, &raw_url);
     refresh_menu(&app);
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -1180,7 +1211,7 @@ mod tests {
     #[test]
     fn menu_labels_cover_every_language() {
         use super::menu_label;
-        for key in ["settings", "file", "new_habit", "view_longrange", "sidebar_toggle", "window", "zoom"] {
+        for key in ["switch_failed", "settings", "file", "new_habit", "view_longrange", "sidebar_toggle", "window", "zoom"] {
             for lang in ["zh", "en", "de"] {
                 assert!(!menu_label(lang, key).is_empty(), "{key} {lang}");
             }
@@ -1331,6 +1362,33 @@ mod tests {
         assert_eq!(classify_workspace("http://example.com"), None);
         assert_eq!(classify_workspace(""), None);
         assert_eq!(classify_workspace("   "), None);
+    }
+
+    #[test]
+    fn logout_url_targets_the_given_deployment_origin() {
+        let url = super::logout_url("https://b.example.com:8443/app?tenant=acme#x").unwrap();
+        assert_eq!(url.as_str(), "https://b.example.com:8443/cdn-cgi/access/logout");
+        assert_eq!(super::logout_url(""), None);
+    }
+
+    #[test]
+    fn forgetting_reports_failures_and_keeps_a_local_workspace() {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ll-forget-test-{}-{}", std::process::id(), nonce));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("last-workspace.txt");
+        assert_eq!(super::remove_remembered(&file), Ok(()), "already gone");
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        std::fs::write(&file, "local").unwrap();
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        assert!(file.exists(), "a remembered local workspace stays");
+        std::fs::write(&file, "https://example.com/app").unwrap();
+        assert_eq!(super::forget_cloud(&file), Ok(()));
+        assert!(!file.exists());
+        // a directory can be neither read nor removed as a file
+        assert!(super::remove_remembered(&dir).is_err());
+        assert!(super::forget_cloud(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

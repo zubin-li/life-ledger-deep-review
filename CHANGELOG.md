@@ -4,6 +4,19 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Deploy verification (M8-8): the Access credentials are sent only over https (http for localhost only) and redirects are no longer followed.
+- Workflows (M8-9): actions pinned to commits, read-only token by default with write access only in the release and Pages deploy jobs (Pages build split from deploy), checkouts keep no git credentials.
+- Tests: `npm test` on Windows runs the unit suite instead of silently running nothing (M8-1).
+- Repository (M8-16): personal overnight files and local paths removed; the local QA cloud moved to `tests/fakecloud/`.
+- Money: a saved AI key is used only with the provider address it was saved for; another address asks for its own key (M4-4).
+- Money and backup: an unreadable currency code no longer takes the app down (it is shown as plain text; stored amounts and currencies stay unchanged), and restored insight links must be http or https (M5-6).
+- Worker: writes to `/api/` from another website are refused; scripts without browser headers still work (M1-23). Frame, nosniff and referrer headers now cover every path (M1-34). A calendar sign-in can only be used up by the person who started it (M1-17).
+- Android: the backup plugin opens only files the system picker returned in this run, separately for reading and writing (M7-14).
+- Desktop: the app's own windows run under a Content Security Policy (scripts from the app only; https endpoints stay reachable); the cloud window is unchanged (M7-16).
+- Mac app: switching workspace with a window already open is remembered, "Sign Out of Cloud" acts on the deployment the cloud window shows, and "Forget" no longer drops a remembered local workspace (M7-5, M7-6).
+- Mac app: with the local and cloud windows both open, a menu command now runs only in the window it was meant for (M7-7).
+- Mac app: "Forget" and "Switch Workspace" now say so when the remembered workspace could not be removed, instead of reporting success (M7-9).
+
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 
 - Remaining 197 B/C/D findings of the deep review (PR #76): 165 fixed, 6 already fixed, 26 kept with reason (Mac-only checks without a real Mac run, test-suite quality, refactors without a bug, removed features, owner decisions). The 11 private security items are handled separately.

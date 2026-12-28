@@ -24,3 +24,9 @@ test("launcher exposes an accessible three-language selector", () => {
   assert.match(launcher, /document\.documentElement\.lang = lang/);
   assert.match(launcher, /setCloudError\(activeCopy\.invalid\)/);
 });
+
+test("launcher waits for Forget and says in every language when it failed", () => {
+  assert.equal(launcher.match(/^ {4}forgetFailed: "/gm).length, 3);
+  const handler = launcher.slice(launcher.indexOf('getElementById("forgetCloud")')).split("\n});")[0];
+  assert.match(handler, /try \{\s*await [^;]*invoke\("forget_workspace"\);\s*\} catch \{[^}]*setCloudError\(activeCopy\.forgetFailed\);\s*return;\s*\}\s*localStorage\.removeItem/);
+});

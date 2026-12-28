@@ -199,9 +199,20 @@ async function handleInsightsImport(request, env) {
   return json(result.body, result.status);
 }
 
+// Access cookies travel with cross-site requests, so writes must prove they come from this origin.
+// Callers without either header (the nightly import script) are not browsers and pass.
+function crossOriginWrite(request, url) {
+  if (!url.pathname.startsWith("/api/") || ["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site !== "same-origin" && site !== "none";
+  const origin = request.headers.get("origin");
+  return Boolean(origin) && origin !== url.origin;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (crossOriginWrite(request, url)) return json({ error: "Cross-origin request refused", code: "CROSS_ORIGIN_REQUEST" }, 403);
     if (url.pathname === "/deployment-mode.js") {
       return javascript('window.LIFE_LEDGER_DEPLOYMENT_MODE = "cloudflare";\n');
     }

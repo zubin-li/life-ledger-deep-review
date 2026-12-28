@@ -67,7 +67,7 @@ test(
   "a daily edit uploads only the small part, and another device still gets the whole ledger",
   { skip: !hasPlaywright, timeout: 240_000 },
   async () => {
-    const fakecloud = spawn("bash", [join(repoRoot, ".overnight/fakecloud.sh"), String(port)], {
+    const fakecloud = spawn("bash", [join(repoRoot, "tests/fakecloud/fakecloud.sh"), String(port)], {
       cwd: repoRoot, stdio: "ignore", detached: true,
     });
     try {
