@@ -46,6 +46,16 @@
 | Access | 带有效 Access 会话或服务令牌访问 `/api/version` |
 | CAS 协议 | PUT 携带 `baseRevision`；过期修订返回 `409 STATE_CONFLICT` |
 
+## Cloudflare Pages 版：发版门禁
+
+部分部署用的是 Pages 版：`public/` 加上 Pages Functions，后者是 `src/` 模块的副本（`functions/_*.js`），由 `functions/api/` 里的薄包装调用。每次 `wrangler pages deploy` 之前，对即将上传的那个文件夹运行：
+
+```bash
+npm run pages:check -- <上传目录>
+```
+
+以下任一情况都会拦下发版：`src/index.js` 的某个服务端路由在 Pages 里没有对应函数；某个 `functions/_*.js` 副本和 `src/` 里的模块不一致；某个路由处理器自己写了一套实现、没有调用仓库副本；导入的文件不在上传内容里；`sw.js` 的版本号不对。刻意只在 Worker 版提供的路由写在脚本里的 `WORKER_ONLY`，并注明原因。用 2.3.1 和 2.3.2 的真实上传目录回放，两次都会被拦下（语音接口一直没拿到 `src/voice.js` 的修复）；2.3.3 通过。
+
 ## npm 脚本
 
 | 脚本 | 作用 |
