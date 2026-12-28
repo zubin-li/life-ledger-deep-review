@@ -304,8 +304,8 @@
       const s = raw.settings;
       ledger.settings = {
         // Intl throws on anything but three letters; records keep their own stored currency.
-        defaultCurrency: /^[A-Za-z]{3}$/.test(s.defaultCurrency) ? s.defaultCurrency : "EUR",
-        secondaryCurrency: /^[A-Za-z]{3}$/.test(s.secondaryCurrency) ? s.secondaryCurrency : "CNY",
+        defaultCurrency: typeof s.defaultCurrency === "string" && /^[A-Za-z]{3}$/.test(s.defaultCurrency) ? s.defaultCurrency : "EUR",
+        secondaryCurrency: typeof s.secondaryCurrency === "string" && /^[A-Za-z]{3}$/.test(s.secondaryCurrency) ? s.secondaryCurrency : "CNY",
         perEntryCurrency: s.perEntryCurrency !== false,
         autoFx: s.autoFx !== false,
         monthlyBudgetMinor: Number.isInteger(s.monthlyBudgetMinor) && s.monthlyBudgetMinor > 0 ? s.monthlyBudgetMinor : 0,

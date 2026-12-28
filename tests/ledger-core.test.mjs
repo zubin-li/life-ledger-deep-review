@@ -1455,3 +1455,9 @@ test("hostile currency codes cannot reach HTML through formatted money", () => {
   assert.ok(budgetRow.includes("money(left, null, 0)"));
   assert.ok(!budgetRow.includes("dangerouslySetInnerHTML"));
 });
+
+test("normalize rejects non-string currency settings", () => {
+  const ledger = L.normalize({ settings: { defaultCurrency: ["USD"], secondaryCurrency: { toString: 1 } } });
+  assert.equal(ledger.settings.defaultCurrency, "EUR");
+  assert.equal(ledger.settings.secondaryCurrency, "CNY");
+});
