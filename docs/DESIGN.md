@@ -13,12 +13,12 @@ Every new card or panel uses these rules. If it does not fit, change the rule he
 ## Type
 - Page title 22 px / 600. Card title 15–16 px / 600. Body 13–14 px. Caption 11–12 px muted.
 - Numbers: 22–30 px / 600, tabular, unit in 13 px muted next to them.
-- Every number shown needs a label that says what it counts ("完成 98 次 · 应做 154 次"). No unexplained figures.
+- Every number shown needs a label that says what it counts ("Done 98 times · due 154", zh "完成 98 次 · 应做 154 次"). No unexplained figures.
 
 ## Color
 - One tone per module (`--w-solid` / `--w-soft`): weather blue, habits sage, focus violet, photos amber, frequency coral.
 - Mood: good #f4a900, calm #1fb76a, low #2f80ed — same everywhere (buttons, calendar, strip, review).
-- Change badges: up green, down red-orange, none grey. Always state the unit (百分点 / 小时).
+- Change badges: up green, down red-orange, none grey. Always state the unit (percentage points / hours).
 
 ## Motion
 - Every card and row: pointer glow + 1 px lift on hover (`decorateMotionSurfaces`), 160–220 ms ease.
@@ -31,4 +31,4 @@ Every new card or panel uses these rules. If it does not fit, change the rule he
 
 ## Placement
 - Appearance (color mode, font) and data (backup, clear device, sample data) live in **Settings**, not the top bar.
-- One home per concept: monthly review = 复盘 page only; long-term goals = 长期 page only.
+- One home per concept: monthly review = Review (复盘) page only; long-term goals = Long-range (长期) page only.
