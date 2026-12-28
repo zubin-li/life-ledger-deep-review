@@ -5,6 +5,7 @@ import { PhotoRequestError, handlePhotoRequest } from "./photos.js";
 import { handleWallRequest } from "./wall.js";
 import { importInsightsWeek } from "./insights-import.js";
 import { handleVersionRequest, isVersionPath } from "./version-endpoint.js";
+import { crossOriginWrite } from "./cross-origin.js";
 import { compareAndSwapState, parseHaveParts, readStateRow, validPayload, writeStateRow } from "./state-store.js";
 
 const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
@@ -197,16 +198,6 @@ async function handleInsightsImport(request, env) {
     swap: compareAndSwapState,
   });
   return json(result.body, result.status);
-}
-
-// Access cookies travel with cross-site requests, so writes must prove they come from this origin.
-// Callers without either header (the nightly import script) are not browsers and pass.
-function crossOriginWrite(request, url) {
-  if (!url.pathname.startsWith("/api/") || ["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
-  const site = request.headers.get("sec-fetch-site");
-  if (site) return site !== "same-origin" && site !== "none";
-  const origin = request.headers.get("origin");
-  return Boolean(origin) && origin !== url.origin;
 }
 
 export default {
