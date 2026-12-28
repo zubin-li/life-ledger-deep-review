@@ -218,6 +218,9 @@ fn show_launcher(app: &AppHandle) {
 /// and bring back the start window. The current window stays open until the user picks.
 #[tauri::command]
 fn switch_workspace(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    if from_stale_cloud_page(&window) {
+        return Err(STALE_CLOUD_PAGE.into());
+    }
     let removed = last_workspace_path(&app).map_or(Ok(()), |path| remove_remembered(&path));
     if removed.is_err() {
         // the Settings page ignores the result, so say it here (M7-9)
@@ -518,7 +521,10 @@ fn help_url(id: &str, lang: &str) -> Option<String> {
 
 /// The frontend reports its language so the menu bar speaks it too.
 #[tauri::command]
-fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
+fn set_menu_language(app: AppHandle, window: WebviewWindow, lang: String) -> Result<(), String> {
+    if from_stale_cloud_page(&window) {
+        return Err(STALE_CLOUD_PAGE.into());
+    }
     let lang = match lang.as_str() {
         "zh" | "de" => lang,
         _ => "en".to_string(),
@@ -755,6 +761,20 @@ fn grant_cloud_shell(app: &AppHandle, url: &Url) -> Result<(), String> {
     }
     *CURRENT_CLOUD.lock().unwrap() = pattern;
     Ok(())
+}
+
+const STALE_CLOUD_PAGE: &str = "Not the current cloud deployment";
+
+/// Second line of M7-15: a page of an earlier deployment can still be on screen without a fresh navigation (WebKit
+/// restoring it from the back-forward cache), and its capability cannot be revoked, so the app's own commands
+/// refuse it. Only the cloud window is checked; the local window and the launcher are the app's own pages.
+fn from_stale_cloud_page(window: &WebviewWindow) -> bool {
+    let current = CURRENT_CLOUD.lock().unwrap().clone();
+    stale_cloud_page(window.label(), window.url().ok().as_ref(), &current)
+}
+
+fn stale_cloud_page(label: &str, page: Option<&Url>, current: &str) -> bool {
+    label == "cloud" && page.and_then(cloud_capability_pattern).as_deref() != Some(current)
 }
 
 fn add_cloud_capability(app: &AppHandle, pattern: &str) -> Result<(), String> {
@@ -1003,6 +1023,9 @@ struct OpenBackupResponse {
 /// Native confirmation sheet on the calling window (WKWebView shows no UI for window.confirm).
 #[tauri::command]
 fn ask_confirm(window: WebviewWindow, message: String, ok: Option<String>, cancel: Option<String>) -> bool {
+    if from_stale_cloud_page(&window) {
+        return false;
+    }
     let ok = ok.unwrap_or_else(|| "OK".into());
     let cancel = cancel.unwrap_or_else(|| "Cancel".into());
     let result = rfd::MessageDialog::new()
@@ -1026,6 +1049,9 @@ fn confirmed(result: &rfd::MessageDialogResult, ok: &str) -> bool {
 /// Native notice sheet (replaces window.alert).
 #[tauri::command]
 fn show_alert(window: WebviewWindow, message: String) {
+    if from_stale_cloud_page(&window) {
+        return;
+    }
     let _ = rfd::MessageDialog::new()
         .set_parent(&window)
         .set_level(rfd::MessageLevel::Info)
@@ -1245,6 +1271,19 @@ mod tests {
         assert!(!ok("https://a.example.com/"), "the previous deployment keeps its capability, so it may not load");
         assert!(!ok("https://a.example.com:443/x"));
         assert!(ok("https://a.example.com:8443/"), "another port is another origin without a capability");
+    }
+
+    #[test]
+    fn shell_commands_refuse_an_earlier_deployment_still_on_screen() {
+        use super::stale_cloud_page;
+        let current = "https://b.example.com/*";
+        let page = |u: &str| url::Url::parse(u).unwrap();
+        assert!(!stale_cloud_page("cloud", Some(&page("https://b.example.com/today")), current));
+        assert!(stale_cloud_page("cloud", Some(&page("https://a.example.com/today")), current));
+        assert!(stale_cloud_page("cloud", None, current), "unknown page: refuse");
+        assert!(stale_cloud_page("cloud", Some(&page("https://b.example.com/")), ""), "no deployment opened yet");
+        assert!(!stale_cloud_page("local", Some(&page("tauri://localhost/index.html")), current));
+        assert!(!stale_cloud_page("launcher", None, current));
     }
 
     #[test]
