@@ -34,6 +34,10 @@ static MENU_LANG: Mutex<String> = Mutex::new(String::new());
 /// The deployment the cloud window was last opened with. Sign-out follows the window, not the remembered
 /// workspace, which may be "local" or forgotten while the cloud window is still open (M7-6).
 static CLOUD_URL: Mutex<String> = Mutex::new(String::new());
+/// Origins (as capability patterns) given the cloud shell in this run, and the one that is current. Tauri cannot
+/// revoke a capability, so an origin that is no longer current must not load in the cloud window again (M7-15).
+static GRANTED_CLOUD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static CURRENT_CLOUD: Mutex<String> = Mutex::new(String::new());
 /// Trailing debounce window for coalescing Moved/Resized bursts (e.g. a drag) into one write.
 const WINDOW_STATE_DEBOUNCE: Duration = Duration::from_millis(300);
 
@@ -735,11 +739,27 @@ fn cloud_capability_pattern(url: &Url) -> Option<String> {
     Some(format!("{}://{}{}/*", url.scheme(), host, port))
 }
 
-/// The cloud window shows the user's own deployment; give that origin (only) the shell permissions the local window has.
+/// The cloud window may load anything except an origin it held shell permissions for earlier in this run (M7-15).
+/// Pages without a host (about:blank) and other sites (the Access login, Google sign-in) never had any.
+fn cloud_navigation_allowed(url: &Url, current: &str, granted: &[String]) -> bool {
+    cloud_capability_pattern(url).is_none_or(|pattern| pattern == current || !granted.contains(&pattern))
+}
+
+/// The cloud window shows the user's own deployment; give that origin (only) the shell permissions the local window
+/// has, and make it the current one before the window navigates there.
 fn grant_cloud_shell(app: &AppHandle, url: &Url) -> Result<(), String> {
     let pattern = cloud_capability_pattern(url).ok_or("URL has no host")?;
+    if !GRANTED_CLOUD.lock().unwrap().contains(&pattern) {
+        add_cloud_capability(app, &pattern)?;
+        GRANTED_CLOUD.lock().unwrap().push(pattern.clone());
+    }
+    *CURRENT_CLOUD.lock().unwrap() = pattern;
+    Ok(())
+}
+
+fn add_cloud_capability(app: &AppHandle, pattern: &str) -> Result<(), String> {
     let capability = tauri::ipc::CapabilityBuilder::new(format!("cloud-shell-{pattern}"))
-        .remote(pattern)
+        .remote(pattern.to_string())
         .local(false)
         .window("cloud")
         .permission("core:event:default")
@@ -782,7 +802,11 @@ fn open_cloud_window(app: AppHandle, raw_url: String) -> Result<(), String> {
     let mut builder = mac_window(WebviewWindowBuilder::new(&app, "cloud", WebviewUrl::External(normalized)))
         .title("Life Ledger")
         .user_agent(SAFARI_UA)
-        .min_inner_size(980.0, 700.0);
+        .min_inner_size(980.0, 700.0)
+        .on_navigation(|url| {
+            let current = CURRENT_CLOUD.lock().unwrap().clone();
+            cloud_navigation_allowed(url, &current, &GRANTED_CLOUD.lock().unwrap())
+        });
 
     builder = match load_window_state(&app, "cloud") {
         Some((x, y, width, height)) => builder.position(x, y).inner_size(width.max(980.0), height.max(700.0)),
@@ -1206,6 +1230,21 @@ mod tests {
         assert_eq!(cloud_capability_pattern(&u).as_deref(), Some("https://life.example.com/*"));
         let p = url::Url::parse("http://127.0.0.1:8787/").unwrap();
         assert_eq!(cloud_capability_pattern(&p).as_deref(), Some("http://127.0.0.1:8787/*"));
+    }
+
+    #[test]
+    fn cloud_window_never_returns_to_an_earlier_deployment() {
+        use super::cloud_navigation_allowed;
+        let granted = vec!["https://a.example.com/*".to_string(), "https://b.example.com/*".to_string()];
+        let current = "https://b.example.com/*";
+        let ok = |u: &str| cloud_navigation_allowed(&url::Url::parse(u).unwrap(), current, &granted);
+        assert!(ok("https://b.example.com/today?desktop=tauri-cloud"));
+        assert!(ok("https://b.example.com/cdn-cgi/access/logout"));
+        assert!(ok("https://team.cloudflareaccess.com/cdn-cgi/access/login/b.example.com"));
+        assert!(ok("about:blank"));
+        assert!(!ok("https://a.example.com/"), "the previous deployment keeps its capability, so it may not load");
+        assert!(!ok("https://a.example.com:443/x"));
+        assert!(ok("https://a.example.com:8443/"), "another port is another origin without a capability");
     }
 
     #[test]
