@@ -32,7 +32,7 @@ test("release workflow builds macOS artifacts on macos-15 before attaching them 
   assert.match(releaseWorkflow, /macos-artifacts:[\s\S]*runs-on: macos-15/);
   assert.match(releaseWorkflow, /needs:\s*verify/);
   assert.match(releaseWorkflow, /macos-artifacts:/);
-  assert.match(releaseWorkflow, /needs: \[verify, macos-artifacts\]/);
+  assert.match(releaseWorkflow, /needs: \[verify, macos-artifacts, sign-update\]/);
   assert.match(releaseWorkflow, /uses: actions\/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4\b/);
   assert.match(releaseWorkflow, /gh release create/);
   assert.match(releaseWorkflow, /release-assets\/dmg\/\*\.dmg/);
@@ -63,4 +63,18 @@ test("jobs that run npm cannot publish Pages or mint OIDC tokens", () => {
       if (/\bnpm\b/.test(job)) assert.doesNotMatch(job, /(pages|id-token): write|write-all/, name);
     }
   }
+});
+
+test("only the sign-update job sees the update key, and it runs no package scripts or builds (M8-9)", () => {
+  const jobs = releaseWorkflow.split(/^jobs:/m)[1].split(/^  (?=[a-z-]+:\r?\n)/m).filter(Boolean);
+  const withKey = jobs.filter(job => job.includes("secrets.TAURI_SIGNING_PRIVATE_KEY"));
+  assert.deepEqual(withKey.map(job => job.split(":")[0]), ["sign-update"]);
+  const sign = withKey[0];
+  assert.ok(!/npm run|npm install|cargo /.test(sign), "no build or package scripts next to the key");
+  assert.equal(sign.match(/npm ci/g).length, 1);
+  assert.match(sign, /npm ci --ignore-scripts/);
+  assert.match(sign, /tauri signer sign --app-version/);
+  assert.match(sign, /minisign -V -p/, "signature checked against the app's public key before publishing");
+  assert.match(sign, /updater-feed\.mjs bundle\/macos/);
+  assert.match(sign, /needs: macos-artifacts/);
 });
