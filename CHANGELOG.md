@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.4] - 2026-12-28 (Mac 3.3.4)
+
+Security hardening from advisory GHSA-555x-gc7x-c258 (fixes by @fangxiao-dev, PR #79).
+
 - Deploy verification (M8-8): the Access credentials are sent only over https (http for localhost only) and redirects are no longer followed.
 - Workflows (M8-9): actions pinned to commits, read-only token by default with write access only in the release and Pages deploy jobs (Pages build split from deploy), checkouts keep no git credentials.
 - Tests: `npm test` on Windows runs the unit suite instead of silently running nothing (M8-1).
@@ -16,6 +20,8 @@ All notable changes are documented here.
 - Mac app: switching workspace with a window already open is remembered, "Sign Out of Cloud" acts on the deployment the cloud window shows, and "Forget" no longer drops a remembered local workspace (M7-5, M7-6).
 - Mac app: with the local and cloud windows both open, a menu command now runs only in the window it was meant for (M7-7).
 - Mac app: "Forget" and "Switch Workspace" now say so when the remembered workspace could not be removed, instead of reporting success (M7-9).
+- Cloudflare Pages edition: the same cross-site write check runs as an /api middleware (src/cross-origin.js is shared with the Worker), so M1-23 is fixed on Pages too.
+- Ledger settings: a non-string default or secondary currency falls back to EUR/CNY instead of being stored (follow-up to M5-6).
 
 ## [2.3.3] - 2026-12-27 (Mac 3.3.3)
 
