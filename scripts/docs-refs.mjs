@@ -20,6 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const EXEMPT = {
   "CHANGELOG.md": "history log: names files as they were when each change shipped",
   ".github/releases/": "per-release notes: frozen statements about that release",
+  "docs/android-design/SPEC-v2.1.zh-CN.md": "frozen Android spec approved 2026-11-25; the README beside it lists what is superseded",
 };
 
 // Docs that AGENTS.md must name so they sit on an agent's normal reading path.
