@@ -18,7 +18,7 @@ function shouldIgnoreGlobalKeyboardShortcut() {
   if (document.querySelector("dialog[open], .day-drawer.open")) return true;
   if (document.querySelector(".ledger-edit-popover, .ledger-recurring-popover, .ledger-import-popover")) return true;
   // Money sheets and Today's quick ledger sheet are open layers too (M4-14, M5-30).
-  if (document.querySelector("#moneySheetRoot.money-open, #moneyImportSheetRoot.money-open, #moneyCatSheetRoot.money-open, .today-ledger-sheet.is-open")) return true;
+  if (document.querySelector("#moneySheetRoot.money-open, #moneyImportSheetRoot.money-open, .today-ledger-sheet.is-open")) return true;
   return false;
 }
 
