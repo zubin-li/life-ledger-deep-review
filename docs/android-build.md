@@ -56,7 +56,7 @@ npm run tauri -- android build --debug --apk --target aarch64
 
 Output: `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`, about 140 MB, signed with the debug key.
 
-`android-prepare.mjs` does two jobs: without an argument it writes the offline web files to `android-dist/`; with the Android project folder it copies the backup plugin into that project. Both are needed. Later builds need only the last command, unless `src-tauri/gen/android` was regenerated: then run the two `node scripts/…` lines again.
+`android-prepare.mjs` does two jobs: without an argument it writes the offline web files to `android-dist/`; with the Android project folder it copies the backup plugin into that project. Both are needed. Later builds need only the last command, unless `src-tauri/gen/android` was regenerated: then run the two `node scripts/…` lines again. The same applies once to a project generated before the plugin moved to the package `app.zubinli.lifeledger.backup` (December 2026); without it the app cannot find the plugin.
 
 On a machine with little free memory, set `CARGO_BUILD_JOBS=4`.
 
@@ -108,7 +108,14 @@ sleep 15; "$adb" exec-out screencap -p > screen.png
 
 Accept the build when the Today page is visible (not blank, not the splash screen), the bottom navigation opens each page, and an entry added in Money is still there after `"$adb" shell am force-stop $app` and a new start.
 
-That is the whole of what this procedure checks. It does **not** cover backup export or import, which is the one path with a native plugin behind it (`src-tauri/android/src/main/java/BackupPlugin.kt` via the Storage Access Framework) and therefore the most likely to behave differently on a device than in an emulator. The hardware Back button, edge-to-edge insets and the SAF file picker are equally untested here. A green run of the steps above says the build boots and stores data; it says nothing about those.
+Then check the parts that touch the system. "No error" is not a pass for any of them:
+
+- **Backup and the file picker.** Add a few entries, export through Settings → Import & export, and pull the file with `adb pull`. Clear the app data (`"$adb" shell pm clear $app`, test data only), import the file and confirm the prompt. Export again and compare both files record by record: only the two `exportedAt` values may differ. A second restore is refused until the first one is undone.
+- **Back** (`"$adb" shell input keyevent 4`). One press closes the open category chooser, dialog, sheet or day drawer; on any other page it returns to Today; on Today it leaves the app. The first press only hides the keyboard if it is showing.
+- **Insets.** The page title starts below the status bar, and the bottom buttons stay clear of the gesture bar.
+- **Update.** Install an APK with a lower `versionCode` and the same id and key, add an entry, then install the new one with `adb install -r`. The entry must still be there.
+
+Known gaps, seen on 2026-12-29 in the Android 35 emulator (WebView 124): with two layers open, a second Back press without a touch in between leaves the app instead of closing the next layer (Chromium skips history entries added without a user gesture, #90); and `env(safe-area-inset-bottom)` is 0, so the gesture bar touches the lower edge of the Add entry buttons.
 
 For page errors, forward the debug WebView and open `chrome://inspect` in Chrome:
 
@@ -120,6 +127,7 @@ Shut the emulator down once the checks above are done, not before — `"$adb" em
 
 ## Known traps
 
+- **An older test app refuses the update** with `INSTALL_FAILED_VERSION_DOWNGRADE`. Before `versionCode` was explicit, test builds derived it from the Mac version (3003006). Install once with `adb install -r -d`, which keeps the data of a debug build, or uninstall the old app.
 - **The arm64 APK runs on the x86_64 emulator.** The `google_apis` image for Android 35 translates arm64 code, so no x86_64 build is needed. This does not replace a test on a real phone, and speed in the emulator says nothing about speed on one.
 - **The APK's `assets/` holds only `tauri.conf.json`.** Tauri compresses the web files into the native library. Searching the `.so` for page code finds nothing; that is not a missing front end.
 - **`tauri icon` rewrites the tracked `icon.icns`.** Restore it, as above; the other icons it writes are ignored by Git.
