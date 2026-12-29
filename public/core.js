@@ -8823,12 +8823,15 @@ var LifeLedgerCore = (() => {
   // core/navigation.js
   var navigation_exports = {};
   __export(navigation_exports, {
+    BACK_ORDER: () => BACK_ORDER,
     NAV_ORDER_KEY: () => NAV_ORDER_KEY,
     PHONE_DEFAULT_TABS: () => PHONE_DEFAULT_TABS,
+    createBackGuard: () => createBackGuard,
     move: () => move,
     navOrder: () => navOrder,
     phoneTabs: () => phoneTabs,
-    readSavedOrder: () => readSavedOrder
+    readSavedOrder: () => readSavedOrder,
+    resolveBack: () => resolveBack
   });
   var NAV_ORDER_KEY = "life-ledger-nav-order";
   var PHONE_DEFAULT_TABS = ["today", "week", "timeline", "ledger"];
@@ -8863,6 +8866,47 @@ var LifeLedgerCore = (() => {
     const next = [...order];
     next.splice(to, 0, next.splice(from, 1)[0]);
     return next;
+  }
+  var BACK_ORDER = ["picker", "dialog", "sheet", "todaySheet", "drawer"];
+  var activeLayers = (layers, view) => [...BACK_ORDER.filter((layer) => layers[layer]), ...view && view !== "today" ? ["home"] : []];
+  function resolveBack(layers, view, stuck = /* @__PURE__ */ new Set()) {
+    return activeLayers(layers, view).find((layer) => !stuck.has(layer)) ?? null;
+  }
+  function createBackGuard({ history, read, perform, settle = () => new Promise((resolve) => setTimeout(resolve, 300)) }) {
+    let armed = false, skip = 0;
+    const stuck = /* @__PURE__ */ new Set();
+    const sync = () => {
+      const [layers, view] = read();
+      const active = activeLayers(layers, view);
+      for (const action of stuck) if (!active.includes(action)) stuck.delete(action);
+      const need = resolveBack(layers, view, stuck) !== null;
+      if (need && !armed) {
+        history.pushState({ llBack: true }, "");
+        armed = true;
+      } else if (!need && armed) {
+        armed = false;
+        skip++;
+        history.back();
+      }
+    };
+    const onPop = async () => {
+      if (skip) {
+        skip--;
+        return;
+      }
+      if (!armed) return;
+      armed = false;
+      const action = resolveBack(...read(), stuck);
+      if (!action) return sync();
+      await perform(action);
+      sync();
+      await settle();
+      if (activeLayers(...read()).includes(action)) {
+        stuck.add(action);
+        sync();
+      }
+    };
+    return { sync, onPop };
   }
 
   // core/backup.js
