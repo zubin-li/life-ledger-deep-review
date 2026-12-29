@@ -34,7 +34,7 @@ function bindLedgerShortcuts() {
     if (document.body.dataset.activeView !== "ledger") return;
     if (document.querySelector(".ledger-edit-popover, .ledger-recurring-popover, .ledger-import-popover")) return;
     // "N" inside an open sheet must not reopen (and reset) it (M4-14).
-    if (document.querySelector("#moneySheetRoot.money-open, #moneyImportSheetRoot.money-open, #moneyCatSheetRoot.money-open")) return;
+    if (document.querySelector("#moneySheetRoot.money-open, #moneyImportSheetRoot.money-open")) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const typing = isLedgerTypingTarget(event.target);
     if (event.key === "/" && !typing) {

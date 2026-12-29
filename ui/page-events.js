@@ -10,6 +10,7 @@ import { setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { renderDrawer, closeDrawer } from "./views/DayDrawer.jsx";
 import { bindGlobalKeyboardShortcuts } from "./keyboard-shortcuts.js";
 import { showToast } from "./toast-store.js";
+import { bindAndroidBack } from "./android-back.js";
 import { applyTheme } from "./page-language.js";
 import { reloadAfterSave, $, $$ } from "./runtime.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
@@ -76,6 +77,7 @@ export function bindPageEvents() {
     closeDrawer();
   }, true);
   bindGlobalKeyboardShortcuts();
+  bindAndroidBack();
 }
 
 export function changeLanguage(lang) {
