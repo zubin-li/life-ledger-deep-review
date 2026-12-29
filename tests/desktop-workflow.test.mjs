@@ -77,4 +77,5 @@ test("only the sign-update job sees the update key, and it runs no package scrip
   assert.match(sign, /minisign -V -p/, "signature checked against the app's public key before publishing");
   assert.match(sign, /updater-feed\.mjs bundle\/macos/);
   assert.match(sign, /needs: macos-artifacts/);
+  assert.match(sign, /^    environment: release$/m, "the key is an environment secret only v* tags can reach");
 });
