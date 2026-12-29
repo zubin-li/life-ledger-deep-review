@@ -3,6 +3,8 @@
 // to "edit ui/legacy/NN-*.js" and to read .hermes/... files long after public/app.js and ui/legacy/ were deleted
 // (f4b1ed4); 63 of 219 path references repo-wide were dead before this check existed.
 // Scans tracked *.md files for (a) markdown link targets, HTML href/src/srcset values and (b) `inline code` spans that look like a repo path.
+// Fenced blocks are scanned too: docs/deploy-with-codex*.md ships a copy-paste prompt inside a ```text fence that tells an
+// agent which files to read, so a dead path in there misdirects exactly the reader it was written for.
 // Fails (exit 1) when a referenced path does not exist, or when AGENTS.md does not mention an authority doc in
 // REQUIRED_FROM_AGENTS (docs/DESIGN.md was reachable from nowhere an agent reads).
 // Usage: node scripts/docs-refs.mjs
@@ -29,6 +31,9 @@ const TOP_DIRS = new Set(["core", "ui", "src", "src-tauri", "public", "scripts",
 const BARE_FILE = /^[\w.-]+\.(?:md|json|jsonc|html|mjs|js|jsx|css|yml|yaml|toml|sql|rs)$/;
 // Paths that are intentionally absent from a clean checkout: local-only / generated.
 // .hermes/ holds the owner's untracked working notes (AGENTS.md says "local only"); .research/ is git-excluded; src-tauri/target is build output.
+// Paths written as bare prose, neither a link nor a code span. docs/deploy-with-codex*.md ships a copy-paste prompt
+// telling an agent which files to read and writes those paths bare, so a rotten one misdirects its intended reader.
+const PROSE_PATH = /\b(?:core|ui|src|src-tauri|public|scripts|tests|docs|desktop|migrations)\/[\w./-]*[\w-]\.\w{1,5}\b/g;
 const LOCAL_ONLY = [/^\.research(\/|$)/, /^node_modules(\/|$)/, /^src-tauri\/target(\/|$)/, /^\.hermes(\/|$)/];
 
 export function exempt(file) {
@@ -48,7 +53,6 @@ export function refsIn(text) {
   let fenced = false;
   text.split(/\r?\n/).forEach((line, i) => {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return; }
-    if (fenced) return;
     for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) out.push({ line: i + 1, raw: m[1], link: true });
     // HTML attributes: href/src (one URL) and srcset (comma-separated "url [descriptor]" entries). External URLs,
     // anchors and data: URIs are dropped by candidate(); a "?query" or "#frag" suffix is stripped there too.
@@ -58,6 +62,7 @@ export function refsIn(text) {
       for (const raw of urls) if (raw) out.push({ line: i + 1, raw, link: true });
     }
     for (const m of line.matchAll(/`([^`]+)`/g)) out.push({ line: i + 1, raw: m[1], link: false });
+    for (const m of line.matchAll(PROSE_PATH)) out.push({ line: i + 1, raw: m[0], link: false });
   });
   return out;
 }
