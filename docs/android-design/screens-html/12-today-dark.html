@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>12 · Today (Dark) — 2026-11-25 Wed · With Live Weather Curve</title>
+<style>
+  :root {
+    --surface: #101214;
+    --card: #181B1F;
+    --container: #22262C;
+    --ink: #F2F4F7;
+    --ink-2: #9CA3AF;
+    --primary: #74D6A3;
+    --nav-pill-bg: #21382C;
+    --nav-pill-fg: #8CE0B4;   /* 7.8:1 on #21382C */
+    --fab-bg: linear-gradient(145deg, #F8BE3D, #E69E14);
+    --fab-fg: #1A1200;        /* 10.7:1 on #F5B433 */
+    --good: #FFD166; --good-soft: #332914;
+    --calm: #5EE09B; --calm-soft: #152E22;
+    --low: #7BB5FF;  --low-soft: #17273D;
+    --sky: #7BB5FF;  --sky-soft: #162638;
+    --violet: #A799F5; --violet-soft: #241F3B;
+    --coral: #F3927A; --coral-soft: #331F1A;
+    --outline: rgba(240, 246, 244, 0.09);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 16px rgba(0,0,0,0.28);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background:
+      radial-gradient(280px 200px at 10% 4%, rgba(116, 214, 163, 0.07), transparent 72%),
+      radial-gradient(240px 180px at 94% 6%, rgba(123, 181, 255, 0.07), transparent 72%),
+      var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; position: relative; }
+
+  .status-bar {
+    height: 28px; padding: 6px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 4px 18px 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .title-wrap { display: flex; align-items: baseline; gap: 8px; }
+  .page-title { font-size: 23px; font-weight: 700; letter-spacing: -0.025em; }
+  .date-sub { font-size: 12.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 13px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+  }
+
+  .date-strip {
+    padding: 0 16px 8px;
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+  }
+  .day-pill {
+    height: 50px; border-radius: 15px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .day-pill .dow { font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+  .day-pill .num { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .day-pill .mdot { width: 5px; height: 5px; border-radius: 50%; }
+  .day-pill.future .dow, .day-pill.future .num { color: rgba(156, 163, 175, 0.36); }
+  .day-pill.future .mdot { background: transparent; border: 1px dashed rgba(156, 163, 175, 0.28); }
+  .day-pill.active {
+    background: var(--nav-pill-bg);
+    border: 1px solid rgba(140, 224, 180, 0.36);
+  }
+  .day-pill.active .dow { color: #A6ECC8; }
+  .day-pill.active .num { color: #FFFFFF; }
+
+  .content {
+    flex: 1; padding: 0 16px 88px;
+    display: flex; flex-direction: column; gap: 9px; overflow: hidden;
+  }
+
+  .quote-strip {
+    padding: 7px 13px; border-radius: 15px;
+    background: rgba(24, 27, 31, 0.92); border: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .quote-text { font-size: 12px; color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quote-src { font-size: 11px; color: var(--ink-2); flex-shrink: 0; }
+
+  /* Live Weather Curve Card (Dark Mode, 21:18 local Berlin time, l013 + C49 + C90) */
+  .weather-card {
+    background: linear-gradient(150deg, #181D23 0%, #152130 100%);
+    border: 1px solid rgba(123, 181, 255, 0.2);
+    border-radius: 21px; padding: 10px 14px;
+    box-shadow: var(--shadow-bubble);
+    display: grid; grid-template-columns: 126px 1fr; gap: 10px; align-items: center;
+  }
+  .w-left { display: flex; flex-direction: column; gap: 4px; }
+  .w-city-row { display: flex; align-items: center; gap: 6px; }
+  .w-city { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .w-time { font-size: 11px; font-weight: 600; color: var(--sky); font-variant-numeric: tabular-nums; }
+  .w-temp-row { display: flex; align-items: baseline; gap: 6px; }
+  .w-temp { font-size: 27px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .w-cond { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .w-range { font-size: 11px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .w-chart-wrap { width: 100%; height: 68px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 21px; padding: 11px 14px 12px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .card-title-row { display: flex; align-items: center; gap: 8px; }
+  .chip-ic { width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .card-title { font-size: 14.5px; font-weight: 600; }
+  .card-meta { font-size: 11.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  .mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mood-btn {
+    height: 44px; border-radius: 14px;
+    background: var(--container); border: 1.5px solid transparent;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 600; color: var(--ink-2);
+  }
+  .mood-btn.selected { background: var(--calm-soft); border-color: rgba(94, 224, 155, 0.55); color: var(--calm); }
+  .mood-note {
+    margin-top: 8px; padding: 6px 10px; border-radius: 11px;
+    background: var(--container); font-size: 11.5px; color: var(--ink-2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .habit-rail-wrap { position: relative; margin: 0 -14px; padding: 0 0 0 14px; overflow: hidden; }
+  .habit-rail { display: flex; gap: 8px; width: max-content; }
+  .habit-rail-wrap::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px;
+    background: linear-gradient(90deg, rgba(24,27,31,0) 0%, rgba(24,27,31,0.96) 100%);
+    pointer-events: none;
+  }
+  .h-tile {
+    width: 78px; height: 68px; border-radius: 15px; flex-shrink: 0;
+    background: var(--container); border: 1px solid var(--outline);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    position: relative;
+  }
+  .h-ic { width: 30px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .h-name { font-size: 11px; font-weight: 600; color: var(--ink); }
+  .h-tile.done { background: #172A21; border-color: rgba(116, 214, 163, 0.28); }
+  .h-tile.done .h-name { color: var(--nav-pill-fg); }
+  .h-check {
+    position: absolute; top: 5px; right: 5px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--primary); color: #0B1F15;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .mini-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 21px; padding: 11px 13px;
+    box-shadow: var(--shadow-bubble);
+    display: flex; flex-direction: column; justify-content: space-between;
+    min-height: 110px;
+  }
+  .mini-head { display: flex; align-items: center; justify-content: space-between; }
+  .mini-title { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
+  .big-val { margin-top: 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .big-val small { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-left: 2px; }
+  .mini-sub { margin-top: 4px; font-size: 10.5px; color: var(--ink-2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+  .spark7 { margin-top: 6px; height: 22px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; }
+  .sp-b { border-radius: 3.5px; background: rgba(243, 146, 122, 0.26); }
+  .sp-b.today { background: var(--coral); }
+
+  .photo-card {
+    padding: 6px; border-radius: 21px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+  }
+  .photo-frame { width: 100%; height: 114px; border-radius: 15px; overflow: hidden; }
+  .photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 44%; display: block; filter: brightness(0.92); }
+
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 80px; padding: 6px 10px 14px;
+    background: rgba(20, 23, 27, 0.95); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--outline);
+    display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
+  }
+  .nav-item {
+    height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .nav-pill { width: 52px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .nav-item.active { color: var(--nav-pill-fg); }
+  .nav-item.active .nav-pill { background: var(--nav-pill-bg); color: var(--nav-pill-fg); }
+  .fab-slot { display: flex; align-items: center; justify-content: center; }
+  .fab {
+    width: 56px; height: 56px; border-radius: 18px; margin-top: -16px;
+    background: var(--fab-bg); color: var(--fab-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(245, 180, 51, 0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+  }
+  .nav-handle { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(242, 244, 247, 0.28); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>21:18</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="title-wrap">
+      <div class="page-title">今日</div>
+      <div class="date-sub">11月25日 · 周三</div>
+    </div>
+    <div class="top-actions">
+      <div class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></div>
+      <div class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+    </div>
+  </div>
+
+  <div class="date-strip">
+    <div class="day-pill"><span class="dow">一</span><span class="num">23</span><span class="mdot" style="background:var(--good)"></span></div>
+    <div class="day-pill"><span class="dow">二</span><span class="num">24</span><span class="mdot" style="background:var(--good)"></span></div>
+    <div class="day-pill active"><span class="dow">三</span><span class="num">25</span><span class="mdot" style="background:var(--calm)"></span></div>
+    <div class="day-pill future"><span class="dow">四</span><span class="num">26</span><span class="mdot"></span></div>
+    <div class="day-pill future"><span class="dow">五</span><span class="num">27</span><span class="mdot"></span></div>
+    <div class="day-pill future"><span class="dow">六</span><span class="num">28</span><span class="mdot"></span></div>
+    <div class="day-pill future"><span class="dow">日</span><span class="num">29</span><span class="mdot"></span></div>
+  </div>
+
+  <div class="content">
+    <div class="quote-strip">
+      <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+        <svg width="18" height="14" viewBox="0 0 160 120" fill="none" stroke-linecap="round" style="flex-shrink:0;">
+          <path d="M24 94h112M34 94c14-34 78-34 92 0" stroke="#74D6A3" stroke-width="8"/>
+          <circle cx="80" cy="48" r="16" stroke="#FFD166" stroke-width="8"/>
+        </svg>
+        <div class="quote-text">「知止而后有定，定而后能静。」</div>
+      </div>
+      <div class="quote-src">《礼记·大学》</div>
+    </div>
+
+    <!-- Live Weather Curve Card (Dark Mode, 21:18 Berlin time -> dashed line at x=184) -->
+    <div class="weather-card">
+      <div class="w-left">
+        <div class="w-city-row">
+          <div class="chip-ic" style="width:22px;height:22px;border-radius:7px;background:var(--sky-soft);color:var(--sky);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </div>
+          <span class="w-city">柏林</span>
+          <span class="w-time">21:18</span>
+        </div>
+        <div class="w-temp-row">
+          <span class="w-temp">6°</span>
+          <span class="w-cond">微云</span>
+        </div>
+        <div class="w-range">↑11° · ↓4° · 夜间清凉</div>
+      </div>
+      <div class="w-chart-wrap">
+        <svg viewBox="0 0 216 68" width="100%" height="68" fill="none">
+          <defs>
+            <linearGradient id="wFillD" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7BB5FF" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#7BB5FF" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <line x1="10" y1="51" x2="206" y2="51" stroke="rgba(240,246,244,0.1)" stroke-width="1"/>
+          <path d="M10 43 C32 42, 42 40, 59 38 C78 35, 92 22, 108 18 C126 14, 140 16, 157 26 C174 35, 190 40, 206 42 L206 51 L10 51 Z" fill="url(#wFillD)"/>
+          <path d="M10 43 C32 42, 42 40, 59 38 C78 35, 92 22, 108 18 C126 14, 140 16, 157 26 C174 35, 190 40, 206 42" stroke="#7BB5FF" stroke-width="2.2" stroke-linecap="round"/>
+          <text x="128" y="11" font-size="9.5" font-weight="700" fill="#7BB5FF" text-anchor="middle">11°</text>
+          <text x="16" y="38" font-size="9" font-weight="600" fill="#9CA3AF" text-anchor="middle">4°</text>
+          <!-- Current time dashed line (21:18 -> x = 184) -->
+          <line x1="184" y1="10" x2="184" y2="51" stroke="#7BB5FF" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+          <circle cx="184" cy="37" r="4.5" fill="#152130" stroke="#7BB5FF" stroke-width="2.2"/>
+          <g font-size="9.5" font-weight="600" fill="#9CA3AF" text-anchor="middle">
+            <text x="12" y="63">00</text>
+            <text x="59" y="63">06</text>
+            <text x="108" y="63">12</text>
+            <text x="157" y="63">18</text>
+            <text x="204" y="63">24</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Luminous Mood Icons in Dark Mode (S4: NEVER black!) -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title-row">
+          <div class="chip-ic" style="background:var(--good-soft);color:var(--good);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          </div>
+          <span class="card-title">今天整体感觉如何？</span>
+        </div>
+      </div>
+      <div class="mood-grid">
+        <div class="mood-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFD166" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span>很好</span>
+        </div>
+        <div class="mood-btn selected">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5EE09B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          <span>平静</span>
+        </div>
+        <div class="mood-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7BB5FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10.06 10.06 0 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/></svg>
+          <span>低落</span>
+        </div>
+      </div>
+      <div class="mood-note">随记 · 雨后在柏林图书馆完成模型评估，顺路喝了杯手冲。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title-row">
+          <div class="chip-ic" style="background:var(--nav-pill-bg);color:var(--primary);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <span class="card-title">今日习惯</span>
+        </div>
+        <span class="card-meta">已完成 5 / 7</span>
+      </div>
+      <div class="habit-rail-wrap">
+        <div class="habit-rail">
+          <div class="h-tile">
+            <div class="h-ic" style="background:var(--good-soft);color:var(--good);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"/></svg>
+            </div>
+            <span class="h-name">阅读</span>
+          </div>
+          <div class="h-tile">
+            <div class="h-ic" style="background:#1D273A;color:#89B4FA;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </div>
+            <span class="h-name">23:30睡</span>
+          </div>
+          <div class="h-tile done">
+            <div class="h-check"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></div>
+            <div class="h-ic" style="background:var(--coral-soft);color:var(--coral);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="14" cy="4.5" r="2"/><path d="M13 9l-3 4 4 2 2 5M13 9l4 2.5 3-1.5M10 13l-4 5"/></svg>
+            </div>
+            <span class="h-name">运动</span>
+          </div>
+          <div class="h-tile done">
+            <div class="h-check"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></div>
+            <div class="h-ic" style="background:#16293B;color:#7BB5FF;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.7l5.6 7.4a7 7 0 1 1-11.2 0z"/></svg>
+            </div>
+            <span class="h-name">饮水</span>
+          </div>
+          <div class="h-tile done">
+            <div class="h-ic" style="background:var(--violet-soft);color:var(--violet);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+            </div>
+            <span class="h-name">深度工作</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-up">
+      <div class="mini-card">
+        <div class="mini-head">
+          <div class="mini-title">
+            <div class="chip-ic" style="background:var(--violet-soft);color:var(--violet);">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+            </div>
+            <span>专注</span>
+          </div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div>
+          <div class="big-val">85<small>分钟</small></div>
+          <div class="mini-sub">工作 55 · 德语 20 · 阅读 10</div>
+        </div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-head">
+          <div class="mini-title">
+            <div class="chip-ic" style="background:var(--coral-soft);color:var(--coral);">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M5 10h9M5 14h8"/></svg>
+            </div>
+            <span>今日支出</span>
+          </div>
+          <span style="font-size:11px;font-weight:600;color:var(--ink-2);">2 笔</span>
+        </div>
+        <div>
+          <div class="big-val" style="color:var(--coral);">€18.50</div>
+          <div class="spark7">
+            <div class="sp-b" style="height:26%"></div>
+            <div class="sp-b" style="height:48%"></div>
+            <div class="sp-b" style="height:64%"></div>
+            <div class="sp-b" style="height:22%"></div>
+            <div class="sp-b" style="height:42%"></div>
+            <div class="sp-b" style="height:100%"></div>
+            <div class="sp-b today" style="height:38%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="photo-card">
+      <div class="photo-frame">
+        <img src="assets/berlin-autumn.png" alt="2026年11月25日 柏林深秋">
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item active">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <span>今日</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div>
+      <span>记账</span>
+    </div>
+    <div class="fab-slot">
+      <div class="fab" aria-label="快速记录"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+      <span>时间轴</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg></div>
+      <span>习惯</span>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

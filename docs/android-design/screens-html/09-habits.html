@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>09 · Habits — 14-Day Tiles & Periodic Distribution (No 30-day % per R1)</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --nav-pill-bg: #E4F2EB;
+    --nav-pill-fg: #1A5C3E;
+    --fab-bg: linear-gradient(145deg, #F6B41E, #E39500);
+    --fab-fg: #1C1506;
+    --coral: #C85A3F; --coral-soft: #FBECE8;
+    --amber: #D98200; --amber-soft: #FFF4D6;
+    --violet: #6D5ACF; --violet-soft: #EFEBFD;
+    --freq: #D95F43;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 22px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; position: relative; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 6px 18px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+  .add-btn {
+    height: 38px; padding: 0 15px; border-radius: 999px;
+    background: var(--brand-ink); color: #FFFFFF;
+    font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px;
+    box-shadow: 0 6px 16px rgba(30, 39, 35, 0.2);
+  }
+
+  .filters {
+    padding: 2px 16px 10px;
+    display: flex; gap: 7px;
+  }
+  .f-pill {
+    height: 34px; padding: 0 13px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    display: inline-flex; align-items: center;
+    font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .f-pill.active { background: var(--nav-pill-bg); border-color: rgba(39,110,78,0.28); color: var(--nav-pill-fg); }
+
+  .content {
+    flex: 1; padding: 0 16px 96px;
+    display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+  }
+
+  .remind-bar {
+    padding: 10px 14px; border-radius: 16px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600;
+  }
+  .remind-left { display: flex; align-items: center; gap: 8px; }
+  .remind-right { font-size: 12px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+
+  .h-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 22px; padding: 13px 15px 12px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .h-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 11px;
+  }
+  .h-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .h-ic {
+    width: 40px; height: 40px; border-radius: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .h-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-sub { margin-top: 2px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .h-toggle {
+    width: 34px; height: 34px; border-radius: 12px; flex-shrink: 0;
+    border: 1.6px solid rgba(24, 34, 30, 0.18); background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .h-toggle.done { border-color: transparent; color: #FFFFFF; }
+
+  /* 14-day HabitKit tile grid */
+  .tiles-14 { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+  .t-sq { height: 15px; border-radius: 5px; background: var(--container); }
+  .t-sq.today-open { background: transparent; border: 1.5px dashed rgba(24, 34, 30, 0.34); }
+  .t-foot {
+    margin-top: 6px; display: flex; justify-content: space-between;
+    font-size: 10.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+
+  /* Periodic Habit Monthly Distribution (C17: 25 elapsed days + 5 remaining in Nov) */
+  .dots-30 { display: grid; grid-template-columns: repeat(15, 1fr); gap: 5px; }
+  .p-dot { height: 10px; border-radius: 999px; background: var(--container); }
+  .p-dot.hit { background: var(--freq); }
+  .p-dot.fut { background: transparent; border: 1px dashed rgba(24, 34, 30, 0.22); }
+
+  .hint-foot {
+    text-align: center; font-size: 11px; color: var(--ink-2);
+    padding-top: 2px;
+  }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 82px; padding: 6px 10px 14px;
+    background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--outline);
+    display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
+  }
+  .nav-item {
+    height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .nav-pill { width: 52px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .nav-item.active { color: var(--nav-pill-fg); }
+  .nav-item.active .nav-pill { background: var(--nav-pill-bg); color: var(--nav-pill-fg); }
+  .fab-slot { display: flex; align-items: center; justify-content: center; }
+  .fab {
+    width: 56px; height: 56px; border-radius: 18px; margin-top: -16px;
+    background: var(--fab-bg); color: var(--fab-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(227, 149, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .nav-handle { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="page-title">习惯</div>
+      <!-- Hairline header motif (R5) -->
+      <svg width="24" height="20" viewBox="0 0 160 120" fill="none" stroke-linecap="round" style="opacity:0.68;">
+        <circle cx="52" cy="60" r="22" stroke="#1E2723" stroke-width="6"/>
+        <path d="M42 60l7 7 14-15" stroke="#276E4E" stroke-width="6"/>
+        <path d="M90 48h42M90 72h30" stroke="#5B625E" stroke-width="6"/>
+      </svg>
+    </div>
+    <div class="add-btn">＋ 新增习惯</div>
+  </div>
+
+  <!-- 8 total = 7 daily + 1 periodic -->
+  <div class="filters">
+    <div class="f-pill active">全部 8</div>
+    <div class="f-pill">每日 7</div>
+    <div class="f-pill">周期 1</div>
+    <div class="f-pill">已暂停</div>
+  </div>
+
+  <div class="content">
+    <div class="remind-bar">
+      <div class="remind-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>每日复盘与打卡提醒</span>
+      </div>
+      <span class="remind-right">21:30 开启 ›</span>
+    </div>
+
+    <!-- Habit 1: Exercise (Daily, Done today; NO 30-day % per R1!) -->
+    <div class="h-card">
+      <div class="h-top">
+        <div class="h-left">
+          <div class="h-ic" style="background:var(--coral-soft);color:var(--coral);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="M13 9l-3 4 4 2 2 5M13 9l4 2.5 3-1.5M10 13l-4 5"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="h-name">运动</div>
+            <div class="h-sub">每日 · 连续 6 天 · 30 分钟</div>
+          </div>
+        </div>
+        <div class="h-toggle done" style="background:var(--coral);">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+        </div>
+      </div>
+      <div class="tiles-14">
+        <span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span><span class="t-sq"></span>
+        <span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span>
+        <span class="t-sq"></span><span class="t-sq"></span><span class="t-sq" style="background:var(--coral)"></span>
+        <span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span>
+        <span class="t-sq" style="background:var(--coral)"></span><span class="t-sq" style="background:var(--coral)"></span>
+      </div>
+      <div class="t-foot"><span>14 天前</span><span style="color:var(--primary)">今日已完成</span></div>
+    </div>
+
+    <!-- Habit 2: Reading (Daily, Pending today) -->
+    <div class="h-card">
+      <div class="h-top">
+        <div class="h-left">
+          <div class="h-ic" style="background:var(--amber-soft);color:var(--amber);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="h-name">阅读 20 分钟</div>
+            <div class="h-sub">每日 · 连续 9 天 · 清单打卡</div>
+          </div>
+        </div>
+        <div class="h-toggle"></div>
+      </div>
+      <div class="tiles-14">
+        <span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span>
+        <span class="t-sq"></span><span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span>
+        <span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span>
+        <span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span><span class="t-sq" style="background:var(--amber)"></span>
+        <span class="t-sq" style="background:var(--amber)"></span><span class="t-sq today-open"></span>
+      </div>
+      <div class="t-foot"><span>14 天前</span><span style="color:#9A6200">今日待打卡</span></div>
+    </div>
+
+    <!-- Habit 3: Deep Work (Daily, Done today) -->
+    <div class="h-card">
+      <div class="h-top">
+        <div class="h-left">
+          <div class="h-ic" style="background:var(--violet-soft);color:var(--violet);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="h-name">深度工作</div>
+            <div class="h-sub">每日 · 连续 4 天 · 清单打卡</div>
+          </div>
+        </div>
+        <div class="h-toggle done" style="background:var(--violet);">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+        </div>
+      </div>
+      <div class="tiles-14">
+        <span class="t-sq" style="background:var(--violet)"></span><span class="t-sq"></span><span class="t-sq" style="background:var(--violet)"></span>
+        <span class="t-sq" style="background:var(--violet)"></span><span class="t-sq" style="background:var(--violet)"></span><span class="t-sq"></span>
+        <span class="t-sq"></span><span class="t-sq" style="background:var(--violet)"></span><span class="t-sq" style="background:var(--violet)"></span>
+        <span class="t-sq"></span><span class="t-sq" style="background:var(--violet)"></span><span class="t-sq" style="background:var(--violet)"></span>
+        <span class="t-sq" style="background:var(--violet)"></span><span class="t-sq" style="background:var(--violet)"></span>
+      </div>
+      <div class="t-foot"><span>14 天前</span><span style="color:var(--primary)">今日已完成</span></div>
+    </div>
+
+    <!-- Habit 4: Periodic Habit with Monthly Distribution (C17!) -->
+    <div class="h-card">
+      <div class="h-top">
+        <div class="h-left">
+          <div class="h-ic" style="background:#FCECE8;color:var(--freq);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="h-name">力量训练</div>
+            <div class="h-sub">周期 · 每周 3 次 · 本周 2 / 3 次</div>
+          </div>
+        </div>
+        <div class="h-toggle"></div>
+      </div>
+      <div class="dots-30">
+        <!-- 30 days of Nov 2026: 9 hits across days 1-25, days 26-30 future -->
+        <span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span>
+        <span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span>
+        <span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span><span class="p-dot"></span><span class="p-dot hit"></span>
+        <span class="p-dot"></span><span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span><span class="p-dot"></span>
+        <span class="p-dot"></span><span class="p-dot"></span><span class="p-dot hit"></span><span class="p-dot"></span><span class="p-dot hit"></span>
+        <span class="p-dot fut"></span><span class="p-dot fut"></span><span class="p-dot fut"></span><span class="p-dot fut"></span><span class="p-dot fut"></span>
+      </div>
+      <div class="t-foot"><span>11月频次分布</span><span style="color:var(--freq)">本月已完 9 / 12 次</span></div>
+    </div>
+
+    <div class="hint-foot">长按卡片拖动排序 · 修改规则可设为「从今天生效」，不改历史</div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <span>今日</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div>
+      <span>记账</span>
+    </div>
+    <div class="fab-slot">
+      <div class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+      <span>时间轴</span>
+    </div>
+    <div class="nav-item active">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg></div>
+      <span>习惯</span>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

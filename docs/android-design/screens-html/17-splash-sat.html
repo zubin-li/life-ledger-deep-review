@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>17 · Launch Quote Splash — Saturday (Moss Horizon 山岚青苔)</title>
+<style>
+  :root {
+    --ink: #F2F6F3;
+    --ink-2: rgba(224, 238, 229, 0.76);
+    --sage: #8CE0B4;
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: linear-gradient(180deg, #D9E6DF 0%, #6A8B7A 36%, #24382F 70%, #17221D 100%);
+    color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    width: 412px; height: 915px; position: relative;
+    display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .mountain-bg {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+
+  .status-bar {
+    position: relative; z-index: 2;
+    height: 32px; padding: 8px 22px 0;
+    color: #1E2723;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-tag-wrap {
+    position: relative; z-index: 2;
+    padding: 20px 26px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .day-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(30, 39, 35, 0.10);
+    backdrop-filter: blur(10px);
+    font-size: 11.5px; font-weight: 600; color: #1E2723;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #276E4E; }
+  .style-name { font-size: 11.5px; font-weight: 700; color: #1E2723; letter-spacing: 0.06em; }
+
+  .center-quote {
+    position: relative; z-index: 2;
+    flex: 1; padding: 260px 34px 40px;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  }
+  .quote-mark {
+    width: 32px; height: 3px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--sage), rgba(255, 255, 255, 0.45));
+    margin-bottom: 22px;
+  }
+  .quote-main {
+    font-size: 31px; line-height: 1.48; font-weight: 700;
+    letter-spacing: 0.02em; color: #FFFFFF;
+    text-shadow: 0 4px 20px rgba(15, 26, 21, 0.25);
+  }
+  .quote-author {
+    margin-top: 22px; font-size: 14px; font-weight: 600;
+    color: var(--ink-2); letter-spacing: 0.03em;
+  }
+
+  .bottom-zone {
+    position: relative; z-index: 2;
+    padding: 0 34px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .brand-row { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .brand-mini { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #F2F6F3; }
+  .tap-hint { font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+  .progress-track {
+    width: 100%; height: 2.5px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14); overflow: hidden;
+  }
+  .progress-fill {
+    width: 36%; height: 100%; border-radius: 999px;
+    background: var(--sage);
+  }
+  .nav-handle { height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(242, 246, 243, 0.28); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <!-- Layered misty sage-moss mountain ridges (echoing app-icon.svg) -->
+  <svg class="mountain-bg" viewBox="0 0 412 915" width="412" height="915" fill="none" preserveAspectRatio="none">
+    <defs>
+      <radialGradient id="satMistGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+        <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="cloudBand" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+        <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <!-- Soft misty morning glow & drifting mountain veil -->
+    <circle cx="298" cy="192" r="92" fill="url(#satMistGlow)"/>
+    <rect x="24" y="226" width="236" height="14" rx="7" fill="url(#cloudBand)"/>
+    <rect x="148" y="256" width="240" height="10" rx="5" fill="url(#cloudBand)" opacity="0.7"/>
+    <!-- Distant ridge 1 -->
+    <path d="M0 326 Q98 258, 198 302 T412 276 L412 915 L0 915 Z" fill="#547566" fill-opacity="0.42"/>
+    <!-- Mid ridge 2 -->
+    <path d="M0 398 Q128 326, 252 378 T412 356 L412 915 L0 915 Z" fill="#2E4A3E" fill-opacity="0.72"/>
+    <!-- Foreground pine-moss ridge 3 -->
+    <path d="M0 478 Q112 436, 232 468 T412 444 L412 915 L0 915 Z" fill="#1B2A23"/>
+    <!-- Subtle sage hairline arc echoing app-icon.svg -->
+    <path d="M24 476 C126 426, 272 430, 390 462" stroke="#8CE0B4" stroke-opacity="0.34" stroke-width="1.4" stroke-linecap="round"/>
+  </svg>
+
+  <div>
+    <div class="status-bar">
+      <span>10:08</span>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+        <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="top-tag-wrap">
+      <div class="day-badge">
+        <span class="badge-dot"></span>
+        <span>周六 · 11月28日</span>
+      </div>
+      <span class="style-name">山岚青苔 · 6/7</span>
+    </div>
+  </div>
+
+  <div class="center-quote">
+    <div class="quote-mark"></div>
+    <div class="quote-main">行到水穷处，<br>坐看云起时。</div>
+    <div class="quote-author">— 王维《终南别业》</div>
+  </div>
+
+  <div class="bottom-zone">
+    <div class="brand-row">
+      <div class="brand-mini">
+        <svg width="20" height="20" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="116" fill="#2A4438"/>
+          <path d="M66 424c97-70 225-82 380-30" fill="none" stroke="#8CE0B4" stroke-width="24" stroke-linecap="round" opacity=".88"/>
+          <circle cx="258" cy="96" r="28" fill="#FFF9F1"/>
+          <path d="m246 139-35 70 48 24 23 145M246 145l62 46 46-23M212 208l-62 139" fill="none" stroke="#FFF9F1" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Life Ledger</span>
+      </div>
+      <span class="tap-hint">轻触任意处进入</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

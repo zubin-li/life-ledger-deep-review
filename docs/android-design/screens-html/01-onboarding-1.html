@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>01 · Onboarding 1 — Life Ledger Android</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --primary-soft: #E4F2EB;
+    --amber: #E59600;
+    --amber-soft: #FFF4D6;
+    --violet: #6D5ACF;
+    --violet-soft: #EFEBFD;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 24px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background:
+      radial-gradient(280px 240px at 14% 8%, rgba(46, 125, 91, 0.08), transparent 72%),
+      radial-gradient(260px 220px at 90% 18%, rgba(244, 169, 0, 0.07), transparent 74%),
+      var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; }
+
+  .status-bar {
+    height: 32px; padding: 8px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    height: 54px; padding: 6px 20px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px 5px 6px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    font-size: 13px; font-weight: 700; letter-spacing: -0.01em; color: var(--brand-ink);
+  }
+  .skip-btn {
+    min-width: 48px; min-height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--ink-2);
+  }
+
+  .body {
+    flex: 1; padding: 14px 22px 0;
+    display: flex; flex-direction: column;
+  }
+
+  .hero-art {
+    position: relative; height: 224px; border-radius: 26px;
+    background: linear-gradient(165deg, #FFFFFF 0%, #F7FAF8 100%);
+    border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .hero-art::before {
+    content: ""; position: absolute; width: 170px; height: 170px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 169, 0, 0.16) 0%, rgba(46, 125, 91, 0.06) 55%, transparent 74%);
+  }
+  .float-pill {
+    position: absolute; display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(255,255,255,0.94); border: 1px solid var(--outline);
+    box-shadow: 0 4px 14px rgba(20, 30, 26, 0.06);
+    font-size: 11.5px; font-weight: 600; color: var(--ink);
+  }
+  .float-pill.tl { top: 16px; left: 16px; }
+  .float-pill.br { bottom: 16px; right: 16px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .kicker {
+    margin-top: 26px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em;
+    color: var(--primary); text-transform: uppercase;
+  }
+  h1 {
+    margin-top: 6px; font-size: 29px; line-height: 1.2;
+    font-weight: 700; letter-spacing: -0.025em; color: var(--ink);
+  }
+  .tagline {
+    margin-top: 7px; font-size: 14.5px; line-height: 1.5;
+    color: var(--ink-2); font-weight: 500; letter-spacing: -0.005em;
+  }
+
+  .features {
+    margin-top: 22px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .feat {
+    display: flex; align-items: center; gap: 13px;
+    padding: 13px 15px; border-radius: 20px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+  }
+  .feat-ic {
+    width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .feat-title { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .feat-sub { margin-top: 2px; font-size: 12.5px; color: var(--ink-2); line-height: 1.38; }
+
+  .footer {
+    padding: 14px 22px 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .dots { display: flex; align-items: center; gap: 7px; }
+  .d { width: 7px; height: 7px; border-radius: 999px; background: rgba(24, 34, 30, 0.16); }
+  .d.active { width: 24px; background: var(--brand-ink); }
+  .cta {
+    width: 100%; height: 54px; border-radius: 18px;
+    background: var(--brand-ink); color: #FFFFFF;
+    font-size: 16px; font-weight: 600; letter-spacing: 0.01em;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 8px 22px rgba(30, 39, 35, 0.22);
+  }
+  .nav-handle {
+    height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
+  }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="brand-pill">
+      <!-- Real Life Ledger app-icon.svg -->
+      <svg width="24" height="24" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="116" fill="#1E2723"/>
+        <circle cx="392" cy="92" r="112" fill="#36504A" opacity=".45"/>
+        <path d="M66 424c97-70 225-82 380-30" fill="none" stroke="#86A993" stroke-width="24" stroke-linecap="round" opacity=".78"/>
+        <circle cx="258" cy="96" r="28" fill="#FFF9F1"/>
+        <path d="m246 139-35 70 48 24 23 145M246 145l62 46 46-23M212 208l-62 139" fill="none" stroke="#FFF9F1" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Life Ledger</span>
+    </div>
+    <div class="skip-btn">跳过</div>
+  </div>
+
+  <div class="body">
+    <div class="hero-art">
+      <div class="float-pill tl"><span class="dot" style="background:#F4A900"></span>心情 · 3 秒速记</div>
+      <!-- Reused ref/hairline/today-morning.svg -->
+      <svg width="188" height="142" viewBox="0 0 160 120" fill="none" stroke-linecap="round" stroke-linejoin="round" style="position:relative;z-index:1;">
+        <g stroke="#1E2723" stroke-width="1.6">
+          <path d="M36 96h88"/>
+          <path d="M40 96c14-28 66-28 80 0"/>
+        </g>
+        <g stroke="#5B625E" stroke-width="1.5">
+          <path d="M80 48V28"/>
+          <path d="M62 58l-12-8"/>
+          <path d="M98 58l12-8"/>
+          <path d="M56 42l-8-12"/>
+          <path d="M104 42l8-12"/>
+        </g>
+        <g stroke="#276E4E" stroke-width="2.1">
+          <circle cx="80" cy="52" r="14" fill="rgba(244, 169, 0, 0.14)"/>
+        </g>
+      </svg>
+      <div class="float-pill br"><span class="dot" style="background:#1FB76A"></span>习惯 · 一点即达</div>
+    </div>
+
+    <div class="kicker">Android 1.0 · 本地随身版</div>
+    <h1>记录当下，理解过去</h1>
+    <div class="tagline">Understand your past. Shape your future.</div>
+
+    <div class="features">
+      <div class="feat">
+        <div class="feat-ic" style="background:var(--amber-soft);color:#9A6200;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        </div>
+        <div>
+          <div class="feat-title">单手 3 秒速记</div>
+          <div class="feat-sub">底栏中央一键记下心情、习惯与此刻随记</div>
+        </div>
+      </div>
+
+      <div class="feat">
+        <div class="feat-ic" style="background:var(--primary-soft);color:var(--primary);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>
+        </div>
+        <div>
+          <div class="feat-title">随手记一笔日常开销</div>
+          <div class="feat-sub">计算器键盘与本地自动分类，账目清晰直观</div>
+        </div>
+      </div>
+
+      <div class="feat">
+        <div class="feat-ic" style="background:var(--violet-soft);color:var(--violet);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg>
+        </div>
+        <div>
+          <div class="feat-title">手机轻记录，Mac 深复盘</div>
+          <div class="feat-sub">全端共享同一数据格式，随时导出备份接力回看</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="dots"><span class="d active"></span><span class="d"></span></div>
+    <div class="cta">继续 <span>→</span></div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

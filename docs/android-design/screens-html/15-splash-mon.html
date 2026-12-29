@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>15 · Launch Quote Splash — Monday (Dawn Mist 晨曦微光)</title>
+<style>
+  :root {
+    --ink: #1B2420;
+    --ink-2: #53605A;
+    --primary: #276E4E;
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: linear-gradient(175deg, #E8F1EC 0%, #F4F5F0 46%, #F6EFE2 100%);
+    color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    width: 412px; height: 915px; position: relative;
+    display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+
+  /* Serene Dawn Mist atmospheric glow & minimalist horizon art */
+  .dawn-glow {
+    position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+    width: 340px; height: 340px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 180, 56, 0.24) 0%, rgba(134, 169, 147, 0.12) 48%, transparent 72%);
+    pointer-events: none;
+  }
+  .dawn-art {
+    position: absolute; left: 0; right: 0; top: 150px;
+    display: flex; justify-content: center; pointer-events: none;
+  }
+
+  .status-bar {
+    position: relative; z-index: 2;
+    height: 32px; padding: 8px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-tag-wrap {
+    position: relative; z-index: 2;
+    padding: 20px 26px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .day-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(27, 36, 32, 0.08);
+    backdrop-filter: blur(10px);
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #E59600; }
+  .style-name { font-size: 11.5px; font-weight: 600; color: var(--primary); letter-spacing: 0.06em; }
+
+  .center-quote {
+    position: relative; z-index: 2;
+    flex: 1; padding: 140px 34px 40px;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  }
+  .quote-mark {
+    width: 32px; height: 3px; border-radius: 999px;
+    background: linear-gradient(90deg, #E59600, rgba(39, 110, 78, 0.5));
+    margin-bottom: 24px;
+  }
+  .quote-main {
+    font-size: 31px; line-height: 1.48; font-weight: 700;
+    letter-spacing: 0.02em; color: var(--ink);
+  }
+  .quote-author {
+    margin-top: 22px; font-size: 14px; font-weight: 600;
+    color: var(--ink-2); letter-spacing: 0.03em;
+  }
+  .quote-en-sub {
+    margin-top: 10px; font-size: 11.5px; color: rgba(83, 96, 90, 0.72);
+    letter-spacing: 0.04em;
+  }
+
+  .bottom-zone {
+    position: relative; z-index: 2;
+    padding: 0 34px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .brand-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand-mini { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .tap-hint { font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+  .progress-track {
+    width: 100%; height: 2.5px; border-radius: 999px;
+    background: rgba(27, 36, 32, 0.10); overflow: hidden;
+  }
+  .progress-fill {
+    width: 44%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #276E4E, #E59600);
+  }
+  .nav-handle {
+    height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
+  }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(27, 36, 32, 0.20); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="dawn-glow"></div>
+  <div class="dawn-art">
+    <svg width="360" height="240" viewBox="0 0 360 240" fill="none">
+      <circle cx="180" cy="146" r="54" stroke="#E59600" stroke-opacity="0.28" stroke-width="1.2"/>
+      <circle cx="180" cy="146" r="88" stroke="#276E4E" stroke-opacity="0.14" stroke-width="1"/>
+      <circle cx="180" cy="146" r="126" stroke="#276E4E" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="4 6"/>
+      <path d="M30 166 C110 132, 250 132, 330 166" stroke="#1E2723" stroke-opacity="0.16" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M62 184 C135 162, 225 162, 298 184" stroke="#276E4E" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="180" cy="146" r="24" fill="rgba(244, 169, 0, 0.16)" stroke="#E59600" stroke-opacity="0.45" stroke-width="1.4"/>
+    </svg>
+  </div>
+
+  <div>
+    <div class="status-bar">
+      <span>08:15</span>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+        <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="top-tag-wrap">
+      <div class="day-badge">
+        <span class="badge-dot"></span>
+        <span>周一 · 11月23日</span>
+      </div>
+      <span class="style-name">晨曦微光 · 1/7</span>
+    </div>
+  </div>
+
+  <div class="center-quote">
+    <div class="quote-mark"></div>
+    <div class="quote-main">千里之行，<br>始于足下。</div>
+    <div class="quote-author">— 老子《道德经·第六十四章》</div>
+    <div class="quote-en-sub">Understand your past. Shape your future.</div>
+  </div>
+
+  <div class="bottom-zone">
+    <div class="brand-row">
+      <div class="brand-mini">
+        <svg width="20" height="20" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="116" fill="#1E2723"/>
+          <path d="M66 424c97-70 225-82 380-30" fill="none" stroke="#86A993" stroke-width="24" stroke-linecap="round" opacity=".8"/>
+          <circle cx="258" cy="96" r="28" fill="#FFF9F1"/>
+          <path d="m246 139-35 70 48 24 23 145M246 145l62 46 46-23M212 208l-62 139" fill="none" stroke="#FFF9F1" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Life Ledger</span>
+      </div>
+      <span class="tap-hint">轻触任意处进入</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

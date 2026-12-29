@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>16 · Launch Quote Splash — Wednesday (Still Water 静水微澜 · Today 2026-11-25)</title>
+<style>
+  :root {
+    --ink: #F2F6FA;
+    --ink-2: rgba(226, 238, 248, 0.72);
+    --accent: #7BB5FF;
+    --sage: #8CE0B4;
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: linear-gradient(172deg, #101B26 0%, #172A3A 52%, #1E3747 100%);
+    color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    width: 412px; height: 915px; position: relative;
+    display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .water-glow {
+    position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%);
+    width: 380px; height: 380px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(123, 181, 255, 0.16) 0%, rgba(140, 224, 180, 0.06) 45%, transparent 72%);
+    pointer-events: none;
+  }
+  .ripple-art {
+    position: absolute; left: 0; right: 0; top: 148px;
+    display: flex; justify-content: center; pointer-events: none;
+  }
+
+  .status-bar {
+    position: relative; z-index: 2;
+    height: 32px; padding: 8px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-tag-wrap {
+    position: relative; z-index: 2;
+    padding: 20px 26px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .day-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px);
+    font-size: 11.5px; font-weight: 600; color: #E2EEF8;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .style-name { font-size: 11.5px; font-weight: 600; color: var(--accent); letter-spacing: 0.06em; }
+
+  .center-quote {
+    position: relative; z-index: 2;
+    flex: 1; padding: 150px 34px 40px;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  }
+  .quote-mark {
+    width: 32px; height: 3px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--sage));
+    margin-bottom: 24px;
+  }
+  .quote-main {
+    font-size: 31px; line-height: 1.48; font-weight: 700;
+    letter-spacing: 0.02em; color: #FFFFFF;
+  }
+  .quote-author {
+    margin-top: 22px; font-size: 14px; font-weight: 600;
+    color: var(--ink-2); letter-spacing: 0.03em;
+  }
+  .quote-sync-note {
+    margin-top: 12px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; color: rgba(140, 224, 180, 0.82);
+  }
+
+  .bottom-zone {
+    position: relative; z-index: 2;
+    padding: 0 34px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .brand-row { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .brand-mini { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #F2F6FA; }
+  .tap-hint { font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+  .progress-track {
+    width: 100%; height: 2.5px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14); overflow: hidden;
+  }
+  .progress-fill {
+    width: 62%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--sage));
+  }
+  .nav-handle { height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(242, 246, 250, 0.28); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="water-glow"></div>
+  <div class="ripple-art">
+    <svg width="380" height="230" viewBox="0 0 380 230" fill="none">
+      <!-- Concentric still water ellipses -->
+      <ellipse cx="190" cy="126" rx="164" ry="44" stroke="#7BB5FF" stroke-opacity="0.14" stroke-width="1"/>
+      <ellipse cx="190" cy="126" rx="122" ry="31" stroke="#7BB5FF" stroke-opacity="0.24" stroke-width="1.1"/>
+      <ellipse cx="190" cy="126" rx="78" ry="19" stroke="#8CE0B4" stroke-opacity="0.34" stroke-width="1.2"/>
+      <ellipse cx="190" cy="126" rx="34" ry="8" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="1.3"/>
+      <!-- Subtle water droplet vertical reflection -->
+      <line x1="190" y1="54" x2="190" y2="112" stroke="rgba(255,255,255,0.2)" stroke-width="1" stroke-dasharray="3 4"/>
+      <circle cx="190" cy="126" r="3.5" fill="#8CE0B4"/>
+    </svg>
+  </div>
+
+  <div>
+    <div class="status-bar">
+      <span>09:41</span>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+        <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="top-tag-wrap">
+      <div class="day-badge">
+        <span class="badge-dot"></span>
+        <span>周三 · 11月25日 · 今日</span>
+      </div>
+      <span class="style-name">静水微澜 · 3/7</span>
+    </div>
+  </div>
+
+  <div class="center-quote">
+    <div class="quote-mark"></div>
+    <div class="quote-main">知止而后有定，<br>定而后能静。</div>
+    <div class="quote-author">— 《礼记·大学》</div>
+    <div class="quote-sync-note">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+      <span>与今日页名言条同源</span>
+    </div>
+  </div>
+
+  <div class="bottom-zone">
+    <div class="brand-row">
+      <div class="brand-mini">
+        <svg width="20" height="20" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="116" fill="#21382C"/>
+          <path d="M66 424c97-70 225-82 380-30" fill="none" stroke="#8CE0B4" stroke-width="24" stroke-linecap="round" opacity=".85"/>
+          <circle cx="258" cy="96" r="28" fill="#FFF9F1"/>
+          <path d="m246 139-35 70 48 24 23 145M246 145l62 46 46-23M212 208l-62 139" fill="none" stroke="#FFF9F1" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Life Ledger</span>
+      </div>
+      <span class="tap-hint">轻触任意处进入</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>
