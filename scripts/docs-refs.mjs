@@ -72,6 +72,7 @@ export function check(root = ROOT, files) {
   files ||= git(["*.md"]);
   const names = new Set(git([]).map(f => f.split("/").pop()));
   const problems = [];
+  const seen = new Set();
   for (const file of files) {
     if (exempt(file)) continue;
     for (const ref of refsIn(readFileSync(join(root, file), "utf8"))) {
@@ -80,7 +81,12 @@ export function check(root = ROOT, files) {
       // Links resolve against the file; code spans name repo-root paths (bare names: any tracked file).
       const bases = ref.link ? [resolve(root, dirname(file), p), resolve(root, p)] : [resolve(root, p)];
       if (bases.some(existsSync) || (!ref.link && !p.includes("/") && names.has(p))) continue;
-      problems.push({ file, line: ref.line, ref: ref.raw, reason: "path does not exist" });
+      // One path can match several extractors (a code span is also prose), so the same file:line:ref
+      // would otherwise be reported two to four times and read as several distinct problems.
+      const key = `${file}:${ref.line}:${p}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      problems.push({ file, line: ref.line, ref: p, reason: "path does not exist" });
     }
   }
   if (!exempt("AGENTS.md") && existsSync(join(root, "AGENTS.md"))) {
