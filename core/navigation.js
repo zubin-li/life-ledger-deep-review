@@ -42,3 +42,33 @@ export function move(order, id, step) {
   next.splice(to, 0, next.splice(from, 1)[0]);
   return next;
 }
+
+// Android hardware Back. The Tauri Activity sends Back to the WebView as history.back() while there is history
+// (and exits the app otherwise), so a popstate is the only signal the page gets. Order, topmost layer first:
+// dialog → money/ledger sheets → Today ledger sheet → day drawer → any page but Today → Today. Nothing left: no
+// interception, the next Back exits the app.
+export const BACK_ORDER = ["dialog", "sheet", "todaySheet", "drawer"];
+export function resolveBack(layers, view) {
+  for (const layer of BACK_ORDER) if (layers[layer]) return layer;
+  return view && view !== "today" ? "home" : null;
+}
+
+// Keeps one history entry in front of the app exactly while resolveBack() has something to do, so Back lands on
+// popstate instead of leaving. `perform(action)` closes that layer; call sync() whenever layers may have changed.
+export function createBackGuard({ history, read, perform }) {
+  let armed = false, skip = 0;
+  const sync = () => {
+    const need = resolveBack(...read()) !== null;
+    if (need && !armed) { history.pushState({ llBack: true }, ""); armed = true; }
+    else if (!need && armed) { armed = false; skip++; history.back(); }
+  };
+  const onPop = () => {
+    if (skip) { skip--; return; }
+    if (!armed) return;
+    armed = false; // the browser consumed our entry
+    const action = resolveBack(...read());
+    if (action) perform(action);
+    sync();
+  };
+  return { sync, onPop };
+}
