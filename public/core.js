@@ -8916,6 +8916,7 @@ var LifeLedgerCore = (() => {
     androidWriteSink: () => androidWriteSink,
     base64ToBytes: () => base64ToBytes,
     bytesToBase64: () => bytesToBase64,
+    crc32: () => crc32,
     createBackup: () => createBackup,
     decodeNativeOpenBackupPayload: () => decodeNativeOpenBackupPayload,
     exportRange: () => exportRange,
@@ -8925,6 +8926,7 @@ var LifeLedgerCore = (() => {
     mergeBackupData: () => mergeBackupData,
     readTextSource: () => readTextSource,
     scopedState: () => scopedState,
+    verifyNativeChecksum: () => verifyNativeChecksum,
     weekBounds: () => weekBounds,
     withinRange: () => withinRange
   });
@@ -9307,22 +9309,43 @@ ${b}`;
     const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
     return { name, file: new File([data2], name, { type }) };
   }
+  var CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+  function crc32(bytes, previous = 0) {
+    let c = (previous ^ 4294967295) >>> 0;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function verifyNativeChecksum(result, expected) {
+    const reported = result?.checksum;
+    if (reported === void 0 || reported === null || String(reported).trim() === "") return;
+    if (String(reported).trim() !== String(expected >>> 0)) throw new Error("backup-checksum-mismatch");
+  }
   async function androidWriteSink(bridge, uri, chunkSize) {
     const { handle } = await bridge.openWrite(uri);
     let closed = false;
+    let crc = 0;
     return {
       async write(chunk) {
         let offset = 0;
         while (offset < chunk.byteLength) {
           const slice = chunk.subarray(offset, offset + chunkSize);
           await bridge.writeChunk(handle, bytesToBase64(slice));
+          crc = crc32(slice, crc);
           offset += slice.byteLength;
         }
       },
       async close() {
         if (closed) return;
         closed = true;
-        await bridge.closeWrite(handle);
+        verifyNativeChecksum(await bridge.closeWrite(handle), crc);
       }
     };
   }
@@ -9331,6 +9354,7 @@ ${b}`;
     const { handle } = await bridge.openRead(uri);
     let pending = new Uint8Array(0);
     let closed = false;
+    let crc = 0;
     return {
       length,
       async read(maxLength) {
@@ -9339,6 +9363,7 @@ ${b}`;
           if (chunk.done) break;
           const bytes = base64ToBytes(chunk.data);
           if (!bytes.byteLength) break;
+          crc = crc32(bytes, crc);
           const next = new Uint8Array(pending.byteLength + bytes.byteLength);
           next.set(pending);
           next.set(bytes, pending.byteLength);
@@ -9351,7 +9376,7 @@ ${b}`;
       async close() {
         if (closed) return;
         closed = true;
-        await bridge.closeRead(handle);
+        verifyNativeChecksum(await bridge.closeRead(handle), crc);
       }
     };
   }
@@ -9365,6 +9390,7 @@ ${b}`;
       total += part.byteLength;
       if (total > MAX_IMPORT_BYTES) throw new Error("too-large");
     }
+    await source.close?.();
     const merged = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) {

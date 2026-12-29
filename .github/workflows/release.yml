@@ -78,6 +78,8 @@ jobs:
   sign-update:
     runs-on: ubuntu-latest
     needs: macos-artifacts
+    # The update key lives in the "release" environment, which only v* tags may use and only admins may create.
+    environment: release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

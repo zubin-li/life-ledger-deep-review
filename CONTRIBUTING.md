@@ -7,7 +7,6 @@ Thanks for helping improve Life Ledger.
 - Choose a scoped task from [`good first issue`](https://github.com/zubin-li/life-ledger-deep-review/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/zubin-li/life-ledger-deep-review/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
 - Use [Discussions](https://github.com/zubin-li/life-ledger-deep-review/discussions) for questions, early ideas, design feedback, and architecture tradeoffs.
 - Use an Issue when the problem and desired outcome are concrete enough to track.
-- Trusted contributors without write access label issues and PRs by commenting `/label bug, platform: android` or `/unlabel needs-info` (existing labels only; see `.github/workflows/label-commands.yml`).
 - Comment before starting a large change so contributors do not duplicate work.
 
 Code is not the only useful contribution. Product feedback, UX, privacy review, accessibility, localization, documentation, and cross-browser testing are all welcome.
@@ -33,6 +32,30 @@ npm test
 ```
 
 Create a focused branch, add tests where practical, and open a pull request describing the user problem and the behavior before and after the change.
+
+## Where documentation lives
+
+The layout below is what the repository already does; it is written down so a new document has
+an obvious home instead of landing wherever the author looked first.
+
+- **Repository root** — files GitHub and packaging tools expect (`README`, `CONTRIBUTING`,
+  `SECURITY`, `CODE_OF_CONDUCT`, `SUPPORT`, `PRIVACY`, `THIRD_PARTY_NOTICES`, `CHANGELOG`),
+  plus the two cross-cutting authorities: `AGENTS.md` (entry point for agents and new
+  contributors) and `PLATFORMS.md` (what is shared across Web, macOS and Android).
+- **`docs/` in capitals** — long-lived documents that describe how things must be, and change
+  only when a decision changes: `DESIGN.md`, `ROADMAP.md`, `GUIDE.md`, `SHOWCASE.md`.
+- **`docs/` in lowercase-with-hyphens** — runbooks and how-to guides tied to a task or a
+  platform, expected to track reality: `self-hosting.md`, `cloudflare-access.md`,
+  `backup-and-restore.md`, `macos-desktop.md`, `deploy-with-codex.md`.
+- **`.zh-CN` / `.de-DE` suffix** — translations sit beside the English file with the same stem.
+- **`docs/images/`** — screenshots and figures, never beside a document.
+
+Two rules follow from this:
+
+1. If a statement would become false because someone edited code, it belongs in a lowercase
+   runbook, not in a capitalised document and not in a code comment.
+2. A new capitalised document must be reachable from `AGENTS.md`, otherwise agents never read
+   it. `scripts/docs-refs.mjs` enforces this for the documents listed in it.
 
 ## Commit messages
 

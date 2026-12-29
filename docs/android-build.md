@@ -1,0 +1,109 @@
+# Build and check the Android test app
+
+How to build the offline Android test APK on Windows and check that it starts in an emulator. The CI equivalent is `.github/workflows/android-cloud-build.yml` (Linux); keep the two in step. Note that CI signs with a throwaway key generated per run, so its artifact is a test APK and cannot be published.
+
+The result is `app.zubinli.lifeledger.androidtest`, a separate test app: it does not replace the published Android 1.0.
+
+Last run from a clean checkout on 2026-12-29 (Windows 11): about 10 minutes, 9 of them in the final build, with four Cargo jobs and warm Cargo and Gradle download caches.
+
+## Toolchain
+
+| Tool | Version | Location on the reference machine |
+| --- | --- | --- |
+| Node.js | 24.14.0 (CI uses 22) | on `PATH` |
+| JDK | Temurin 17.0.15 | `D:/dev/jdk-17.0.15+6` |
+| Android SDK | platforms 35 and 36, build-tools 35.0.0, platform-tools | `D:/dev/android-sdk` |
+| Android NDK | 27.2.12479018 | `D:/dev/android-sdk/ndk/27.2.12479018` |
+| Rust | 1.100.1 with the four Android targets | rustup default |
+| Tauri CLI | 2.11.5 | `node_modules`, installed by `npm ci` |
+| Gradle cache | Gradle 8.14.3, fetched by the wrapper | `D:/dev/gradle` |
+| Emulator (check only) | 37.3.10, image `android-35;google_apis;x86_64` | SDK folder; virtual devices in `D:/dev/avd` |
+
+Rust targets: `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`.
+
+Environment variables (Git Bash form; the reference machine sets all but the last at user level):
+
+```bash
+export JAVA_HOME=D:/dev/jdk-17.0.15+6
+export ANDROID_HOME=D:/dev/android-sdk ANDROID_SDK_ROOT=D:/dev/android-sdk
+export NDK_HOME=D:/dev/android-sdk/ndk/27.2.12479018 ANDROID_NDK_HOME=D:/dev/android-sdk/ndk/27.2.12479018
+export GRADLE_USER_HOME=D:/dev/gradle
+export ANDROID_AVD_HOME=D:/dev/avd   # emulator check only
+```
+
+## Build
+
+From the repository root, in this order:
+
+```bash
+npm ci
+npm run build:ui
+npm run android:prepare
+npx tauri icon public/assets/app-icon.svg --output src-tauri/icons
+git restore src-tauri/icons/icon.icns
+npx tauri android init --ci
+node scripts/android-manifest.mjs src-tauri/gen/android
+node scripts/android-prepare.mjs src-tauri/gen/android
+npm run tauri -- android build --debug --apk --target aarch64
+```
+
+Output: `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`, about 140 MB, signed with the debug key.
+
+`android-prepare.mjs` does two jobs: without an argument it writes the offline web files to `android-dist/`; with the Android project folder it copies the backup plugin into that project. Both are needed. Later builds need only the last command, unless `src-tauri/gen/android` was regenerated: then run the two `node scripts/…` lines again.
+
+On a machine with little free memory, set `CARGO_BUILD_JOBS=4`.
+
+## Check it in an emulator
+
+A successful build or `adb install` does not show that the app works. Start it and look at it.
+
+Once:
+
+```bash
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" --install emulator "system-images;android-35;google_apis;x86_64"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager.bat" create avd -n lifeledger35 -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+"$ANDROID_HOME/emulator/emulator.exe" -accel-check   # must report WHPX as usable
+```
+
+Start the emulator without a window, in its own terminal:
+
+```bash
+"$ANDROID_HOME/emulator/emulator.exe" -avd lifeledger35 -no-window -no-audio -no-boot-anim -no-snapshot -memory 2048 -cores 4 -gpu swiftshader_indirect
+```
+
+Then:
+
+```bash
+export MSYS_NO_PATHCONV=1
+adb="$ANDROID_HOME/platform-tools/adb.exe"; app=app.zubinli.lifeledger.androidtest
+until [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+"$adb" install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+"$adb" shell am start -W -n $app/.MainActivity
+sleep 15; "$adb" exec-out screencap -p > screen.png
+"$adb" logcat -d --pid="$("$adb" shell pidof $app | tr -d '\r')" | grep -E " [WEF] "
+"$adb" logcat -d -b crash
+```
+
+Accept the build when the Today page is visible (not blank, not the splash screen), the bottom navigation opens each page, and an entry added in Money is still there after `"$adb" shell am force-stop $app` and a new start.
+
+That is the whole of what this procedure checks. It does **not** cover backup export or import, which is the one path with a native plugin behind it (`src-tauri/android/src/main/java/BackupPlugin.kt` via the Storage Access Framework) and therefore the most likely to behave differently on a device than in an emulator. The hardware Back button, edge-to-edge insets and the SAF file picker are equally untested here. A green run of the steps above says the build boots and stores data; it says nothing about those.
+
+For page errors, forward the debug WebView and open `chrome://inspect` in Chrome:
+
+```bash
+"$adb" forward tcp:9333 localabstract:webview_devtools_remote_"$("$adb" shell pidof $app | tr -d '\r')"
+```
+
+Shut the emulator down once the checks above are done, not before — `"$adb" emu kill`.
+
+## Known traps
+
+- **The arm64 APK runs on the x86_64 emulator.** The `google_apis` image for Android 35 translates arm64 code, so no x86_64 build is needed. This does not replace a test on a real phone, and speed in the emulator says nothing about speed on one.
+- **The APK's `assets/` holds only `tauri.conf.json`.** Tauri compresses the web files into the native library. Searching the `.so` for page code finds nothing; that is not a missing front end.
+- **`tauri icon` rewrites the tracked `icon.icns`.** Restore it, as above; the other icons it writes are ignored by Git.
+- **Windows needs Developer Mode.** The build links the native library into `jniLibs` with a symbolic link, which Windows otherwise refuses.
+- **`src-tauri/permissions/autogenerated/*.toml` belong in Git.** `src-tauri/build.rs` writes one per app command. If a build leaves a new one untracked, a command was added: commit the file with it.
+- **`scripts/android-apk-check.mjs` cannot finish on Windows.** Node refuses to start `apkanalyzer.bat` directly (`EINVAL`), and the script reports only `apkanalyzer dex list failed`. Use its CI run, or check by hand with `aapt2 dump permissions <apk>` and `apkanalyzer.bat dex packages --defined-only <apk>` (it must list `BackupPlugin`).
+- **One font error in the log is expected.** `public/styles.css` imports Google Fonts, and the app has no `INTERNET` permission, so the request fails with `net::ERR_CACHE_MISS` and system fonts are used.
+- **Git Bash rewrites `/…` arguments.** Set `MSYS_NO_PATHCONV=1` before `adb` commands with device paths.
