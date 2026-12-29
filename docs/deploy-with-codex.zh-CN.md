@@ -36,7 +36,7 @@ https://github.com/zubin-li/life-ledger-deep-review
 2. Cloudflare Access 只允许账户所有者指定的邮箱；正确配置 TEAM_DOMAIN 和 POLICY_AUD。
 3. 部署后验证正式网址、经 Access 鉴权的 `GET /api/version` 就绪状态、`/deployment-mode.js`、登录后的 `/api/state`、刷新后的同步、快速记录入口、私人照片上传/读取/时间轴、PWA 与备份导入导出；照片测试只能使用虚构素材。
 4. 上述验收未通过前，不要进入 Google Cloud 配置。
-5. 不要为了适配账户而修改 `public/app.js` 等产品源码，也不要删除 PHOTOS binding 逃避 R2 前置条件。
+5. 不要为了适配账户而修改 `core/` 或 `ui/` 下的产品源码，也不要删除 PHOTOS binding 逃避 R2 前置条件。
 
 四、Google Calendar（仅在用户选择启用时）
 
