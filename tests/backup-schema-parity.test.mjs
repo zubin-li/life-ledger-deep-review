@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import "../core/ledger-core.js";
 import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION } from "../core/config.js";
-import { BACKUP_SCHEMA_VERSION as RELEASE_SCHEMA_VERSION } from "../src/release-metadata.js";
 import { createBackup, importedPayload } from "../core/backup.js";
 
 const storage = { length: 0, key: () => null, getItem: () => null, setItem() {}, removeItem() {} };
@@ -26,12 +25,23 @@ test("exported backup carries the current schema version and format", () => {
   assert.equal(b.schemaVersion, BACKUP_SCHEMA_VERSION);
 });
 
-test("every copy of the schema version agrees (config, release metadata, preferences test floor)", () => {
-  assert.equal(RELEASE_SCHEMA_VERSION, BACKUP_SCHEMA_VERSION);
-  // Android/web bundles must not hold their own literal: only core/config.js may define it.
-  const hits = ["core/backup.js", "core/cloud.js", "core/sync.js", "core/preferences.js"]
-    .filter(f => /BACKUP_SCHEMA_VERSION\s*=\s*\d/.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
-  assert.deepEqual(hits, []);
+// Consistency of config.js vs release-metadata.js is owned by tests/release-metadata-drift.test.mjs;
+// this test only asks "is there a third literal definition of BACKUP_SCHEMA_VERSION?".
+test("no third literal definition of BACKUP_SCHEMA_VERSION outside config.js / release-metadata.js", () => {
+  const allowed = new Set(["core/config.js", "src/release-metadata.js"]);
+  const root = new URL("../", import.meta.url);
+  const hits = [];
+  const walk = dir => {
+    for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+      const rel = dir + e.name;
+      if (e.isDirectory()) { walk(rel + "/"); continue; }
+      if (!/\.(m?js|cjs|ts)$/.test(e.name) || allowed.has(rel)) continue;
+      if (/BACKUP_SCHEMA_VERSION\s*=\s*\d/.test(readFileSync(new URL(rel, root), "utf8"))) hits.push(rel);
+    }
+  };
+  // public/core.js is a generated bundle (carries its own stale literal), so only source dirs are scanned.
+  for (const d of ["core/", "src/"]) walk(d);
+  assert.deepEqual(hits, [], `extra BACKUP_SCHEMA_VERSION literal in: ${hits.join(", ")}`);
 });
 
 test("older backup (version - 1) imports: validation only rejects newer versions", () => {
