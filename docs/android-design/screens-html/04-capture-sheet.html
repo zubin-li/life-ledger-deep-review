@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>04 · Quick Capture Sheet (FAB Opened) — 2026-11-25</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --primary-soft: #E4F2EB;
+    --good: #F4A900; --good-soft: #FFF5D6;
+    --calm: #1FB76A; --calm-soft: #E3F7EC; --calm-fg: #166B41;
+    --low: #2F80ED;  --low-soft: #E6F0FD;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: #141816;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; position: relative; overflow: hidden; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0; color: #FFFFFF;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    position: relative; z-index: 5;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  /* Scaled-back Today screen (depth scale 0.96) */
+  .bg-preview {
+    position: absolute; top: 34px; left: 12px; right: 12px; height: 150px;
+    border-radius: 24px 24px 0 0;
+    background: #D9DEE0; opacity: 0.52;
+    padding: 16px 18px;
+  }
+  .bg-title { font-size: 20px; font-weight: 700; color: #181C1A; }
+  .bg-days { margin-top: 10px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .bg-day { height: 42px; border-radius: 12px; background: rgba(24,28,26,0.12); }
+  .bg-day.on { background: #1E2723; }
+
+  /* Bottom Sheet */
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; top: 112px;
+    background: var(--surface);
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.24);
+    display: flex; flex-direction: column;
+    padding: 10px 20px 18px;
+  }
+  .handle {
+    width: 38px; height: 4px; border-radius: 999px;
+    background: rgba(24, 34, 30, 0.18); align-self: center; margin-bottom: 12px;
+  }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .sheet-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .time-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    font-size: 12px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+
+  /* 3-Segment mode switch */
+  .seg {
+    padding: 4px; border-radius: 999px;
+    background: var(--container);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    margin-bottom: 20px;
+  }
+  .seg-btn {
+    height: 38px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--ink-2);
+  }
+  .seg-btn.active {
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 2px 8px rgba(20, 30, 26, 0.08);
+  }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .sec-label { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .sec-hint { font-size: 12px; font-weight: 600; color: var(--primary); }
+
+  /* Step 1: Mood */
+  .mood-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .m-card {
+    height: 82px; border-radius: 18px;
+    background: var(--card); border: 1.5px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+    font-size: 13.5px; font-weight: 600; color: var(--ink-2);
+  }
+  .m-ic {
+    width: 34px; height: 34px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .m-card.selected {
+    background: var(--calm-soft); border-color: rgba(31, 183, 106, 0.72);
+    color: var(--calm-fg);
+    box-shadow: 0 4px 14px rgba(31, 183, 106, 0.16);
+  }
+
+  /* Step 2: Quick habits */
+  .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .h-chip {
+    height: 40px; padding: 0 13px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .h-chip.done {
+    background: var(--primary-soft); border-color: rgba(39, 110, 78, 0.34);
+    color: #1A5C3E;
+  }
+  .chk-dot {
+    width: 17px; height: 17px; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Step 3: Note + Local photo */
+  .note-box {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 20px; padding: 14px 15px 12px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .note-text { font-size: 14px; line-height: 1.55; color: var(--ink); min-height: 54px; }
+  .cursor { display: inline-block; width: 2px; height: 15px; background: var(--primary); vertical-align: -2px; margin-left: 2px; }
+  .note-foot {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .photo-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 12px;
+    background: var(--surface); color: var(--ink);
+    font-size: 12.5px; font-weight: 600;
+  }
+  .char-count { font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  .spacer { flex: 1; }
+  .cta {
+    width: 100%; height: 54px; border-radius: 18px;
+    background: var(--brand-ink); color: #FFFFFF;
+    font-size: 16px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 8px 22px rgba(30, 39, 35, 0.22);
+    margin-bottom: 8px;
+  }
+  .nav-handle { display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>15:40</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="bg-preview">
+    <div class="bg-title">今日 · 11月25日</div>
+    <div class="bg-days">
+      <div class="bg-day"></div><div class="bg-day"></div><div class="bg-day on"></div>
+      <div class="bg-day"></div><div class="bg-day"></div><div class="bg-day"></div><div class="bg-day"></div>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">快速记录</div>
+      <div class="time-pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>今天 11月25日 ▾</span>
+      </div>
+    </div>
+
+    <div class="seg">
+      <div class="seg-btn active">心情与习惯</div>
+      <div class="seg-btn">记一笔 €</div>
+      <div class="seg-btn">专注计时</div>
+    </div>
+
+    <div class="sec-head">
+      <span class="sec-label">1. 此刻感觉如何？</span>
+      <span class="sec-hint">已选 · 平静</span>
+    </div>
+    <div class="mood-row">
+      <div class="m-card">
+        <div class="m-ic" style="background:var(--good-soft);color:var(--good);">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </div>
+        <span>很好</span>
+      </div>
+      <div class="m-card selected">
+        <div class="m-ic" style="background:#FFFFFF;color:var(--calm);">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        </div>
+        <span>平静</span>
+      </div>
+      <div class="m-card">
+        <div class="m-ic" style="background:var(--low-soft);color:var(--low);">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10.06 10.06 0 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/></svg>
+        </div>
+        <span>低落</span>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <span class="sec-label">2. 顺手打卡习惯</span>
+      <span class="sec-hint">今日已完成 5 / 7</span>
+    </div>
+    <div class="chip-wrap">
+      <div class="h-chip">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#B27300" stroke-width="2" stroke-linecap="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"/></svg>
+        <span>阅读 20 分钟</span>
+      </div>
+      <div class="h-chip">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3B5B9A" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span>23:30 前睡</span>
+      </div>
+      <div class="h-chip done">
+        <span class="chk-dot"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span>运动</span>
+      </div>
+      <div class="h-chip done">
+        <span class="chk-dot"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span>饮水</span>
+      </div>
+      <div class="h-chip done">
+        <span class="chk-dot"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span>深度工作</span>
+      </div>
+      <div class="h-chip done">
+        <span class="chk-dot"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span>德语词</span>
+      </div>
+      <div class="h-chip done">
+        <span class="chk-dot"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        <span>冥想</span>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <span class="sec-label">3. 写一句此刻（选填）</span>
+    </div>
+    <div class="note-box">
+      <div class="note-text">深秋雨后在柏林图书馆完成模型评估，顺路喝了杯手冲。<span class="cursor"></span></div>
+      <div class="note-foot">
+        <div class="photo-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-6 6"/></svg>
+          <span>已附 1 张照片 · 调焦点</span>
+        </div>
+        <span class="char-count">24 字</span>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+    <div class="cta">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6B41E" stroke-width="2.6" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+      <span>完成记录</span>
+    </div>
+    <div class="nav-handle"><span></span></div>
+  </div>
+</div>
+</body>
+</html>

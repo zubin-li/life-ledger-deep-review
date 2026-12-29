@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>08 · Week Review — 第 48 周 (2026-11-23 – 11-29)</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --nav-pill-bg: #E4F2EB;
+    --nav-pill-fg: #1A5C3E;
+    --fab-bg: linear-gradient(145deg, #F6B41E, #E39500);
+    --fab-fg: #1C1506;
+    --good: #F4A900; --good-soft: #FFF5D6;
+    --calm: #1FB76A; --calm-soft: #E3F7EC;
+    --violet: #6D5ACF;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 22px rgba(20,30,26,0.025);
+    /* REVIEW-1 #2: Strictly unified sans-serif across all UI & review prose */
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; position: relative; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 6px 18px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+  .week-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+
+  .seg-wrap { padding: 0 16px 10px; }
+  .seg {
+    padding: 4px; border-radius: 999px; background: var(--container);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  }
+  .seg-btn {
+    height: 36px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--ink-2);
+  }
+  .seg-btn.active {
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 2px 8px rgba(20, 30, 26, 0.08);
+  }
+
+  .content {
+    flex: 1; padding: 0 16px 96px;
+    display: flex; flex-direction: column; gap: 11px; overflow: hidden;
+  }
+
+  .card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 22px; padding: 13px 15px 14px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 11px;
+  }
+  .card-title-row { display: flex; align-items: center; gap: 8px; }
+  .chip-ic {
+    width: 26px; height: 26px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .card-meta { font-size: 12px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* 7-day Rhythm Bars (Mon 23 - Sun 29, Wed 25 Today) */
+  .rhythm-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+    margin-bottom: 12px;
+  }
+  .r-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .r-track {
+    width: 14px; height: 54px; border-radius: 999px;
+    background: var(--container); overflow: hidden;
+    display: flex; align-items: flex-end;
+  }
+  .r-fill { width: 100%; border-radius: 999px; background: var(--primary); }
+  .r-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .r-dot.future { background: transparent; border: 1.4px dashed rgba(91,98,94,0.34); }
+  .r-dow { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+  .r-dow.today { color: var(--brand-ink); font-weight: 700; }
+
+  .metrics-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .m-tile {
+    padding: 10px 10px; border-radius: 15px;
+    background: var(--surface); border: 1px solid var(--outline);
+  }
+  .m-lbl { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+  .m-val { margin-top: 4px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .m-sub { margin-top: 2px; font-size: 10.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* Weekly Goals */
+  .goals { display: flex; flex-direction: column; gap: 9px; }
+  .g-row { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
+  .g-chk {
+    width: 20px; height: 20px; border-radius: 7px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1.6px solid rgba(24, 34, 30, 0.24);
+  }
+  .g-chk.done { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .g-txt.done { color: var(--ink-2); text-decoration: line-through; }
+
+  /* Week Review Writing Card (unified sans-serif, NO blue box C43, NO voice button l016) */
+  .edit-pill {
+    padding: 4px 11px; border-radius: 999px;
+    background: var(--nav-pill-bg); color: var(--nav-pill-fg);
+    font-size: 12px; font-weight: 600;
+  }
+  .review-prose {
+    font-family: var(--font-sans);
+    font-size: 14px; line-height: 1.65; color: var(--ink);
+  }
+  .review-foot {
+    margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+
+  /* Monthly Review Empty Rule (l024) */
+  .month-empty {
+    padding: 12px 14px; border-radius: 18px;
+    background: var(--card); border: 1px dashed rgba(24, 34, 30, 0.18);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .me-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .me-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .me-sub { margin-top: 2px; font-size: 11.5px; color: var(--ink-2); }
+  .me-link { font-size: 12.5px; font-weight: 700; color: var(--primary); flex-shrink: 0; }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 82px; padding: 6px 10px 14px;
+    background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--outline);
+    display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
+  }
+  .nav-item {
+    height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .nav-pill { width: 52px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .nav-item.active { color: var(--nav-pill-fg); }
+  .nav-item.active .nav-pill { background: var(--nav-pill-bg); color: var(--nav-pill-fg); }
+  .fab-slot { display: flex; align-items: center; justify-content: center; }
+  .fab {
+    width: 56px; height: 56px; border-radius: 18px; margin-top: -16px;
+    background: var(--fab-bg); color: var(--fab-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(227, 149, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .nav-handle { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="page-title">本周</div>
+    <div class="week-pill">
+      <span style="color:var(--ink-2)">‹</span>
+      <span>11月23日 – 29日</span>
+      <span style="color:var(--ink-2)">›</span>
+    </div>
+  </div>
+
+  <div class="seg-wrap">
+    <div class="seg">
+      <div class="seg-btn">日度</div>
+      <div class="seg-btn active">本周</div>
+      <div class="seg-btn">月度</div>
+      <div class="seg-btn">长期</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Week 48 Rhythm (Mon 6/7, Tue 7/7, Wed 5/7 = 18/21 = 86%) -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title-row">
+          <div class="chip-ic" style="background:var(--nav-pill-bg);color:var(--primary);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </div>
+          <span class="card-title">本周节律</span>
+        </div>
+        <span class="card-meta">第 48 周 · 进行中</span>
+      </div>
+
+      <div class="rhythm-grid">
+        <div class="r-col"><div class="r-track"><div class="r-fill" style="height:86%"></div></div><span class="r-dot" style="background:var(--good)"></span><span class="r-dow">一</span></div>
+        <div class="r-col"><div class="r-track"><div class="r-fill" style="height:100%"></div></div><span class="r-dot" style="background:var(--good)"></span><span class="r-dow">二</span></div>
+        <div class="r-col"><div class="r-track"><div class="r-fill" style="height:71%"></div></div><span class="r-dot" style="background:var(--calm)"></span><span class="r-dow today">三</span></div>
+        <div class="r-col"><div class="r-track"></div><span class="r-dot future"></span><span class="r-dow">四</span></div>
+        <div class="r-col"><div class="r-track"></div><span class="r-dot future"></span><span class="r-dow">五</span></div>
+        <div class="r-col"><div class="r-track"></div><span class="r-dot future"></span><span class="r-dow">六</span></div>
+        <div class="r-col"><div class="r-track"></div><span class="r-dot future"></span><span class="r-dow">日</span></div>
+      </div>
+
+      <div class="metrics-3">
+        <div class="m-tile">
+          <div class="m-lbl">习惯完成率</div>
+          <div class="m-val">86%</div>
+          <div class="m-sub">18 / 21 次</div>
+        </div>
+        <div class="m-tile">
+          <div class="m-lbl">累计专注</div>
+          <div class="m-val" style="color:var(--violet);">5.2 h</div>
+          <div class="m-sub">较上周 +0.8 h</div>
+        </div>
+        <div class="m-tile">
+          <div class="m-lbl">本周心情</div>
+          <div class="m-val" style="font-size:15.5px;margin-top:6px;">2好 1平</div>
+          <div class="m-sub">低落 0 天</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly Goals -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title-row">
+          <div class="chip-ic" style="background:var(--good-soft);color:#9A6200;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>
+          </div>
+          <span class="card-title">本周目标</span>
+        </div>
+        <span class="card-meta">已完成 2 / 3</span>
+      </div>
+      <div class="goals">
+        <div class="g-row">
+          <span class="g-chk done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+          <span class="g-txt done">完成 500 条评估集对比与 10% 灰度方案</span>
+        </div>
+        <div class="g-row">
+          <span class="g-chk done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></span>
+          <span class="g-txt done">德语 B2 两次课程与 180 词复习</span>
+        </div>
+        <div class="g-row">
+          <span class="g-chk"></span>
+          <span class="g-txt">周日前完成一次 10 公里轻松跑</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly Review Text Card (Unified Sans-Serif, R5 hairline icon) -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title-row">
+          <svg width="24" height="20" viewBox="0 0 160 120" fill="none" stroke-linecap="round">
+            <path d="M46 22h52l24 24v50a10 10 0 0 1-10 10H46a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" stroke="#1E2723" stroke-width="6"/>
+            <path d="M56 64h44M56 82h30" stroke="#276E4E" stroke-width="6"/>
+          </svg>
+          <span class="card-title">本周复盘</span>
+        </div>
+        <span class="edit-pill">继续写</span>
+      </div>
+      <div class="review-prose">这周前半段节奏很稳：周一和周二都守住了深度工作早晨，评估集灰度方案也拍板了。周三雨天放慢了一点，补了手冲和德语播客，周末留给长跑。</div>
+      <div class="review-foot">
+        <span>已保存至本机</span>
+        <span>65 字</span>
+      </div>
+    </div>
+
+    <!-- Monthly Review Empty Rule (l024 + week-review-empty.svg) -->
+    <div class="month-empty">
+      <div class="me-left">
+        <svg width="28" height="24" viewBox="0 0 160 120" fill="none" stroke-linecap="round" style="flex-shrink:0;">
+          <path d="M48 24h50l26 26v46a10 10 0 0 1-10 10H48a10 10 0 0 1-10-10V34a10 10 0 0 1 10-10z" stroke="#5B625E" stroke-width="6"/>
+          <circle cx="106" cy="80" r="14" stroke="#276E4E" stroke-width="6"/>
+          <path d="M106 74v12M100 80h12" stroke="#276E4E" stroke-width="6"/>
+        </svg>
+        <div>
+          <div class="me-title">11月月度复盘 · 尚未撰写</div>
+          <div class="me-sub">未手写保持留白，绝不自动拼凑周复盘</div>
+        </div>
+      </div>
+      <span class="me-link">去撰写 →</span>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <span>今日</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div>
+      <span>记账</span>
+    </div>
+    <div class="fab-slot">
+      <div class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="nav-item active">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+      <span>时间轴</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg></div>
+      <span>习惯</span>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

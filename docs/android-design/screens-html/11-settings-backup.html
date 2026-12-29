@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>11 · Settings & Local SAF Backup — Android 1.0</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --primary-soft: #E4F2EB;
+    --sky: #3B82C4;
+    --sky-soft: #EAF3FC;
+    --coral: #C85A3F;
+    --coral-soft: #FBECE8;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 22px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; }
+
+  .status-bar {
+    height: 28px; padding: 6px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 6px 18px 8px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .back-btn {
+    width: 38px; height: 38px; border-radius: 13px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .page-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+
+  .content {
+    flex: 1; padding: 0 16px 8px;
+    display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+  }
+
+  /* Local Storage & SAF Backup Hero Card */
+  .backup-card {
+    background: linear-gradient(165deg, #FFFFFF 0%, #F4F8F6 100%);
+    border: 1px solid rgba(39, 110, 78, 0.16);
+    border-radius: 21px; padding: 12px 14px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .bk-top { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+  .bk-art {
+    width: 54px; height: 46px; border-radius: 13px; flex-shrink: 0;
+    background: var(--card); border: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bk-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--primary-soft); color: #1A5C3E;
+    font-size: 10px; font-weight: 700;
+  }
+  .bk-title { margin-top: 2px; font-size: 14.5px; font-weight: 700; }
+  .bk-meta { margin-top: 1px; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .bk-sync-note {
+    margin-top: 8px; font-size: 10.5px; color: var(--ink-2); text-align: center;
+    letter-spacing: 0.01em;
+  }
+
+  .bk-btns { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; }
+  .btn-exp {
+    height: 41px; border-radius: 13px;
+    background: var(--brand-ink); color: #FFFFFF;
+    font-size: 12.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-imp {
+    height: 41px; border-radius: 13px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--outline);
+    font-size: 12.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--ink-2); padding: 2px 4px 0; }
+
+  .list-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 19px; padding: 1px 13px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .row {
+    height: 43px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .row + .row { border-top: 1px solid var(--outline); }
+  .r-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .r-ic {
+    width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+    background: var(--surface); color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .r-ic.sky { background: var(--sky-soft); color: var(--sky); }
+  .r-ic.sage { background: var(--primary-soft); color: var(--primary); }
+  .r-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .r-val {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2); flex-shrink: 0;
+  }
+  .val-chip {
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--surface); color: var(--ink); font-size: 11px;
+  }
+  .val-chip.on { background: var(--primary-soft); color: #1A5C3E; }
+  .danger { color: var(--coral); }
+  .danger .r-ic { background: var(--coral-soft); color: var(--coral); }
+
+  .ver-foot {
+    margin-top: auto; text-align: center; padding: 2px 0;
+    font-size: 10.5px; color: var(--ink-2); line-height: 1.45; font-variant-numeric: tabular-nums;
+  }
+  .nav-handle { height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="back-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="page-title">设置与本地备份</div>
+  </div>
+
+  <div class="content">
+    <div class="backup-card">
+      <div class="bk-top">
+        <div class="bk-art">
+          <svg width="42" height="32" viewBox="0 0 160 120" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="28" y="24" width="104" height="72" rx="14" stroke="#1E2723" stroke-width="4"/>
+            <path d="M28 48h104" stroke="#1E2723" stroke-width="3.5"/>
+            <path d="M80 60v24M71 69l9-9 9 9" stroke="#276E4E" stroke-width="4.5"/>
+          </svg>
+        </div>
+        <div>
+          <span class="bk-pill">本机存储 · 随时导出</span>
+          <div class="bk-title">数据完全归你所有</div>
+          <div class="bk-meta">上次备份：11月22日 · 142 天 · 1.8 MB</div>
+        </div>
+      </div>
+      <div class="bk-btns">
+        <div class="btn-exp">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8CE0B4" stroke-width="2.2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>导出 .json / .llmedia</span>
+        </div>
+        <div class="btn-imp">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+          <span>从备份恢复</span>
+        </div>
+      </div>
+      <div class="bk-sync-note">所有文件保存于本机 · 云同步将在后续版本推出</div>
+    </div>
+
+    <div class="sec-lbl">外观与体验</div>
+    <div class="list-card">
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg></div>
+          <span class="r-title">外观主题</span>
+        </div>
+        <span class="r-val"><span class="val-chip">跟随系统</span>›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <span class="r-title">界面语言</span>
+        </div>
+        <span class="r-val">简体中文 / EN / DE ›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic sage"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 17h3l2-4V7H5v6h3M15 17h3l2-4V7h-6v6h3"/></svg></div>
+          <span class="r-title">开机名言与每日一句</span>
+        </div>
+        <span class="r-val"><span class="val-chip on">已开 · 7日风格</span>›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V4h16v3M12 4v16M9 20h6"/></svg></div>
+          <span class="r-title">字号与动效</span>
+        </div>
+        <span class="r-val">标准 · 完整动效 ›</span>
+      </div>
+    </div>
+
+    <div class="sec-lbl">今日与模块设置</div>
+    <div class="list-card">
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic sky"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H7a5 5 0 0 1-.5-9.98A6 6 0 0 1 18.2 10.5 4.2 4.2 0 0 1 17.5 19z"/></svg></div>
+          <span class="r-title">实时天气城市</span>
+        </div>
+        <span class="r-val">柏林 · 8° ›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+          <span class="r-title">今日卡片库</span>
+        </div>
+        <span class="r-val">已启用 6 张 ›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></div>
+          <span class="r-title">专注主题分类</span>
+        </div>
+        <span class="r-val">4 个主题 ›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M5 10h9M5 14h8"/></svg></div>
+          <span class="r-title">记账币种与账单</span>
+        </div>
+        <span class="r-val">EUR · 按笔选币开 ›</span>
+      </div>
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
+          <span class="r-title">每日本地提醒</span>
+        </div>
+        <span class="r-val">21:30 ›</span>
+      </div>
+    </div>
+
+    <div class="list-card">
+      <div class="row">
+        <div class="r-left">
+          <div class="r-ic sage"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <span class="r-title">进入示例模式</span>
+        </div>
+        <span class="r-val">3 个月独立预览 ›</span>
+      </div>
+      <div class="row danger">
+        <div class="r-left">
+          <div class="r-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div>
+          <span class="r-title">清空本机数据</span>
+        </div>
+        <span class="r-val" style="color:var(--coral);">›</span>
+      </div>
+    </div>
+
+    <div class="ver-foot">
+      Life Ledger Android 1.0 (android-v1.0.0) · 本地存储版 · Schema v3<br>
+      通过 Android SAF 与 Mac 端互通 JSON 与流式 .llmedia 备份
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

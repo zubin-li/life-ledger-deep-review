@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>05 · Money — 2026年11月 (Consistent with 2026-11-25)</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --nav-pill-bg: #E4F2EB;
+    --nav-pill-fg: #1A5C3E;
+    --fab-bg: linear-gradient(145deg, #F6B41E, #E39500);
+    --fab-fg: #1C1506;
+    --cat-food: #D97706;
+    --cat-home: #C85A3F;
+    --cat-transit: #2B72B8;
+    --cat-other: #6D5ACF;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 22px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; position: relative; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 6px 18px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+  .month-pill {
+    display: inline-flex; align-items: center; gap: 10px;
+    height: 38px; padding: 0 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 13px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+  }
+
+  .content {
+    flex: 1; padding: 0 16px 96px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow: hidden;
+  }
+
+  /* Deep Forest Slate Hero Card (from app-icon.svg, NO ugly yellow-black!) */
+  .hero-card {
+    border-radius: 24px; padding: 17px 18px 16px;
+    background: linear-gradient(150deg, #1B2722 0%, #24362E 100%);
+    color: #F4F7F5;
+    box-shadow: 0 10px 26px rgba(27, 39, 34, 0.22), inset 0 1px 0 rgba(255,255,255,0.1);
+    position: relative; overflow: hidden;
+  }
+  .hero-card::after {
+    content: ""; position: absolute; right: -24px; top: -24px;
+    width: 124px; height: 124px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(134, 169, 147, 0.22), transparent 72%);
+  }
+  .hero-top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    position: relative; z-index: 1;
+  }
+  .hero-lbl { font-size: 12px; color: rgba(244, 247, 245, 0.72); font-weight: 500; }
+  .hero-bal {
+    margin-top: 3px; font-size: 31px; font-weight: 700; letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums; line-height: 1.1;
+  }
+  .add-btn {
+    height: 36px; padding: 0 14px; border-radius: 999px;
+    background: #E4F2EB; color: #164C34;
+    font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .io-row {
+    margin-top: 14px; padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    position: relative; z-index: 1;
+  }
+  .io-item { display: flex; align-items: center; gap: 9px; }
+  .io-ic {
+    width: 30px; height: 30px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .io-lbl { font-size: 11px; color: rgba(244, 247, 245, 0.66); }
+  .io-val { margin-top: 1px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .budget-wrap { margin-top: 13px; position: relative; z-index: 1; }
+  .budget-head {
+    display: flex; justify-content: space-between;
+    font-size: 11.5px; color: rgba(244, 247, 245, 0.74);
+    margin-bottom: 6px; font-variant-numeric: tabular-nums;
+  }
+  .budget-bar {
+    height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .budget-fill {
+    width: 65.6%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #74D6A3, #F5B433);
+  }
+
+  /* Interactive 4-Color Category Breakdown (C107/R8) */
+  .card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 22px; padding: 13px 15px 14px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .card-hint { font-size: 11.5px; color: var(--primary); font-weight: 600; }
+  .cat-bar {
+    height: 9px; border-radius: 999px; overflow: hidden;
+    display: flex; gap: 3px; margin-bottom: 11px;
+  }
+  .cat-bar span { display: block; height: 100%; border-radius: 999px; }
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .cat-pill {
+    padding: 8px 6px; border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--outline);
+    text-align: center;
+  }
+  .cat-name {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+  }
+  .cat-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .cat-pct { margin-top: 3px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+  /* Daily grouped transactions (R9 clean, l023 read-only subscriptions) */
+  .day-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 4px 0; font-size: 12px; font-weight: 600; color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .tx-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 20px; padding: 4px 14px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .tx-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 0;
+  }
+  .tx-row + .tx-row { border-top: 1px solid var(--outline); }
+  .tx-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .tx-ic {
+    width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tx-name { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-meta { margin-top: 3px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .tag {
+    padding: 1.5px 7px; border-radius: 7px;
+    background: var(--surface); color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .tag.ro { background: #EFEBFD; color: #5441B8; }
+  .tx-amt { font-size: 15px; font-weight: 700; color: var(--cat-home); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 82px; padding: 6px 10px 14px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--outline);
+    display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
+  }
+  .nav-item {
+    height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .nav-pill { width: 52px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .nav-item.active { color: var(--nav-pill-fg); }
+  .nav-item.active .nav-pill { background: var(--nav-pill-bg); color: var(--nav-pill-fg); }
+  .fab-slot { display: flex; align-items: center; justify-content: center; }
+  .fab {
+    width: 56px; height: 56px; border-radius: 18px; margin-top: -16px;
+    background: var(--fab-bg); color: var(--fab-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(227, 149, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .nav-handle { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="page-title">记账</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="month-pill">
+        <span style="color:var(--ink-2)">‹</span>
+        <span>2026年11月</span>
+        <span style="color:var(--ink-2)">›</span>
+      </div>
+      <div class="icon-btn" aria-label="银行账单与更多">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="hero-card">
+      <div class="hero-top">
+        <div>
+          <div class="hero-lbl">本月结余 · EUR</div>
+          <div class="hero-bal">€1,674.69</div>
+        </div>
+        <div class="add-btn">＋ 记一笔</div>
+      </div>
+
+      <div class="io-row">
+        <div class="io-item">
+          <div class="io-ic" style="background:rgba(116, 214, 163, 0.16);color:#74D6A3;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </div>
+          <div>
+            <div class="io-lbl">本月收入</div>
+            <div class="io-val" style="color:#8CE0B4;">+€2,987.12</div>
+          </div>
+        </div>
+        <div class="io-item">
+          <div class="io-ic" style="background:rgba(240, 128, 102, 0.18);color:#F39A84;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          </div>
+          <div>
+            <div class="io-lbl">本月支出</div>
+            <div class="io-val" style="color:#F6A590;">−€1,312.43</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="budget-wrap">
+        <div class="budget-head">
+          <span>月度支出预算 €2,000</span>
+          <span>已用 65.6% · 剩 €687.57</span>
+        </div>
+        <div class="budget-bar"><div class="budget-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Interactive Category Breakdown (C107/R8) -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">支出分类占比</span>
+        <span class="card-hint">点分类下钻明细</span>
+      </div>
+      <div class="cat-bar">
+        <span style="width:34%;background:var(--cat-food)"></span>
+        <span style="width:31%;background:var(--cat-home)"></span>
+        <span style="width:14%;background:var(--cat-transit)"></span>
+        <span style="width:21%;background:var(--cat-other)"></span>
+      </div>
+      <div class="cat-grid">
+        <div class="cat-pill"><div class="cat-name"><span class="cat-dot" style="background:var(--cat-food)"></span>餐饮</div><div class="cat-pct">34%</div></div>
+        <div class="cat-pill"><div class="cat-name"><span class="cat-dot" style="background:var(--cat-home)"></span>居住</div><div class="cat-pct">31%</div></div>
+        <div class="cat-pill"><div class="cat-name"><span class="cat-dot" style="background:var(--cat-transit)"></span>交通</div><div class="cat-pct">14%</div></div>
+        <div class="cat-pill"><div class="cat-name"><span class="cat-dot" style="background:var(--cat-other)"></span>其他</div><div class="cat-pct">21%</div></div>
+      </div>
+    </div>
+
+    <!-- Today 2026-11-25: 4.80 + 13.70 = 18.50 (matches Today screen!) -->
+    <div class="day-head"><span>今天 · 11月25日</span><span>支出 −€18.50</span></div>
+    <div class="tx-card">
+      <div class="tx-row">
+        <div class="tx-left">
+          <div class="tx-ic" style="background:#FFF4DE;color:var(--cat-food);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="tx-name">手冲咖啡 · The Barn</div>
+            <div class="tx-meta"><span>14:20</span><span class="tag">餐饮 · 咖啡 ▾</span></div>
+          </div>
+        </div>
+        <div class="tx-amt">−€4.80</div>
+      </div>
+      <div class="tx-row">
+        <div class="tx-left">
+          <div class="tx-ic" style="background:#E6F3EC;color:var(--primary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 7H6"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="tx-name">REWE 超市采购</div>
+            <div class="tx-meta"><span>11:05</span><span class="tag">餐饮 · 买菜 ▾</span></div>
+          </div>
+        </div>
+        <div class="tx-amt">−€13.70</div>
+      </div>
+    </div>
+
+    <!-- Yesterday 2026-11-24: 49.00 + 15.20 = 64.20 -->
+    <div class="day-head"><span>昨天 · 11月24日</span><span>支出 −€64.20</span></div>
+    <div class="tx-card">
+      <div class="tx-row">
+        <div class="tx-left">
+          <div class="tx-ic" style="background:#E8F1FA;color:var(--cat-transit);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="14" rx="3"/><path d="M4 11h16M8 20l2-2M16 20l-2-2"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="tx-name">BVG Deutschlandticket</div>
+            <div class="tx-meta"><span>账单流水</span><span class="tag ro">订阅 · 只读</span></div>
+          </div>
+        </div>
+        <div class="tx-amt">−€49.00</div>
+      </div>
+      <div class="tx-row">
+        <div class="tx-left">
+          <div class="tx-ic" style="background:#FBECE8;color:var(--cat-home);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 21h8M12 19v2"/></svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="tx-name">午餐拉面 · Takumi</div>
+            <div class="tx-meta"><span>12:50</span><span class="tag">餐饮 · 正餐 ▾</span></div>
+          </div>
+        </div>
+        <div class="tx-amt">−€15.20</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <span>今日</span>
+    </div>
+    <div class="nav-item active">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div>
+      <span>记账</span>
+    </div>
+    <div class="fab-slot">
+      <div class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+      <span>时间轴</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg></div>
+      <span>习惯</span>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>02 · Onboarding 2 — Local Storage Promise & Start</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --primary-soft: #E4F2EB;
+    --sky: #3B82C4;
+    --sky-soft: #EAF3FC;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 24px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background:
+      radial-gradient(280px 230px at 84% 12%, rgba(46, 125, 91, 0.08), transparent 72%),
+      radial-gradient(220px 180px at 14% 26%, rgba(59, 130, 196, 0.06), transparent 72%),
+      var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; }
+
+  .status-bar {
+    height: 32px; padding: 8px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  /* REVIEW-1 #3: Only back button here, no redundant "第 2/2 步" pill */
+  .topbar {
+    height: 54px; padding: 6px 20px 0;
+    display: flex; align-items: center; justify-content: flex-start;
+  }
+  .back-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+  }
+
+  .body {
+    flex: 1; padding: 10px 22px 0;
+    display: flex; flex-direction: column;
+  }
+
+  .art-card {
+    height: 196px; border-radius: 26px;
+    background: linear-gradient(165deg, #FFFFFF 0%, #F4F8F6 100%);
+    border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  }
+  .lock-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    background: var(--primary-soft); color: #1A5C3E;
+    font-size: 12px; font-weight: 600;
+  }
+
+  .kicker {
+    margin-top: 20px; font-size: 12px; font-weight: 700;
+    color: var(--primary); letter-spacing: 0.04em;
+  }
+  h1 {
+    margin-top: 5px; font-size: 26px; line-height: 1.24;
+    font-weight: 700; letter-spacing: -0.025em;
+  }
+  .lead {
+    margin-top: 7px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2);
+  }
+
+  .promise-card {
+    margin-top: 16px; padding: 14px 16px; border-radius: 22px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .p-row { display: flex; align-items: flex-start; gap: 11px; }
+  .p-ic {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+    background: var(--primary-soft); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .p-ic.sky { background: var(--sky-soft); color: var(--sky); }
+  .p-title { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .p-desc { margin-top: 2px; font-size: 12px; color: var(--ink-2); line-height: 1.42; }
+
+  .footer {
+    padding: 12px 22px 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .dots { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .d { width: 7px; height: 7px; border-radius: 999px; background: rgba(24, 34, 30, 0.16); }
+  .d.active { width: 24px; background: var(--brand-ink); }
+
+  .btn-primary {
+    width: 100%; height: 52px; border-radius: 18px;
+    background: var(--brand-ink); color: #FFFFFF;
+    font-size: 15.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 8px 20px rgba(30, 39, 35, 0.2);
+  }
+  .btn-row {
+    width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .btn-secondary {
+    height: 48px; border-radius: 16px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    font-size: 13.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-secondary.demo { color: var(--primary); border-color: rgba(39, 110, 78, 0.22); background: #F8FCFA; }
+  .nav-handle {
+    height: 14px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
+  }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="back-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="art-card">
+      <!-- Reused ref/hairline/launcher-local.svg -->
+      <svg width="158" height="112" viewBox="0 0 160 120" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="#1E2723" stroke-width="1.7">
+          <rect x="34" y="24" width="92" height="64" rx="12" fill="rgba(255,255,255,0.85)"/>
+          <path d="M34 42h92"/>
+        </g>
+        <g stroke="#5B625E" stroke-width="1.6">
+          <circle cx="48" cy="33" r="2.2"/>
+          <circle cx="58" cy="33" r="2.2"/>
+          <path d="M52 78h56" opacity="0.5"/>
+        </g>
+        <g stroke="#276E4E" stroke-width="2.2">
+          <circle cx="80" cy="60" r="14" fill="rgba(46, 125, 91, 0.1)"/>
+          <path d="M73.5 60l4.5 4.5 9-10"/>
+        </g>
+      </svg>
+      <div class="lock-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>本机存储 · 无需注册登录</span>
+      </div>
+    </div>
+
+    <div class="kicker">本地存储版承诺</div>
+    <h1>你的记录，只留在手机里</h1>
+    <div class="lead">个人日记、习惯与账目仅保存于本机，断网照常记录；可按需开启实时天气，随时导出备份带回 Mac。</div>
+
+    <div class="promise-card">
+      <div class="p-row">
+        <div class="p-ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></div>
+        <div>
+          <div class="p-title">直接进入你自己的干净首页</div>
+          <div class="p-desc">绝不混入虚拟示例数据；想先逛逛可随时点下方「看看示例」</div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-ic sky"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M17.5 19H7a5 5 0 0 1-.5-9.98A6 6 0 0 1 18.2 10.5 4.2 4.2 0 0 1 17.5 19z"/></svg></div>
+        <div>
+          <div class="p-title">按需联网天气，无云端账号与 AI 上传</div>
+          <div class="p-desc">实时天气自由设城市，断网自动展示缓存，隐私完全由你掌控</div>
+        </div>
+      </div>
+      <div class="p-row">
+        <div class="p-ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></div>
+        <div>
+          <div class="p-title">一键导出 JSON 与媒体包 (.llmedia)</div>
+          <div class="p-desc">经 Android 系统文件选择器备份，与 Mac / Web 端无缝互通</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="dots"><span class="d"></span><span class="d active"></span></div>
+    <div class="btn-primary">开始使用 <span>→</span></div>
+    <div class="btn-row">
+      <div class="btn-secondary demo">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>看看示例</span>
+      </div>
+      <div class="btn-secondary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+        <span>导入备份</span>
+      </div>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

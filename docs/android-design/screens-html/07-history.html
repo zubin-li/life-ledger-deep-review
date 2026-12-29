@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>07 · History & Daily Timeline — 2026年11月</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --nav-pill-bg: #E4F2EB;
+    --nav-pill-fg: #1A5C3E;
+    --fab-bg: linear-gradient(145deg, #F6B41E, #E39500);
+    --fab-fg: #1C1506;
+    --good: #F4A900; --good-soft: #FFF5D6; --good-fg: #8A5A00;
+    --calm: #1FB76A; --calm-soft: #E3F7EC; --calm-fg: #166B41;
+    --low: #2F80ED;  --low-soft: #E6F0FD;  --low-fg: #1D56A8;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 8px 22px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; display: flex; flex-direction: column; position: relative; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .topbar {
+    padding: 6px 18px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 13px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-bubble);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink);
+  }
+
+  .seg-wrap { padding: 0 16px 10px; }
+  .seg {
+    padding: 4px; border-radius: 999px; background: var(--container);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  }
+  .seg-btn {
+    height: 36px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--ink-2);
+  }
+  .seg-btn.active {
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 2px 8px rgba(20, 30, 26, 0.08);
+  }
+
+  .content {
+    flex: 1; padding: 0 16px 96px;
+    display: flex; flex-direction: column; gap: 11px; overflow: hidden;
+  }
+
+  /* November 2026 Mood Calendar (Nov 1 = Sun, Nov 25 = Wed selected, Nov 26-30 future) */
+  .cal-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 22px; padding: 13px 14px 13px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .cal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .cal-month { font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mood-legend {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .leg { display: inline-flex; align-items: center; gap: 4px; }
+  .ldot { width: 7px; height: 7px; border-radius: 50%; }
+
+  .dow-row, .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+    text-align: center;
+  }
+  .dow-row { margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--ink-2); }
+  .cday {
+    height: 32px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .cday.good { background: var(--good-soft); color: var(--good-fg); }
+  .cday.calm { background: var(--calm-soft); color: var(--calm-fg); }
+  .cday.low { background: var(--low-soft); color: var(--low-fg); }
+  .cday.gap { border: 1px dashed rgba(24, 34, 30, 0.22); color: var(--ink-2); }
+  .cday.future { color: rgba(91, 98, 94, 0.42); }
+  .cday.today { border: 2px solid var(--brand-ink); font-weight: 700; }
+
+  .sec-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-2);
+  }
+  .filter-note { color: var(--primary); font-size: 11.5px; }
+
+  /* Timeline Cards with REAL Mood Icons (C39) + S5 filter */
+  .tl-wrap { position: relative; padding-left: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .tl-line {
+    position: absolute; left: 9px; top: 18px; bottom: 16px; width: 2px;
+    background: rgba(24, 34, 30, 0.1); border-radius: 2px;
+  }
+  .tl-item { position: relative; }
+  .tl-node {
+    position: absolute; left: -24px; top: 13px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--card); border: 1.5px solid var(--outline);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(20,30,26,0.08);
+  }
+  .tl-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 20px; padding: 12px 14px;
+    box-shadow: var(--shadow-bubble);
+  }
+  .tl-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .tl-date { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mood-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .mood-pill.calm { background: var(--calm-soft); color: var(--calm-fg); }
+  .mood-pill.good { background: var(--good-soft); color: var(--good-fg); }
+
+  .tl-body { display: flex; gap: 10px; align-items: flex-start; }
+  .tl-thumb {
+    width: 66px; height: 50px; border-radius: 11px; overflow: hidden; flex-shrink: 0;
+    border: 1px solid var(--outline);
+  }
+  .tl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tl-text { font-size: 13px; line-height: 1.48; color: var(--ink); }
+  .tl-metrics {
+    margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--outline);
+    display: flex; align-items: center; gap: 12px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 82px; padding: 6px 10px 14px;
+    background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--outline);
+    display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center;
+  }
+  .nav-item {
+    height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--ink-2); font-size: 11px; font-weight: 600;
+  }
+  .nav-pill { width: 52px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .nav-item.active { color: var(--nav-pill-fg); }
+  .nav-item.active .nav-pill { background: var(--nav-pill-bg); color: var(--nav-pill-fg); }
+  .fab-slot { display: flex; align-items: center; justify-content: center; }
+  .fab {
+    width: 56px; height: 56px; border-radius: 18px; margin-top: -16px;
+    background: var(--fab-bg); color: var(--fab-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(227, 149, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .nav-handle { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>09:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="page-title">时间轴</div>
+      <!-- Subtle hairline accent in header (R5) -->
+      <svg width="26" height="20" viewBox="0 0 160 120" fill="none" stroke-linecap="round" style="opacity:0.65;">
+        <rect x="24" y="22" width="112" height="82" rx="14" stroke="#1E2723" stroke-width="6"/>
+        <path d="M24 48h112" stroke="#276E4E" stroke-width="6"/>
+        <circle cx="56" cy="74" r="7" stroke="#F4A900" stroke-width="6"/>
+        <circle cx="104" cy="74" r="7" stroke="#1FB76A" stroke-width="6"/>
+      </svg>
+    </div>
+    <div class="top-actions">
+      <div class="icon-btn" aria-label="搜索记录">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </div>
+      <div class="icon-btn" aria-label="设置">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Default Daily view (S3) -->
+  <div class="seg-wrap">
+    <div class="seg">
+      <div class="seg-btn active">日度</div>
+      <div class="seg-btn">本周</div>
+      <div class="seg-btn">月度</div>
+      <div class="seg-btn">长期</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Exact November 2026 Calendar: Nov 1 = Sun, Nov 25 = Wed selected. Counts: Good 9, Calm 12, Low 2 = 23 recorded + 2 gaps (8, 17) -->
+    <div class="cal-card">
+      <div class="cal-head">
+        <span class="cal-month">2026年11月</span>
+        <div class="mood-legend">
+          <span class="leg"><span class="ldot" style="background:var(--good)"></span>好 9</span>
+          <span class="leg"><span class="ldot" style="background:var(--calm)"></span>平 12</span>
+          <span class="leg"><span class="ldot" style="background:var(--low)"></span>低 2</span>
+        </div>
+      </div>
+      <div class="dow-row"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="cal-grid">
+        <div></div><div></div><div></div><div></div><div></div><div></div><div class="cday calm">1</div>
+        <div class="cday calm">2</div><div class="cday good">3</div><div class="cday good">4</div><div class="cday calm">5</div><div class="cday calm">6</div><div class="cday good">7</div><div class="cday gap">8</div>
+        <div class="cday calm">9</div><div class="cday calm">10</div><div class="cday good">11</div><div class="cday low">12</div><div class="cday calm">13</div><div class="cday good">14</div><div class="cday calm">15</div>
+        <div class="cday good">16</div><div class="cday gap">17</div><div class="cday calm">18</div><div class="cday calm">19</div><div class="cday good">20</div><div class="cday low">21</div><div class="cday calm">22</div>
+        <div class="cday good">23</div><div class="cday good">24</div><div class="cday calm today">25</div><div class="cday future">26</div><div class="cday future">27</div><div class="cday future">28</div><div class="cday future">29</div>
+        <div class="cday future">30</div><div></div><div></div><div></div><div></div><div></div><div></div>
+      </div>
+    </div>
+
+    <div class="sec-row">
+      <span>日度记录 · 11月已记录 23 天</span>
+      <span class="filter-note">已过滤纯心情日</span>
+    </div>
+
+    <div class="tl-wrap">
+      <div class="tl-line"></div>
+
+      <!-- Nov 25 Wed: Calm + real leaf icon (C39) + real photo -->
+      <div class="tl-item">
+        <div class="tl-node" style="border-color:rgba(31,183,106,0.45);background:var(--calm-soft);color:var(--calm);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/></svg>
+        </div>
+        <div class="tl-card">
+          <div class="tl-head">
+            <span class="tl-date">11月25日 · 周三</span>
+            <span class="mood-pill calm">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/></svg>
+              平静
+            </span>
+          </div>
+          <div class="tl-body">
+            <div class="tl-thumb"><img src="assets/berlin-autumn.png" alt="11月25日 柏林深秋"></div>
+            <div class="tl-text">深秋雨后在柏林图书馆完成模型评估，顺路喝了杯手冲，节奏稳稳的。</div>
+          </div>
+          <div class="tl-metrics">
+            <span>习惯 5/7</span>
+            <span>专注 85 分钟</span>
+            <span>支出 €18.50</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nov 24 Tue: Good + real sun icon (C39) -->
+      <div class="tl-item">
+        <div class="tl-node" style="border-color:rgba(244,169,0,0.5);background:var(--good-soft);color:var(--good);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+        </div>
+        <div class="tl-card">
+          <div class="tl-head">
+            <span class="tl-date">11月24日 · 周二</span>
+            <span class="mood-pill good">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+              很好
+            </span>
+          </div>
+          <div class="tl-text">两个模型版本在 500 条评估集上对比完成，确定 10% 灰度方案；晚上跑完 6 公里。</div>
+          <div class="tl-metrics">
+            <span>习惯 7/7</span>
+            <span>专注 110 分钟</span>
+            <span>支出 €64.20</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <span>今日</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div>
+      <span>记账</span>
+    </div>
+    <div class="fab-slot">
+      <div class="fab"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="nav-item active">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+      <span>时间轴</span>
+    </div>
+    <div class="nav-item">
+      <div class="nav-pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg></div>
+      <span>习惯</span>
+    </div>
+  </div>
+  <div class="nav-handle"><span></span></div>
+</div>
+</body>
+</html>

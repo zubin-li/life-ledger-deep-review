@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>06 · Money Quick Entry Keypad — Locale Decimal & Calculator</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --container-hi: #E1E6EC;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --primary-soft: #E4F2EB;
+    --coral: #C85A3F;
+    --coral-soft: #FBECE8;
+    --amber-soft: #FFF4D6;
+    --amber-fg: #8A5A00;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-key: 0 2px 6px rgba(20, 30, 26, 0.05), inset 0 1px 0 rgba(255,255,255,0.95);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: #141816; color: var(--ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen { width: 412px; height: 915px; position: relative; overflow: hidden; }
+
+  .status-bar {
+    height: 30px; padding: 7px 22px 0; color: #FFFFFF;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    position: relative; z-index: 5;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .bg-preview {
+    position: absolute; top: 34px; left: 12px; right: 12px; height: 140px;
+    border-radius: 24px 24px 0 0; background: #D9DEE0; opacity: 0.48;
+    padding: 16px 18px;
+  }
+  .bg-title { font-size: 19px; font-weight: 700; color: #181C1A; }
+  .bg-hero { margin-top: 10px; height: 64px; border-radius: 16px; background: #1B2722; }
+
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; top: 118px;
+    background: var(--surface);
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.24);
+    display: flex; flex-direction: column;
+    padding: 10px 18px 16px;
+  }
+  .handle {
+    width: 38px; height: 4px; border-radius: 999px;
+    background: rgba(24, 34, 30, 0.18); align-self: center; margin-bottom: 12px;
+  }
+
+  .top-controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .seg-io {
+    padding: 3px; border-radius: 999px; background: var(--container);
+    display: inline-flex; gap: 2px;
+  }
+  .seg-opt {
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-2);
+  }
+  .seg-opt.exp { background: var(--card); color: var(--coral); box-shadow: 0 2px 6px rgba(20,30,26,0.08); }
+
+  .meta-pills { display: flex; align-items: center; gap: 6px; }
+  .pill {
+    height: 34px; padding: 0 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--outline);
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
+  }
+
+  /* Amount + Live Calculator Expression (REVIEW-1 #4) */
+  .amt-stage {
+    padding: 18px 8px 12px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .expr {
+    font-size: 13px; font-weight: 600; color: var(--ink-2);
+    font-variant-numeric: tabular-nums; margin-bottom: 4px;
+    padding: 2px 10px; border-radius: 999px; background: var(--container);
+  }
+  .amt-row {
+    display: flex; align-items: baseline; gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .amt-cur { font-size: 24px; font-weight: 700; color: var(--coral); }
+  .amt-num { font-size: 46px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; }
+  .amt-cursor { width: 3px; height: 38px; border-radius: 2px; background: var(--primary); margin-left: 3px; align-self: center; }
+
+  .auto-cat {
+    margin-top: 10px; padding: 6px 13px; border-radius: 999px;
+    background: var(--amber-soft); border: 1px solid rgba(229, 150, 0, 0.25);
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 600; color: var(--amber-fg);
+  }
+  .auto-badge {
+    padding: 1.5px 6px; border-radius: 6px;
+    background: rgba(138, 90, 0, 0.12); font-size: 10.5px; font-weight: 700;
+  }
+
+  /* Quick category group chips (C109) */
+  .cat-chips {
+    margin-top: 12px; display: flex; gap: 7px; overflow: hidden;
+  }
+  .c-chip {
+    height: 34px; padding: 0 13px; border-radius: 999px; flex-shrink: 0;
+    background: var(--card); border: 1px solid var(--outline);
+    display: inline-flex; align-items: center;
+    font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  }
+  .c-chip.active { background: var(--brand-ink); color: #FFFFFF; border-color: var(--brand-ink); }
+
+  .note-input {
+    margin-top: 10px; height: 44px; padding: 0 14px; border-radius: 15px;
+    background: var(--card); border: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13.5px; color: var(--ink);
+  }
+
+  /* Standard 4x4 Calculator Keypad (REVIEW-1 #4: explicit + / - arithmetic + locale decimal '.' + '00') */
+  .keypad-wrap {
+    margin-top: 12px; flex: 1;
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
+    gap: 9px;
+  }
+  .key {
+    border-radius: 18px;
+    background: var(--card); border: 1px solid var(--outline);
+    box-shadow: var(--shadow-key);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .key.op {
+    background: var(--container-hi); color: var(--ink); font-size: 21px;
+  }
+  .key.sub-txt { font-size: 18px; }
+  .key.confirm {
+    background: var(--brand-ink); color: #FFFFFF; border-color: var(--brand-ink);
+    box-shadow: 0 8px 18px rgba(30, 39, 35, 0.25);
+    flex-direction: column; gap: 2px;
+  }
+  .key.confirm span { font-size: 11px; font-weight: 600; color: #9CE4BE; }
+
+  .locale-note {
+    margin-top: 8px; text-align: center;
+    font-size: 10.5px; color: var(--ink-2);
+  }
+  .nav-handle { margin-top: 8px; display: flex; justify-content: center; }
+  .nav-handle span { width: 108px; height: 4px; border-radius: 999px; background: rgba(24, 28, 26, 0.22); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>12:50</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.3" y="5" width="3" height="7" rx="0.8"/><rect x="8.6" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="12.9" y="0" width="3" height="12" rx="0.8"/></svg>
+      <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.6 5.6 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+      <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="3" width="14.2" height="6" rx="1.2" fill="currentColor"/><path d="M21.8 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="bg-preview">
+    <div class="bg-title">记账 · 2026年11月</div>
+    <div class="bg-hero"></div>
+  </div>
+
+  <div class="sheet">
+    <div class="handle"></div>
+
+    <div class="top-controls">
+      <div class="seg-io">
+        <div class="seg-opt exp">支出</div>
+        <div class="seg-opt">收入</div>
+      </div>
+      <div class="meta-pills">
+        <div class="pill">EUR ▾</div>
+        <div class="pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+          <span>11月25日 ▾</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="amt-stage">
+      <div class="expr">算式 4.80 + 7.70</div>
+      <div class="amt-row">
+        <span class="amt-cur">€</span>
+        <span class="amt-num">12.50</span>
+        <span class="amt-cursor"></span>
+      </div>
+      <div class="auto-cat">
+        <span class="auto-badge">自动归类</span>
+        <span>餐饮 · 午餐 ▾</span>
+      </div>
+    </div>
+
+    <div class="cat-chips">
+      <div class="c-chip active">餐饮</div>
+      <div class="c-chip">日用买菜</div>
+      <div class="c-chip">交通</div>
+      <div class="c-chip">居住</div>
+      <div class="c-chip">学习</div>
+      <div class="c-chip">健康</div>
+    </div>
+
+    <div class="note-input">
+      <span>午餐拉面与加蛋 · Takumi</span>
+      <span style="font-size:12px;color:var(--ink-2);">备注</span>
+    </div>
+
+    <div class="keypad-wrap">
+      <div class="key">7</div>
+      <div class="key">8</div>
+      <div class="key">9</div>
+      <div class="key op" aria-label="退格">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>
+      </div>
+
+      <div class="key">4</div>
+      <div class="key">5</div>
+      <div class="key">6</div>
+      <div class="key op">＋</div>
+
+      <div class="key">1</div>
+      <div class="key">2</div>
+      <div class="key">3</div>
+      <div class="key op">−</div>
+
+      <div class="key">.</div>
+      <div class="key">0</div>
+      <div class="key sub-txt">00</div>
+      <div class="key confirm">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6B41E" stroke-width="2.8" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+        <span>记一笔</span>
+      </div>
+    </div>
+
+    <div class="locale-note">支持 ＋ / − 实时算式 · 小数点随语言切换（中/英 . · 德语 ,）</div>
+    <div class="nav-handle"><span></span></div>
+  </div>
+</div>
+</body>
+</html>

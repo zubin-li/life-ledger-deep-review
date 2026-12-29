@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=412, initial-scale=1.0">
+<title>Motion System — 6 Signature Material 3 Expressive Motions (Loops in 412×915)</title>
+<style>
+  :root {
+    --surface: #F5F6F8;
+    --card: #FFFFFF;
+    --container: #ECEFF3;
+    --ink: #181C1A;
+    --ink-2: #5B625E;
+    --brand-ink: #1E2723;
+    --primary: #276E4E;
+    --nav-pill-bg: #E4F2EB;
+    --nav-pill-fg: #1A5C3E;
+    --amber-soft: #FFF4D6;
+    --amber-fg: #8A5A00;
+    --coral: #C85A3F;
+    --outline: rgba(24, 34, 30, 0.08);
+    --shadow-bubble: inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 8px rgba(20,30,26,0.035), 0 6px 18px rgba(20,30,26,0.025);
+    --font-sans: "Plus Jakarta Sans", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+    --spring-fast: cubic-bezier(0.42, 1.67, 0.21, 0.90);
+    --spring-default: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+    --spring-slow: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+    --effects-fast: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 412px; height: 915px; overflow: hidden;
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Fits ALL 6 looping motions cleanly inside 412×915 for motion.webm video recording! */
+  .page {
+    width: 412px; height: 915px; padding: 12px 13px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .header { padding: 0 2px 1px; }
+  .kicker { font-size: 10px; font-weight: 700; color: var(--primary); letter-spacing: 0.07em; text-transform: uppercase; }
+  h1 { margin-top: 1px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .sub { margin-top: 1px; font-size: 10.5px; color: var(--ink-2); }
+
+  .motion-card {
+    background: var(--card); border: 1px solid var(--outline);
+    border-radius: 18px; padding: 8px 11px 9px;
+    box-shadow: var(--shadow-bubble);
+    flex: 1; display: flex; flex-direction: column;
+  }
+  .m-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .m-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .m-tag {
+    padding: 2px 7px; border-radius: 999px; flex-shrink: 0;
+    background: var(--nav-pill-bg); color: var(--nav-pill-fg);
+    font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .m-spec { font-size: 9.5px; color: var(--ink-2); margin: 2px 0 5px; font-variant-numeric: tabular-nums; }
+  .stage {
+    position: relative; flex: 1; min-height: 64px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--outline);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* 1. FAB -> Capture Sheet Container Transform (Default Spatial 500ms) */
+  .s1-bg {
+    position: absolute; inset: 6px 14px; border-radius: 10px; background: #E3E8E5;
+    animation: bgScale 3.2s var(--spring-default) infinite;
+  }
+  .s1-morph {
+    position: absolute; bottom: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    animation: fabMorph 3.2s var(--spring-default) infinite;
+  }
+  @keyframes fabMorph {
+    0%, 16% { width: 34px; height: 34px; border-radius: 11px; background: #F0A50B; color: #1C1506; box-shadow: 0 5px 12px rgba(227,149,0,0.34); }
+    42%, 76% { width: 292px; height: 52px; border-radius: 14px 14px 9px 9px; background: #FFFFFF; color: #181C1A; box-shadow: 0 8px 18px rgba(20,30,26,0.14); }
+    100% { width: 34px; height: 34px; border-radius: 11px; background: #F0A50B; color: #1C1506; box-shadow: 0 5px 12px rgba(227,149,0,0.34); }
+  }
+  @keyframes bgScale {
+    0%, 16% { transform: scale(1); opacity: 0.72; }
+    42%, 76% { transform: scale(0.94); opacity: 0.35; }
+    100% { transform: scale(1); opacity: 0.72; }
+  }
+
+  /* 2. Habit Check-Off & FLIP Slide to End (Fast Spatial 350ms, l03) */
+  .s2-strip { display: flex; gap: 10px; position: relative; }
+  .s2-tile {
+    width: 64px; height: 50px; border-radius: 12px;
+    background: #FFFFFF; border: 1px solid var(--outline);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10.5px; font-weight: 600;
+  }
+  .s2-moving { animation: habitReorder 3.2s var(--spring-fast) infinite; }
+  .s2-shift { animation: habitShift 3.2s var(--spring-fast) infinite; }
+  @keyframes habitReorder {
+    0%, 18% { transform: translateX(0) scale(1); background: #FFFFFF; border-color: var(--outline); color: var(--ink); }
+    30% { transform: translateX(0) scale(1.08); background: #E4F2EB; border-color: #276E4E; color: #1A5C3E; }
+    58%, 85% { transform: translateX(148px) scale(0.96); background: #E4F2EB; border-color: #276E4E; color: #276E4E; opacity: 0.78; }
+    100% { transform: translateX(0) scale(1); background: #FFFFFF; }
+  }
+  @keyframes habitShift {
+    0%, 34% { transform: translateX(0); }
+    58%, 85% { transform: translateX(-74px); }
+    100% { transform: translateX(0); }
+  }
+
+  /* 3. Bottom Nav Pill Morph (Fast Spatial 350ms + Fast Effects 150ms) */
+  .s3-bar {
+    width: 312px; height: 44px; border-radius: 14px;
+    background: #FFFFFF; border: 1px solid var(--outline);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    align-items: center; position: relative; padding: 0 8px;
+  }
+  .s3-indicator {
+    position: absolute; top: 50%; margin-top: -13px; left: 17px;
+    width: 56px; height: 26px; border-radius: 999px;
+    background: var(--nav-pill-bg);
+    animation: tabSlide 3.0s var(--spring-fast) infinite;
+  }
+  .s3-item { position: relative; z-index: 2; text-align: center; font-size: 11px; font-weight: 700; color: var(--ink); }
+  @keyframes tabSlide {
+    0%, 18% { transform: translateX(0) scaleX(1); }
+    34% { transform: translateX(38px) scaleX(1.3); }
+    48%, 70% { transform: translateX(74px) scaleX(1); }
+    85% { transform: translateX(38px) scaleX(1.25); }
+    100% { transform: translateX(0) scaleX(1); }
+  }
+
+  /* 4. Calculator Keypad Press & Tabular Count-Up (120ms + 260ms Pop) */
+  .s4-wrap { display: flex; align-items: center; gap: 22px; }
+  .s4-key {
+    width: 48px; height: 40px; border-radius: 12px;
+    background: #FFFFFF; border: 1px solid var(--outline);
+    box-shadow: 0 2px 8px rgba(20,30,26,0.08);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+    animation: keyTap 2.2s var(--effects-fast) infinite;
+  }
+  .s4-amt { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; }
+  .s4-digit { display: inline-block; color: var(--coral); animation: digitPop 2.2s var(--spring-fast) infinite; }
+  @keyframes keyTap {
+    0%, 24%, 64%, 100% { transform: scale(1); background: #FFFFFF; }
+    34%, 44% { transform: scale(0.88); background: var(--amber-soft); }
+  }
+  @keyframes digitPop {
+    0%, 28% { transform: translateY(8px); opacity: 0.25; }
+    48%, 88% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(8px); opacity: 0.25; }
+  }
+
+  /* 5. Android Predictive Back Edge Shrink (Slow Spatial 650ms) */
+  .s5-frame {
+    position: relative; width: 232px; height: 54px;
+    border-radius: 12px; background: #DFE4E7; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .s5-under { position: absolute; inset: 0; padding: 8px 11px; font-size: 10.5px; font-weight: 700; color: var(--ink-2); }
+  .s5-front {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    background: #FFFFFF; border: 1px solid var(--outline);
+    border-radius: 11px; padding: 8px 11px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    box-shadow: 0 8px 18px rgba(20,30,26,0.14);
+    animation: predBack 3.4s var(--spring-slow) infinite;
+  }
+  @keyframes predBack {
+    0%, 16% { transform: translateX(0) scale(1); border-radius: 11px; }
+    46%, 72% { transform: translateX(28px) scale(0.84); border-radius: 18px; }
+    100% { transform: translateX(0) scale(1); border-radius: 11px; }
+  }
+
+  /* 6. Launch Quote Splash Entrance & Exit (Slow Spatial 650ms + ~2.5s hold + 320ms Effects exit) */
+  .s6-frame {
+    position: relative; width: 292px; height: 58px;
+    border-radius: 12px; overflow: hidden;
+    background: #FFFFFF; border: 1px solid var(--outline);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+  }
+  .s6-today { font-size: 11px; font-weight: 700; color: var(--primary); }
+  .s6-today-sub { font-size: 9.5px; color: var(--ink-2); }
+  .s6-splash {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, #13202B 0%, #1F3546 100%);
+    color: #F4F7FA;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    animation: splashLifecycle 3.8s var(--spring-slow) infinite;
+  }
+  .s6-quote {
+    font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
+    animation: quoteRise 3.8s var(--spring-slow) infinite;
+  }
+  .s6-src { font-size: 9px; color: rgba(244, 247, 250, 0.7); }
+  .s6-bar-track {
+    position: absolute; left: 26px; right: 26px; bottom: 6px;
+    height: 2px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden;
+  }
+  .s6-bar-fill {
+    height: 100%; background: #8CE0B4; border-radius: 999px;
+    transform-origin: left center;
+    animation: barGrow 3.8s linear infinite;
+  }
+  @keyframes splashLifecycle {
+    0% { opacity: 0; transform: scale(1.05); }
+    16%, 72% { opacity: 1; transform: scale(1); }
+    84%, 96% { opacity: 0; transform: translateY(-8px) scale(0.99); }
+    100% { opacity: 0; transform: scale(1.05); }
+  }
+  @keyframes quoteRise {
+    0% { opacity: 0; transform: translateY(10px); }
+    20%, 72% { opacity: 1; transform: translateY(0); }
+    84%, 100% { opacity: 0; transform: translateY(-6px); }
+  }
+  @keyframes barGrow {
+    0%, 14% { transform: scaleX(0); }
+    72% { transform: scaleX(1); }
+    84%, 100% { transform: scaleX(1); }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="kicker">Material 3 Expressive Motion · Android 1.0</div>
+    <h1>6 大标志性 Android 原生动效规范</h1>
+    <div class="sub">空间位移用过冲弹簧（Spatial Spring），色/透绝不过冲；全链路 GPU 合成，支持 prefers-reduced-motion。</div>
+  </div>
+
+  <!-- 1 -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">1. FAB → 速记面板容器变形</span>
+      <span class="m-tag">Default Spatial · 500ms</span>
+    </div>
+    <div class="m-spec">cubic-bezier(0.38, 1.21, 0.22, 1.00) · 触感 CONTEXT_CLICK · 背页缩放 0.96</div>
+    <div class="stage">
+      <div class="s1-bg"></div>
+      <div class="s1-morph">＋ 快速记录 · 心情 / 习惯 / 记一笔</div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">2. 习惯打卡弹跳 & FLIP 滑至队尾</span>
+      <span class="m-tag">Fast Spatial · 350ms</span>
+    </div>
+    <div class="m-spec">cubic-bezier(0.42, 1.67, 0.21, 0.90) · 触感 CONFIRM · 规则 l03</div>
+    <div class="stage">
+      <div class="s2-strip">
+        <div class="s2-tile s2-moving">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>
+          <span>阅读</span>
+        </div>
+        <div class="s2-tile s2-shift">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B5B9A" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>睡眠</span>
+        </div>
+        <div class="s2-tile s2-shift">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#276E4E" stroke-width="2" stroke-linecap="round"><path d="M12 2.7l5.6 7.4a7 7 0 1 1-11.2 0z"/></svg>
+          <span>饮水</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">3. 底栏切换与激活胶囊伸缩</span>
+      <span class="m-tag">Fast Spatial 350ms + Effects 150ms</span>
+    </div>
+    <div class="m-spec">位移 (0.42, 1.67, 0.21, 0.90) · 色透 (0.31, 0.94, 0.34, 1) · CLOCK_TICK</div>
+    <div class="stage">
+      <div class="s3-bar">
+        <div class="s3-indicator"></div>
+        <div class="s3-item">今日</div>
+        <div class="s3-item">记账</div>
+        <div class="s3-item">时间轴</div>
+        <div class="s3-item">习惯</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">4. 键盘按压 & 金额跳动计数</span>
+      <span class="m-tag">120ms Tap + 260ms Fast Spatial</span>
+    </div>
+    <div class="m-spec">按键 scale(0.92) + KEYBOARD_TAP · 金额 tabular-nums 弹性入场</div>
+    <div class="stage">
+      <div class="s4-wrap">
+        <div class="s4-key">5</div>
+        <div class="s4-amt">€12.<span class="s4-digit">5</span>0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">5. Android 预测性返回边缘预览</span>
+      <span class="m-tag">Slow Spatial · 650ms</span>
+    </div>
+    <div class="m-spec">原生 OnBackPressedCallback 映射 0..1 · 取消回弹 (0.39, 1.29, 0.35, 0.98)</div>
+    <div class="stage">
+      <div class="s5-frame">
+        <div class="s5-under">← 今日页</div>
+        <div class="s5-front">
+          <div style="font-size:11px;font-weight:700">设置与本地备份</div>
+          <div style="font-size:9.5px;color:#5B625E">边缘右滑实时缩放与圆角化</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6: Launch Quote Splash Entrance & Exit -->
+  <div class="motion-card">
+    <div class="m-head">
+      <span class="m-title">6. 开机名言画面入场与淡出</span>
+      <span class="m-tag">650ms In · ~2.5s · 320ms Out</span>
+    </div>
+    <div class="m-spec">场景 scale(1.04→1) + 名言上浮 → 细进度丝 → 轻触或到期淡出进入今日页</div>
+    <div class="stage">
+      <div class="s6-frame">
+        <div>
+          <div class="s6-today">今日 · 11月25日 周三</div>
+          <div class="s6-today-sub">柏林 8° · 平静 · 习惯 5/7</div>
+        </div>
+        <div style="width:28px;height:28px;border-radius:9px;background:#E4F2EB;color:#1A5C3E;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">✓</div>
+        <div class="s6-splash">
+          <div class="s6-quote">「知止而后有定，定而后能静。」</div>
+          <div class="s6-src">周三 · 静水微澜 · 轻触进入</div>
+          <div class="s6-bar-track"><div class="s6-bar-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
