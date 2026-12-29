@@ -30,11 +30,13 @@
 
 # Money / ledger requirements
 
-- Before any Money/ledger change, and again after any context compaction, read the Money entries in `docs/ROADMAP.md` and `docs/DESIGN.md`, and the open GitHub issues for the area (they hold acceptance criteria). Give these to any delegated worker. The maintainer also keeps private local notes; they are not a requirement or a source of truth for contributors.
+- Before any Money/ledger change, and again after any context compaction, read `.hermes/context/OWNER_NEEDS.md` (the owner's verbatim needs, real goal and current status). The owner's words outrank every summary, plan or UNDERSTANDING file; give it to any delegated worker.
+- That file is in the owner's working copy only and is not distributed with the repository. Outside contributors cannot read it, so treat the Money entries in `docs/ROADMAP.md` and the open issues for the area as the best available substitute, and expect the owner to correct you from the file itself. See #94.
 
 # Web Today requirements
 
-- Before any Web Today change, read `docs/DESIGN.md` (Today surface rules) and `docs/ROADMAP.md`, and check the open GitHub issues for the area. Record new user feedback in an issue first; every delivery reports all items of that issue, not only the latest.
+- Before any Web Today change, read `.hermes/requirements/REQUIREMENTS.md` in the owner's single working copy of this repository (the single requirements ledger, every row cites the user's words). New user feedback is added there first; every delivery reports the whole table, not only the latest item.
+- Same caveat as above: that ledger is local to the owner's working copy. Contributors should rely on `docs/DESIGN.md` (Today surface rules) and the open issues, and should not assume the table has been reproduced anywhere public. See #94.
 
 # Testing without disturbing the owner
 
