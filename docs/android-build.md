@@ -9,7 +9,7 @@ There are two variants with separate application ids, so both can be installed o
 | Test (default: local builds and CI) | `app.zubinli.lifeledger.androidtest` | `src-tauri/tauri.android.conf.json` |
 | Release | `app.zubinli.lifeledger` | the same file, overlaid with `src-tauri/tauri.android.release.conf.json` |
 
-The steps below build the test variant; see "Release variant" for the other one. Both read `versionCode` from `tauri.android.conf.json`. It is an explicit integer that only goes up: raise it by 1 for each release, and never go below 2002000, because a release-signed build with 2001002 has already been delivered.
+The steps below build the test variant; see "Release variant" for the other one. Both read `version` and `versionCode` from `tauri.android.conf.json`. `version` is the Android line, starting at 1.0.0 and independent of `package.json` and `tauri.conf.json` (the Mac line). `versionCode` is an explicit integer that only goes up: raise it by 1 for each release, and never go below 2002000, because a release-signed build with 2001002 has already been delivered.
 
 Last run from a clean checkout on 2026-12-29 (Windows 11): about 10 minutes, 9 of them in the final build, with four Cargo jobs and warm Cargo and Gradle download caches.
 

@@ -231,6 +231,8 @@ test("android test and release variants have their own ids and share one version
   assert.equal(android.identifier, "app.zubinli.lifeledger.androidtest");
   // The release overlay is merged over the test config with --config; anything else it set would make the variants drift.
   assert.deepEqual(release, { productName: "Life Ledger", identifier: "app.zubinli.lifeledger" });
+  // Without its own version Android would inherit the Mac one from tauri.conf.json.
+  assert.match(android.version ?? "", /^\d+\.\d+\.\d+$/);
   assert.ok(Number.isInteger(android.bundle.android.versionCode));
   assert.ok(android.bundle.android.versionCode >= 2002000, "must stay above the delivered build (2001002)");
   assert.equal(android.productName, "Life Ledger Android Test");
