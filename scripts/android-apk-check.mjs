@@ -30,8 +30,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const apk = process.argv[2];
   const aapt2 = process.argv[3];
   const apkanalyzer = process.argv[4];
+  const expectedPackage = process.argv[5]; // default: the test id
   if (!apk || !aapt2 || !apkanalyzer) {
-    console.error("usage: android-apk-check.mjs <apk> <aapt2> <apkanalyzer>");
+    console.error("usage: android-apk-check.mjs <apk> <aapt2> <apkanalyzer> [package-id]");
     process.exit(2);
   }
 
@@ -57,7 +58,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
 
   const errors = [
-    ...evaluateApkDumps({ packageName, permissions, xmltree, rules: rulesDump.stdout }),
+    ...evaluateApkDumps({ packageName, permissions, xmltree, rules: rulesDump.stdout, expectedPackage }),
     ...evaluateBackupPluginClass(classTree.stdout),
   ];
   if (errors.length) {

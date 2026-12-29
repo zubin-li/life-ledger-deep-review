@@ -188,8 +188,11 @@ export function initSettingsDialog() {
   const version = document.getElementById("lifeLedgerScripts")?.dataset.ui?.split("v=")[1];
   if (version) settingsVersionText = `Life Ledger ${version}`;
   // In the Mac app the line names the app's own version too (3.0 = the Mac app with the sync edition).
-  void window.__TAURI__?.app?.getVersion?.().then(mac => {
-    settingsVersionText = `Life Ledger for Mac ${mac} · ${languageText("页面", "page", "Seite")} ${version}`;
+  // Android has its own version line; the wording is the owner's (#86).
+  void window.__TAURI__?.app?.getVersion?.().then(app => {
+    settingsVersionText = pageState.androidNativeBackup
+      ? `Android ${app.split(".", 2).join(".")} (android-v${app})`
+      : `Life Ledger for Mac ${app} · ${languageText("页面", "page", "Seite")} ${version}`;
     window.LifeLedgerShell.notify();
   }).catch(() => {});
 }
