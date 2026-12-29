@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
+
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 
 2.3.5 was never released (its tag points at the 2.3.4 code and its release run was cancelled).

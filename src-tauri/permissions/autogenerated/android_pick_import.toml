@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-android-pick-import"
+description = "Enables the android_pick_import command without any pre-configured scope."
+commands.allow = ["android_pick_import"]
+
+[[permission]]
+identifier = "deny-android-pick-import"
+description = "Denies the android_pick_import command without any pre-configured scope."
+commands.deny = ["android_pick_import"]
