@@ -4,6 +4,7 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07 (#86).
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)

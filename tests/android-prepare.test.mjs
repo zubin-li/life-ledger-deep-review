@@ -201,7 +201,7 @@ test("apk dump check fails closed on internet and passes a patched manifest dump
     rules: "E: device-transfer (line=8)\n    E: exclude (line=9)\n      A: domain(0x01010000)=\"root\"\n",
   });
   assert.deepEqual(fromAapt, []);
-  const wrongPackage = evaluateApkDumps({
+  const releaseDump = {
     packageName: "app.zubinli.lifeledger",
     permissions: "",
     xmltree: [
@@ -210,20 +210,29 @@ test("apk dump check fails closed on internet and passes a patched manifest dump
       "A: android:dataExtractionRules(0x0101057a)=@xml/life_ledger_backup_rules",
     ].join("\n"),
     rules: BACKUP_RULES_XML,
-  });
-  assert.ok(wrongPackage.some((line) => line.includes("package id")));
+  };
+  const releaseId = "app.zubinli.lifeledger";
+  const packageErrors = (dump) => evaluateApkDumps(dump).filter((line) => line.includes("package id"));
+  assert.equal(packageErrors(releaseDump).length, 1);
+  assert.deepEqual(evaluateApkDumps({ ...releaseDump, expectedPackage: releaseId }), []);
+  assert.equal(packageErrors({ ...releaseDump, packageName: `${releaseId}.androidtest`, expectedPackage: releaseId }).length, 1);
 });
 
-test("android config is a separate test id and does not replace the desktop id", async () => {
+test("android test and release variants have their own ids and share one versionCode", async () => {
   const packageJson = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
   const desktop = JSON.parse(await readFile(resolve(root, "src-tauri/tauri.conf.json"), "utf8"));
   const android = JSON.parse(await readFile(resolve(root, "src-tauri/tauri.android.conf.json"), "utf8"));
+  const release = JSON.parse(await readFile(resolve(root, "src-tauri/tauri.android.release.conf.json"), "utf8"));
   const capability = JSON.parse(await readFile(resolve(root, "src-tauri/capabilities/android-local.json"), "utf8"));
   const lib = await readFile(resolve(root, "src-tauri/src/lib.rs"), "utf8");
   const apkCheck = await readFile(resolve(root, "scripts/android-apk-check.mjs"), "utf8");
   assert.equal(packageJson.scripts.tauri, "tauri");
   assert.equal(desktop.identifier, "app.zubinli.lifeledger");
   assert.equal(android.identifier, "app.zubinli.lifeledger.androidtest");
+  // The release overlay is merged over the test config with --config; anything else it set would make the variants drift.
+  assert.deepEqual(release, { productName: "Life Ledger", identifier: "app.zubinli.lifeledger" });
+  assert.ok(Number.isInteger(android.bundle.android.versionCode));
+  assert.ok(android.bundle.android.versionCode >= 2002000, "must stay above the delivered build (2001002)");
   assert.equal(android.productName, "Life Ledger Android Test");
   assert.equal(android.app.windows[0].label, "main");
   assert.equal(android.app.windows[0].title, "Life Ledger Android Test");

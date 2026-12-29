@@ -7,12 +7,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "android-dist");
 const publicDir = resolve(root, "public");
 
-export const BACKUP_PLUGIN_RELATIVE = "app/src/main/java/app/zubinli/lifeledger/androidtest/backup/BackupPlugin.kt";
-export const BACKUP_PLUGIN_CLASS = "app.zubinli.lifeledger.androidtest.backup.BackupPlugin";
+// The Kotlin package is the same in the test and release variants; only the application id differs.
+export const BACKUP_PLUGIN_RELATIVE = "app/src/main/java/app/zubinli/lifeledger/backup/BackupPlugin.kt";
+export const BACKUP_PLUGIN_CLASS = "app.zubinli.lifeledger.backup.BackupPlugin";
 export const PROGUARD_RULE = [
   "# life-ledger-backup-plugin",
-  "-keep class app.zubinli.lifeledger.androidtest.backup.BackupPlugin { *; }",
-  "-keepclassmembers class app.zubinli.lifeledger.androidtest.backup.BackupPlugin { *; }",
+  "-keep class app.zubinli.lifeledger.backup.BackupPlugin { *; }",
+  "-keepclassmembers class app.zubinli.lifeledger.backup.BackupPlugin { *; }",
 ].join("\n");
 
 function injectDestination(projectRoot) {

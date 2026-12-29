@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { BACKUP_PLUGIN_CLASS, PROGUARD_RULE } from "../scripts/android-prepare.mjs";
 
 const plugin = readFileSync(new URL("../src-tauri/android/src/main/java/BackupPlugin.kt", import.meta.url), "utf8");
 const mobileRs = readFileSync(new URL("../src-tauri/src/mobile/backup.rs", import.meta.url), "utf8");
@@ -24,7 +25,11 @@ test("android backup plugin uses SAF create/open document intents", () => {
 
 test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.match(mobileRs, /register_android_plugin\(PLUGIN_CLASS, "BackupPlugin"\)/);
-  assert.match(mobileRs, /app\.zubinli\.lifeledger\.androidtest\.backup/);
+  // Rust, Kotlin and the ProGuard rule must name the same class, or the plugin is missing at run time.
+  assert.match(mobileRs, /const PLUGIN_CLASS: &str = "app\.zubinli\.lifeledger\.backup";/);
+  assert.match(plugin, /^package app\.zubinli\.lifeledger\.backup\r?$/m);
+  assert.equal(BACKUP_PLUGIN_CLASS, "app.zubinli.lifeledger.backup.BackupPlugin");
+  assert.ok(PROGUARD_RULE.includes(`-keep class ${BACKUP_PLUGIN_CLASS} {`));
   assert.match(mobileRs, /pub struct BackupHandle\(pub\(crate\) Mutex<Option<PluginHandle<Wry>>>\);/);
   assert.match(mobileRs, /pub fn plugin\(\) -> tauri::plugin::TauriPlugin<Wry>/);
   assert.doesNotMatch(mobileRs, /pub async fn android_\w+<R: Runtime>/);

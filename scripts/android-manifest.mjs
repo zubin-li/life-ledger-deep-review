@@ -129,9 +129,9 @@ function flagIsFalse(dump, attribute) {
   return patterns.some((pattern) => pattern.test(dump));
 }
 
-export function evaluateApkDumps({ packageName, permissions, xmltree, rules }) {
+export function evaluateApkDumps({ packageName, permissions, xmltree, rules, expectedPackage = ANDROID_TEST_ID }) {
   const errors = [];
-  if (packageName.trim() !== ANDROID_TEST_ID) errors.push(`unexpected package id: ${packageName.trim() || "missing"}`);
+  if (packageName.trim() !== expectedPackage) errors.push(`unexpected package id: ${packageName.trim() || "missing"}`);
   const haystack = `${permissions}\n${xmltree}`;
   for (const name of FORBIDDEN_PERMISSIONS) {
     if (haystack.includes(name)) errors.push(`forbidden permission: ${name}`);

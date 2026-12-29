@@ -1,8 +1,15 @@
-# Build and check the Android test app
+# Build and check the Android app
 
 How to build the offline Android test APK on Windows and check that it starts in an emulator. The CI equivalent is `.github/workflows/android-cloud-build.yml` (Linux); keep the two in step. Note that CI signs with a throwaway key generated per run, so its artifact is a test APK and cannot be published.
 
-The result is `app.zubinli.lifeledger.androidtest`, a separate test app: it does not replace the published Android 1.0.
+There are two variants with separate application ids, so both can be installed on one phone:
+
+| Variant | Application id | Configuration |
+| --- | --- | --- |
+| Test (default: local builds and CI) | `app.zubinli.lifeledger.androidtest` | `src-tauri/tauri.android.conf.json` |
+| Release | `app.zubinli.lifeledger` | the same file, overlaid with `src-tauri/tauri.android.release.conf.json` |
+
+The steps below build the test variant; see "Release variant" for the other one. Both read `versionCode` from `tauri.android.conf.json`. It is an explicit integer that only goes up: raise it by 1 for each release, and never go below 2002000, because a release-signed build with 2001002 has already been delivered.
 
 Last run from a clean checkout on 2026-12-29 (Windows 11): about 10 minutes, 9 of them in the final build, with four Cargo jobs and warm Cargo and Gradle download caches.
 
@@ -52,6 +59,20 @@ Output: `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-univers
 `android-prepare.mjs` does two jobs: without an argument it writes the offline web files to `android-dist/`; with the Android project folder it copies the backup plugin into that project. Both are needed. Later builds need only the last command, unless `src-tauri/gen/android` was regenerated: then run the two `node scripts/…` lines again.
 
 On a machine with little free memory, set `CARGO_BUILD_JOBS=4`.
+
+### Release variant
+
+Pass the overlay to both Tauri commands. The generated project belongs to one application id, so delete it when you switch variants:
+
+```bash
+rm -rf src-tauri/gen/android
+npx tauri android init --ci --config src-tauri/tauri.android.release.conf.json
+node scripts/android-manifest.mjs src-tauri/gen/android
+node scripts/android-prepare.mjs src-tauri/gen/android
+npm run tauri -- android build --apk --target aarch64 --config src-tauri/tauri.android.release.conf.json
+```
+
+Without `--debug` the APK is minified and unsigned: `app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk`. For a check in the emulator, align it with `zipalign` and sign it with your debug key. Such an APK is not a release and cannot update one; only the owner's key can. `scripts/android-apk-check.mjs` expects the test id unless you pass `app.zubinli.lifeledger` as its fourth argument.
 
 ## Check it in an emulator
 
