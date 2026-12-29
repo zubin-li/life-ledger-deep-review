@@ -36,7 +36,9 @@ test("mobile backup commands and capabilities stay android-scoped", () => {
   assert.equal([...mobileRs.matchAll(/#\[tauri::command\]\s+pub async fn android_/g)].length, 9);
   assert.match(mobileRs, /#\[derive\(Debug, Deserialize, Serialize\)\]\s+pub struct CloseIoResponse/);
   assert.match(mobileRs, /#\[derive\(Debug, Deserialize, Serialize\)\]\s+pub struct ReadChunkResponse/);
-  assert.match(mobileModRs, /use tauri::Manager;/);
+  // An eval() in setup lands in the document before the page and is lost, taking native backup and Back with it.
+  assert.match(mobileRs, /\.js_init_script\(ANDROID_INIT_SCRIPT\)/);
+  assert.doesNotMatch(mobileModRs, /\.eval\(/);
   assert.ok(capability.permissions.includes("allow-android-pick-import"));
   assert.ok(capability.permissions.includes("allow-android-backup-open-write"));
   assert.doesNotMatch(readFileSync(new URL("../src-tauri/capabilities/local-only.json", import.meta.url), "utf8"), /allow-android/);

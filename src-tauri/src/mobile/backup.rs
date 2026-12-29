@@ -236,6 +236,8 @@ pub async fn android_backup_close_read(backup: State<'_, BackupHandle>, handle: 
 
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     tauri::plugin::Builder::new(PLUGIN_NAME)
+        // Must exist before the page scripts run: ui/runtime.js looks for the bridge once, at start.
+        .js_init_script(ANDROID_INIT_SCRIPT)
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {
@@ -253,7 +255,7 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
         .build()
 }
 
-pub const ANDROID_INIT_SCRIPT: &str = r#"
+const ANDROID_INIT_SCRIPT: &str = r#"
 window.LifeLedgerAndroidBackup = {
   pickImport: () => window.__TAURI__.core.invoke("android_pick_import"),
   pickExport: (fileName, mimeType) => window.__TAURI__.core.invoke("android_pick_export", { fileName, mimeType }),
