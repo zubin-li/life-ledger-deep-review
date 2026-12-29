@@ -40,7 +40,7 @@ The maintainer works through an AI agent, so a pull request is the whole hand-of
 - Open the pull request; there is no need to message the maintainer. Keep work in progress as a draft — drafts are not reviewed.
 - Once all checks have finished on a new head commit, an automated read-only review is posted as a comment (one model family; two for changes to `public/`, data/sync/backup, auth, dependencies or CI). Fix must-fix items by pushing to the same pull request; it is reviewed again automatically.
 - When the review passes and every check is green, the maintainer approves that exact commit and it is merged. A new push after that restarts the review.
-- Need a product or design decision? Add the `needs-owner` label and state the options in the pull request.
+- Need a product or design decision? Add the `needs-owner` label (or, without label permission, write `needs-owner` in a comment) and state the options in the pull request.
 - Changes under `public/` go live as soon as they merge; say what users will see.
 
 ## Where documentation lives
