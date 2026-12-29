@@ -115,7 +115,7 @@ Then check the parts that touch the system. "No error" is not a pass for any of 
 - **Insets.** The page title starts below the status bar, and the bottom buttons stay clear of the gesture bar.
 - **Update.** Install an APK with a lower `versionCode` and the same id and key, add an entry, then install the new one with `adb install -r`. The entry must still be there.
 
-Known gaps, seen on 2026-12-29 in the Android 35 emulator (WebView 124): with two layers open, a second Back press without a touch in between leaves the app instead of closing the next layer (Chromium skips history entries added without a user gesture, #90); and `env(safe-area-inset-bottom)` is 0, so the gesture bar touches the lower edge of the Add entry buttons.
+Known gaps (no issue tracks them yet), seen on 2026-12-29 in the Android 35 emulator (WebView 124): with two layers open, a second Back press without a touch in between leaves the app instead of closing the next layer (Chromium skips history entries added without a user gesture); and `env(safe-area-inset-bottom)` is 0, so the gesture bar touches the lower edge of the Add entry buttons.
 
 For page errors, forward the debug WebView and open `chrome://inspect` in Chrome:
 
