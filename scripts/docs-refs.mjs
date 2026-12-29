@@ -34,7 +34,7 @@ const BARE_FILE = /^[\w.-]+\.(?:md|json|jsonc|html|mjs|js|jsx|css|yml|yaml|toml|
 // Paths written as bare prose, neither a link nor a code span. docs/deploy-with-codex*.md ships a copy-paste prompt
 // telling an agent which files to read and writes those paths bare, so a rotten one misdirects its intended reader.
 const PROSE_PATH = /\b(?:core|ui|src|src-tauri|public|scripts|tests|docs|desktop|migrations)\/[\w./-]*[\w-]\.\w{1,5}\b/g;
-const LOCAL_ONLY = [/^\.research(\/|$)/, /^node_modules(\/|$)/, /^src-tauri\/target(\/|$)/, /^\.hermes(\/|$)/];
+const LOCAL_ONLY = [/^\.research(\/|$)/, /^node_modules(\/|$)/, /^src-tauri\/target(\/|$)/, /^src-tauri\/gen(\/|$)/, /^\.hermes(\/|$)/];
 
 export function exempt(file) {
   return Object.keys(EXEMPT).some(e => (e.endsWith("/") ? file.startsWith(e) : file === e));
