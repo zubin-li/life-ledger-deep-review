@@ -6,7 +6,7 @@
 # Front-end architecture
 
 - The old generated single-file app bundle and its legacy feature folder are gone (removed 2026-12-24). The code is split into `core/` (data core: model, store, sync, backup, ledger/habit/review logic; bundled into `public/core.js` as the global `LifeLedgerCore`) and `ui/` (React components and modules, bundled from `ui/bootstrap.jsx` into `public/ui/index.js`). Edit the sources in `core/` and `ui/`, never the bundles under `public/`; run `npm run build:ui` to regenerate them (CI's `bundles` job and the packaging scripts refuse stale bundles).
-- `scripts/build-ui.mjs` defines the compile-time flag `__LL_OFFLINE__`: `true` for the Android build (no cloud, no updater, no service worker), `false` elsewhere. Code that must not ship offline is guarded by it and compiled out.
+- `scripts/build-ui.mjs` defines the compile-time flag `__LL_OFFLINE__` (`true` for the Android build, `false` elsewhere); it only covers the UI layer (calendar API, Mac updater, service worker are compiled out). The data layer and page shell are made offline by other means: `scripts/android-prepare.mjs` string-replaces `CLOUD_API` in `public/core.js`, removes two `<script>` tags from `index.html`, and deletes files (`REMOVE_FILES`). Start there when touching offline behavior.
 - Data has one owner: `core/` (load, sync merge, save/cloud). Everything else changes data through `LifeLedgerData.update(data => …)` (`updateData` in `ui/data-store.js`), which saves, queues sync and refreshes mounted views.
 - New features are React components in `ui/` (see `ui/store.js`, `ui/week.jsx`); the remaining classic page scripts in `public/*.js` may only shrink and reach the UI through `window.LifeLedgerPage` (`ui/page-api.js`). `tests/legacy-boundaries.test.mjs` ratchets this (counts may only go down; lower a budget when you clean code up).
 
@@ -30,11 +30,11 @@
 
 # Money / ledger requirements
 
-- Before any Money/ledger change, and again after any context compaction, read `.hermes/context/OWNER_NEEDS.md` (untracked, exists only in the owner's local checkout; skip if absent; the owner's verbatim needs, real goal and current status). The owner's words outrank every summary, plan or UNDERSTANDING file; give it to any delegated worker.
+- Before any Money/ledger change, and again after any context compaction, read the Money entries in `docs/ROADMAP.md` and `docs/DESIGN.md`, and the open GitHub issues for the area (they hold acceptance criteria). Give these to any delegated worker. The maintainer also keeps private local notes; they are not a requirement or a source of truth for contributors.
 
 # Web Today requirements
 
-- Before any Web Today change, read `.hermes/requirements/REQUIREMENTS.md` (untracked, exists only in the owner's local checkout; skip if absent) in the owner's single working copy of this repository (the single requirements ledger, every row cites the user's words). New user feedback is added there first; every delivery reports the whole table, not only the latest item.
+- Before any Web Today change, read `docs/DESIGN.md` (Today surface rules) and `docs/ROADMAP.md`, and check the open GitHub issues for the area. Record new user feedback in an issue first; every delivery reports all items of that issue, not only the latest.
 
 # Testing without disturbing the owner
 

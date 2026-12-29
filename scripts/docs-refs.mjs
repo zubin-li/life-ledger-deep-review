@@ -2,7 +2,7 @@
 // Docs gate: every repo path a markdown file points at must exist. AGENTS.md (the agent entry point) told agents
 // to "edit ui/legacy/NN-*.js" and to read .hermes/... files long after public/app.js and ui/legacy/ were deleted
 // (f4b1ed4); 63 of 219 path references repo-wide were dead before this check existed.
-// Scans tracked *.md files for (a) markdown link targets and (b) `inline code` spans that look like a repo path.
+// Scans tracked *.md files for (a) markdown link targets, HTML href/src/srcset values and (b) `inline code` spans that look like a repo path.
 // Fails (exit 1) when a referenced path does not exist, or when AGENTS.md does not mention an authority doc in
 // REQUIRED_FROM_AGENTS (docs/DESIGN.md was reachable from nowhere an agent reads).
 // Usage: node scripts/docs-refs.mjs
@@ -50,6 +50,13 @@ export function refsIn(text) {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return; }
     if (fenced) return;
     for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) out.push({ line: i + 1, raw: m[1], link: true });
+    // HTML attributes: href/src (one URL) and srcset (comma-separated "url [descriptor]" entries). External URLs,
+    // anchors and data: URIs are dropped by candidate(); a "?query" or "#frag" suffix is stripped there too.
+    for (const m of line.matchAll(/(?<![\w-])(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+      const value = m[2] ?? m[3];
+      const urls = m[1].toLowerCase() === "srcset" ? value.split(",").map(e => e.trim().split(/\s+/)[0]) : [value];
+      for (const raw of urls) if (raw) out.push({ line: i + 1, raw, link: true });
+    }
     for (const m of line.matchAll(/`([^`]+)`/g)) out.push({ line: i + 1, raw: m[1], link: false });
   });
   return out;
