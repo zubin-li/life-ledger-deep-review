@@ -1,6 +1,7 @@
 # Platforms
 
 - Web, macOS and Android share one `main` and one data core; read `PLATFORMS.md` before cross-platform or platform-specific design work.
+- New documents follow the layout in `CONTRIBUTING.md` ("Where documentation lives"): capitalised files under `docs/` are long-lived authorities and must be reachable from here; lowercase-with-hyphens files are runbooks.
 - `docs/DESIGN.md` is the design-system authority (visual rules, placement, "one home per concept"); read it before any UI or layout change, and keep new screens consistent with it.
 
 # Front-end architecture
