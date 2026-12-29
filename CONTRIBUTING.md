@@ -7,6 +7,7 @@ Thanks for helping improve Life Ledger.
 - Choose a scoped task from [`good first issue`](https://github.com/zubin-li/life-ledger-deep-review/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/zubin-li/life-ledger-deep-review/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
 - Use [Discussions](https://github.com/zubin-li/life-ledger-deep-review/discussions) for questions, early ideas, design feedback, and architecture tradeoffs.
 - Use an Issue when the problem and desired outcome are concrete enough to track.
+- Trusted contributors without write access label issues and PRs by commenting `/label bug, platform: android` or `/unlabel needs-info` (existing labels only; see `.github/workflows/label-commands.yml`).
 - Comment before starting a large change so contributors do not duplicate work.
 
 Code is not the only useful contribution. Product feedback, UX, privacy review, accessibility, localization, documentation, and cross-browser testing are all welcome.
