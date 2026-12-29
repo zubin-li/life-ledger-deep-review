@@ -371,6 +371,7 @@ export async function restorePendingImport() {
       source = await androidReadSource(media.androidUri);
       const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
       for (const entry of parsed.entries) skippedPhotos += await restoreOnePhoto(entry.photo, await entry.readBlob());
+      await source.close(); // surfaces a native checksum mismatch; the finally below only cleans up
     } catch (error) {
       console.warn("Photo restore failed", error);
       void window.appAlert(tr("backup.mediaInvalid"));
