@@ -9,7 +9,7 @@ Read this before any change that touches more than one platform, and before any 
 - No long-lived per-platform branches. A shared fix must exist exactly once.
 - Merging to `main` does not release every platform:
   - Web (local-only PWA on GitHub Pages) deploys automatically when `public/**` changes on `main`.
-  - macOS and Android release from tags (`v*` today; `android-v*` once Android ships separately). Local Android build and emulator check: [docs/android-build.md](docs/android-build.md).
+  - macOS releases from tags (`v*`). **Android has no release path yet**: `.github/workflows/release.yml` does not build it, and `.github/workflows/android-cloud-build.yml` runs only on pull requests and manual dispatch. The `android-v*` tag scheme is planned, not wired up (see #86). Building and checking Android locally: [docs/android-build.md](docs/android-build.md).
 
 ## The brain (shared core — must stay identical everywhere)
 

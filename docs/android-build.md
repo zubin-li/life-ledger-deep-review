@@ -1,6 +1,6 @@
 # Build and check the Android test app
 
-How to build the offline Android test APK on Windows and prove it starts in an emulator. The CI equivalent (Linux, signed release APK) is `.github/workflows/android-cloud-build.yml`; keep the two in step.
+How to build the offline Android test APK on Windows and check that it starts in an emulator. The CI equivalent is `.github/workflows/android-cloud-build.yml` (Linux); keep the two in step. Note that CI signs with a throwaway key generated per run, so its artifact is a test APK and cannot be published.
 
 The result is `app.zubinli.lifeledger.androidtest`, a separate test app: it does not replace the published Android 1.0.
 
@@ -83,16 +83,19 @@ until [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do slee
 sleep 15; "$adb" exec-out screencap -p > screen.png
 "$adb" logcat -d --pid="$("$adb" shell pidof $app | tr -d '\r')" | grep -E " [WEF] "
 "$adb" logcat -d -b crash
-"$adb" emu kill
 ```
 
 Accept the build when the Today page is visible (not blank, not the splash screen), the bottom navigation opens each page, and an entry added in Money is still there after `"$adb" shell am force-stop $app` and a new start.
+
+That is the whole of what this procedure checks. It does **not** cover backup export or import, which is the one path with a native plugin behind it (`src-tauri/android/src/main/java/BackupPlugin.kt` via the Storage Access Framework) and therefore the most likely to behave differently on a device than in an emulator. The hardware Back button, edge-to-edge insets and the SAF file picker are equally untested here. A green run of the steps above says the build boots and stores data; it says nothing about those.
 
 For page errors, forward the debug WebView and open `chrome://inspect` in Chrome:
 
 ```bash
 "$adb" forward tcp:9333 localabstract:webview_devtools_remote_"$("$adb" shell pidof $app | tr -d '\r')"
 ```
+
+Shut the emulator down once the checks above are done, not before — `"$adb" emu kill`.
 
 ## Known traps
 
