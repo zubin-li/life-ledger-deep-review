@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-android-backup-read-chunk"
+description = "Enables the android_backup_read_chunk command without any pre-configured scope."
+commands.allow = ["android_backup_read_chunk"]
+
+[[permission]]
+identifier = "deny-android-backup-read-chunk"
+description = "Denies the android_backup_read_chunk command without any pre-configured scope."
+commands.deny = ["android_backup_read_chunk"]
