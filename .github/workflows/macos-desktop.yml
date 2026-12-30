@@ -27,7 +27,7 @@ permissions:
 jobs:
   macos-desktop:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
