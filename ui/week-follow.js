@@ -1,34 +1,39 @@
-// A window left open overnight moves to the new day and week. The Week page's rule (#113): a text belongs to the
-// week it was started in; once that edit is over, the next one belongs to the current week.
+// A window left open overnight moves to the new day and week. That changes only what is shown (#113): every edit on
+// the Week page keeps the week it was started in and is written there, whatever the page shows by then.
+//   - The reflection and the goal field: from the first input until submitted, cleared or left. Until then their card
+//     stays on that week. An unsubmitted goal stays with its week (drafts in week.jsx).
+//   - Dictation, in the browser or in the voice dialog: from the button press to its last text (dictationWriter).
 import { pageState } from "./page.js";
 import { isoDate, isoWeekKey } from "../core/model.js";
 import { updateData } from "./data-store.js";
 import { renderAll } from "./page-render.js";
 
 let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date());
-let edited = null; // the Week page field with text being typed, from its first input until it is over
-let dictating = () => false;
+const edits = { reflection: null, goal: null }; // { week, over } of the text being typed in that card
+let stopDictation = null; // set while the browser listens for the weekly reflection
 
-// The field check covers a page or card that was hidden while its field still had the cursor.
-const editingWeek = () => dictating() || Boolean(edited && document.activeElement === edited && edited.getClientRects().length);
+export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
+export const weekDictating = () => Boolean(stopDictation);
 
 // M5-2: if Today was showing yesterday's date, it now shows today, so a morning check-in or mood is not filed under
-// yesterday. A deliberately chosen other date or week stays.
+// yesterday. A deliberately chosen other date or week stays. A card whose edit is over follows the page again here and
+// not at once: a card that changes under a click would swallow it.
 export function followNewDay() {
   const now = isoDate(new Date()), week = isoWeekKey(new Date());
-  const newWeek = week !== shownWeek && !editingWeek();
-  if (now === shownToday && !newWeek) return;
-  const wasOnToday = now !== shownToday && pageState.selectedPlanningDate === shownToday;
-  shownToday = now;
-  if (newWeek) {
-    if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
-    shownWeek = week;
+  let changed = now !== shownToday || week !== shownWeek;
+  for (const card of Object.keys(edits)) if (edits[card]?.over) {
+    changed ||= edits[card].week !== pageState.selectedWorkspaceWeek;
+    edits[card] = null;
   }
-  if (wasOnToday) {
+  if (!changed) return;
+  if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
+  if (now !== shownToday && pageState.selectedPlanningDate === shownToday) {
     pageState.cursor = new Date();
     pageState.cursor.setHours(12, 0, 0, 0);
     pageState.selectedPlanningDate = now;
   }
+  shownToday = now;
+  shownWeek = week;
   renderAll();
 }
 
@@ -36,26 +41,39 @@ export function followNewDay() {
 export function chooseWeek(key) {
   pageState.selectedWorkspaceWeek = key;
   shownWeek = isoWeekKey(new Date());
-  edited = null;
+  edits.reflection = edits.goal = null;
 }
 
-// Dictation is one edit from the button press to its last text. Returns the writer for that text.
-export function startWeekDictation(active, append) {
-  edited = null;
+// The Week page goes out of sight: what was typed is finished, and the microphone never stays on unseen.
+export function leaveWeekPage() {
+  for (const edit of Object.values(edits)) if (edit) edit.over = true;
+  stopDictation?.();
+}
+
+// `stop` ends the browser's dictation; the voice dialog has none, it stays on screen by itself.
+export function dictationWriter(field, append, stop = null) {
+  if (edits.reflection) edits.reflection.over = true;
+  if (stop) stopDictation = stop; // before the page moves, so that the editor with the stop button stays open
   followNewDay();
-  dictating = active;
-  const week = pageState.selectedWorkspaceWeek;
+  const week = cardWeek("reflection");
   return text => {
-    if (pageState.selectedWorkspaceWeek === week) { append(text); return; }
+    if (field.dataset.week === week) { append(text); return; }
     updateData(data => { const before = (data.weeklyOutputs[week] || "").trimEnd(); data.weeklyOutputs[week] = before ? `${before}\n${text.trim()}` : text.trim(); });
   };
 }
+export function endWeekDictation() { stopDictation = null; }
 
 export function bindWeekEdits() {
-  const field = event => event.target.closest?.("#weekView textarea, #weekView input");
+  const cardOf = target => target.id === "weeklyOutputText" ? "reflection" : target.id === "weeklyGoalInput" || target.id === "weeklyGoalForm" ? "goal" : "";
   // Before a new edit takes effect, so its first character is already in the right week.
-  for (const type of ["focusin", "keydown", "beforeinput"]) document.addEventListener(type, event => { if (field(event)) followNewDay(); }, true);
-  // Dictated text arrives as an input event from code (isTrusted false); clearing the text ends the edit.
-  document.addEventListener("input", event => { if (event.isTrusted && field(event)) edited = field(event).value ? field(event) : null; });
-  for (const type of ["submit", "focusout"]) document.addEventListener(type, event => { if (event.target.closest?.("#weekView")) edited = null; });
+  for (const type of ["focusin", "keydown", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
+  // Dictated text arrives as an input event from code (isTrusted false).
+  document.addEventListener("input", event => {
+    const card = event.isTrusted && cardOf(event.target);
+    if (card) edits[card] = { week: event.target.dataset.week, over: !event.target.value };
+  });
+  for (const type of ["submit", "focusout"]) document.addEventListener(type, event => {
+    const edit = edits[cardOf(event.target)];
+    if (edit) edit.over = true;
+  });
 }
