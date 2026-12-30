@@ -13,6 +13,7 @@ import { switchToView } from "../boot.js";
 import { activeHabits, getLog, dailyHabits } from "../habit-model.js";
 import { temporalSpendCompareHint, habitStreak, formatLocalizedDate } from "../week-journal.js";
 import { top as insightsTop } from "../../core/insights.js";
+import { focusMinutesIn } from "../../core/page-figures.js";
 import { mountHairline } from "../motion.js";
 import { setViewMonth } from "../ledger-ui.jsx";
 
@@ -91,8 +92,7 @@ function weekModel() {
   const streakHabits = activeHabits(streakDate);
   const streak = startDay > todayKey || !streakHabits.length ? 0 : Math.max(0, ...streakHabits.map(h => habitStreak(h.id, streakDate)));
 
-  const focus = Math.round((data.focusSessions || []).filter(s => s.date >= startDay && s.date <= endDay && ["completed", "finishedEarly", "interrupted"].includes(s.outcome)) // "End now" minutes count too (M5-33)
-    .reduce((sum, s) => sum + (Number(s.actualMinutes || s.durationMinutes) || 0), 0)); // round the total once, like Review (ARCH-6)
+  const focus = focusMinutesIn(data, startDay, endDay);
 
   const journalDays = started ? journalEntryDaysInRange(startDay, rangeEnd) : 0;
   let journalHint = "";

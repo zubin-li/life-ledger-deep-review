@@ -35,16 +35,13 @@ Create a focused branch, add tests where practical, and open a pull request desc
 
 ## Pull request flow (no chat message needed)
 
-The maintainer works through an AI agent. Three places, one rule each, and all three are watched
-(about every 30 minutes), so there is no need to message anyone:
+The maintainer works through an AI agent. One rule (proposed by @fangxiao-dev): **anything you post here is
+meant to be seen, and it gets a reply.** Form does not matter: issue, discussion, or a ready pull request
+(drafts are skipped). Keep work in progress in your fork. Say in the body what you need: an opinion, a decision,
+or just letting us know. Everything is picked up within about 30 minutes; there is no need to message anyone.
 
-| Where | Use it for | What happens |
-|---|---|---|
-| Pull request | code | automated review on every new head commit; merge needs the maintainer's approval |
-| Issue | a concrete bug or task | automated technical reply: is the cause right, which fix, which test, who does it next |
-| Discussion | an open idea or architecture tradeoff | same automated technical reply as an issue |
-
-Technical questions are settled in that reply. Only product or design decisions go to the maintainer himself.
+- Technical questions are settled in that automated reply. Only product or design decisions go to the maintainer himself.
+- `@zubin-li` (or `needs-owner`) in any later comment, review comment or discussion reply works the same way.
 
 - Open the pull request; there is no need to message the maintainer. Keep work in progress as a draft — drafts are not reviewed.
 - Once all checks have finished on a new head commit, an automated read-only review is posted as a comment (one model family; two for changes to `public/`, data/sync/backup, auth, dependencies or CI). Fix must-fix items by pushing to the same pull request; it is reviewed again automatically.
