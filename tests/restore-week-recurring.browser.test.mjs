@@ -21,7 +21,7 @@ before(async () => {
 });
 after(() => server.kill("SIGTERM"));
 
-function both(name, time, run) {
+function both(name, time, run, query = "mode=local") {
   for (const mac of [false, true]) test(`${name} (${mac ? "Mac shell" : "web"})`, { skip: !hasPlaywright, timeout: 90000 }, async () => {
     const pw = await import(join(playwrightRoot, "index.mjs"));
     let browser;
@@ -33,13 +33,18 @@ function both(name, time, run) {
         localStorage.setItem("life-ledger-language", "en");
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
         localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
+        // The browser's own dictation, driven by hand: say() delivers a final phrase, end() is the browser stopping.
+        window.SpeechRecognition = window.webkitSpeechRecognition = class {
+          start() { window.speech = { say: text => this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }), end: () => this.onend() }; }
+          stop() { this.onend(); }
+        };
       });
       if (mac) await page.addInitScript(({ shell, shellCss }) => {
         window.__TAURI__ = { core: { invoke: async () => null }, event: { listen: async () => () => {} }, app: { getVersion: async () => "3.1.2" }, window: { getCurrentWindow: () => ({ show: async () => {}, isFullscreen: async () => false }) } };
         new Function(shell)();
         document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = shellCss; document.head.append(s); });
       }, { shell, shellCss });
-      await page.goto(`http://127.0.0.1:${port}/index.html?mode=local`);
+      await page.goto(`http://127.0.0.1:${port}/index.html?${query}`);
       await page.locator(".main-nav > .nav-item").first().waitFor({ state: "attached" });
       await run(page);
     } finally { await browser?.close(); }
@@ -82,6 +87,7 @@ both("starter habits put back by undoing a restore survive a reload", null, asyn
 
 const SUNDAY_NIGHT = "2026-12-27T23:50:00"; // 2026-W52; Monday 28 December starts 2026-W53
 const outputs = page => page.evaluate(() => ({ ...LifeLedgerData.read().weeklyOutputs }));
+const goals = page => page.evaluate(() => Object.fromEntries(Object.entries(LifeLedgerData.read().weeklyGoals).map(([week, list]) => [week, list.map(goal => goal.text)])));
 const shownWeek = page => page.evaluate(() => LifeLedgerFoundation.week.read().key);
 async function write(page, text) {
   const start = page.locator("#weekEmptyStartReview");
@@ -108,17 +114,114 @@ both("another week opened on purpose stays open past midnight", SUNDAY_NIGHT, as
   assert.equal(await shownWeek(page), "2026-W51");
 });
 
-both("a reflection being written at midnight stays in its week, then the page follows", "2026-12-27T23:58:00", async page => {
+both("a reflection written straight through midnight stays in its week, then the page follows", "2026-12-27T23:58:00", async page => {
   await openView(page, "week");
-  await write(page, "Half a ");
-  await page.clock.fastForward("03:00");
-  await page.keyboard.type("sentence");
-  assert.deepEqual(await outputs(page), { "2026-W52": "Half a sentence" });
-  await page.clock.fastForward("08:00");
+  await write(page, "One");
+  for (const word of [" long", " example", " sentence"]) {
+    await page.clock.fastForward("04:00");
+    await page.keyboard.type(word);
+  }
+  assert.deepEqual(await outputs(page), { "2026-W52": "One long example sentence" });
+  await page.locator("#weekPageTitle").click(); // leaves the field: the edit is over
+  await page.clock.fastForward("01:01");
   assert.equal(await shownWeek(page), "2026-W53");
   assert.equal(await page.locator("#weeklyOutputText").inputValue(), "");
-  assert.deepEqual(await outputs(page), { "2026-W52": "Half a sentence" });
+  assert.deepEqual(await outputs(page), { "2026-W52": "One long example sentence" });
 });
+
+both("a goal submitted before midnight does not hold back the reflection after it", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await page.locator("#weeklyGoalInput").fill("Example goal");
+  await page.locator("#weeklyGoalInput").press("Enter");
+  await page.clock.fastForward("02:00");
+  await write(page, "Monday");
+  assert.deepEqual(await outputs(page), { "2026-W53": "Monday" });
+  assert.deepEqual(await goals(page), { "2026-W52": ["Example goal"] });
+});
+
+both("a goal typed across midnight belongs to the week it was started in, the next one to the new week", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await page.locator("#weeklyGoalInput").click();
+  await page.keyboard.type("First");
+  await page.clock.fastForward("02:00");
+  await page.keyboard.type(" goal");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second goal");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await goals(page), { "2026-W52": ["First goal"], "2026-W53": ["Second goal"] });
+});
+
+for (const [how, end] of Object.entries({
+  "left the field": page => page.locator("#weekPageTitle").click(),
+  "cleared the text": page => page.locator("#weeklyOutputText").press("ControlOrMeta+a").then(() => page.keyboard.press("Backspace")),
+})) both(`writing again after midnight, having ${how}, goes to the new week`, "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await write(page, "Sunday");
+  await page.clock.fastForward("02:00");
+  await end(page);
+  await write(page, "Monday");
+  const { "2026-W52": sunday = "", ...rest } = await outputs(page);
+  assert.equal(sunday, how === "left the field" ? "Sunday" : "");
+  assert.deepEqual(rest, { "2026-W53": "Monday" });
+});
+
+both("a text left open overnight is still that text; leaving the window ends it", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await write(page, "Sunday");
+  await page.clock.fastForward("08:00:00");
+  await page.keyboard.type(" evening");
+  assert.deepEqual(await outputs(page), { "2026-W52": "Sunday evening" });
+  await page.evaluate(() => { document.activeElement.blur(); window.dispatchEvent(new Event("focus")); });
+  assert.equal(await shownWeek(page), "2026-W53");
+});
+
+const openEditor = async page => { const start = page.locator("#weekEmptyStartReview"); if (await start.isVisible()) await start.click(); };
+
+both("dictation started before midnight is written to that week, also when its first words come later", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator(".week-review-content .field-voice-button").click();
+  await page.clock.fastForward("02:00");
+  await page.evaluate(() => speech.say("First words"));
+  await page.locator("#nextWorkspaceWeek").click();
+  await page.evaluate(() => { speech.say("Last words"); speech.end(); });
+  assert.deepEqual(await outputs(page), { "2026-W52": "First words\nLast words" });
+  await write(page, "Monday");
+  assert.deepEqual(await outputs(page), { "2026-W52": "First words\nLast words", "2026-W53": "Monday" });
+});
+
+both("dictation started after midnight goes to the new week, even right after typing", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await write(page, "Sunday");
+  await page.clock.fastForward("02:00");
+  await page.locator(".week-review-content .field-voice-button").click();
+  await page.evaluate(() => { speech.say("Monday"); speech.end(); });
+  assert.deepEqual(await outputs(page), { "2026-W52": "Sunday", "2026-W53": "Monday" });
+});
+
+both("the voice dialog of the hosted edition writes to the week it was opened in", "2026-12-27T23:58:30", async page => {
+  await page.route("**/api/voice-review", route => route.fulfill({ json: { reflection: "Spoken example", transcript: "Spoken example" } }));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    window.AudioContext = window.webkitAudioContext = undefined;
+    window.MediaRecorder = class extends EventTarget {
+      state = "inactive"; mimeType = "audio/webm";
+      start() { this.state = "recording"; }
+      stop() { this.state = "inactive"; this.dispatchEvent(Object.assign(new Event("dataavailable"), { data: new Blob(["x"]) })); this.dispatchEvent(new Event("stop")); }
+    };
+  });
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator(".week-review-content .field-voice-button").click();
+  await page.locator("#voiceReflectionDialog").waitFor({ state: "visible" });
+  await page.locator("#voicePrimary").click();
+  await page.locator("#voicePause").waitFor({ state: "visible" });
+  await page.clock.fastForward("02:00");
+  await page.locator("#voicePrimary").click();
+  await page.locator("#voiceSave").click();
+  await page.locator("#voiceReflectionDialog").waitFor({ state: "hidden" });
+  assert.deepEqual(await outputs(page), { "2026-W52": "Spoken example" });
+}, "mode=cloudflare");
 
 both("text started just after midnight, before the first check, goes to the new week", "2026-12-27T23:59:40", async page => {
   await openView(page, "week");
@@ -132,7 +235,7 @@ both("text started just after midnight, before the first check, goes to the new 
   assert.equal(await page.locator("#weeklyOutputText").inputValue(), "Plan for the new week");
 });
 
-both("last week opened on purpose while the page waits stays open", "2026-12-27T23:58:00", async page => {
+both("last week opened on purpose after midnight stays open", "2026-12-27T23:58:00", async page => {
   await openView(page, "week");
   await write(page, "Example");
   await page.clock.fastForward("03:00");

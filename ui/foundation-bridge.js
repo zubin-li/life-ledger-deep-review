@@ -6,6 +6,7 @@ import { toggleHabit, attachVoiceInput, isFutureDate } from "./today-actions.js"
 import { tr, languageText } from "./i18n.js";
 import { weekDaysWithCompletion, hydrateHairlineMounts, syncWeekReviewEmptyHint, renderWeekPromotedReview } from "./week-journal.js";
 import { pageState } from "./page.js";
+import { chooseWeek } from "./week-follow.js";
 import { weekDatesFromKey, isoDate, shiftWeekKey, isoWeekKey, weekDistance, countsTowardDaily, versionFor, monthKey } from "../core/model.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { switchToView, fitReviewText } from "./boot.js";
@@ -85,10 +86,11 @@ export function init() {
         updateData(data => { data.weeklyOutputs[key] = text; });
       },
       navigate(delta) {
-        pageState.weekChosenIn = isoWeekKey(new Date());
         const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(pageState.selectedWorkspaceWeek, delta);
-        if (next === pageState.selectedWorkspaceWeek) return;
-        pageState.selectedWorkspaceWeek = next; pageState.weekNavPulse = true; renderWeeklyWorkspace();
+        const same = next === pageState.selectedWorkspaceWeek;
+        chooseWeek(next);
+        if (same) return;
+        pageState.weekNavPulse = true; renderWeeklyWorkspace();
       },
       archive() { pageState.selectedArchiveWeek=pageState.selectedWorkspaceWeek; $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
       afterCommit() {

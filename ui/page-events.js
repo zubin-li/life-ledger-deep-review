@@ -2,7 +2,8 @@
 // Clicks on page elements are handled in their JSX; this is what has no element of its own.
 
 import { pageState } from "./page.js";
-import { isoDate, isoWeekKey } from "../core/model.js";
+import { isoDate } from "../core/model.js";
+import { followNewDay, bindWeekEdits } from "./week-follow.js";
 import { tr } from "./i18n.js";
 import { openCloudBaseAuth } from "./shell/CloudbaseAuth.jsx";
 import { renderAll, autoGrowTextarea } from "./page-render.js";
@@ -35,34 +36,8 @@ export function bindPageEvents() {
     lastReturnPull = Date.now();
     void pullCloudState();
   };
-  // A window left open overnight moves to the new day (M5-2): if Today was showing yesterday's date, it now shows
-  // today, so a morning check-in or mood is not filed under yesterday. A deliberately chosen other date stays.
-  // The Week page does the same on a new week (#113), but only after five minutes without typing there, so a
-  // reflection being written at midnight does not change weeks halfway. A week picked since then stays.
-  let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date()), weekTypedAt = 0;
-  document.addEventListener("input", event => { if (event.target.closest?.("#weekView")) weekTypedAt = Date.now(); });
-  const followNewDay = () => {
-    const now = isoDate(new Date()), week = isoWeekKey(new Date());
-    const newWeek = week !== shownWeek && Date.now() - weekTypedAt > 300000;
-    if (now === shownToday && !newWeek) return;
-    const wasOnToday = now !== shownToday && pageState.selectedPlanningDate === shownToday;
-    shownToday = now;
-    if (newWeek) {
-      if (pageState.selectedWorkspaceWeek === shownWeek && pageState.weekChosenIn !== week) pageState.selectedWorkspaceWeek = week;
-      shownWeek = week;
-    }
-    if (wasOnToday) {
-      pageState.cursor = new Date();
-      pageState.cursor.setHours(12, 0, 0, 0);
-      pageState.selectedPlanningDate = now;
-    }
-    renderAll();
-  };
   setInterval(followNewDay, 60000);
-  // Before an edit on the Week page takes effect: text started between midnight and the next check is Monday's.
-  for (const type of ["pointerdown", "keydown", "beforeinput"]) {
-    document.addEventListener(type, event => { if (event.target.closest?.("#weekView")) followNewDay(); }, true);
-  }
+  bindWeekEdits();
   window.addEventListener("focus", () => { followNewDay(); pullOnReturn(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { followNewDay(); pullOnReturn(); } });
   window.addEventListener("beforeinstallprompt", event => {

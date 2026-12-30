@@ -5,6 +5,7 @@ import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
 import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
+import { startWeekDictation } from "./week-follow.js";
 import { openMoodReasonDialog, setDailyToolPage } from "./views/DailyToolCard.jsx";
 import { showToast } from "./toast-store.js";
 import { renderDrawer, drawerIsOpen } from "./views/DayDrawer.jsx";
@@ -158,6 +159,7 @@ export function jumpToMonth(year, month) {
   void loadGoogleCalendarMonth(pageState.cursor);
 }
 
+// The weekly reflection's Dictate button.
 export function attachVoiceInput(field, existingButton) {
   if (!field || field.dataset.voice) return;
   field.dataset.voice = "1";
@@ -171,14 +173,15 @@ export function attachVoiceInput(field, existingButton) {
   shell.subscribe(label); // language change (the button lives as long as the page)
   let recognition = null;
   button.addEventListener("click", () => {
-    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] }); voiceTarget = startWeekDictation(() => Boolean($("#voiceReflectionDialog")?.open), text => appendToField(field, text)); pageState.voiceReflection.open(); return; }
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
+    const write = startWeekDictation(() => Boolean(recognition), text => appendToField(field, text));
     recognition = new Speech();
     recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
     recognition.interimResults = false;
     recognition.continuous = true;
-    recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+    recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) write(text); };
     recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
     recognition.onend = () => { recognition = null; button.classList.remove("is-listening"); label(); };
     recognition.start();
