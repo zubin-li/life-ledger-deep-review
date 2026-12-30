@@ -184,3 +184,56 @@ both("an unchanged sample is dropped at start; one without a mark is kept", asyn
   assert.equal((await read(page)).active, true);
   await assertKept(page);
 });
+
+// A sample written by an earlier release, as this version finds it: with an older persona number.
+const makeOlder = (page, change = "") => page.evaluate(async source => {
+  const key = "life-ledger-preview-demo-showcase-v1", state = JSON.parse(LifeLedgerStateStore.getItem(key));
+  state.meta.demo.persona -= 1;
+  new Function("data", source)(state);
+  LifeLedgerStateStore.setItem(key, JSON.stringify(state));
+  await LifeLedgerStateStore.flush();
+}, change);
+const persona = page => page.evaluate(() => LifeLedgerData.read().meta.demo.persona);
+
+both("a newer version of the sample replaces an unchanged older one, never one with the user's changes", async page => {
+  const current = await persona(page);
+  await makeOlder(page);
+  await page.reload();
+  await page.waitForFunction(version => LifeLedgerData.read().meta.demo.persona === version, current);
+  await clear(page).waitFor({ state: "visible" });
+  await update(page, WRITE);
+  await makeOlder(page);
+  await page.reload();
+  await page.waitForTimeout(800);
+  assert.deepEqual([(await read(page)).mine, await persona(page)], ["My own example", current - 1]);
+  await assertKept(page);
+});
+
+both("an older sample without a mark, or with a photo of the user's own, is not replaced either", async page => {
+  const current = await persona(page);
+  await makeOlder(page, "delete data.meta.demo.mark;");
+  await page.reload();
+  await page.waitForTimeout(800);
+  assert.equal(await persona(page), current - 1);
+  await page.goto(`${showcase}&demo-reset=1`);
+  await clear(page).waitFor({ state: "visible" });
+  await makeOlder(page);
+  await putPhoto(page, "life-ledger-photos-preview-demo-showcase-v1");
+  await page.reload();
+  await page.waitForTimeout(800);
+  assert.equal(await persona(page), current - 1);
+});
+
+both("Clear this device in Settings asks first behind the sample link too", async page => {
+  await update(page, WRITE);
+  await page.evaluate(() => { window.asked = []; window.appConfirm = async text => { asked.push(text); return false; }; });
+  await page.locator("#settingsButton").click();
+  await page.locator("#settingsClearLocal").click();
+  await page.waitForTimeout(800);
+  assert.equal((await read(page)).mine, "My own example");
+  assert.match(await page.evaluate(() => asked.join()), /^Clear local records\?.*cannot be undone/);
+  await page.evaluate(() => { window.appConfirm = async () => true; });
+  await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
+  await clear(page).waitFor({ state: "visible" });
+  assert.equal((await read(page)).mine, undefined);
+});

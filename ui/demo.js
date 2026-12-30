@@ -143,6 +143,16 @@ export function maybeApplyDemoWorkspace() {
   const dismissed = localStorage.getItem(demoDismissedStorageKey()) === "1";
   const storedRaw = pageState.stateStorage.getItem(pageState.STORAGE_KEY);
   if (!api.shouldSeedDemo({ eligible, dismissed, storedRaw, state: data() })) return;
+  if (!isDemoWorkspaceActive()) { seedSample(api); return; }
+  // An older sample is brought up to date only while it is unchanged.
+  void checkSampleUnchanged().then(unchanged => {
+    if (!unchanged) return;
+    seedSample(api);
+    renderAll();
+  });
+}
+
+function seedSample(api) {
   const demoAnchor = api.demoSeedAnchor?.(new Date()) ?? new Date();
   const demoState = api.buildDemoWorkspace({
     now: demoAnchor,
