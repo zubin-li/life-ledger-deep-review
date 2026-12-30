@@ -35,12 +35,21 @@ Create a focused branch, add tests where practical, and open a pull request desc
 
 ## Pull request flow (no chat message needed)
 
-The maintainer works through an AI agent, so a pull request is the whole hand-off:
+The maintainer works through an AI agent. Three places, one rule each, and all three are watched
+(about every 30 minutes), so there is no need to message anyone:
+
+| Where | Use it for | What happens |
+|---|---|---|
+| Pull request | code | automated review on every new head commit; merge needs the maintainer's approval |
+| Issue | a concrete bug or task | automated technical reply: is the cause right, which fix, which test, who does it next |
+| Discussion | an open idea or architecture tradeoff | same automated technical reply as an issue |
+
+Technical questions are settled in that reply. Only product or design decisions go to the maintainer himself.
 
 - Open the pull request; there is no need to message the maintainer. Keep work in progress as a draft — drafts are not reviewed.
 - Once all checks have finished on a new head commit, an automated read-only review is posted as a comment (one model family; two for changes to `public/`, data/sync/backup, auth, dependencies or CI). Fix must-fix items by pushing to the same pull request; it is reviewed again automatically.
 - When the review passes and every check is green, the maintainer approves that exact commit and it is merged. A new push after that restarts the review.
-- Need a product or design decision? Mention `@zubin-li` (or write `needs-owner`) in a pull request, issue or review comment, with the options stated. Mentions are picked up across the whole repository within about 30 minutes and reach the maintainer directly.
+- Need a product or design decision? Mention `@zubin-li` (or write `needs-owner`) in a pull request, issue, discussion or review comment, with the options stated. Mentions are picked up across the whole repository within about 30 minutes and reach the maintainer directly.
 - Changes under `public/` go live as soon as they merge; say what users will see.
 
 ## Where documentation lives
