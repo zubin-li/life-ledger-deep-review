@@ -11,6 +11,7 @@ import {
   openSheet, openImportWizard, openReviewSheet, openSettingsSheet, openEditSheet, openRecurringSheet,
   addRecurringFromCandidate, openIconPicker,
 } from "../money-ui.js";
+import { budgetUse } from "../../core/page-figures.js";
 import { afterRender } from "../motion.js";
 import { PageArt } from "../kit/PageArt.jsx";
 
@@ -165,9 +166,8 @@ function Overview({ ledger, mm, prev, ym, coverageLedger }) {
     && coverage.end >= monthEndDate && monthEndDate < now;
   let budgetBox = null;
   if (budget > 0) {
-    const used = mm.variableMinor / budget;
+    const { used, left } = budgetUse(budget, mm.variableMinor);
     const pace = now.startsWith(ym) ? Number(now.slice(8, 10)) / mm.days.length : (now > ym ? 1 : 0);
-    const left = budget - mm.variableMinor;
     budgetBox = (
       <div className="money-budget">
         <div className={`money-budget-track ${used > 1 ? "is-over" : ""}`}><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, used)).toFixed(3)})` }}></i><s style={{ left: `${(pace * 100).toFixed(1)}%` }}></s></div>

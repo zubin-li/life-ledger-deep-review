@@ -12,6 +12,7 @@ import { runSubmitButton } from "../kit/submit.js";
 import { toggleHabit } from "../today-actions.js";
 import { tr, languageText } from "../i18n.js";
 import { isoDate, parseDate, countsTowardDaily, periodTargetFor, trackingModeFor, versionFor } from "../../core/model.js";
+import { versionFromDraft, writeVersion } from "../../core/habit-versions.js";
 import { displayHabitName, iconKey } from "../page-language.js";
 import { getLog, habitMetaLabel } from "../habit-model.js";
 import { deleteHabitFromInspector, deleteHabit } from "../habit-edits.js";
@@ -42,25 +43,6 @@ function store(initial) {
 }
 const useStore = s => useSyncExternalStore(s.subscribe, s.get, s.get);
 
-function versionFromDraft(d) {
-  const measured = d.trackingMode === "measured";
-  return {
-    trackingMode: measured ? "measured" : "check",
-    note: String(d.note || "").trim(),
-    target: measured ? +d.target : 1,
-    unit: measured ? String(d.unit || "").trim() : "",
-    frequency: d.frequency,
-    scheduleTime: d.scheduleTime || "",
-    periodTarget: d.frequency === "daily" ? null : +d.periodTarget,
-    weeklyTarget: d.frequency === "weekly" ? +d.periodTarget : null,
-    countsTowardDaily: Boolean(d.countsTowardDaily),
-    effectiveDate: d.effectiveDate,
-  };
-}
-function writeVersion(habit, version) {
-  habit.versions = habit.versions.filter(item => item.effectiveDate !== version.effectiveDate);
-  habit.versions.push(version);
-}
 const frequencyOptions = () => (
   <>
     <option value="daily">{tr("habits.daily")}</option>
