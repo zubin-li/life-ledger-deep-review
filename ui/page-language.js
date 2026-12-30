@@ -5,7 +5,7 @@ import { tr } from "./i18n.js";
 import { pageState } from "./page.js";
 import { setSaveMode } from "./data-bridge.js";
 import { iconCatalog, defaultHabitIcons, $, $$ } from "./runtime.js";
-import { demoWorkspaceApi, isDemoWorkspaceActive } from "./demo.js";
+import { adjustSample, demoWorkspaceApi, isDemoWorkspaceActive } from "./demo.js";
 import { renderDeviceProfile } from "./profile-settings.js";
 
 export function weekdayName(day) { return pageState.i18n[pageState.currentLang].weekdayNames[day]; }
@@ -78,9 +78,8 @@ function relocalizeDemo() {
   const { store } = globalThis.LifeLedgerCore;
   let next = api.relocalizeDemoWorkspace(store.getState(), pageState.currentLang);
   if (window.LifeLedgerLedger?.relocalizeDemoLedger) next = { ...next, ledger: window.LifeLedgerLedger.relocalizeDemoLedger(next.ledger, pageState.currentLang) };
-  store.replaceState(next);
   pageState.demoLanguageSynced = pageState.currentLang;
-  store.save({ skipCloud: true });
+  adjustSample(next, { skipCloud: true });
 }
 
 export function applyLanguage() {

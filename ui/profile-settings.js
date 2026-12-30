@@ -4,7 +4,7 @@ import { pageState } from "./page.js";
 import { readData, updateData } from "./data-store.js";
 import { saveModeTitle, saveStatus, profileSaveModeText } from "./data-bridge.js";
 import { tr, languageText } from "./i18n.js";
-import { demoWorkspaceApi, demoDismissedStorageKey } from "./demo.js";
+import { demoWorkspaceApi, demoDismissedStorageKey, markSample, sampleLooksUnchanged } from "./demo.js";
 import { quoteFor, applyFont, applyTheme, applyLanguage, parseCustomQuotes } from "./page-language.js";
 import { renderAll, pulseModalDialog } from "./page-render.js";
 import { $, reloadAfterSave, removeLocalKeys, lifeLedgerStorageKeys, wipeLocalRecords, removeDemoWallPhotos } from "./runtime.js";
@@ -96,9 +96,10 @@ export function saveQuoteSettings(mode, text) {
 export function navOrder() { return coreNavigation.navOrder(coreNavigation.readSavedOrder(localStorage), pageState.NAV_PAGES, pageState.hostedCloudMode); }
 export function demoNoticeFacts() {
   const api = demoWorkspaceApi();
-  if (!api?.isDemoActive(readData())) return { demo: false, demoPreview: false, demoMessage: "", demoClear: "", demoReset: "" };
+  if (!api?.isDemoActive(readData())) return { demo: false, demoUnchanged: false, demoPreview: false, demoMessage: "", demoClear: "", demoReset: "" };
   const copy = api.demoNoticeCopy(pageState.currentLang);
-  return { demo: true, demoPreview: pageState.previewName === api.DEMO_PREVIEW_ID, demoMessage: copy.message, demoClear: copy.clear, demoReset: copy.previewReset };
+  const unchanged = sampleLooksUnchanged();
+  return { demo: true, demoUnchanged: unchanged, demoPreview: pageState.previewName === api.DEMO_PREVIEW_ID, demoMessage: unchanged ? copy.message : copy.changed, demoClear: copy.clear, demoReset: copy.previewReset };
 }
 // What the React shell (ui/shell) shows from state still owned here.
 
@@ -229,7 +230,7 @@ export async function loadMacSample() {
       demoAnchor,
     ) ?? demoState.focusSessions;
   }
-  pageState.coreStore.replaceState({ ...pageState.cloneData(pageState.seed), ...demoState });
+  pageState.coreStore.replaceState(markSample({ ...pageState.cloneData(pageState.seed), ...demoState }));
   pageState.coreStore.save();
   reloadAfterSave();
 }

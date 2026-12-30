@@ -24,6 +24,28 @@ export function wipeLocalRecords() {
 export function removeLocalKeys() {
   lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !pageState.KEEP_ON_CLEAR.has(key)).forEach(key => pageState.stateStorage.removeItem(key));
 }
+// Photos and insight originals of the user's own on this device (the sample's wall photos are "demo-*"). They are
+// not part of the records. Anything that cannot be read counts as "yes".
+export async function hasOwnMedia() {
+  if (pageState.hostedCloudMode) return true; // the cloud's photos are not listed here
+  const ns = window.LifeLedgerStorageSuffix || "";
+  const names = ["life-ledger-photos", "life-ledger-insights", "life-ledger-wall", "life-ledger-wall-2", "life-ledger-wall-3"];
+  const found = await Promise.all(names.map(name => new Promise(done => {
+    let missing = false;
+    const request = indexedDB.open(name + ns);
+    request.onupgradeneeded = () => { missing = true; request.transaction.abort(); }; // no such database: do not create it
+    request.onerror = event => { event.preventDefault(); done(!missing); };
+    request.onsuccess = () => {
+      const db = request.result, finish = value => { db.close(); done(value); };
+      try {
+        const keys = db.transaction(db.objectStoreNames[0]).objectStore(db.objectStoreNames[0]).getAllKeys();
+        keys.onsuccess = () => finish(keys.result.some(key => !String(key).startsWith("demo-")));
+        keys.onerror = () => finish(true);
+      } catch { finish(true); }
+    };
+  }))).catch(() => [true]);
+  return found.includes(true);
+}
 export function removeDemoWallPhotos() {
   const ns = window.LifeLedgerStorageSuffix || "";
   return Promise.all(["", "-2", "-3"].map(suffix => new Promise(done => {

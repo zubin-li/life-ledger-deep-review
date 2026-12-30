@@ -237,7 +237,7 @@ test("demo workspace localizes starter habit names per lang", () => {
 test("localized notice copy exists for en, zh, and de", () => {
   for (const lang of ["en", "zh", "de"]) {
     const copy = demoNoticeCopy(lang);
-    assert.ok(copy.message && copy.clear && copy.confirm && copy.cleared);
+    assert.ok(copy.message && copy.changed && copy.clear && copy.confirm && copy.cleared && copy.kept);
   }
 });
 

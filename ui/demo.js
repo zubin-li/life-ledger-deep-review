@@ -4,7 +4,7 @@
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderAll } from "./page-render.js";
-import { removeDemoWallPhotos, wipeLocalRecords, calendarPhotosByDate } from "./runtime.js";
+import { hasOwnMedia, removeDemoWallPhotos, wipeLocalRecords, calendarPhotosByDate } from "./runtime.js";
 import { isoDate } from "../core/model.js";
 const store = () => globalThis.LifeLedgerCore.store;
 const data = () => store().getState();
@@ -19,6 +19,41 @@ export function demoDismissedStorageKey() {
 
 export function isDemoWorkspaceActive() {
   return Boolean(demoWorkspaceApi()?.isDemoActive(data()));
+}
+
+// Is the sample still exactly as the app wrote it? The app leaves a mark over every part of the records except
+// `meta`; any difference, or no mark (samples from earlier versions), counts as the user's own change.
+function recordsMark(workspace) {
+  const { meta, ...records } = workspace;
+  // Opening Money normalises the ledger in place; that is not an edit.
+  if (records.ledger) records.ledger = window.LifeLedgerLedger.normalize(records.ledger);
+  const text = globalThis.LifeLedgerCore.parts.canonicalJson(records);
+  return `${text.length}-${globalThis.LifeLedgerCore.backup.crc32(new TextEncoder().encode(text))}`;
+}
+export function markSample(workspace) {
+  return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
+}
+const recordsUnchanged = () => isDemoWorkspaceActive() && data().meta.demo.mark === recordsMark(data());
+
+// The app's own adjustments (dates, language) keep an unchanged sample unchanged.
+export function adjustSample(next, options) {
+  store().replaceState(recordsUnchanged() ? markSample(next) : next);
+  store().save(options);
+}
+
+// For the notice, which asks on every shell update: one answer per saved revision. Hidden until photos were checked.
+let ownMedia = true, shown = { revision: -1, unchanged: false };
+export function sampleLooksUnchanged() {
+  if (ownMedia) return false;
+  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: recordsUnchanged() };
+  return shown.unchanged;
+}
+// The deciding check: photos first, then the records with nothing awaited in between.
+export async function checkSampleUnchanged() {
+  if (!isDemoWorkspaceActive()) return false;
+  ownMedia = await hasOwnMedia();
+  renderDemoNotice();
+  return !ownMedia && recordsUnchanged();
 }
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */
@@ -95,12 +130,13 @@ export function maybeApplyDemoWorkspace() {
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
   // A device that still holds the sample drops it once at boot; the pre-sample backup in Settings stays.
   if (!showcase) {
-    // A demo marker alone does not prove the workspace is fictional (M2-9): drop it at boot only while
-    // nothing was saved since it was seeded; otherwise keep it until the user clears it in Settings.
-    // ponytail: "untouched" = updatedAt within a minute of seededAt; a per-record origin tag is the upgrade.
-    const meta = data().meta || {};
-    const untouched = Math.abs((Number(meta.updatedAt) || 0) - Date.parse(meta.demo?.seededAt || "")) < 60_000;
-    if (localEdition && api.isDemoActive(data()) && untouched) dropSampleWorkspace(api);
+    // A demo marker alone does not prove the workspace is fictional (M2-9): drop it at boot only while it is
+    // unchanged; otherwise keep it until the user clears it in Settings.
+    if (localEdition) void checkSampleUnchanged().then(unchanged => {
+      if (!unchanged) return;
+      dropSampleWorkspace(api);
+      renderAll();
+    });
     return;
   }
   const eligible = true;
@@ -130,7 +166,7 @@ export function maybeApplyDemoWorkspace() {
       demoAnchor,
     ) ?? demoState.focusSessions;
   }
-  store().replaceState({ ...pageState.cloneData(pageState.seed), ...demoState });
+  store().replaceState(markSample({ ...pageState.cloneData(pageState.seed), ...demoState }));
   store().save();
 }
 
@@ -139,8 +175,7 @@ export function maybeRealignDemoInsights() {
   if (!api?.needsDemoInsightAlign?.(data())) return;
   const patch = api.realignDemoInsights(data(), window.LifeLedgerLedger, new Date());
   if (!patch) return;
-  store().replaceState({ ...data(), ...patch });
-  store().save();
+  adjustSample({ ...data(), ...patch });
 }
 
 export function maybeClipDemoLedgerFuture() {
@@ -150,8 +185,7 @@ export function maybeClipDemoLedgerFuture() {
   const real = isoDate(new Date());
   const next = clip(data().ledger, real);
   if (next === data().ledger || !next) return;
-  store().replaceState({ ...data(), ledger: next });
-  store().save();
+  adjustSample({ ...data(), ledger: next });
 }
 
 export function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
@@ -168,11 +202,21 @@ export function dropSampleWorkspace(api) {
   store().save();
 }
 
+// Checked again after the answer: the records can change while the question is open (a sync, another card).
+async function confirmClearSample(copy) {
+  if (await checkSampleUnchanged()) {
+    if (!(await window.appConfirm(copy.confirm))) return false;
+    if (await checkSampleUnchanged()) return true;
+  }
+  showToast(copy.kept);
+  return false;
+}
+
 export async function clearDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(data())) return;
   const copy = api.demoNoticeCopy(pageState.currentLang);
-  if (!(await window.appConfirm(copy.confirm))) return;
+  if (!(await confirmClearSample(copy))) return;
   dropSampleWorkspace(api);
   renderDemoNotice();
   renderAll();
@@ -183,7 +227,7 @@ export async function resetPreviewDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api || pageState.previewName !== api.DEMO_PREVIEW_ID) return;
   const copy = api.demoNoticeCopy(pageState.currentLang);
-  if (!(await window.appConfirm(copy.confirm))) return;
+  if (!(await confirmClearSample(copy))) return;
   pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
   localStorage.removeItem(demoDismissedStorageKey());
   store().replaceState(store().loadState());

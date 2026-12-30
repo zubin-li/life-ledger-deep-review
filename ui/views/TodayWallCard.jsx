@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readData, renderView, updateData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
+import { checkSampleUnchanged } from "../demo.js";
 import { useTw } from "./today-widget-text.js";
 import { NS, readPref, savePref } from "./today-prefs.js";
 import { Art } from "./TodayWidgetShells.jsx";
@@ -106,7 +107,7 @@ function makeWall(id, suffix) {
         w.at = Math.max(0, w.rows.length - files.length);
         return cloudOn() ? "wallCloud" : "wallLocal"; // says where it was really saved (M5-25)
       } catch (e) { return e.message === "invalid" ? "invalidMedia" : "storageError"; }
-      finally { w.emit(); }
+      finally { w.emit(); void checkSampleUnchanged(); }
     },
     commit() { const row = w.rows[w.at]; if (row) store.put(row).catch(() => {}); w.emit(); },
     async remove() {
@@ -114,7 +115,7 @@ function makeWall(id, suffix) {
       if (!row) return;
       // Kept on screen when the delete failed, so it does not come back later by surprise (M5-17).
       try { await store.delete(row.id); } catch { return "storageError"; }
-      w.rows.splice(w.at, 1); w.at = Math.max(0, Math.min(w.at, w.rows.length - 1)); w.emit();
+      w.rows.splice(w.at, 1); w.at = Math.max(0, Math.min(w.at, w.rows.length - 1)); w.emit(); void checkSampleUnchanged();
     },
     // The sample workspace starts with a filled, visible photo wall (persona photos stored like user media).
     async seedDemo(names) {
