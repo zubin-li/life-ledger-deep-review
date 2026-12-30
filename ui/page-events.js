@@ -2,7 +2,7 @@
 // Clicks on page elements are handled in their JSX; this is what has no element of its own.
 
 import { pageState } from "./page.js";
-import { isoDate } from "../core/model.js";
+import { isoDate, isoWeekKey } from "../core/model.js";
 import { tr } from "./i18n.js";
 import { openCloudBaseAuth } from "./shell/CloudbaseAuth.jsx";
 import { renderAll, autoGrowTextarea } from "./page-render.js";
@@ -37,12 +37,20 @@ export function bindPageEvents() {
   };
   // A window left open overnight moves to the new day (M5-2): if Today was showing yesterday's date, it now shows
   // today, so a morning check-in or mood is not filed under yesterday. A deliberately chosen other date stays.
-  let shownToday = isoDate(new Date());
+  // The Week page does the same on a new week (#113), but only after five minutes without typing there, so a
+  // reflection being written at midnight does not change weeks halfway.
+  let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date()), weekTypedAt = 0;
+  document.addEventListener("input", event => { if (event.target.closest?.("#weekView")) weekTypedAt = Date.now(); });
   const followNewDay = () => {
-    const now = isoDate(new Date());
-    if (now === shownToday) return;
-    const wasOnToday = pageState.selectedPlanningDate === shownToday;
+    const now = isoDate(new Date()), week = isoWeekKey(new Date());
+    const newWeek = week !== shownWeek && Date.now() - weekTypedAt > 300000;
+    if (now === shownToday && !newWeek) return;
+    const wasOnToday = now !== shownToday && pageState.selectedPlanningDate === shownToday;
     shownToday = now;
+    if (newWeek) {
+      if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
+      shownWeek = week;
+    }
     if (wasOnToday) {
       pageState.cursor = new Date();
       pageState.cursor.setHours(12, 0, 0, 0);

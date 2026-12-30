@@ -7,6 +7,9 @@ All notable changes are documented here.
 - Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
 - Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
+- Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).
+- Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week. A week opened on purpose stays open (#113).
+- Money: old imports get today's category rules before fixed items are posted, so an import that already pays a fixed item is no longer counted twice (#114).
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 
