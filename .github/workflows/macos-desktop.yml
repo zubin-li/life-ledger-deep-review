@@ -27,7 +27,11 @@ permissions:
 jobs:
   macos-desktop:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: macos-15
+    # GitHub's free arm64 macOS pool has been short since Nov 2026 (jobs cancelled with "not acquired by
+    # Runner of type hosted"; GitHub expects relief over Jan-Feb 2027). The Intel pool is rarely short, so this
+    # verification build runs there. It still builds and tests the app on macOS; release.yml keeps its own runner.
+    # Move back to macos-15 when the arm64 queue is healthy again; macos-15-intel retires 2027-11.
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
