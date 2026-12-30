@@ -115,8 +115,9 @@ const voiceContext = () => ({
 // The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
 export function renderHomeJournal() {
   renderView("homeJournal");
-  // While the dialog records for another field, the day's habits and goals must not get into that request.
-  if (voiceTarget && $("#voiceReflectionDialog")?.open) return;
+  // An open dialog keeps what it was opened with: another field's request must not get the day's habits and goals,
+  // and a recording of the day itself stays with that day when midnight passes.
+  if ($("#voiceReflectionDialog")?.open) return;
   pageState.voiceReflection?.setContext(voiceContext());
 }
 

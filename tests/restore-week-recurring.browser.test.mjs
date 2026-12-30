@@ -308,11 +308,61 @@ both(`the voice dialog ${label} writes to its week and sends nothing of the day'
   assert.equal(part(sent[0], "contextTerms"), "[]");
   assert.equal(part(sent[0], "date"), late ? "2026-12-27" : "2026-12-28");
   assert.doesNotMatch(sent[0], /Private/);
-  // Today's own dictation has the day's context again.
-  await page.evaluate(() => LifeLedgerPage.renderAll());
-  await openView(page, "today");
-  assert.equal(await page.evaluate(() => Boolean(LifeLedgerPage.page.voiceReflection)), true);
 }, "mode=cloudflare");
+
+both("the day's own recording keeps its day and its context when midnight passes", "2026-12-27T23:58:30", async page => {
+  const sent = await fakeRecorder(page);
+  await page.route("**/api/state*", route => route.fulfill({ json: { ok: true, revision: 1 } }));
+  await seedPrivate(page);
+  await openView(page, "today");
+  await page.locator("#voiceReflectionButton").click();
+  await page.locator("#voicePrimary").click();
+  await page.locator("#voicePause").waitFor({ state: "visible" });
+  await page.clock.fastForward("02:00");
+  assert.equal(await page.evaluate(() => LifeLedgerPage.page.selectedPlanningDate), "2026-12-28", "Today itself moves on");
+  await page.locator("#voicePrimary").click();
+  await page.locator("#voiceSave").click();
+  await page.waitForFunction(() => Object.values(LifeLedgerData.read().logs).some(log => /Spoken example/.test(log.note || "")));
+  assert.equal(part(sent[0], "date"), "2026-12-27");
+  assert.match(part(sent[0], "contextTerms"), /Private habit/);
+  assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).filter(([, log]) => /Spoken/.test(log.note || "")).map(([date]) => date)), ["2026-12-27"]);
+}, "mode=cloudflare");
+
+both("leaving Today ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
+  await page.locator("#journalDictate").click();
+  await page.locator("#journalDictate.is-listening").waitFor();
+  await openView(page, "week");
+  assert.equal(await page.locator("#journalDictate.is-listening").count(), 0);
+});
+
+// What the cards themselves show and write to, not only the page header.
+const cardWeeks = page => page.evaluate(() => ["weeklyOutputText", "weeklyGoalInput"].map(id => document.getElementById(id).dataset.week));
+for (const [field, week] of [["#weeklyGoalInput", "goal"], ["#weeklyOutputText", "reflection"]]) both(`"This week" brings a ${week} card held over midnight along`, "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator(field).click();
+  await page.keyboard.type("Sunday");
+  await page.clock.fastForward("02:00");
+  assert.equal(await shownWeek(page), "2026-W53");
+  await page.locator("#currentWorkspaceWeek").click();
+  assert.deepEqual(await cardWeeks(page), ["2026-W53", "2026-W53"]);
+  if (week === "reflection") {
+    await write(page, "Monday");
+    assert.deepEqual(await outputs(page), { "2026-W52": "Sunday", "2026-W53": "Monday" });
+  } else {
+    await page.locator(field).click();
+    await page.keyboard.type("Monday");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await goals(page), { "2026-W53": ["Monday"] });
+  }
+});
+
+both("opening Week right after midnight shows the new week at once", "2026-12-27T23:59:50", async page => {
+  await openView(page, "today");
+  await page.clock.pauseAt(new Date("2026-12-28T00:00:05"));
+  await openView(page, "week");
+  assert.deepEqual([await shownWeek(page), ...await cardWeeks(page)], ["2026-W53", "2026-W53", "2026-W53"]);
+});
 
 both("the voice dialog opens after midnight although Today shows a future day", "2026-12-27T23:59:40", async page => {
   await fakeRecorder(page);
@@ -375,15 +425,19 @@ both("last week opened on purpose after midnight stays open", "2026-12-27T23:58:
   assert.equal(await shownWeek(page), "2026-W52");
 });
 
-const seedOldImport = page => page.evaluate(() => LifeLedgerData.update(data => {
+// One fixed item, monthly or weekly, and what is there for it: an import still in its old category, or nothing.
+const seedOldImport = (page, { cadence = "monthly", paid = true, replace = false } = {}) => page.evaluate(({ cadence, paid, replace }) => {
   const L = LifeLedgerLedger, ledger = L.normalize(L.emptyLedger(), { lang: "en" });
   const category = slug => ledger.categories.find(item => item.defaultSlug === slug).id;
-  const now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  const now = new Date(), date = LifeLedgerPage.isoDate(cadence === "weekly" ? now : new Date(now.getFullYear(), now.getMonth(), 1));
   const shared = { accountId: ledger.accounts[0].id, amountMinor: -2500, currency: "EUR", note: "Example Fahrschule" };
-  ledger.recurring = [{ ...shared, id: "rec-lessons", label: "Example Fahrschule", categoryId: category("education"), dayOfMonth: 1, cadence: "monthly" }];
-  ledger.transactions = [{ ...shared, id: "imported", categoryId: category("other"), date, source: "import" }];
-  data.ledger = ledger;
-}));
+  ledger.recurring = [{ ...shared, id: "rec-lessons", label: "Example Fahrschule", categoryId: category("education"), dayOfMonth: 1, weekday: now.getDay(), cadence }];
+  ledger.transactions = paid ? [{ ...shared, id: "imported", categoryId: category("other"), date, source: "import" }] : [];
+  if (!replace) { LifeLedgerData.update(data => { data.ledger = ledger; }); return; }
+  // As a restore or a sync does it: the whole state is another object from now on.
+  LifeLedgerCore.store.replaceState({ ...structuredClone(LifeLedgerData.read()), ledger });
+  LifeLedgerCore.store.save();
+}, { cadence, paid, replace });
 async function openMoney(page) {
   await openView(page, "ledger");
   await page.locator("#ledgerView .money-page").waitFor();
@@ -393,15 +447,22 @@ async function openMoney(page) {
   });
 }
 
-both("an old import that pays a fixed item is not posted again", null, async page => {
-  await seedOldImport(page);
+const FIRST_WEDNESDAY = "2026-12-02T12:00:00"; // the first one of the month, so a weekly item is due once
+for (const cadence of ["monthly", "weekly"]) both(`an old import that pays a ${cadence} fixed item is not posted again`, FIRST_WEDNESDAY, async page => {
+  await seedOldImport(page, { cadence });
   await page.reload();
   assert.deepEqual(await openMoney(page), [["imported", "education"]]);
+});
+
+both("a fixed item that nothing has paid is still posted when Money opens", FIRST_WEDNESDAY, async page => {
+  await seedOldImport(page, { paid: false });
+  await page.reload();
+  assert.deepEqual(await openMoney(page), [["auto-rec-lessons-2026-12", "education"]]);
 });
 
 both("the same holds for records replaced after Money was already open", null, async page => {
   await openMoney(page);
   await openView(page, "today");
-  await seedOldImport(page);
+  await seedOldImport(page, { replace: true });
   assert.deepEqual(await openMoney(page), [["imported", "education"]]);
 });

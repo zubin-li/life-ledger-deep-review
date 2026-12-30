@@ -6,7 +6,7 @@
 import { pageState } from "./page.js";
 import { isoDate, isoWeekKey } from "../core/model.js";
 import { updateData } from "./data-store.js";
-import { renderAll } from "./page-render.js";
+import { renderAll, renderWeeklyWorkspace } from "./page-render.js";
 
 let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date());
 const edits = { reflection: null, goal: null }; // { week, over } of the text being typed in that card
@@ -42,6 +42,7 @@ export function chooseWeek(key) {
   pageState.selectedWorkspaceWeek = key;
   shownWeek = isoWeekKey(new Date());
   edits.reflection = edits.goal = null;
+  renderWeeklyWorkspace(); // also for the week already on screen: a card may still have been on another one
 }
 
 // The Week page goes out of sight: what was typed is finished, and the microphone never stays on unseen.

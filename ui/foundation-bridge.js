@@ -1,6 +1,6 @@
 // Moved from ui/legacy/13-foundation-bridge.js, ui/legacy/14-today.js (the old public/app.js).
 import { readData, updateData } from "./data-store.js";
-import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, renderWeeklyWorkspace, motionAllowed, currentWeekRevision } from "./page-render.js";
+import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, motionAllowed, currentWeekRevision } from "./page-render.js";
 import { $, colors } from "./runtime.js";
 import { toggleHabit, attachVoiceInput, isFutureDate } from "./today-actions.js";
 import { tr, languageText } from "./i18n.js";
@@ -89,10 +89,8 @@ export function init() {
       },
       navigate(delta) {
         const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(pageState.selectedWorkspaceWeek, delta);
-        const same = next === pageState.selectedWorkspaceWeek;
+        if (next !== pageState.selectedWorkspaceWeek) pageState.weekNavPulse = true;
         chooseWeek(next);
-        if (same) return;
-        pageState.weekNavPulse = true; renderWeeklyWorkspace();
       },
       archive() { pageState.selectedArchiveWeek=cardWeek("reflection"); $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedArchiveWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
       afterCommit() {
