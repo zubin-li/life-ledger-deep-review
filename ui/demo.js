@@ -34,7 +34,7 @@ export function markSample(workspace) {
   return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
 }
 // Asked before every step that rewrites, clips or drops the sample's records. A changed sample is the user's data.
-export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && data().meta.demo.mark === recordsMark(data());
+export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
 
 // The app's own adjustments (dates, language): only for an unchanged sample, which they leave unchanged.
 export function adjustSample(next, options) {

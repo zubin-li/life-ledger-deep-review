@@ -292,10 +292,20 @@ both("restoring one day keeps what was added to the sample; an unchanged sample 
   assert.deepEqual([(await read(page)).logs, (await read(page)).active], [1, false]);
 });
 
-both("a full backup from before the ledger existed keeps entries added to the sample, and says the sample is still there", async page => {
+both("a complete restore replaces a changed sample entirely, and undoing it brings back the entry and the notice", async page => {
   await update(page, ADD_ENTRY("mine-1", "My own entry", 0));
+  // Neither plans nor a ledger in the file: nothing of the sample may slip into the restored records.
   await restoreFile(page, { ...DAY_FILE, scope: "all" });
-  assert.deepEqual([await ledgerNotes(page), await noteOn(page, "2020-02-02"), (await read(page)).logs], [["My own entry"], "From the backup", 1]);
+  assert.deepEqual(await page.evaluate(() => { const data = LifeLedgerData.read(); return [Object.keys(data.logs), data.ledger?.transactions?.length || 0, data.planning?.phases?.length || 0]; }), [["2020-02-02"], 0, 0]);
+  assert.equal((await read(page)).active, false);
+  assert.equal(await page.locator("#demoWorkspaceNotice").isHidden(), true);
+  await page.evaluate(() => LifeLedgerPage.openBackupDialog("import"));
+  await page.locator("#undoRestore").click();
+  await page.waitForFunction(() => LifeLedgerData.read().meta?.demo?.active);
+  await page.evaluate(() => document.querySelector("#exportDialog").close());
+  assert.deepEqual(await ledgerNotes(page), ["My own entry"]);
+  await assertKept(page);
+  await page.reload();
   await assertKept(page);
 });
 

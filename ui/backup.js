@@ -337,27 +337,25 @@ export async function restorePendingImport() {
   const beforeRestore = pageState.cloneData(readData());
   const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const demoWasActive = isDemoWorkspaceActive();
-  // Only an unchanged sample may give way to a blank base; one with the user's changes is treated like any records.
-  const sampleIsBlank = demoWasActive && sampleRecordsUnchanged();
+  // A complete restore replaces everything, as its question says, and Undo brings it back. A merge starts from blank
+  // records only instead of an unchanged sample; into one with the user's changes it merges like into any records.
+  const sampleEnds = demoWasActive && (isComplete || sampleRecordsUnchanged());
   const restored = isComplete
     ? pageState.cloneData(pageState.pendingImport.data)
-    : mergeBackupData(sampleIsBlank ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
+    : mergeBackupData(sampleEnds ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
   // Older full exports omitted planning. Absence is not a request to erase local phases.
-  if (isComplete && !sampleIsBlank && restored.planning === undefined && readData().planning !== undefined) {
+  if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
     restored.planning = pageState.cloneData(readData().planning);
   }
   // Backups from before the ledger existed have none: keep the current one rather than erasing it here while
   // other devices put it back on the next sync (M2-15).
-  if (isComplete && !sampleIsBlank && restored.ledger === undefined && readData().ledger !== undefined) {
+  if (isComplete && !demoWasActive && restored.ledger === undefined && readData().ledger !== undefined) {
     restored.ledger = pageState.cloneData(readData().ledger);
   }
-  // Same for the synced name and photo: a backup never carries the record's copy, so keep it (M2-25).
-  if (isComplete && !sampleIsBlank && restored.profile === undefined && readData().profile !== undefined) {
+  // Same for the synced name and photo: a backup never carries the record's copy, so keep it (M2-25). The sample has none.
+  if (isComplete && restored.profile === undefined && readData().profile !== undefined) {
     restored.profile = pageState.cloneData(readData().profile);
   }
-  // Sample records that stay (a merge, or a ledger the file does not have) keep the notice that says so.
-  const sampleStays = demoWasActive && !sampleIsBlank && (!isComplete || ["planning", "ledger"].some(part => pageState.pendingImport.data[part] === undefined && restored[part] !== undefined));
-  if (sampleStays) restored.meta = { ...restored.meta, demo: pageState.cloneData(readData().meta.demo) };
   // A day that already holds three photos must not stop the restore there and skip every later day: that one
   // photo is left out and counted, the rest go on (M2-18). Any other failure still stops before the records are
   // replaced; photos already written carry their backup id, so retrying does not add them twice.
@@ -407,7 +405,7 @@ export async function restorePendingImport() {
   let replacementText;
   try {
   pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
-  if (demoWasActive && !sampleStays) {
+  if (sampleEnds) {
     dismissDemoMetadataAfterRestore();
     stripDemoCalendarPhotos();
   }
@@ -450,7 +448,10 @@ export async function undoLastRestore() {
     if (hasPreferences && (safety.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(safety.preferences))) {
       throw new Error("invalid-restore-safety-preferences");
     }
-    const previous = importedPayload(legacyRawState ? safety : safety.state).data;
+    const previousState = legacyRawState ? safety : safety.state;
+    const previous = importedPayload(previousState).data;
+    // Sample records come back with the notice that says what they are.
+    if (previousState.meta?.demo) previous.meta = { ...previous.meta, demo: previousState.meta.demo };
     validated = true;
     // Keep the post-restore edits recoverable even though undo replaces the workspace.
     const historyKey = `${pageState.RESTORE_SAFETY_KEY}-history`;
