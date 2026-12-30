@@ -38,7 +38,7 @@ export function bindPageEvents() {
   // A window left open overnight moves to the new day (M5-2): if Today was showing yesterday's date, it now shows
   // today, so a morning check-in or mood is not filed under yesterday. A deliberately chosen other date stays.
   // The Week page does the same on a new week (#113), but only after five minutes without typing there, so a
-  // reflection being written at midnight does not change weeks halfway.
+  // reflection being written at midnight does not change weeks halfway. A week picked since then stays.
   let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date()), weekTypedAt = 0;
   document.addEventListener("input", event => { if (event.target.closest?.("#weekView")) weekTypedAt = Date.now(); });
   const followNewDay = () => {
@@ -48,7 +48,7 @@ export function bindPageEvents() {
     const wasOnToday = now !== shownToday && pageState.selectedPlanningDate === shownToday;
     shownToday = now;
     if (newWeek) {
-      if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
+      if (pageState.selectedWorkspaceWeek === shownWeek && pageState.weekChosenIn !== week) pageState.selectedWorkspaceWeek = week;
       shownWeek = week;
     }
     if (wasOnToday) {
@@ -59,6 +59,10 @@ export function bindPageEvents() {
     renderAll();
   };
   setInterval(followNewDay, 60000);
+  // Before an edit on the Week page takes effect: text started between midnight and the next check is Monday's.
+  for (const type of ["pointerdown", "keydown", "beforeinput"]) {
+    document.addEventListener(type, event => { if (event.target.closest?.("#weekView")) followNewDay(); }, true);
+  }
   window.addEventListener("focus", () => { followNewDay(); pullOnReturn(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { followNewDay(); pullOnReturn(); } });
   window.addEventListener("beforeinstallprompt", event => {

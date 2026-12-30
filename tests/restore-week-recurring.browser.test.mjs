@@ -120,6 +120,29 @@ both("a reflection being written at midnight stays in its week, then the page fo
   assert.deepEqual(await outputs(page), { "2026-W52": "Half a sentence" });
 });
 
+both("text started just after midnight, before the first check, goes to the new week", "2026-12-27T23:59:40", async page => {
+  await openView(page, "week");
+  await page.locator("#weekEmptyStartReview").click();
+  await page.locator("#weeklyOutputText").click();
+  await page.clock.fastForward("00:30");
+  await page.keyboard.type("Plan for the new week");
+  assert.deepEqual(await outputs(page), { "2026-W53": "Plan for the new week" });
+  await page.reload();
+  await openView(page, "week");
+  assert.equal(await page.locator("#weeklyOutputText").inputValue(), "Plan for the new week");
+});
+
+both("last week opened on purpose while the page waits stays open", "2026-12-27T23:58:00", async page => {
+  await openView(page, "week");
+  await write(page, "Example");
+  await page.clock.fastForward("03:00");
+  await page.locator("#currentWorkspaceWeek").click();
+  assert.equal(await shownWeek(page), "2026-W53");
+  await page.locator("#previousWorkspaceWeek").click();
+  await page.clock.fastForward("08:00");
+  assert.equal(await shownWeek(page), "2026-W52");
+});
+
 const seedOldImport = page => page.evaluate(() => LifeLedgerData.update(data => {
   const L = LifeLedgerLedger, ledger = L.normalize(L.emptyLedger(), { lang: "en" });
   const category = slug => ledger.categories.find(item => item.defaultSlug === slug).id;

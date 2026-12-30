@@ -36,7 +36,7 @@ export function publishPageApi() {
 // Mac menu "Today": each page goes back to its own today, not only the Today page's day (M7-25).
 function goToTodayIn(view) {
   const now = new Date();
-  if (view === "week") { pageState.selectedWorkspaceWeek = isoWeekKey(now); renderWeeklyWorkspace(); return; }
+  if (view === "week") { pageState.selectedWorkspaceWeek = pageState.weekChosenIn = isoWeekKey(now); renderWeeklyWorkspace(); return; }
   if (view === "timeline") { pageState.timelineCursor = new Date(now.getFullYear(), now.getMonth(), 1, 12); renderAll(); return; }
   if (view === "ledger") { openLedgerDay(isoDate(now)); return; }
   goToToday();

@@ -85,6 +85,7 @@ export function init() {
         updateData(data => { data.weeklyOutputs[key] = text; });
       },
       navigate(delta) {
+        pageState.weekChosenIn = isoWeekKey(new Date());
         const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(pageState.selectedWorkspaceWeek, delta);
         if (next === pageState.selectedWorkspaceWeek) return;
         pageState.selectedWorkspaceWeek = next; pageState.weekNavPulse = true; renderWeeklyWorkspace();

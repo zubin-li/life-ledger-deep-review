@@ -1,6 +1,6 @@
 import { pageState } from "./page.js";
 import { readData } from "./data-store.js";
-import { isoDate, weekDatesFromKey, parseDate } from "../core/model.js";
+import { isoDate, weekDatesFromKey, parseDate, isoWeekKey } from "../core/model.js";
 import { calendarPhotosByDate, $, googleCalendarLoadingMonths } from "./runtime.js";
 import { getLog } from "./habit-model.js";
 import { timelineRange, escapeHtml } from "./page-render.js";
@@ -194,6 +194,7 @@ export function syncWeekReviewEmptyHint(output, reset = false) {
 
 export function openWeekFromTimeline(key) {
   pageState.selectedWorkspaceWeek = key;
+  pageState.weekChosenIn = isoWeekKey(new Date());
   switchToView('week');
   $('#weeklyOutputText')?.focus({preventScroll:true});
 }

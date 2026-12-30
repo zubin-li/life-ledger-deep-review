@@ -30,6 +30,7 @@ export const pageState = {
   dayPlanRoutinesExpanded: false,
   // Week and Review
   selectedWorkspaceWeek: "",
+  weekChosenIn: "", // the calendar week in which the user last picked a week to show
   selectedReviewWeek: "",
   selectedFocusReviewMonth: "",
   pendingReviewScatterFocus: "",
