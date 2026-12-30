@@ -27,7 +27,7 @@ export function removeLocalKeys() {
 // Photos and insight originals of the user's own on this device (the sample's wall photos are "demo-*"). They are
 // not part of the records. Anything that cannot be read counts as "yes".
 export async function hasOwnMedia() {
-  if (pageState.hostedCloudMode) return true; // the cloud's photos are not listed here
+  if (pageState.cloudMode) return true; // Cloudflare or CloudBase: its photos are not listed here
   const ns = window.LifeLedgerStorageSuffix || "";
   const names = ["life-ledger-photos", "life-ledger-insights", "life-ledger-wall", "life-ledger-wall-2", "life-ledger-wall-3"];
   const found = await Promise.all(names.map(name => new Promise(done => {

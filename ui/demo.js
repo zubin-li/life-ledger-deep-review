@@ -33,11 +33,13 @@ function recordsMark(workspace) {
 export function markSample(workspace) {
   return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
 }
-const recordsUnchanged = () => isDemoWorkspaceActive() && data().meta.demo.mark === recordsMark(data());
+// Asked before every step that rewrites, clips or drops the sample's records. A changed sample is the user's data.
+export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && data().meta.demo.mark === recordsMark(data());
 
-// The app's own adjustments (dates, language) keep an unchanged sample unchanged.
+// The app's own adjustments (dates, language): only for an unchanged sample, which they leave unchanged.
 export function adjustSample(next, options) {
-  store().replaceState(recordsUnchanged() ? markSample(next) : next);
+  if (!sampleRecordsUnchanged()) return;
+  store().replaceState(markSample(next));
   store().save(options);
 }
 
@@ -45,7 +47,7 @@ export function adjustSample(next, options) {
 let ownMedia = true, shown = { revision: -1, unchanged: false };
 export function sampleLooksUnchanged() {
   if (ownMedia) return false;
-  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: recordsUnchanged() };
+  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: sampleRecordsUnchanged() };
   return shown.unchanged;
 }
 // The deciding check: photos first, then the records with nothing awaited in between.
@@ -53,7 +55,7 @@ export async function checkSampleUnchanged() {
   if (!isDemoWorkspaceActive()) return false;
   ownMedia = await hasOwnMedia();
   renderDemoNotice();
-  return !ownMedia && recordsUnchanged();
+  return !ownMedia && sampleRecordsUnchanged();
 }
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */

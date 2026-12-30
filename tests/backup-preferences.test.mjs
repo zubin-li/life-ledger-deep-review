@@ -567,6 +567,7 @@ function syncWeekCollapseState() {}
 function readDeviceProfile() { return {}; }
 function localPrefs() { return {}; }
 function isDemoWorkspaceActive() { return false; }
+function sampleRecordsUnchanged() { return false; }
 function cleanStarterWorkspaceBase() { return { habits: [], logs: {} }; }
 function dismissDemoMetadataAfterRestore() {}
 function stripDemoCalendarPhotos() {}

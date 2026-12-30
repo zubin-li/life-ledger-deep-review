@@ -237,3 +237,77 @@ both("Clear this device in Settings asks first behind the sample link too", asyn
   await clear(page).waitFor({ state: "visible" });
   assert.equal((await read(page)).mine, undefined);
 });
+
+// Every other step that rewrites or drops the sample's records while it is active asks the same question first.
+const ledgerNotes = page => page.evaluate(() => LifeLedgerData.read().ledger.transactions.filter(tx => tx.id.startsWith("mine")).map(tx => tx.note));
+const ADD_ENTRY = (id, note, day) => `const tx = structuredClone(data.ledger.transactions[0]); const d = new Date(); d.setDate(d.getDate() + ${day}); data.ledger.transactions.push({ ...tx, id: "${id}", note: "${note}", date: LifeLedgerPage.isoDate(d) });`;
+
+both("starting again never clips or rewrites a changed or unmarked sample", async page => {
+  for (const strip of ["", "delete data.meta.demo.mark;"]) {
+    await page.goto(`${showcase}&demo-reset=1`);
+    await clear(page).waitFor({ state: "visible" });
+    // An entry dated tomorrow, as after a flight west, and moods and check-ins from before the sample's last realignment.
+    await update(page, `${ADD_ENTRY("mine-1", "My own entry", 1)} delete data.meta.demo.insightAlign; for (const log of Object.values(data.logs)) { log.mood = "My mood"; log.completed = []; } ${strip}`);
+    const before = await page.evaluate(() => JSON.stringify([LifeLedgerData.read().logs, LifeLedgerData.read().focusSessions]));
+    await page.reload();
+    await page.waitForTimeout(800);
+    assert.deepEqual(await ledgerNotes(page), ["My own entry"], strip);
+    assert.equal(await page.evaluate(() => JSON.stringify([LifeLedgerData.read().logs, LifeLedgerData.read().focusSessions])), before, strip);
+    await assertKept(page);
+  }
+});
+
+both("switching the language leaves a changed sample as it is", async page => {
+  // "Salary" is also a word of the sample, which the language switch translates.
+  await update(page, ADD_ENTRY("mine-1", "Salary", 0));
+  const before = await page.evaluate(() => JSON.stringify({ ...LifeLedgerData.read(), meta: 0 }));
+  await page.evaluate(() => LifeLedgerPage.changeLanguage("de"));
+  await page.waitForTimeout(500);
+  assert.deepEqual(await ledgerNotes(page), ["Salary"]);
+  assert.equal(await page.evaluate(() => JSON.stringify({ ...LifeLedgerData.read(), meta: 0 })), before);
+});
+
+async function restoreFile(page, file) {
+  await page.evaluate(() => { window.appConfirm = async () => true; LifeLedgerPage.openBackupDialog("import"); });
+  await page.locator("#importFile").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format: "life-ledger-backup", schemaVersion: 4, exportedAt: "2026-12-30T12:00:00.000Z", ...file })) });
+  await page.locator("#restoreImport").click();
+  await page.waitForFunction(() => !document.querySelector("#exportDialog").open);
+}
+const DAY_FILE = { scope: "day", data: { habits: [], logs: { "2020-02-02": { completed: [], note: "From the backup" } } } };
+const noteOn = (page, date) => page.evaluate(day => LifeLedgerData.read().logs[day]?.note, date);
+
+both("restoring one day keeps what was added to the sample; an unchanged sample gives way", async page => {
+  await update(page, WRITE);
+  const { logs } = await read(page);
+  await restoreFile(page, DAY_FILE);
+  assert.deepEqual([await noteOn(page, "2020-01-01"), await noteOn(page, "2020-02-02"), (await read(page)).logs], ["My own example", "From the backup", logs + 1]);
+  await assertKept(page);
+  await page.reload();
+  await assertKept(page);
+  assert.equal(await noteOn(page, "2020-01-01"), "My own example");
+  await page.evaluate(() => LifeLedgerStateStore.keys().filter(key => key.includes("restore-safety")).forEach(key => LifeLedgerStateStore.removeItem(key)));
+  await page.goto(`${showcase}&demo-reset=1`);
+  await clear(page).waitFor({ state: "visible" });
+  await restoreFile(page, DAY_FILE);
+  assert.deepEqual([(await read(page)).logs, (await read(page)).active], [1, false]);
+});
+
+both("a full backup from before the ledger existed keeps entries added to the sample, and says the sample is still there", async page => {
+  await update(page, ADD_ENTRY("mine-1", "My own entry", 0));
+  await restoreFile(page, { ...DAY_FILE, scope: "all" });
+  assert.deepEqual([await ledgerNotes(page), await noteOn(page, "2020-02-02"), (await read(page)).logs], [["My own entry"], "From the backup", 1]);
+  await assertKept(page);
+});
+
+both("a synced workspace is never cleared, with either cloud provider", async page => {
+  for (const [cloudMode, hostedCloudMode] of [[true, false], [true, true]]) {
+    await clear(page).waitFor({ state: "visible" });
+    const before = await read(page);
+    // CloudBase syncs with hostedCloudMode off (core/config.js).
+    await page.evaluate(modes => { Object.assign(LifeLedgerPage.page, modes); window.asked = 0; window.appConfirm = async () => { window.asked++; return true; }; }, { cloudMode, hostedCloudMode });
+    await clear(page).click();
+    await page.getByText("Nothing was cleared", { exact: false }).waitFor({ timeout: 5000 });
+    assert.deepEqual([await read(page), await page.evaluate(() => window.asked)], [before, 0]);
+    await page.reload();
+  }
+});
