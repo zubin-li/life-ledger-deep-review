@@ -20,7 +20,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
-import { syncEditorInput } from "../../core/text-edit.js";
+import { reconcileTextEdit, syncEditorInput } from "../../core/text-edit.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { restartClass } from "../motion.js";
 
@@ -47,8 +47,9 @@ const ICON_JOURNAL = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h1
 const ICON_FOCUS = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>;
 const ICON_MIC = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
 
-// The day whose note the field shows. Before the first drawing with data it is the selected one.
-const shownDay = field => field.dataset.date || pageState.selectedPlanningDate;
+// The day whose note the field shows: everything that writes there or takes text from there goes by it, not by the
+// selected day. Before the first drawing with data it is the selected one.
+export const shownDay = field => field.dataset.date || pageState.selectedPlanningDate;
 function JournalPage({ page, live }) {
   useViewTick("dayPlan");
   useViewTick("homeJournal");
@@ -62,13 +63,13 @@ function JournalPage({ page, live }) {
   useLayoutEffect(() => {
     if (!live) return;
     const field = note.current, composing = field.dataset.composing === "1", day = shownDay(field);
-    field.dataset.date = date;
     if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
       if (composing) { // the day changed under it: what is in the field stays with the day it was written for
         field.dataset.composing = "dropped";
         const text = syncEditorInput(field, getLog(day).note);
         updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       }
+      field.dataset.date = date; // after the text of the other day was saved as that day's
       field.value = field.dataset.baseline = getLog(date).note || "";
     }
     field.disabled = future;
@@ -224,10 +225,12 @@ function FocusPage({ page }) {
 // Larger window for the day note: edits flow straight into the card's field (and from there into the log).
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
-  big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
-  big.dataset.date = pageState.selectedPlanningDate;
-  big.dataset.baseline = getLog(big.dataset.date).note || "";
-  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(pageState.selectedPlanningDate));
+  const day = shownDay(note), saved = getLog(day).note || "";
+  // The card may not show the newest note yet.
+  big.value = reconcileTextEdit(note.dataset.baseline, note.value, saved); big.disabled = note.disabled; big.placeholder = note.placeholder;
+  big.dataset.date = day;
+  big.dataset.baseline = saved;
+  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(day));
   dialog.showModal();
   if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
 }
