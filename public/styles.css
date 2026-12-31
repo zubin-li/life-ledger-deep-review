@@ -155,7 +155,7 @@ html.motion-reduced .view.active { opacity: 1; transform: none; }
 .habit-carousel-viewport { min-width: 0; overflow-x: auto; overflow-y: visible; border-radius: 23px; outline: none; scroll-behavior: smooth; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; }
 .habit-carousel-viewport::-webkit-scrollbar { display: none; }
 .habit-carousel-viewport:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 28%, transparent); }
-.habit-carousel-viewport.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.habit-carousel-viewport.dragging { cursor: grabbing; scroll-snap-type: none; scroll-behavior: auto; user-select: none; }
 .habit-carousel-track { display: flex; align-items: stretch; }
 .habit-page { min-width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--habit-gap); scroll-snap-align: start; scroll-snap-stop: always; }
 .habit-carousel-nav { min-height: 38px; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; }
