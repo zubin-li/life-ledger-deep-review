@@ -59,8 +59,17 @@ function JournalPage({ page, live }) {
   const openLabel = live ? languageText("展开查看全文", "Open larger", "Größer öffnen") : "Open in a larger window";
   useLayoutEffect(() => {
     if (!live) return;
-    note.current.value = getLog(date).note || "";
-    note.current.disabled = future;
+    const field = note.current, composing = field.dataset.composing === "1", day = field.dataset.date;
+    if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
+      field.dataset.date = date;
+      if (composing) { // the day changed under it: what is in the field stays with the day it was written for
+        field.dataset.composing = "dropped";
+        const text = field.value;
+        updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+      }
+      field.value = getLog(date).note || "";
+    }
+    field.disabled = future;
     section.current.classList.toggle("future-locked", future);
   });
   useEffect(() => {
@@ -73,6 +82,9 @@ function JournalPage({ page, live }) {
     };
     const input = event => {
       if (event?.isComposing || field.dataset.composing === "1") return;
+      // A dropped word: WebKit still puts its end into the field, Chromium just forgets it. Anything else is new text.
+      if (field.dataset.composing === "dropped" && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
+      field.dataset.composing = "";
       overflow();
       if (isFutureDate(pageState.selectedPlanningDate)) return;
       const day = pageState.selectedPlanningDate, text = field.value;
@@ -84,7 +96,11 @@ function JournalPage({ page, live }) {
     const observer = new ResizeObserver(overflow);
     observer.observe(field);
     const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
-    const end = () => { field.dataset.composing = ""; if (field.dataset.composeDate === field.dataset.date) input(); };
+    const end = () => {
+      field.dataset.composing = "";
+      if (field.dataset.composeDate === field.dataset.date) input();
+      else field.value = getLog(field.dataset.date).note || ""; // the end of a word from another day
+    };
     field.addEventListener("compositionstart", start);
     field.addEventListener("compositionend", end);
     field.addEventListener("input", input);
@@ -93,6 +109,8 @@ function JournalPage({ page, live }) {
     return () => {
       clearTimeout(pulse);
       observer.disconnect();
+      field.removeEventListener("compositionstart", start);
+      field.removeEventListener("compositionend", end);
       field.removeEventListener("input", input);
       field.removeEventListener("blur", blur);
       window.removeEventListener("life-ledger-rendered", overflow);
