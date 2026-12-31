@@ -9,9 +9,6 @@ All notable changes are documented here.
 - Yesterday, chosen right after midnight, stays chosen. In the hosted edition, Quick record pressed right after midnight belongs to the new day when Today showed the current day.
 - Review on the phone: the "jump to chart" button that was tapped stays highlighted until you scroll. Before, the highlight could move to another button on its own. A tap while the charts are still being drawn also ends at the right place.
 - Tests: the import of 10,000 bank rows is no longer timed; `tests/bank-import-cost.test.mjs` counts how the work grows with the rows, so a slow machine no longer fails it.
-- Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
-- Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
-- Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 - Today: a day note typed with an input method (Chinese, for example) is saved. The words stood in the field but were gone after a reload, unless something was typed without the input method afterwards.
 - Today: a day's note from another device is no longer lost when it reads the same as something written here for another day, in the note on Today, its larger window and the day drawer. Dictation and the larger window go by the day the note shows.
 - Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).
@@ -24,6 +21,13 @@ All notable changes are documented here.
 - "Clear this device": behind the sample link it asks first and leads to a blank workspace. It also takes the archive of earlier undos and a copy that an early version left behind, and is finished at the next start if it was cut off. Its texts now say what stays: your photos.
 - Backup: "Undo last restore" asks first and keeps a name or photo that was changed after the restore. A restored name counts as the newest on all devices. A complete backup without a name or photo keeps the current one. In a synced edition a restore waits for a running sync, so that a late upload cannot delete again what the file brought back.
 - Settings: "Restore earlier records" can be undone including the settings, does not replace a waiting undo copy, and says so.
+
+## [2.3.7] - 2026-12-31 (Mac 3.3.7)
+
+- Today, Daily Foundations (Mac app and desktop browsers): the strip can be dragged with the mouse from anywhere, cards included; a drag past 40px turns one page, a plain click still ticks the card. The page dots no longer bounce back to page 1 halfway through the scroll. Before, page 2 was reachable only by ticking off page 1.
+- Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
+- Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
+- Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 

@@ -12,8 +12,12 @@ export function Foundations({ bridge, store }) {
   const viewport = useRef(null);
   const drag = useRef(null);
   const suppressed = useRef(false);
+  // Page we are smooth-scrolling to. Mid-flight scroll events must not pull the page back (dots and
+  // drag release used to bounce to page 1 in the Mac app); user input cancels the flight.
+  const target = useRef(null);
   const go = (value, behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") => {
     const next = Math.max(0, Math.min(value, count - 1));
+    target.current = next;
     selectPage(next);
     viewport.current?.scrollTo({ left: viewport.current.clientWidth * next, behavior });
   };
@@ -38,32 +42,47 @@ export function Foundations({ bridge, store }) {
     suppressed.current = drag.current.moved;
     node.classList.remove("dragging");
     if (node.hasPointerCapture(event.pointerId)) node.releasePointerCapture(event.pointerId);
+    const { moved, start, delta } = drag.current;
     drag.current = null;
-    go(Math.round(node.scrollLeft / Math.max(1, node.clientWidth)));
+    // A short flick is enough: past 40px the strip moves one page that way, else it settles back.
+    go(moved && Math.abs(delta) > 40 ? start + (delta < 0 ? 1 : -1) : Math.round(node.scrollLeft / Math.max(1, node.clientWidth)));
     setTimeout(() => { suppressed.current = false; }, 0);
   };
   return <MotionConfig reducedMotion="user"><LazyMotion features={domLayout}><LayoutGroup id="daily-foundations">
     <m.div layoutScroll className="habit-carousel-viewport" id="todayHabitViewport" aria-label={data.labels.carousel} tabIndex={0} ref={viewport}
       onScroll={event => {
         const node = event.currentTarget;
-        if (node.clientWidth) selectPage(Math.max(0, Math.min(Math.round(node.scrollLeft / node.clientWidth), count - 1)));
+        if (!node.clientWidth) return;
+        if (target.current !== null) {
+          if (Math.abs(node.scrollLeft - node.clientWidth * target.current) < 2) target.current = null;
+          return;
+        }
+        selectPage(Math.max(0, Math.min(Math.round(node.scrollLeft / node.clientWidth), count - 1)));
       }}
+      onWheel={() => { target.current = null; }}
       onKeyDown={event => {
         if (!["ArrowLeft", "ArrowRight"].includes(event.key) || event.target.closest(".habit-card")) return;
         event.preventDefault();
         go(page + (event.key === "ArrowRight" ? 1 : -1));
       }}
       onPointerDown={event => {
-        if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest(".habit-card")) return;
-        drag.current = { id: event.pointerId, x: event.clientX, scroll: event.currentTarget.scrollLeft, moved: false };
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.currentTarget.classList.add("dragging");
+        // Mouse drag pages the strip from anywhere, cards included (the Mac app has no touch swipe).
+        // Capture waits for a real move, so a plain click still lands on the card and toggles it.
+        target.current = null;
+        if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest("button, a, input, select, textarea")) return;
+        drag.current = { id: event.pointerId, x: event.clientX, scroll: event.currentTarget.scrollLeft, start: page, delta: 0, moved: false };
       }}
       onPointerMove={event => {
         const current = drag.current;
         if (!current || current.id !== event.pointerId) return;
-        const delta = event.clientX - current.x;
-        if (Math.abs(delta) > 5) current.moved = true;
+        if (!event.buttons) { drag.current = null; return; }
+        const delta = current.delta = event.clientX - current.x;
+        if (!current.moved && Math.abs(delta) > 5) {
+          current.moved = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.currentTarget.classList.add("dragging");
+          getSelection()?.removeAllRanges();
+        }
         if (current.moved) event.currentTarget.scrollLeft = current.scroll - delta;
       }}
       onPointerUp={finishDrag} onPointerCancel={finishDrag}

@@ -1,4 +1,4 @@
-// Page code of 2.3.6 and earlier, served from a cache next to this core, still finds what it calls (core/store.js, end).
+// Page code of 2.3.7 and earlier, served from a cache next to this core, still finds what it calls (core/store.js, end).
 // Goes with those functions in the release after the first one that has ui/replace-records.js.
 import test from "node:test";
 import assert from "node:assert/strict";
