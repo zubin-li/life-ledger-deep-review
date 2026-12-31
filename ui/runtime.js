@@ -11,15 +11,6 @@ export function reloadAfterSave() {
 export function lifeLedgerStorageKeys() {
   return [...new Set([...Object.keys(localStorage), ...(pageState.stateStorage.keys?.() || [])])];
 }
-// Removes every local record (logs, goals, photos, widget state, sample flags); keeps appearance + language.
-export function wipeLocalRecords() {
-  lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !pageState.KEEP_ON_CLEAR.has(key)).forEach(key => pageState.stateStorage.removeItem(key));
-  // The photo walls are the only IndexedDB stores. Runs at boot, before the walls open them, so the
-  // delete is never blocked by an open connection (a blocked delete would stall every later one).
-  ["", "-2", "-3"].forEach(suffix => indexedDB.deleteDatabase(`life-ledger-wall${suffix}`));
-  indexedDB.deleteDatabase(`life-ledger-photos${window.LifeLedgerStorageSuffix || ""}`); // day photos of the local edition
-  indexedDB.deleteDatabase(`life-ledger-insights${window.LifeLedgerStorageSuffix || ""}`); // insight originals of the local edition
-}
 // Mac app: the sample only ever replaces localStorage records; the user's own photo walls (IndexedDB) stay.
 export function removeLocalKeys() {
   lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !pageState.KEEP_ON_CLEAR.has(key)).forEach(key => pageState.stateStorage.removeItem(key));

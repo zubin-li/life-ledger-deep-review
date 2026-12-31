@@ -1,6 +1,6 @@
 // Everything a sample leaves on the device, for the tests of its endings: read in one go, before and after a restart.
 import assert from "node:assert/strict";
-import { base, both, picturesInWebKit, reload } from "./sample-page.mjs";
+import { base, both, picturesInWebKit, reload, replaces } from "./sample-page.mjs";
 
 const PREVIEW = "-preview-demo-showcase-v1";
 export const LOCAL = `${base}?mode=local`;
@@ -96,7 +96,6 @@ export async function sampleShown(page, own) {
 export async function clearDevice(page) {
   await page.evaluate(() => { window.appConfirm = async text => { sessionStorage.setItem("asked", text); return true; }; });
   await page.evaluate(() => document.querySelector("#settingsButton").click());
-  await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
-  await page.waitForFunction(() => window.LifeLedgerData?.read());
+  await replaces(page, () => page.locator("#settingsClearLocal").click());
   return page.evaluate(() => sessionStorage.getItem("asked"));
 }

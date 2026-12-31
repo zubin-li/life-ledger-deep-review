@@ -17,7 +17,7 @@ ending("in the local edition it also takes the sample's photos, and says so", as
   const before = await onDevice(page);
   assert.deepEqual([before.sample, before.walls, before.ownShown], [true, "1,2,1", true], "a photo of the user's own keeps the sample at start");
   await assertKept(page);
-  assert.match(await clearDevice(page), /Wall media .* will stay on this device\. The sample's own pictures are removed too\./);
+  assert.match(await clearDevice(page), /Your photos .* stay on this device\. The sample's own pictures are removed too\./);
   same(await onDeviceNowAndLater(page), { ...BLANK, ...OWN }, "settings");
 }, { own: true });
 

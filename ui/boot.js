@@ -19,6 +19,7 @@ import { renderLedger, renderInsights, renderLongRange } from "./journal.js";
 import { checkSampleUnchanged, maybeClipDemoLedgerFuture, maybeRealignDemoInsights, maybeApplyDemoWorkspace } from "./demo.js";
 import { initDeviceProfile } from "./profile-settings.js";
 import { afterRender } from "./motion.js";
+import { showNoticeAfterReload } from "./replace-records.js";
 let isLocalPreview;
 let lastShownView = "";
 
@@ -71,6 +72,7 @@ export function bootApplication() {
   renderAll();
   void checkSampleUnchanged();
   reloadReminders();
+  showNoticeAfterReload();
   initializeCloudSync();
 }
 export async function initializeCloudSync() {

@@ -3,6 +3,7 @@
 // Order as before: runtime values from the data core, the page API for the classic scripts (public/*.js), the
 // data bridge, then each module's own start-up step.
 import { initRuntime } from "./runtime.js";
+import { clearPending, finishClear } from "./replace-records.js";
 import { publishPageApi } from "./page-api.js";
 import { connectData } from "./data-bridge.js";
 import { init as initFoundation } from "./foundation-bridge.js";
@@ -14,9 +15,10 @@ import { init as initProfileSettings } from "./profile-settings.js";
 import "./money-ui.js";
 
 let started = false;
-export function runtime() {
+export async function runtime() {
   if (started) return;
   started = true;
+  if (clearPending()) await finishClear(); // before anything reads a setting or decides about the sample
   initRuntime();
   publishPageApi();
   connectData();

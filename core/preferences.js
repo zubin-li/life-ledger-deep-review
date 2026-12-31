@@ -168,8 +168,8 @@ export function importedBackupPreferences(raw) {
   return decodeBackupPreferences(raw.preferences);
 }
 // Replaces the allowlisted preference keys in `storage` with the valid decoded `envelope` values,
-// clearing any allowlisted key omitted from `envelope.values` and clamping reminder.enabled unless permission is granted.
-export function applyBackupPreferences(storage, envelope, { suffix = "", permission } = {}) {
+// clearing any allowlisted key omitted from `envelope.values` (unless keepMissing) and clamping reminder.enabled unless permission is granted.
+export function applyBackupPreferences(storage, envelope, { suffix = "", permission, keepMissing = false } = {}) {
   const decoded = decodeBackupPreferences(envelope);
   if (!decoded || !storage || typeof storage.setItem !== "function") return false;
   for (const field of BACKUP_PREFERENCE_FIELDS) {
@@ -183,7 +183,7 @@ export function applyBackupPreferences(storage, envelope, { suffix = "", permiss
         continue;
       }
       try { storage.setItem(key, field.write(value)); } catch { /* storage unavailable */ }
-    } else {
+    } else if (!keepMissing) {
       try { storage.removeItem?.(key); } catch { /* storage unavailable */ }
     }
   }

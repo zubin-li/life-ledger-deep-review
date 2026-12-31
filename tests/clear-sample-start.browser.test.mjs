@@ -3,21 +3,11 @@
 import assert from "node:assert/strict";
 import { ADD_ENTRY, WRITE, assertKept, base, both, clear, ledgerNotes, moveToLocalEdition, open, putPhoto, read, records, refusePhotos, reload, showcase, update } from "./helpers/sample-page.mjs";
 
-// The old check compared the last save with noon of the sample's day, so an edit made around noon looked like none.
-both("an entry made within a minute of the sample's own time survives the clean-up at start", async page => {
-  await page.clock.setFixedTime(new Date("2026-12-20T12:00:20"));
-  await open(page, `${showcase}&demo-reset=1`);
-  await update(page, WRITE);
+both("a sample left in an ordinary local edition is not dropped at start; it can be cleared while it is unchanged and has its mark", async page => {
   await moveToLocalEdition(page);
   await open(page, `${base}?mode=local`);
-  assert.deepEqual({ ...await read(page), logs: 0 }, { active: true, logs: 0, mine: "My own example" });
-});
-
-both("an unchanged sample is dropped at start; one without a mark is kept", async page => {
-  await moveToLocalEdition(page);
-  await open(page, `${base}?mode=local`);
-  await page.waitForFunction(() => !LifeLedgerData.read().meta.demo?.active);
-  assert.equal((await read(page)).logs, 0);
+  assert.equal((await read(page)).active, true);
+  await clear(page).waitFor({ state: "visible" });
   await moveToLocalEdition(page, "delete data.meta.demo.mark; data.meta.updatedAt = Date.parse(data.meta.demo.seededAt);");
   await open(page, `${base}?mode=local`);
   assert.equal((await read(page)).active, true);

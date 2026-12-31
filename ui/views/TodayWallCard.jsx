@@ -146,7 +146,6 @@ const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.
 globalThis.LifeLedgerTodayWidgets = {
   render: () => renderView("todayWidgets"),
   reload: () => renderView("todayWidgets"),
-  sampleChanged: () => Object.values(walls).forEach(w => w.emit()),
   syncWalls: () => Object.values(walls).forEach(w => w.sync()),
 };
 

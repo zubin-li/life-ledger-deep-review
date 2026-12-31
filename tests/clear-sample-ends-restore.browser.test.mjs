@@ -9,8 +9,7 @@ for (const own of [false, true]) {
     same(await onDeviceNowAndLater(page), RESTORED(own), "restore");
     await undoRestore(page);
     await page.waitForFunction(() => LifeLedgerData.read().meta.demo?.active);
-    await page.evaluate(() => document.querySelector("#exportDialog").close());
-    same(await onDeviceNowAndLater(page), before, "undo");
+      same(await onDeviceNowAndLater(page), before, "undo");
   }, { own });
 }
 
@@ -20,7 +19,6 @@ ending("restoring one day ends an unchanged sample, and Undo brings all of it ba
   same(await onDeviceNowAndLater(page), RESTORED(false), "restore");
   await undoRestore(page);
   await page.waitForFunction(() => LifeLedgerData.read().meta.demo?.active);
-  await page.evaluate(() => document.querySelector("#exportDialog").close());
   same(await onDeviceNowAndLater(page), before, "undo");
 });
 
@@ -30,6 +28,5 @@ ending("restoring one day keeps the sample", async page => {
   same(await onDeviceNowAndLater(page), { ...before, days: before.days + 1 }, "restore");
   await undoRestore(page);
   await page.waitForFunction(days => Object.keys(LifeLedgerData.read().logs).length === days, before.days);
-  await page.evaluate(() => document.querySelector("#exportDialog").close());
   same(await onDeviceNowAndLater(page), before, "undo");
 }, { own: true });

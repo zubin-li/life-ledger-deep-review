@@ -41,8 +41,7 @@ test("M2-19: a login page returned for a photo fails the photo export", async ()
   await assert.rejects(() => api.createBundle({ scope: "month", range: { start: "2026-10-01", end: "2026-10-31" } }, photos, html));
 });
 
-test("M2-13/M2-15/M2-32: load keeps data on a failed write-back; old backups keep the ledger; syncing until uploaded", () => {
+test("M2-13/M2-32: load keeps data on a failed write-back; syncing until uploaded", () => {
   assert.match(read("core/store.js"), /try \{ stateStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(migrated\)\); \} catch/);
-  assert.match(read("ui/backup.js"), /restored\.ledger === undefined && readData\(\)\.ledger !== undefined/);
   assert.match(read("core/cloud.js"), /runtime\.state\.dirty \? "save\.syncing" : "save\.cloudSaved"/);
 });

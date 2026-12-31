@@ -91,12 +91,18 @@ export async function moveToLocalEdition(page, change = "") {
   }, change);
 }
 
+// Something that replaces the whole records: the page is loaded again.
+export async function replaces(page, act) {
+  await Promise.all([page.waitForEvent("load"), act()]);
+  await page.waitForFunction(() => window.LifeLedgerData?.read());
+  await started(page);
+  await page.waitForTimeout(200);
+}
 // A backup file restored through the dialog, every question answered with yes.
 export async function restoreFile(page, file) {
   await page.evaluate(() => { window.appConfirm = async () => true; LifeLedgerPage.openBackupDialog("import"); });
   await page.locator("#importFile").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format: "life-ledger-backup", schemaVersion: 4, exportedAt: "2026-12-30T12:00:00.000Z", ...file })) });
-  await page.locator("#restoreImport").click();
-  await page.waitForFunction(() => !document.querySelector("#exportDialog").open);
+  await replaces(page, () => page.locator("#restoreImport").click());
 }
 export const DAY_FILE = { scope: "day", data: { habits: [], logs: { "2020-02-02": { completed: [], note: "From the backup" } } } };
 export const noteOn = (page, date) => page.evaluate(day => LifeLedgerData.read().logs[day]?.note, date);
@@ -142,8 +148,8 @@ export const releaseChecks = (page, from = 0, checks = 0) => page.evaluate(([fro
   window.heldChecks.splice(from * 5, count || Infinity).forEach(answer => answer());
 }, [from, checks * 5]);
 export async function undoRestore(page) {
-  await page.evaluate(() => LifeLedgerPage.openBackupDialog("import"));
-  await page.locator("#undoRestore").click();
+  await page.evaluate(() => { window.appConfirm = async () => true; LifeLedgerPage.openBackupDialog("import"); });
+  await replaces(page, () => page.locator("#undoRestore").click());
 }
 // Drops the safety copy, so that another file can be restored.
 export const forgetUndo = page => page.evaluate(() => LifeLedgerStateStore.keys().filter(key => key.includes("restore-safety")).forEach(key => LifeLedgerStateStore.removeItem(key)));

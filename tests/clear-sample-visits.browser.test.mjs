@@ -1,6 +1,6 @@
 // Looking around in the sample does not change it. In a file of its own: opening every page takes its time in WebKit.
 import assert from "node:assert/strict";
-import { both, clear, openView, read } from "./helpers/sample-page.mjs";
+import { both, clear, openView, read, replaces } from "./helpers/sample-page.mjs";
 
 both("unchanged sample: the button stays through visits and language changes, and clears", async page => {
   const visit = async () => { for (const view of ["week", "longrange", "timeline", "ledger", "review", "today"]) await openView(page, view); };
@@ -16,8 +16,8 @@ both("unchanged sample: the button stays through visits and language changes, an
   await page.reload();
   await clear(page).waitFor({ state: "visible" });
   await page.evaluate(() => { window.appConfirm = async () => true; });
-  await clear(page).click();
-  await page.waitForFunction(() => !LifeLedgerData.read().meta.demo.active);
+  await replaces(page, () => clear(page).click());
+  assert.equal((await read(page)).active, false);
   assert.equal((await read(page)).logs, 0);
   assert.equal(await page.locator("#demoWorkspaceNotice").isHidden(), true);
 });

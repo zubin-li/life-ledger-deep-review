@@ -134,34 +134,6 @@ test("P0 M5-32: every diary editor shares one echo-aware input step", async () =
   }
 });
 
-test("P0 M2-10: failed undo preserves safety copy and archives post-restore edits", async () => {
-  const text = source("ui/backup.js");
-  const start = text.indexOf("export async function undoLastRestore");
-  const end = text.indexOf("\nexport ", start + 1);
-  const fn = text.slice(start, end < 0 ? text.indexOf("\n\n", text.indexOf("\n}\n", start)) : end).replace(/^export /, "");
-  const storage = memory();
-  const previous = { habits: [], logs: { a: { note: "before" } } };
-  storage.setItem("safety", JSON.stringify(previous));
-  storage.flush = async () => null;
-  let current = { habits: [], logs: { b: { note: "written after restore" } } }, toasted = false;
-  const context = {
-    pageState: { RESTORE_SAFETY_KEY: "safety", stateStorage: storage, coreStore: {
-      replaceState: value => { current = value; }, save() {}, writeLocal() { throw new Error("disk full"); },
-    } },
-    readData: () => current, localStorage: memory(), isRecord: value => value && typeof value === "object" && !Array.isArray(value),
-    importedPayload: data => ({ data }), keepCloudWallMedia: data => data,
-    createRestoreSafetySnapshot: state => ({ state: structuredClone(state) }),
-    languageText: (zh, en) => en, inTurn: step => step(), isDemoWorkspaceActive: () => false,
-    window: { LifeLedgerViews: { render() {} } }, console: { warn() {} },
-    showToast: () => { toasted = true; },
-  };
-  vm.createContext(context); vm.runInContext(fn, context);
-  await context.undoLastRestore();
-  assert.deepEqual(JSON.parse(storage.getItem("safety")), previous);
-  assert.equal(JSON.parse(storage.getItem("safety-history"))[0].state.logs.b.note, "written after restore");
-  assert.equal(toasted, true, "failed undo is visible");
-});
-
 test("P0 review: fresh starter habits do not resurrect cloud deletions", async () => {
   const h = cloudHarness();
   h.context.seed.habits = [{ id: "starter", versions: [] }];
@@ -192,28 +164,6 @@ test("P0 review: ordinary typing never reassigns the DOM value or moves its care
   assert.equal(selection, undefined);
   setEditorText(field, "remote a1b");
   assert.deepEqual(selection, [9, 9, "none"]);
-});
-
-test("P0 M2-34: clearing records preserves wall databases and never schedules a media wipe", async () => {
-  const text = source("ui/profile-settings.js");
-  const start = text.indexOf("export async function clearLocalRecords");
-  const fn = text.slice(start, text.indexOf("\nexport ", start + 1)).replace(/^export /, "");
-  const storage = memory(), preferences = new Map();
-  storage.setItem("life-ledger-v1", "fictional-records");
-  let removedDatabases = 0, confirmation = "";
-  const context = {
-    pageState: { stateStorage: storage, KEEP_ON_CLEAR: new Set(), LOCAL_EDITION_KEY: "edition" },
-    languageText: (zh, en) => en, window: { appConfirm: async message => { confirmation = message; return true; } },
-    lifeLedgerStorageKeys: () => ["life-ledger-v1"], setPref: (key, value) => preferences.set(key, value),
-    demoDismissedStorageKey: () => "dismissed", reloadAfterSave() {}, isDemoWorkspaceActive: () => false, async endSample() {},
-    indexedDB: { deleteDatabase() { removedDatabases++; } },
-  };
-  vm.createContext(context); vm.runInContext(fn, context);
-  await context.clearLocalRecords();
-  assert.equal(storage.getItem("life-ledger-v1"), null);
-  assert.equal(removedDatabases, 0);
-  assert.equal(preferences.get("edition"), "records-cleared");
-  assert.match(confirmation, /not included in backups/);
 });
 
 test("P0 review: actual edit handler uses stored FX and rejects missing-rate amount edits", () => {

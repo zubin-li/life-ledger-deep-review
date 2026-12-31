@@ -8,7 +8,8 @@ import { shell, shellActions } from "../shell-store.js";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { L, T } from "../kit/T.jsx";
 import { installApp, openBackupDialog } from "../backup.js";
-import { cancelProfileUpload, checkForUpdates, chooseProfilePhoto, clearLocalRecords, getDeviceProfile, loadSampleWorkspace, moveNavPage, openEdition, openModeSwitch, restoreLocalRecords, saveDeviceProfile, saveQuoteSettings, setFontChoice, setThemeChoice } from "../profile-settings.js";
+import { cancelProfileUpload, checkForUpdates, chooseProfilePhoto, clearLocalRecords, getDeviceProfile, loadSampleWorkspace, moveNavPage, openEdition, openModeSwitch, saveDeviceProfile, saveQuoteSettings, setFontChoice, setThemeChoice } from "../profile-settings.js";
+import { restoreLocalRecords } from "../restore-records.js";
 import { showToast } from "../toast-store.js";
 
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
@@ -185,7 +186,7 @@ export function SettingsDialog() {
           {" "}
           <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => clearLocalRecords()}>
             <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
-            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、照片和示例数据；外观设置保留" en="Removes records, photos and sample data on this device; appearance stays" de="Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt">{"删除这台设备上的所有记录、照片和示例数据"}</L></small>
+            <small id="settingsClearHelp"><L zh="删除这台设备上的记录和示例数据；你的照片和外观设置保留" en="Removes records and sample data on this device; your photos and appearance stay" de="Löscht Einträge und Beispieldaten auf diesem Gerät; deine Fotos und die Darstellung bleiben">{"删除这台设备上的记录和示例数据；你的照片和外观设置保留"}</L></small>
           </button>
         </section>
         <p className="settings-version" id="settingsVersion">{s.version || ""}</p>
