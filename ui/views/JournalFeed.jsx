@@ -179,7 +179,8 @@ function FeedEntries({ list }) {
       {visible.length
         ? visible.map((entry, index) => (
           // Keyed per render: every feed render starts collapsed and re-runs the scroll reveal, as before.
-          <FeedEntry key={`${version}:${entry.key}`} entry={entry} mode={mode} appended={appendFrom > 0 && index >= appendFrom} images={photos.filter(p => p.date === entry.key)} />
+          // Years are keyed by year only: a redraw keeps the box being written in.
+          <FeedEntry key={mode === "years" ? entry.key : `${version}:${entry.key}`} entry={entry} mode={mode} appended={appendFrom > 0 && index >= appendFrom} images={photos.filter(p => p.date === entry.key)} />
         ))
         : <FeedEmpty mode={mode} month={month} />}
     </>
