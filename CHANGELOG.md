@@ -4,6 +4,23 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Journal, calendar layout: the note you are writing keeps its cursor and an unfinished word when the page is drawn again, for example after a sync. What arrived in the meantime is shown as soon as you leave the field.
+- Review and Today: a month you opened yourself in Review or in the calendar is not changed at midnight any more (except the month that just ended).
+- Yearly review: what you are writing keeps its cursor and an unfinished word when the page is drawn again, for example after a sync (#133).
+- Yesterday, chosen right after midnight, stays chosen. In the hosted edition, Quick record pressed right after midnight belongs to the new day when Today showed the current day.
+
+- Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).
+- Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week. A week opened on purpose stays open (#113). A word that is still being composed with an input method stays in its week as well, also when you leave the window in between, and text dictated in the middle of a word is saved.
+- Dictation: it stays with the week or day it was started for, and closing the voice dialog from the Mac menu stops its recording. A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn.
+- Money: old imports get today's category rules before fixed items are posted, so an import that already pays a fixed item is no longer counted twice (#114). The categories are looked at again whenever an item is about to be posted.
+
+- Sample data: "Clear demo" and "Reset preview demo" are offered only while the sample is unchanged, and check again after the question. They used to replace every record, including your own. Once anything was changed or a photo added, and for samples stored by earlier versions, the notice points to a backup and Settings instead. The adjustments at start, the update to a newer sample, a language switch and restoring a part of a backup use the same check, and automatic tidying leaves the sample alone.
+- Sample data: a sample that is still on a device is no longer removed by itself at start. It stays, with the notice that says it is fictional, until you clear it. However it ends, nothing of it stays in sight; after a restore, "Undo last restore" brings all of it back.
+- Clearing, resetting, restoring and undoing now write everything in one step and then load the page again. A save, a sync or another part of the page could bring the replaced records back, or a write that had failed could take effect later. When the write fails, your records are as before and you are told. A restore is not started while a sync does not end, a photo wall is still uploading, or the Mac app's cloud window cannot reach its server.
+- "Clear this device": behind the sample link it asks first and leads to a blank workspace. It also takes the archive of earlier undos and a copy that an early version left behind, and is finished at the next start if it was cut off. Its texts now say what stays: your photos.
+- Backup: "Undo last restore" asks first and keeps a name or photo that was changed after the restore. A restored name counts as the newest on all devices. A complete backup without a name or photo keeps the current one. In a synced edition a restore waits for a running sync, so that a late upload cannot delete again what the file brought back.
+- Settings: "Restore earlier records" can be undone including the settings, does not replace a waiting undo copy, and says so.
+
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
 - Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".

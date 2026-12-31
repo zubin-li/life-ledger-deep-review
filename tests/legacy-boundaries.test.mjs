@@ -24,14 +24,26 @@ test("UI code writes records through the data API, not the state object", () => 
   }
 });
 
-// Raw storage writes outside the data core: per-file count, only goes down (mode switch, restore safety copy,
-// demo clear and the local-edition backup still clear or copy storage keys directly).
+// Raw storage writes outside the data core: per-file count, only goes down (the parked "load sample" still clears and
+// copies keys directly; the clear mark and an unusable undo copy are removed one by one).
 const STORAGE_WRITE = /\bstateStorage\.(?:setItem|removeItem)\(/g;
-const STORAGE_WRITES = { "backup.js": 3, "demo.js": 2, "profile-settings.js": 5, "runtime.js": 2 };
+const STORAGE_WRITES = { "demo.js": 1, "profile-settings.js": 2, "runtime.js": 1, "replace-records.js": 2, "restore-records.js": 1 };
 test("raw storage writes stay where they already were", () => {
   for (const name of modules) {
     const writes = (source(name).match(STORAGE_WRITE) || []).length;
     assert.ok(writes <= (STORAGE_WRITES[name] || 0), `${name}: ${writes} raw storage writes (allowed ${STORAGE_WRITES[name] || 0}); use the data core`);
+  }
+});
+
+// Replacing the whole records has one way: replaceAndReload() (ui/replace-records.js), which holds the sync, writes
+// everything in one step and loads the page again. What still sets the state directly: the sample writing or adjusting
+// itself and the parked "load sample"; in the data core, taking in a cloud copy.
+const REPLACES = { "demo.js": 3, "profile-settings.js": 1 };
+test("the whole records are replaced in one place", () => {
+  for (const name of modules) {
+    const count = pattern => (source(name).match(pattern) || []).length;
+    assert.ok(count(/\breplaceState\((?!\{\})/g) <= (REPLACES[name] || 0), `${name}: use replaceAndReload()`);
+    assert.ok(name === "replace-records.js" || !count(/\breplaceAll\(\(/g), `${name}: use replaceAndReload()`);
   }
 });
 

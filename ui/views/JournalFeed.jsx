@@ -178,8 +178,8 @@ function FeedEntries({ list }) {
       {photoError && <p role="status">{t("照片暂时无法读取，文字仍可浏览。", "Photos could not be loaded. Your writing is still available.", "Fotos konnten nicht geladen werden. Die Texte sind weiterhin verfügbar.")}</p>}
       {visible.length
         ? visible.map((entry, index) => (
-          // Keyed per render: every feed render starts collapsed and re-runs the scroll reveal, as before.
-          <FeedEntry key={`${version}:${entry.key}`} entry={entry} mode={mode} appended={appendFrom > 0 && index >= appendFrom} images={photos.filter(p => p.date === entry.key)} />
+          // Daily and weekly are keyed per render (collapsed again, reveal re-run); years by the year, to keep the box being written in.
+          <FeedEntry key={mode === "years" ? entry.key : `${version}:${entry.key}`} entry={entry} mode={mode} appended={mode !== "years" && appendFrom > 0 && index >= appendFrom}images={photos.filter(p => p.date === entry.key)} />
         ))
         : <FeedEmpty mode={mode} month={month} />}
     </>

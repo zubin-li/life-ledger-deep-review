@@ -18,7 +18,10 @@ export function migrateLocalStarterPack(stored) {
   const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some(id => id !== "strength" && ids.has(id));
   const meta = { ...(stored.meta || {}), starterPackVersion: STARTER_PACK_VERSION };
 
-  if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+  // Starter habits with check-ins are the user's own history, never a set to swap (#112).
+  const used = Object.values(stored.logs || {}).some(log => Array.isArray(log?.completed) && log.completed.some(id => LEGACY_STARTER_HABIT_IDS.has(id)));
+
+  if (legacyCount < 3 || alreadyCurrent || used) return { ...stored, meta };
 
   const customHabits = habits.filter(habit => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
   return {
@@ -100,7 +103,9 @@ export function update(change, options) {
   return result;
 }
 
-// Full-copy recovery writes belong to the data owner, never the settings view.
+// ---- For page code of 2.3.10 and earlier that a cache still serves next to this file. Nothing here calls it: whole
+// records are replaced by ui/replace-records.js. Delete it, with restoreBackupPreferences in preferences.js and the
+// text backup.mediaRestoring in i18n.js, in the release after the first one that has ui/replace-records.js.
 export async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
   if (stateStorage.getItem(safetyKey)) throw new Error("restore-safety-already-exists");
   stateStorage.setItem(safetyKey, JSON.stringify(state));

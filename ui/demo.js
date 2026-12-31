@@ -1,10 +1,11 @@
-// The fictional sample workspace (?local-preview=demo-showcase-v1 only) and the one-time drop of an old sample.
+// The fictional sample workspace (?local-preview=demo-showcase-v1 only).
 // Moved from ui/legacy/05-data-load-demo.js (the old public/app.js). Reads and writes the records through the
 // data core's store; device flags through its device prefs.
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderAll } from "./page-render.js";
-import { removeDemoWallPhotos, wipeLocalRecords, calendarPhotosByDate } from "./runtime.js";
+import { hasOwnMedia, removeDemoWallPhotos, calendarPhotosByDate } from "./runtime.js";
+import { inTurn, noticeAfterReload, orSayWhy, replaceAndReload } from "./replace-records.js";
 import { isoDate } from "../core/model.js";
 const store = () => globalThis.LifeLedgerCore.store;
 const data = () => store().getState();
@@ -20,6 +21,65 @@ export function demoDismissedStorageKey() {
 export function isDemoWorkspaceActive() {
   return Boolean(demoWorkspaceApi()?.isDemoActive(data()));
 }
+
+// Is the sample still exactly as the app wrote it? The app leaves a mark over every part of the records except
+// `meta`; any difference, or no mark (samples from earlier versions), counts as the user's own change.
+function recordsMark(workspace) {
+  const { meta, ...records } = workspace;
+  // Opening Money normalises the ledger in place; that is not an edit.
+  if (records.ledger) records.ledger = window.LifeLedgerLedger.normalize(records.ledger);
+  const text = globalThis.LifeLedgerCore.parts.canonicalJson(records);
+  return `${text.length}-${globalThis.LifeLedgerCore.backup.crc32(new TextEncoder().encode(text))}`;
+}
+export function markSample(workspace) {
+  return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
+}
+export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
+
+// A step of the app itself that is only for an unchanged sample.
+const whenUnchanged = step => inTurn(async () => {
+  const unchanged = await checkSampleUnchanged();
+  if (unchanged) step();
+  return unchanged;
+});
+
+// The app's own adjustments (dates, language): only for an unchanged sample, which they leave unchanged. `adjust`
+// builds the new state from the records as they are after the check, or returns nothing.
+export const adjustSample = (adjust, options) => whenUnchanged(() => {
+  const adjusted = adjust(), next = adjusted && markSample(adjusted), was = data().meta.demo;
+  if (!next || JSON.stringify(next.meta.demo) === JSON.stringify(was)) return; // nothing to adjust, nothing to write
+  store().replaceState(next);
+  store().save(options);
+  if (next.meta.demo.mark !== was.mark) renderAll();
+});
+
+// For the notice, which asks on every shell update: one answer per saved revision. Hidden until photos were checked.
+let ownMedia = true, shown = { revision: -1, unchanged: false };
+export function sampleLooksUnchanged() {
+  if (ownMedia) return false;
+  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: sampleRecordsUnchanged() };
+  return shown.unchanged;
+}
+// The one question before every step that rewrites, clips or drops the sample: is it unchanged? The cloud, photos of the
+// user's own and storage that cannot be read count as changed. Photos first, then the records, so that the caller can
+// act on the answer with nothing awaited in between.
+let noticeFollows = false, latestRead;
+// Checks can overlap (a photo is added meanwhile): all of them go by the newest reading, never by an older one.
+async function readOwnMedia() {
+  let read = latestRead = hasOwnMedia(), own = await read;
+  while (read !== latestRead) { read = latestRead; own = await read; }
+  ownMedia = own;
+}
+export async function checkSampleUnchanged() {
+  if (!isDemoWorkspaceActive()) return false;
+  // From now on the notice follows every save: its buttons go away with the first change.
+  if (!noticeFollows) { noticeFollows = true; store().subscribe(renderDemoNotice); }
+  await readOwnMedia();
+  renderDemoNotice();
+  return sampleUnchangedNow();
+}
+// The same by the last look at the photos, for a step that must not wait.
+export const sampleUnchangedNow = () => !ownMedia && sampleRecordsUnchanged();
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */
 export function effectiveDemoTodayIso() {
@@ -46,7 +106,7 @@ export function mergeDemoTimelinePhotos(photos, from, to) {
 
 export function syncDemoCalendarPhotos(date) {
   const api = demoWorkspaceApi();
-  if (!api?.isDemoActive(data())) return;
+  if (!api?.isDemoActive(data())) { stripDemoCalendarPhotos(); return; }
   const year = date.getFullYear();
   const month = date.getMonth();
   const from = isoDate(new Date(year, month, 1, 12));
@@ -82,31 +142,30 @@ export function maybeApplyDemoWorkspace() {
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     store().replaceState(store().loadState());
   }
-  const macLocal = pageState.desktopMode === "tauri-local";
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(pageState.previewName));
-  const localEdition = macLocal || api.isLocalOnlyEligible({ deploymentMode: pageState.deploymentMode, cloudBaseConfigured: pageState.cloudBaseConfigured });
-  if (!showcase && localEdition && localStorage.getItem(pageState.LOCAL_EDITION_KEY) === "wipe") {
-    wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
-    setFlag(demoDismissedStorageKey(), "1"); // the user chose a blank start
-    setFlag(pageState.LOCAL_EDITION_KEY, pageState.LOCAL_EDITION);
-    store().replaceState(store().loadState());
-  }
   // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
-  // A device that still holds the sample drops it once at boot; the pre-sample backup in Settings stays.
-  if (!showcase) {
-    // A demo marker alone does not prove the workspace is fictional (M2-9): drop it at boot only while
-    // nothing was saved since it was seeded; otherwise keep it until the user clears it in Settings.
-    // ponytail: "untouched" = updatedAt within a minute of seededAt; a per-record origin tag is the upgrade.
-    const meta = data().meta || {};
-    const untouched = Math.abs((Number(meta.updatedAt) || 0) - Date.parse(meta.demo?.seededAt || "")) < 60_000;
-    if (localEdition && api.isDemoActive(data()) && untouched) dropSampleWorkspace(api);
-    return;
-  }
+  // A sample still held outside that link stays until the user clears it: its notice says that it is fictional and points
+  // to Settings. Dropping it by itself at a start raced with everything else that replaces records.
+  void inTurn(async () => { if (!isDemoWorkspaceActive() && !undoHoldsSample()) await removeDemoWallPhotos(); });
+  if (!showcase) return;
+  // "Dismissed" follows the records: a sample that ended does not come back by itself, one that Undo brought back is
+  // not dismissed. (After "Clear this device" there are no records; the clear sets it.)
+  if (isDemoWorkspaceActive()) localStorage.removeItem(demoDismissedStorageKey());
+  else if (pageState.stateStorage.getItem(pageState.STORAGE_KEY) !== null) setFlag(demoDismissedStorageKey(), "1");
   const eligible = true;
   const dismissed = localStorage.getItem(demoDismissedStorageKey()) === "1";
   const storedRaw = pageState.stateStorage.getItem(pageState.STORAGE_KEY);
   if (!api.shouldSeedDemo({ eligible, dismissed, storedRaw, state: data() })) return;
+  if (!isDemoWorkspaceActive()) { seedSample(api); return; }
+  // An older sample is brought up to date only while it is unchanged.
+  void whenUnchanged(() => {
+    seedSample(api);
+    renderAll();
+  });
+}
+
+function seedSample(api) {
   const demoAnchor = api.demoSeedAnchor?.(new Date()) ?? new Date();
   const demoState = api.buildDemoWorkspace({
     now: demoAnchor,
@@ -130,17 +189,17 @@ export function maybeApplyDemoWorkspace() {
       demoAnchor,
     ) ?? demoState.focusSessions;
   }
-  store().replaceState({ ...pageState.cloneData(pageState.seed), ...demoState });
+  store().replaceState(markSample({ ...pageState.cloneData(pageState.seed), ...demoState }));
   store().save();
 }
 
 export function maybeRealignDemoInsights() {
   const api = demoWorkspaceApi();
   if (!api?.needsDemoInsightAlign?.(data())) return;
-  const patch = api.realignDemoInsights(data(), window.LifeLedgerLedger, new Date());
-  if (!patch) return;
-  store().replaceState({ ...data(), ...patch });
-  store().save();
+  void adjustSample(() => {
+    const patch = api.realignDemoInsights(data(), window.LifeLedgerLedger, new Date());
+    return patch && { ...data(), ...patch };
+  });
 }
 
 export function maybeClipDemoLedgerFuture() {
@@ -148,52 +207,53 @@ export function maybeClipDemoLedgerFuture() {
   const clip = window.LifeLedgerLedger?.clipDemoTransactionsToRealToday;
   if (!clip) return;
   const real = isoDate(new Date());
-  const next = clip(data().ledger, real);
-  if (next === data().ledger || !next) return;
-  store().replaceState({ ...data(), ledger: next });
-  store().save();
+  if (!data().ledger?.transactions?.some(tx => tx.date > real)) return;
+  void adjustSample(() => ({ ...data(), ledger: clip(data().ledger, real) }));
 }
 
 export function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
 
-// Replaces the sample with a blank workspace: records, plans, money, focus and the sample photos on the walls.
-export function dropSampleWorkspace(api) {
-  store().replaceState(api.buildClearedWorkspace({
-    seedHabits: pageState.cloneData(pageState.seed.habits),
-    starterPackVersion: pageState.STARTER_PACK_VERSION,
-  }));
-  setFlag(demoDismissedStorageKey(), "1");
-  stripDemoCalendarPhotos();
-  void removeDemoWallPhotos().then(() => window.LifeLedgerTodayWidgets?.render?.());
-  store().save();
+// While the copy for Undo holds the sample, its photos stay on the walls, unseen, so that Undo brings all of it back.
+const undoHoldsSample = () => {
+  const text = pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY);
+  if (!text?.includes('"seededAt"')) return false;
+  try {
+    const copy = JSON.parse(text);
+    return Boolean(demoWorkspaceApi().isDemoActive(copy.state ?? copy));
+  } catch { return false; }
+};
+
+// Checked again after the answer: the records can change while the question is open (a sync, another card). A second
+// press while the first is still being answered asks nothing.
+let clearing = false;
+async function confirmClearSample(copy, content, after) {
+  if (clearing) return;
+  clearing = true;
+  try {
+    if (await checkSampleUnchanged()) {
+      if (!(await window.appConfirm(copy.confirm))) return;
+      const replaced = await orSayWhy(replaceAndReload({
+        prepare: checkSampleUnchanged,
+        build: () => sampleUnchangedNow() ? { [pageState.STORAGE_KEY]: content() } : null,
+        after: () => { after(); noticeAfterReload(copy.cleared); },
+      }));
+      if (replaced !== false) return; // said why already
+    }
+    if (isDemoWorkspaceActive()) showToast(copy.kept);
+  } finally { clearing = false; }
 }
 
 export async function clearDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api?.isDemoActive(data())) return;
-  const copy = api.demoNoticeCopy(pageState.currentLang);
-  if (!(await window.appConfirm(copy.confirm))) return;
-  dropSampleWorkspace(api);
-  renderDemoNotice();
-  renderAll();
-  showToast(copy.cleared);
+  await confirmClearSample(api.demoNoticeCopy(pageState.currentLang), () => JSON.stringify(cleanStarterWorkspaceBase()), () => setFlag(demoDismissedStorageKey(), "1"));
 }
 
+// Without records the sample link writes a new sample at the next start.
 export async function resetPreviewDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api || pageState.previewName !== api.DEMO_PREVIEW_ID) return;
-  const copy = api.demoNoticeCopy(pageState.currentLang);
-  if (!(await window.appConfirm(copy.confirm))) return;
-  pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
-  localStorage.removeItem(demoDismissedStorageKey());
-  store().replaceState(store().loadState());
-  maybeApplyDemoWorkspace();
-  maybeRealignDemoInsights();
-  maybeClipDemoLedgerFuture();
-  stripDemoCalendarPhotos();
-  renderDemoNotice();
-  renderAll();
-  showToast(copy.cleared);
+  await confirmClearSample(api.demoNoticeCopy(pageState.currentLang), () => null, () => localStorage.removeItem(demoDismissedStorageKey()));
 }
 
 export function cleanStarterWorkspaceBase() {
@@ -208,13 +268,5 @@ export function cleanStarterWorkspaceBase() {
     ...pageState.cloneData(pageState.seed),
     meta: { updatedAt: Date.now(), starterPackVersion: pageState.STARTER_PACK_VERSION },
   };
-}
-
-export function dismissDemoMetadataAfterRestore() {
-  const api = demoWorkspaceApi();
-  if (!api) return;
-  setFlag(demoDismissedStorageKey(), "1");
-  if (!api.isDemoActive(data())) return;
-  store().replaceState({ ...data(), meta: { ...(data().meta || {}), demo: { version: api.DEMO_META_VERSION, active: false } } });
 }
 
