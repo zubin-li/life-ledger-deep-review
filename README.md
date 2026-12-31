@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-en.svg" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
 
-Health cards open a detailed Review with personal baselines, sleep timing, vital trends and daily history.
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -82,6 +80,8 @@ Import weekly cards prepared in another tool. Revisit sources, fact checks and t
 **What happened to those evenings?** Reread the entries after that walk. Compare how you felt with changes in your habits, goals and spending. Charts can point you to days worth revisiting. They can’t tell you why things changed.
 
 <a href="docs/images/gallery/en-04-monthly-review.jpg"><img src="docs/images/gallery/en-04-monthly-review.jpg" width="100%" alt="Monthly review"></a>
+
+The health cards on Today open their own Review, with your personal baselines, sleep timing, vital trends and daily history.
 
 Leave yourself a note for next month: “Keep Wednesday evening open. No need to fill it yet.”
 

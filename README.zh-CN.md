@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-zh.svg" width="100%" alt="Life Ledger — 理解过去，塑造未来。">
 
-健康卡片可打开详细复盘，查看个人基准、入睡与起床规律、身体指标趋势及每日历史。
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -82,6 +80,8 @@
 **一个月过去，你还记得那次散步吗？** 沿着时间轴看后来几个晚上，读读当时的心情，再看看本月的习惯、目标和支出变化。图表能帮你找到值得细看的日子，不能替你解释原因。
 
 <a href="docs/images/gallery/zh-04-monthly-review.jpg"><img src="docs/images/gallery/zh-04-monthly-review.jpg" width="100%" alt="月度复盘"></a>
+
+想看身体的变化，点开「今天」里的健康卡片，就能看到个人基准、入睡与起床规律、身体指标趋势和每日历史。
 
 给下个月的自己留一句话。比如：「周三晚上先空着，不急着填满。」
 

@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-de.svg" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
 
-Gesundheitskarten öffnen eine detaillierte Rückschau mit persönlichen Vergleichswerten, Schlafzeiten, Vitalwerten und Tagesverlauf.
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -82,6 +80,8 @@ Importiere wöchentlich Karten, die du mit einem anderen Werkzeug aufbereitet ha
 **Was ist aus den freien Abenden geworden?** Lies die Einträge nach dem Spaziergang noch einmal. Wie ging es dir? Was hat sich bei deinen Gewohnheiten, Zielen und Ausgaben verändert? Diagramme zeigen dir, wo sich ein zweiter Blick lohnt. Die Gründe kennst du besser.
 
 <a href="docs/images/gallery/de-04-monthly-review.jpg"><img src="docs/images/gallery/de-04-monthly-review.jpg" width="100%" alt="Monatsrückblick"></a>
+
+Die Gesundheitskarten unter „Heute“ öffnen eine eigene Rückschau mit persönlichen Vergleichswerten, Schlafzeiten, Vitalwerten und Tagesverlauf.
 
 Hinterlasse dir eine Notiz für den nächsten Monat: „Mittwochabend bleibt frei. Ich muss ihn nicht gleich verplanen.“
 
