@@ -10,15 +10,16 @@ export function reconcileTextEdit(base, edited, latest, ownSaves = []) {
   return latest && edited ? `${latest}\n\n${edited}` : latest || edited;
 }
 
-// ponytail: last 50 texts per field, enough to recognise a sync echo while one person types.
+// ponytail: last 50 texts per field, enough to recognise a sync echo while one person types. With the day they belong
+// to (data-date): a field goes on with another day, whose note may well say the same as one saved here before.
 const ownSaves = new WeakMap();
 // Shared input step for every live text editor: merge with the stored text, show it, remember it.
 export function syncEditorInput(field, latest) {
-  const own = ownSaves.get(field) || [];
-  const text = reconcileTextEdit(field.dataset.baseline, field.value, latest, own);
+  const own = ownSaves.get(field) || [], day = field.dataset.date;
+  const text = reconcileTextEdit(field.dataset.baseline, field.value, latest, own.filter(save => save.day === day).map(save => save.text));
   setEditorText(field, text);
   field.dataset.baseline = text;
-  ownSaves.set(field, [...own.slice(-49), text]);
+  ownSaves.set(field, [...own.slice(-49), { day, text }]);
   return text;
 }
 

@@ -163,7 +163,7 @@ test('device key stays outside actual Cloudflare and CloudBase sync payloads and
   for (const cloudProvider of ['cloudflare', 'cloudbase']) {
     let payload;
     const context = {
-      getState: () => state, cloudProvider, authExpired: false,
+      getState: () => state, cloudProvider, authExpired: false, paused: false,
       localStorage: { getItem: () => 'synthetic-device-secret' },
       storageBlockPaused: () => false, runtime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
       hooks: { status() {} }, writeSyncBase() {}, afterPushSuccess() {}, revisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,

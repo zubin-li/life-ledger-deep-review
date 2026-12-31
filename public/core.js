@@ -33,6 +33,7 @@ var LifeLedgerCore = (() => {
     parts: () => parts_exports,
     preferences: () => preferences_exports,
     profile: () => profile_exports,
+    restore: () => restore_exports,
     reviews: () => reviews_exports,
     store: () => store_exports,
     sync: () => sync_exports
@@ -4108,7 +4109,7 @@ var LifeLedgerCore = (() => {
         emit(true);
         return snapshot();
       }
-      function pause() {
+      function pause2() {
         if (active?.status !== "running") return snapshot();
         active.remainingMs = remainingMs();
         active.endsAt = null;
@@ -4118,7 +4119,7 @@ var LifeLedgerCore = (() => {
         emit(true);
         return snapshot();
       }
-      function resume() {
+      function resume2() {
         if (active?.status !== "paused") return snapshot();
         active.endsAt = now() + active.remainingMs;
         active.status = "running";
@@ -4156,7 +4157,7 @@ var LifeLedgerCore = (() => {
         emit(true);
         return snapshot();
       }
-      return { initialize, snapshot, reconcile, refresh, start, startBreak, pause, resume, endFocus, skipBreak, clear };
+      return { initialize, snapshot, reconcile, refresh, start, startBreak, pause: pause2, resume: resume2, endFocus, skipBreak, clear };
     }
     root.LifeLedgerFocusTimer = { createTimer };
   })(globalThis);
@@ -4881,7 +4882,8 @@ var LifeLedgerCore = (() => {
     const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter((id) => ids.has(id)).length;
     const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some((id) => id !== "strength" && ids.has(id));
     const meta = { ...stored.meta || {}, starterPackVersion: STARTER_PACK_VERSION };
-    if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+    const used = Object.values(stored.logs || {}).some((log) => Array.isArray(log?.completed) && log.completed.some((id) => LEGACY_STARTER_HABIT_IDS.has(id)));
+    if (legacyCount < 3 || alreadyCurrent || used) return { ...stored, meta };
     const customHabits = habits.filter((habit) => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
     return {
       ...stored,
@@ -5259,7 +5261,7 @@ var LifeLedgerCore = (() => {
     if (raw?.format !== BACKUP_FORMAT || !(Number(raw.schemaVersion) >= BACKUP_PREFERENCES_MIN_SCHEMA) || raw.scope !== "all") return null;
     return decodeBackupPreferences(raw.preferences);
   }
-  function applyBackupPreferences(storage2, envelope, { suffix = "", permission } = {}) {
+  function applyBackupPreferences(storage2, envelope, { suffix = "", permission, keepMissing = false } = {}) {
     const decoded = decodeBackupPreferences(envelope);
     if (!decoded || !storage2 || typeof storage2.setItem !== "function") return false;
     for (const field of BACKUP_PREFERENCE_FIELDS) {
@@ -5277,7 +5279,7 @@ var LifeLedgerCore = (() => {
           storage2.setItem(key, field.write(value));
         } catch {
         }
-      } else {
+      } else if (!keepMissing) {
         try {
           storage2.removeItem?.(key);
         } catch {
@@ -5826,10 +5828,12 @@ var LifeLedgerCore = (() => {
     mergeRemoteIntoLocal: () => mergeRemoteIntoLocal,
     nextCloudRetryDelay: () => nextCloudRetryDelay,
     parts: () => parts,
+    pause: () => pause,
     pull: () => pull,
     push: () => push,
     readSyncBase: () => readSyncBase,
     reconnect: () => reconnect,
+    resume: () => resume,
     retryDelayMs: () => retryDelayMs,
     revisionTracker: () => revisionTracker,
     runtime: () => runtime,
@@ -6035,6 +6039,18 @@ var LifeLedgerCore = (() => {
   var retryTimer = null;
   var pullPromise = null;
   var reconnectPromise = null;
+  var paused = false;
+  async function pause(limit = 1e4) {
+    paused = true;
+    runtime.clearPendingPushTimer();
+    clearTimeout(retryTimer);
+    const ended = Promise.allSettled([push.inflight, pullPromise, reconnectPromise]).then(() => true);
+    return Promise.race([ended, new Promise((resolve) => setTimeout(resolve, limit, false))]);
+  }
+  function resume() {
+    paused = false;
+    void reconnect();
+  }
   function markAuthExpired() {
     if (!authExpired) hooks.toast("save.authExpired");
     authExpired = true;
@@ -6084,6 +6100,10 @@ var LifeLedgerCore = (() => {
   }
   async function push(options = {}) {
     if (!options.queued && !options.mergeAttempt) {
+      if (paused && !options.allowDuringPull) {
+        runtime.state.dirty = true;
+        return false;
+      }
       if (push.inflight) {
         runtime.state.dirty = true;
         return push.inflight;
@@ -6210,6 +6230,7 @@ var LifeLedgerCore = (() => {
     }
   }
   async function pull() {
+    if (paused) return { outcome: "paused" };
     if (cloudProvider === "cloudflare" && storageBlockPaused()) {
       hooks.status("", "save.conflictStorageFailed");
       return { outcome: "storage_blocked" };
@@ -9210,6 +9231,8 @@ var LifeLedgerCore = (() => {
       preferences: modern ? importedBackupPreferences(raw) : null,
       data: {
         ...cloneData(seed),
+        // Without it the next launch takes restored habits for an old untouched starter set and replaces them (#112).
+        meta: { starterPackVersion: STARTER_PACK_VERSION },
         ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
         habits: cloneData(payload.habits),
         logs: cloneData(payload.logs),
@@ -9459,6 +9482,123 @@ ${b}`;
     const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
     if (!(url.protocol === "https:" || local) || url.username || url.password) return null;
     return url;
+  }
+
+  // core/restore.js
+  var restore_exports = {};
+  __export(restore_exports, {
+    draftStorage: () => draftStorage,
+    earlierRecords: () => earlierRecords,
+    readUndoCopy: () => readUndoCopy,
+    restoredRecords: () => restoredRecords,
+    undoneRecords: () => undoneRecords
+  });
+  function draftStorage(storage2) {
+    const changes = /* @__PURE__ */ new Map();
+    let before = [];
+    const put = ([key, value]) => value === null ? storage2.removeItem(key) : storage2.setItem(key, value);
+    return {
+      getItem: (key) => changes.has(key) ? changes.get(key) : storage2.getItem(key),
+      setItem(key, value) {
+        changes.set(key, String(value));
+      },
+      removeItem(key) {
+        changes.set(key, null);
+      },
+      write() {
+        before = [...changes.keys()].map((key) => [key, storage2.getItem(key)]);
+        changes.forEach((value, key) => put([key, value]));
+      },
+      putBack() {
+        before.forEach(put);
+      }
+    };
+  }
+  var hasName = (profile) => Boolean(profile && (profile.name || profile.avatar));
+  var storedName = (settings) => {
+    const raw = settings.getItem(PROFILE_KEY);
+    return raw === null ? void 0 : readProfile(raw);
+  };
+  function setName(settings, profile) {
+    if (profile) settings.setItem(PROFILE_KEY, JSON.stringify(profile));
+    else settings.removeItem(PROFILE_KEY);
+  }
+  var sharedChoices = (settings) => {
+    const choices = Object.fromEntries(SYNCED_PREF_KEYS.map((key) => [key, settings.getItem(key)]).filter(([, value]) => value !== null));
+    return Object.keys(choices).length ? choices : void 0;
+  };
+  var undoCopyOf = (current, storage2, { suffix, now }) => ({ ...createRestoreSafetySnapshot(current, storage2, { suffix }), savedAt: now });
+  function finished(records, current, { cloud, now, demo, meta = current.meta }) {
+    const { demo: _, ...rest } = meta || {};
+    const out = { ...records, meta: { ...rest, starterPackVersion: rest.starterPackVersion ?? STARTER_PACK_VERSION, ...demo && { demo }, updatedAt: now } };
+    if (cloud && isRecord(current.wallMedia) && !isRecord(records.wallMedia)) out.wallMedia = cloneData(current.wallMedia);
+    for (const part of ["profile", "prefs"]) if (out[part] === void 0) delete out[part];
+    return out;
+  }
+  function restoredRecords({ picked, current, storage: storage2, suffix = "", cloud = false, now = Date.now(), lang, sampleShown = false, sampleEnds = false, blank }) {
+    const complete = picked.scope === "all", settings = draftStorage(storage2);
+    const undoCopy = undoCopyOf(current, storage2, { suffix, now });
+    const records = complete ? cloneData(picked.data) : mergeBackupData(sampleEnds ? blank : current, picked.data, lang);
+    if (complete) {
+      if (!sampleShown) {
+        for (const part of ["planning", "ledger"]) if (records[part] === void 0 && current[part] !== void 0) records[part] = cloneData(current[part]);
+      }
+      records.profile ??= cloneData(current.profile);
+      records.prefs = cloneData(current.prefs);
+      if (picked.preferences && applyBackupPreferences(settings, picked.preferences, { suffix })) {
+        const name = storedName(settings);
+        if (hasName(name)) setName(settings, { ...name, updatedAt: now });
+        else setName(settings, storedName(storage2));
+        if (cloud) {
+          if (hasName(name)) records.profile = storedName(settings);
+          if (!suffix) records.prefs = sharedChoices(settings);
+        }
+      }
+    }
+    return { records: finished(records, current, { cloud, now, demo: sampleEnds ? void 0 : current.meta?.demo }), undoCopy, settings };
+  }
+  function readUndoCopy(text) {
+    const copy = JSON.parse(text);
+    if (!isRecord(copy)) throw new Error("invalid-restore-safety");
+    const bare = Array.isArray(copy.habits) && isRecord(copy.logs);
+    const preferences = bare ? void 0 : copy.preferences;
+    if (preferences !== void 0 && (copy.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(preferences))) throw new Error("invalid-restore-safety-preferences");
+    const stored = bare ? copy : copy.state;
+    return { stored, data: importedPayload(stored).data, preferences, savedAt: bare ? void 0 : copy.savedAt };
+  }
+  function undoneRecords({ copy, archive = [], current, storage: storage2, suffix = "", cloud = false, now = Date.now() }) {
+    if (!Array.isArray(archive)) throw new Error("invalid-restore-history");
+    const settings = draftStorage(storage2), records = copy.data;
+    const kept = [...archive.slice(-4), undoCopyOf(current, storage2, { suffix, now })];
+    if (copy.preferences) applyBackupPreferences(settings, copy.preferences, { suffix });
+    const name = cloud ? current.profile && readProfile(current.profile) : storedName(storage2);
+    const known = copy.savedAt !== void 0 && (cloud || copy.preferences);
+    let after = name;
+    if (known && !(profileUpdatedAt(name?.updatedAt) > copy.savedAt)) {
+      const before = cloud && copy.stored.profile ? readProfile(copy.stored.profile) : copy.preferences ? storedName(settings) : void 0;
+      after = hasName(before) ? { ...before, updatedAt: now } : name && { ...readProfile({}), updatedAt: now };
+    }
+    setName(settings, cloud ? after ?? storedName(storage2) : after);
+    records.profile = cloud ? after : cloneData(copy.stored.profile);
+    if (cloud) records.prefs = copy.preferences && !suffix ? sharedChoices(settings) : cloneData(current.prefs);
+    return { records: finished(records, current, { cloud, now, demo: copy.stored.meta?.demo }), archive: kept, settings };
+  }
+  function earlierRecords({ keys, recordKey, current, storage: storage2, suffix = "", cloud = false, now = Date.now() }) {
+    let stored;
+    try {
+      stored = JSON.parse(keys[recordKey]);
+    } catch {
+      return null;
+    }
+    if (!isRecord(stored) || !Array.isArray(stored.habits)) return null;
+    const settings = draftStorage(storage2), then = { getItem: (key) => keys[key] ?? null };
+    const undoCopy = undoCopyOf(current, storage2, { suffix, now });
+    applyBackupPreferences(settings, encodeBackupPreferences(then, { suffix }), { suffix, keepMissing: true });
+    const name = storedName(then);
+    if (hasName(name)) setName(settings, { ...name, updatedAt: now });
+    const records = { ...stored, profile: hasName(name) ? { ...name, updatedAt: now } : stored.profile ?? cloneData(current.profile) };
+    if (cloud && !suffix) records.prefs = sharedChoices(settings);
+    return { records: finished(records, current, { cloud, now, demo: stored.meta?.demo, meta: stored.meta }), undoCopy, settings };
   }
 
   // core/habits.js

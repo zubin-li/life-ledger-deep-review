@@ -59,7 +59,6 @@ export const pageState = {
   pendingImport: null,
   pendingMediaImport: null,
   backupImportView: null, // { name, badge, summary } or { error }
-  backupRestoring: "", // progress label while a restore copies photos
   // ui/week-journal.js
   journalLibraryPhotos: undefined, journalSaveTimer: undefined,
   // ui/profile-settings.js
