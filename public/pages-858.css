@@ -2330,10 +2330,10 @@ html[data-workspace] #habitsView.active,
 .horizon-steps time { display: none; }
 }
 #journalFeedPane { display: none; }
-html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
-#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) { display: block; height: 100%; overflow: hidden auto; padding: 28px 36px 72px; background: radial-gradient(ellipse at 100% 0,#84b6ef20,transparent 60%),var(--desk-canvas); color: var(--desk-text); }
-#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) :is(.timeline-layout, .journal-photo-library, .journal-calendar-empty, .view-scroll-header) { display: none !important; }
-#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) #journalFeedPane { display: block; max-width: 1040px; margin: 0px auto; }
+html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]),
+#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]) { display: block; height: 100%; overflow: hidden auto; padding: 28px 36px 72px; background: radial-gradient(ellipse at 100% 0,#84b6ef20,transparent 60%),var(--desk-canvas); color: var(--desk-text); }
+#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]) :is(.timeline-layout, .journal-photo-library, .journal-calendar-empty, .view-scroll-header) { display: none !important; }
+#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]) #journalFeedPane { display: block; max-width: 1040px; margin: 0px auto; }
 #timelineView .journal-mode-switch { position: relative; display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 4px; margin-bottom: 28px; padding: 5px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
 #timelineView .journal-mode-switch button { min-height: 44px; padding: 8px 18px; border-radius: 13px; font-size: 13px; color: var(--desk-muted); border: 0px; background: transparent; }
 #timelineView .journal-mode-switch button.active { color: var(--desk-accent); background: color-mix(in srgb,var(--desk-accent) 11%,transparent); box-shadow: none; }
@@ -2476,8 +2476,8 @@ html[data-workspace] #reviewView[data-insight-view="trend"] > .review-habit-comp
 #reviewView .review-habit-compare { grid-template-columns: minmax(0px, 1fr); }
 }
 @media (max-width: 760px) {
-html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
-#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
+html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]),
+#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="yearstats"], [data-journal-layout="timeline"]),
 html[data-workspace] #reviewView.active,
 #reviewView.active { padding: 20px 18px 100px; }
 .journal-feed-entry { grid-template-columns: 19px minmax(0px, 1fr); gap: 12px; }
@@ -2905,41 +2905,29 @@ html[data-theme="dark"] .topbar .settings-button { border-color: rgba(255,255,25
 #reviewView .rv-weekday-period article strong { display: block; font-size: 13px; }
 #reviewView .rv-weekday-period article small { display: block; font-size: 11px; color: var(--desk-muted); margin-top: 4px; }
 
-/* Timeline → Year in review (2026-12-31). The month filter, feed heading and "read further back" belong to the feed. */
-#timelineView[data-journal-layout="years"] :is(.journal-feed-heading, #journalLoadMore, .journal-load-more) { display: none !important; }
-.year-review-list { display: grid; gap: 48px; }
-.year-review { display: grid; gap: 18px; padding: 4px 0 8px; }
-.year-review-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
-.year-review-head .year-review-tabs { margin-left: auto; }
-.year-review-head h2 { margin: 0; font: 600 28px/1.2 var(--font-display, var(--font-body)); letter-spacing: -.01em; }
-.year-review-span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.year-review-text { display: block; width: 100%; min-height: 220px; resize: none; overflow: hidden; padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 16px; background: var(--desk-canvas, transparent); font: inherit; font-size: 15px; line-height: 1.7; color: inherit; }
-.year-review-text:focus { outline: 2px solid color-mix(in srgb, var(--desk-teal, var(--sage)) 45%, transparent); outline-offset: 1px; }
-.year-review-figures { display: grid; gap: 16px; align-content: start; }
-/* Summary | numbers side by side in a horizontal snap strip: swipe / trackpad, or the two tabs. */
-.year-review-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--desk-border) 55%, transparent); }
-.year-review-tabs button { padding: 5px 14px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: var(--muted); }
-.year-review-tabs button[aria-selected="true"] { background: var(--desk-card); color: inherit; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
-.year-review-pages { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-.year-review-pages::-webkit-scrollbar { display: none; }
-.year-review-pages > section { scroll-snap-align: start; min-width: 0; }
-/* The card is as tall as the page shown, not the taller of the two. */
-.year-review-pages { align-items: start; }
-.year-review-pages[data-page="0"] > .year-review-figures, .year-review-pages[data-page="1"] > .year-review-writing { max-height: 0; overflow: hidden; }
-.year-review-figures > section { padding: 0; border: 0; background: none; }
-.year-review-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
-.year-review-stats > div { padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
-.year-review-stats dt { font-size: 12px; color: var(--muted); }
-.year-review-stats dd { margin: 4px 0 0; font: 600 24px/1.1 var(--font-body); font-variant-numeric: tabular-nums; }
-.year-review section { padding: 18px 20px; border: 1px solid var(--desk-border); border-radius: 22px; background: var(--desk-card); }
-.year-review section h3 { margin: 0 0 12px; font-size: 15px; }
-.year-review-moods ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.year-review-moods li { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 10px; }
-.year-review-moods li i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--desk-teal, var(--sage)), var(--desk-accent, var(--sage))); }
-.year-review-moods li b { text-align: right; font-variant-numeric: tabular-nums; }
-.year-review-months table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.year-review-months :is(th, td) { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--desk-border); }
-.year-review-months :is(th:first-child) { text-align: left; }
-.year-review-months thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
-@media (max-width: 640px) { .year-review-months { overflow-x: auto; } .year-review-head h2 { font-size: 22px; } }
+/* Timeline → Yearly (a feed like Weekly) and Year stats (2026-12-31). No month filter or "read further back" there. */
+#timelineView:is([data-journal-layout="years"], [data-journal-layout="yearstats"]) :is(.journal-feed-filter, #journalLoadMore) { display: none !important; }
+.feed-paper .year-text { display: block; width: 100%; min-height: 150px; margin: 4px 0 2px; padding: 12px 14px; resize: none; overflow: hidden; border: 1px solid var(--desk-border); border-radius: 14px; background: color-mix(in srgb, var(--desk-canvas, transparent) 60%, transparent); font: inherit; font-size: 15px; line-height: 1.75; color: inherit; }
+.feed-paper .year-text:focus { outline: 2px solid color-mix(in srgb, var(--desk-teal, var(--sage)) 40%, transparent); outline-offset: 1px; }
+.year-stats { display: grid; gap: 16px; padding-bottom: 24px; }
+.year-stats-head { display: flex; align-items: center; gap: 10px; }
+.year-stats-head h3 { margin: 0; min-width: 4ch; text-align: center; font: 600 26px/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+.year-step { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--desk-border); background: var(--desk-card); font-size: 18px; line-height: 1; color: inherit; }
+.year-step:disabled { opacity: .35; }
+.year-stats-span { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.year-stats-grid > div, .year-stats-card { padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
+.year-stats-grid dt { font-size: 12px; color: var(--muted); }
+.year-stats-grid dd { margin: 4px 0 0; font: 600 24px/1.1 var(--font-body); font-variant-numeric: tabular-nums; }
+.year-stats-card h4 { margin: 0 0 10px; font-size: 14px; }
+.year-stats-moods ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.year-stats-moods li { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 10px; }
+.year-stats-moods li i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--desk-teal, var(--sage)), var(--desk-accent, var(--sage))); }
+.year-stats-moods li b { text-align: right; font-variant-numeric: tabular-nums; }
+.year-stats-months { overflow-x: auto; }
+.year-stats-empty { margin: 0; padding: 18px; border: 1px dashed var(--desk-border); border-radius: 18px; color: var(--muted); }
+.year-stats-months table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.year-stats-months :is(th, td) { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--desk-border); white-space: nowrap; }
+.year-stats-months th:first-child { text-align: left; }
+.year-stats-months thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
 }

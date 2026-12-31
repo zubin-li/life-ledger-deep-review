@@ -1,4 +1,4 @@
-// Timeline page, "Daily / Weekly / Monthly" journal feed: header (kicker, title, reflection streak), the feed
+// Timeline page, "Daily / Weekly / Yearly" journal feed (plus the Year stats page): header (kicker, title, reflection streak), the feed
 // of written entries with their photos, the month filter's "All months" button and "Read further back".
 // The old timeline renderer calls LifeLedgerViews.journalFeed(version) where it used to build the feed HTML;
 // loadJournalFeed gathers the entries (the daily feed waits for the month's photos) and publishes them here.
@@ -19,7 +19,8 @@ import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimelin
 import { mergeDemoTimelinePhotos } from "../demo.js";
 import { observeScrollReveal } from "../motion.js";
 import { frameStyle } from "../photo-memories.js";
-import { YearReview } from "./YearReview.jsx";
+import { YearStats, YearText, yearList } from "./YearReview.jsx";
+import { setJournalMode } from "../journal.js";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).
@@ -38,6 +39,13 @@ const dayLabel = date => formatLocalizedDate(parseDate(date), { weekday: "short"
 function collectEntries(mode, month) {
   const data = readData();
   let entries;
+  // Yearly: every year, written or not (a year without words still gets its open writing box), newest first.
+  if (mode === "years") {
+    return yearList(data).map(year => {
+      const from = `${year}-01-01`, to = `${year}-12-31`;
+      return { key: String(year), from, to, text: data.reviews?.[String(year)] || "", mood: dominantMoodBetween(from, to), label: t(`${year} 年`, String(year), String(year)) };
+    });
+  }
   if (mode === "weeks") {
     entries = Object.keys(data.weeklyOutputs || {})
       .filter(key => /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/.test(key))
@@ -59,7 +67,7 @@ export async function loadJournalFeed(version) {
   const select = document.querySelector("#journalMonthFilter");
   if (select.value && !journalMonths().includes(select.value)) select.value = "";
   const mode = pageState.journalMode, month = document.querySelector("#journalMonthFilter").value;
-  if (mode === "years") { publish({ header: { mode, month: "", streak: 0, lang: pageState.currentLang }, pending: null, painted: true, list: { version, mode, month: "", visible: [], photos: [], hasMore: false } }); return; }
+  if (mode === "yearstats") { publish({ header: { mode, month: "", streak: 0, lang: pageState.currentLang }, pending: null, painted: true, list: { version, mode, month: "", visible: [], photos: [], hasMore: false } }); return; }
   const daily = mode === "timeline";
   const streak = daily ? (window.LifeLedgerAnalytics?.reflectionStreak?.(readData().logs, isoDate(new Date())) || 0) : 0;
   const header = { mode, month, streak, lang: pageState.currentLang };
@@ -92,7 +100,14 @@ const t = (...args) => languageText(...args);
 export function JournalFeedHeading() {
   const { header } = useFeed();
   if (!header) return (<><span className="kicker" id="journalFeedKicker"></span><h2 id="journalFeedTitle"></h2><p id="journalFeedDescription"></p></>);
-  const words = header.mode === "weeks" ? t("周度", "Weekly", "Wöchentlich") : t("日度", "Daily", "Täglich");
+  if (header.mode === "yearstats") return (
+    <>
+      <span className="kicker" id="journalFeedKicker">{t("一年，用数字看", "THE YEAR, IN NUMBERS", "DAS JAHR IN ZAHLEN")}</span>
+      <h2 id="journalFeedTitle">{t("年度统计", "Year stats", "Jahreszahlen")}</h2>
+      <p id="journalFeedDescription">{t("这一年记录下来的天数、习惯、支出、健康和心情。", "Days logged, habits, spending, health and mood for one year.", "Erfasste Tage, Gewohnheiten, Ausgaben, Gesundheit und Stimmung eines Jahres.")}</p>
+    </>
+  );
+  const words = header.mode === "weeks" ? t("周度", "Weekly", "Wöchentlich") : header.mode === "years" ? t("年度", "Yearly", "Jährlich") : t("日度", "Daily", "Täglich");
   return (
     <>
       <span className="kicker" id="journalFeedKicker">{t("留下来的，都是生活", "LIFE, IN YOUR OWN WORDS", "DAS LEBEN, IN EIGENEN WORTEN")}</span>
@@ -139,13 +154,13 @@ export function JournalFeed() {
   const host = useRef(null);
   useLayoutEffect(() => {
     if (!list || pending) return;
-    if (list.mode === "years") return;
+    if (list.mode === "yearstats") return;
     document.querySelector("#journalFeedPane")?.classList.toggle("journal-feed-pane--empty", !list.visible.length);
     finishJournalFeedFilterMotion();
     pageState.journalFeedRevealFrom = 0;
     observeScrollReveal(host.current);
   }, [list, pending]);
-  if (list?.mode === "years") return <div id="journalFeed" className="ll-paint-host ll-paint-host--ready"><YearReview /></div>;
+  if (list?.mode === "yearstats") return <div id="journalFeed" className="ll-paint-host ll-paint-host--ready"><YearStats /></div>;
   const ready = painted && pending !== "skeleton";
   const className = `ll-paint-host${ready ? " ll-paint-host--ready" : ""}${pending === "stale" ? " ll-paint-host--stale" : ""}`;
   return (
@@ -179,6 +194,7 @@ function journalBlocks(text) {
 
 function openEntry(mode, key) {
   if (mode === "weeks") return openWeekFromTimeline(key);
+  if (mode === "years") { pageState.yearStatsYear = Number(key); return setJournalMode("yearstats"); }
   return openDrawer(key);
 }
 
@@ -195,7 +211,7 @@ function FeedEntry({ entry, mode, appended, images }) {
           <h3>{entry.label}</h3>
           {entry.mood && <span className={`feed-mood ${moodCalendarClass(entry.mood)}`} aria-label={moodLabel(entry.mood)} dangerouslySetInnerHTML={{ __html: moodCalendarIcon(entry.mood) }}></span>}
         </header>
-        <ClampedBody>{journalBlocks(entry.text)}{extra}</ClampedBody>
+        {mode === "years" ? <YearText year={entry.key} /> : <ClampedBody>{journalBlocks(entry.text)}{extra}</ClampedBody>}
         {images.length > 0 && (
           <div className="feed-photo-list">
             {images.map(photo => (
@@ -206,7 +222,7 @@ function FeedEntry({ entry, mode, appended, images }) {
           </div>
         )}
         {mode === "weeks" && <WeekPhotos from={entry.from} to={entry.to} />}
-        <footer><button className="text-button" type="button" data-feed-open={entry.key} onClick={() => openEntry(mode, entry.key)}>{t("打开记录 →", "Open entry →", "Eintrag öffnen →")}</button></footer>
+        <footer><button className="text-button" type="button" data-feed-open={entry.key} onClick={() => openEntry(mode, entry.key)}>{mode === "years" ? t("看这一年的统计 →", "This year's numbers →", "Zahlen dieses Jahres →") : t("打开记录 →", "Open entry →", "Eintrag öffnen →")}</button></footer>
       </section>
     </article>
   );

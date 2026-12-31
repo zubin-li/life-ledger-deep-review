@@ -312,9 +312,11 @@ export function JournalCalendarEmptyArt() {
   );
 }
 
-// Monthly tab replaced by Year in review (2026-12-31): he never writes monthly reviews.
+// Monthly tab replaced (2026-12-31, he never writes monthly reviews) by Yearly, a timeline of written year reviews
+// next to Weekly, and Year stats at the end; writing and numbers stay separate.
 const MODES = [["timeline", "journalModeTimeline", "日度", "Daily", "Täglich"], ["weeks", "journalModeWeeks", "周度", "Weekly", "Wöchentlich"],
-  ["photos", "journalModePhotos", "照片", "Photos", "Fotos"], ["calendar", "journalModeCalendar", "日历", "Calendar", "Kalender"], ["years", "journalModeYears", "年终总结", "Year in review", "Jahresrückblick"]];
+  ["years", "journalModeYears", "年度", "Yearly", "Jährlich"], ["photos", "journalModePhotos", "照片", "Photos", "Fotos"],
+  ["calendar", "journalModeCalendar", "日历", "Calendar", "Kalender"], ["yearstats", "journalModeYearStats", "年度统计", "Year stats", "Jahreszahlen"]];
 
 // Daily / Weekly / Monthly / Photos / Calendar tabs (setJournalMode repaints them through "journalMode").
 export function JournalModeTabs() {

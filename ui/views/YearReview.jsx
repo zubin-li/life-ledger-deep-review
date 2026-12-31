@@ -1,25 +1,25 @@
-// Timeline → "Year in review" (2026-12-31, replaced the Monthly tab). Like the weekly tab it is a place to write:
-// a timeline of years, newest first (2026, 2025, 2024 …), all expanded. Each year has two pages side by side,
-// switched by tabs or a horizontal swipe: the reflection he writes (data.reviews["2026"], next to the monthly
-// "2026-12" keys) and that year's figures from what is recorded.
+// Timeline, years (2026-12-31, replaced the Monthly tab):
+// - "Yearly" (mode "years") is a timeline of written year reviews like the weekly one. JournalFeed renders the
+//   entries; YearText is the always-open writing box inside each entry (data.reviews["2026"], next to the
+//   monthly "2026-12" keys).
+// - "Year stats" (mode "yearstats") is the numbers for one year at a time, kept apart from the writing.
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { readData, updateData, useData } from "../data-store.js";
 import { useReflection } from "../reflection.jsx";
 import { pageState } from "../page.js";
 import { languageText } from "../i18n.js";
-import { completionOn } from "../../core/model.js";
+import { completionOn, parseDate } from "../../core/model.js";
 import { moodLabel } from "../page-language.js";
 import * as S from "../../core/health-stats.js";
 import { formatLocalizedDate } from "../week-journal.js";
-import { parseDate } from "../../core/model.js";
 import { effectiveDemoTodayIso } from "../demo.js";
 
 const t = (...args) => languageText(...args);
 const pad = n => String(n).padStart(2, "0");
 
-// Every year from the earliest record (or text) to now, and always last year too, so an older year in review can
-// be written down even before that year has any data here.
-function yearsWithData(data, thisYear) {
+// Every year from the earliest record (or text) to now, and always last year too, so last year's review can be
+// written even before that year has any data here. Newest first.
+export function yearList(data, thisYear = Number(effectiveDemoTodayIso().slice(0, 4))) {
   const keys = [...Object.keys(data.logs || {}), ...Object.keys(data.health?.steps || {}), ...Object.keys(data.reviews || {}), ...(data.ledger?.transactions || []).map(tx => tx.date || "")];
   let first = thisYear - 1;
   for (const k of keys) if (/^\d{4}/.test(k)) { const y = Number(k.slice(0, 4)); if (y >= 1990 && y < first) first = y; }
@@ -79,8 +79,11 @@ function ledgerNow(data) {
   return ledger?.transactions?.length ? { ledger, L } : {};
 }
 
-function YearReflection({ year, saved }) {
+// The year's own words: always open, grows with its text, saved on every keystroke (same editor as the week).
+export function YearText({ year }) {
+  useData();
   const key = String(year);
+  const saved = readData().reviews?.[key] || "";
   const { draft, field } = useReflection({
     scope: key, saved, lang: pageState.currentLang,
     read: () => ({ scope: key, text: readData().reviews?.[key] || "" }),
@@ -88,34 +91,29 @@ function YearReflection({ year, saved }) {
     show: () => {},
   });
   const box = useRef(null);
-  // Grows with its text instead of scrolling inside a small box.
   useLayoutEffect(() => { const el = box.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }, [draft]);
   return (
-    <textarea ref={box} className="year-review-text" data-year-review-text={key} rows={8}
-      aria-label={t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}
-      placeholder={t("这一年，什么值得记住？\n哪些做法想带进下一年，哪些想改变？", "What is worth remembering from this year?\nWhat will you carry into next year, and what will you change?", "Was bleibt von diesem Jahr?\nWas nimmst du mit ins nächste Jahr, was möchtest du ändern?")}
+    <textarea ref={box} className="year-text" data-year-text={key} rows={6}
+      aria-label={t(`${year} 年度复盘`, `${year} review`, `Rückblick ${year}`)}
+      placeholder={t("这一年，什么值得记住？\n哪些想带进下一年，哪些想改变？", "What is worth remembering from this year?\nWhat will you carry into next year, and what will you change?", "Was bleibt von diesem Jahr?\nWas nimmst du mit ins nächste Jahr, was möchtest du ändern?")}
       {...field} />
   );
 }
 
-export function YearReview() {
+export function YearStats() {
   useData();
   const data = readData();
   const todayIso = effectiveDemoTodayIso();
-  const years = yearsWithData(data, Number(todayIso.slice(0, 4)));
-  return <div className="year-review-list" id="yearReview">{years.map(year => <YearCard key={year} year={year} data={data} todayIso={todayIso} />)}</div>;
-}
-
-function YearCard({ year, data, todayIso }) {
+  const years = yearList(data, Number(todayIso.slice(0, 4)));
+  const [picked, setPicked] = useState(() => pageState.yearStatsYear || years[0]);
+  const year = years.includes(picked) ? picked : years[0];
+  const i = years.indexOf(year);
   const { ledger, L } = ledgerNow(data);
-  const [page, setPage] = useState(0);
-  const strip = useRef(null);
-  const go = i => { setPage(i); strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: "smooth" }); };
-  const onScroll = e => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i !== page) setPage(i); };
   const m = yearModel(data, year, todayIso, ledger, L);
   const locale = pageState.i18n?.[pageState.currentLang]?.locale || "de-DE";
   const money = minor => L ? L.formatMoney(minor, ledger.settings.defaultCurrency, locale, { maximumFractionDigits: 0, minimumFractionDigits: 0 }) : "—";
   const num = v => v === null || v === undefined ? "—" : Number(v).toLocaleString(locale);
+  const pick = y => { pageState.yearStatsYear = y; setPicked(y); };
   const stats = [
     [t("记录的天数", "Days logged", "Erfasste Tage"), num(m.logged)],
     [t("写下文字的天数", "Days with a note", "Tage mit Notiz"), num(m.noted)],
@@ -126,30 +124,23 @@ function YearCard({ year, data, todayIso }) {
   ];
   const maxMood = Math.max(1, ...m.moods.map(([, n]) => n));
   return (
-    <article className="year-review" data-year={year} aria-labelledby={`yearReviewTitle-${year}`}>
-      <header className="year-review-head">
-        <h2 id={`yearReviewTitle-${year}`}>{t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}</h2>
-        <span className="year-review-span">{`${year}-01-01 — ${m.last}`}</span>
-        <div className="year-review-tabs" role="tablist">
-          {[t("总结", "Summary", "Rückblick"), t("统计", "Numbers", "Zahlen")].map((label, i) => (
-            <button key={i} type="button" role="tab" data-year-page={i} aria-selected={String(page === i)} onClick={() => go(i)}>{label}</button>
-          ))}
-        </div>
+    <section className="year-stats" id="yearStats" data-year={year} aria-labelledby="yearStatsTitle">
+      <header className="year-stats-head">
+        <button type="button" className="year-step" data-year-step="prev" disabled={i >= years.length - 1} aria-label={t("上一年", "Previous year", "Vorheriges Jahr")} onClick={() => pick(years[i + 1])}>‹</button>
+        <h3 id="yearStatsTitle">{year}</h3>
+        <button type="button" className="year-step" data-year-step="next" disabled={i <= 0} aria-label={t("下一年", "Next year", "Nächstes Jahr")} onClick={() => pick(years[i - 1])}>›</button>
+        <span className="year-stats-span">{`${year}-01-01 — ${m.last}`}</span>
       </header>
-      <div className="year-review-pages" data-page={page} ref={strip} onScroll={onScroll}>
-      <section className="year-review-writing">
-        <YearReflection year={year} saved={data.reviews?.[String(year)] || ""} />
-      </section>
-      <section className="year-review-figures">
-      <dl className="year-review-stats">{stats.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className="year-stats-grid">{stats.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {m.moods.length > 0 && (
-        <section className="year-review-moods">
-          <h3>{t("心情", "Mood", "Stimmung")}</h3>
+        <section className="year-stats-card year-stats-moods">
+          <h4>{t("心情", "Mood", "Stimmung")}</h4>
           <ul>{m.moods.map(([mood, n]) => <li key={mood}><span>{moodLabel(mood)}</span><i style={{ width: `${n / maxMood * 100}%` }}></i><b>{n}</b></li>)}</ul>
         </section>
       )}
-      <section className="year-review-months">
-        <h3>{t("逐月", "Month by month", "Monat für Monat")}</h3>
+      {!m.logged && !m.spendTotal && !m.steps ? <p className="year-stats-empty">{t("这一年在这里还没有记录。", "Nothing recorded here for this year yet.", "Für dieses Jahr ist hier noch nichts erfasst.")}</p> : (
+      <section className="year-stats-card year-stats-months">
+        <h4>{t("逐月", "Month by month", "Monat für Monat")}</h4>
         <table>
           <thead><tr>{[t("月份", "Month", "Monat"), t("写下文字", "Notes", "Notizen"), t("习惯", "Habits", "Gewohnheiten"), t("支出", "Spending", "Ausgaben"), t("日均步数", "Steps/day", "Schritte/Tag")].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>{m.months.map(row => (
@@ -163,8 +154,7 @@ function YearCard({ year, data, todayIso }) {
           ))}</tbody>
         </table>
       </section>
-      </section>
-      </div>
-    </article>
+      )}
+    </section>
   );
 }
