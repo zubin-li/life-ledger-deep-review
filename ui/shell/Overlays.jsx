@@ -146,7 +146,7 @@ function VoiceReflectionDialog() {
   const ph = v.phase;
   const orb = ["voice-orb", v.metering && "metering", v.quiet && "quiet", ph === "recording" && "active", ["transcribing", "refining"].includes(ph) && "processing"].filter(Boolean).join(" ");
   return (
-    <dialog id="voiceReflectionDialog" className="voice-reflection-dialog" aria-labelledby="voiceTitle" data-voice-phase={v.enabled ? ph : undefined} onCancel={event => { event.preventDefault(); act.close?.(); }}>
+    <dialog id="voiceReflectionDialog" onClose={() => act.close?.()} className="voice-reflection-dialog" aria-labelledby="voiceTitle" data-voice-phase={v.enabled ? ph : undefined} onCancel={event => { event.preventDefault(); act.close?.(); }}>
       <div className="voice-dialog-shell">
         <header>
           <div>
