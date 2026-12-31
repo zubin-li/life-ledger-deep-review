@@ -39,12 +39,11 @@ const recordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.de
 // builds the new state from the records as they are after the check, or returns nothing.
 export async function adjustSample(adjust, options) {
   if (!(await checkSampleUnchanged())) return;
-  const next = adjust();
-  if (!next) return;
-  const { mark } = data().meta.demo;
-  store().replaceState(markSample(next));
+  const adjusted = adjust(), next = adjusted && markSample(adjusted), was = data().meta.demo;
+  if (!next || JSON.stringify(next.meta.demo) === JSON.stringify(was)) return; // nothing to adjust, nothing to write
+  store().replaceState(next);
   store().save(options);
-  if (data().meta.demo.mark !== mark) renderAll();
+  if (next.meta.demo.mark !== was.mark) renderAll();
 }
 
 // For the notice, which asks on every shell update: one answer per saved revision. Hidden until photos were checked.

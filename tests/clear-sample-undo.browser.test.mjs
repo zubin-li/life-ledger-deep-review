@@ -42,3 +42,26 @@ both("a name and photo that exist only in the synced records survive a complete 
   await page.waitForFunction(() => Object.keys(LifeLedgerData.read().logs).length > 1);
   assert.deepEqual(await profile(), before, "undo");
 });
+
+// What undo leaves of a name, for every way it can have been there: in the synced records, on this device, in the file.
+const NAMES = {
+  "none before, one in the file": { file: "From the file", expected: undefined },
+  "none before, one set elsewhere after the restore": { later: "Set later", expected: "Set later" },
+  "an older one on this device than in the synced records": { local: "Old here", synced: "New synced", expected: "New synced" },
+  "one before, another in the file": { local: "Mine", synced: "Mine", file: "From the file", expected: "Mine" },
+};
+for (const [label, { local, synced, file, later, expected }] of Object.entries(NAMES)) both(`undoing a complete restore gives back the name: ${label}`, async page => {
+  const name = () => page.evaluate(() => LifeLedgerData.read().profile?.name);
+  await page.evaluate(({ local, synced }) => {
+    LifeLedgerPage.page.cloudMode = true;
+    if (local) localStorage.setItem("life-ledger-device-profile", JSON.stringify({ name: local, avatar: "", updatedAt: 1 }));
+    LifeLedgerPage.page.deviceProfileCache = null;
+    if (synced) LifeLedgerData.update(data => { data.profile = { name: synced, avatar: "", updatedAt: 9 }; });
+  }, { local, synced });
+  await restoreFile(page, { ...DAY_FILE, scope: "all", ...(file ? { preferences: { version: 1, values: { deviceProfile: { name: file, avatar: "" } } } } : {}) });
+  assert.equal(await name(), file ?? synced, "restored");
+  if (later) await page.evaluate(later => LifeLedgerData.update(data => { data.profile = { name: later, avatar: "", updatedAt: Date.now() + 1 }; }), later);
+  await undoRestore(page);
+  await page.waitForFunction(() => Object.keys(LifeLedgerData.read().logs).length > 1);
+  assert.equal(await name(), expected, "undone");
+});

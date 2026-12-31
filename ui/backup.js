@@ -457,8 +457,9 @@ export async function undoLastRestore() {
     const previous = importedPayload(previousState).data;
     // Sample records come back with the notice that says what they are.
     if (previousState.meta?.demo) previous.meta = { ...previous.meta, demo: previousState.meta.demo };
-    // The synced name and photo are not part of a backup: as they were then, or else as they are now (M2-25).
-    const profile = previousState.profile ?? readData().profile;
+    // The synced name and photo are not part of a backup. They come back as they were; if there were none, only one that
+    // was set after the restore stays (another device, say), not one that the restored file brought.
+    const synced = readData().profile, profile = previousState.profile ?? (synced?.updatedAt > safety.savedAt ? synced : undefined);
     if (profile) previous.profile = readDeviceProfile(profile);
     validated = true;
     // Keep the post-restore edits recoverable even though undo replaces the workspace.
@@ -480,6 +481,8 @@ export async function undoLastRestore() {
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
       syncBackupPreferencesToRuntime();
     }
+    // This device's own copy may be older than the synced one and must not replace it.
+    if (previous.profile) pageState.coreStore.replaceState({ ...readData(), profile: previous.profile });
     undoReplacementText = JSON.stringify(readData());
     pageState.coreStore.writeLocal();
     const persistenceError = await pageState.stateStorage.flush?.();
