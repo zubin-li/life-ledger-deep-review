@@ -20,7 +20,7 @@ import { showToast } from "../toast-store.js";
 import { renderDrawer } from "./DayDrawer.jsx";
 import { renderAll } from "../page-render.js";
 import { getLog } from "../habit-model.js";
-import { syncEditorInput } from "../../core/text-edit.js";
+import { reconcileTextEdit, syncEditorInput } from "../../core/text-edit.js";
 import { Tabs } from "../kit/Tabs.jsx";
 import { restartClass } from "../motion.js";
 
@@ -47,6 +47,9 @@ const ICON_JOURNAL = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h1
 const ICON_FOCUS = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>;
 const ICON_MIC = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
 
+// The day whose note the field shows: everything that writes there or takes text from there goes by it, not by the
+// selected day. Before the first drawing with data it is the selected one.
+export const shownDay = field => field.dataset.date || pageState.selectedPlanningDate;
 function JournalPage({ page, live }) {
   useViewTick("dayPlan");
   useViewTick("homeJournal");
@@ -59,8 +62,21 @@ function JournalPage({ page, live }) {
   const openLabel = live ? languageText("展开查看全文", "Open larger", "Größer öffnen") : "Open in a larger window";
   useLayoutEffect(() => {
     if (!live) return;
-    note.current.value = getLog(date).note || "";
-    note.current.disabled = future;
+    const field = note.current, composing = field.dataset.composing === "1", day = shownDay(field);
+    if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
+      if (composing) { // the day changed under it: what is in the field stays with the day it was written for
+        field.dataset.composing = "dropped";
+        const saved = field.dataset.baseline;
+        let head = 0; while (head < saved.length && saved[head] === field.value[head]) head++;
+        if (field.value.length >= saved.length && field.value.endsWith(saved.slice(head))) { // not if the word replaced saved text
+          const text = syncEditorInput(field, getLog(day).note);
+          updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+        }
+      }
+      field.dataset.date = date; // after the text of the other day was saved as that day's
+      field.value = field.dataset.baseline = getLog(date).note || "";
+    }
+    field.disabled = future;
     section.current.classList.toggle("future-locked", future);
   });
   useEffect(() => {
@@ -73,9 +89,13 @@ function JournalPage({ page, live }) {
     };
     const input = event => {
       if (event?.isComposing || field.dataset.composing === "1") return;
+      // A word from another day: WebKit still puts its end into the field, Chromium just forgets it. Anything else is new text.
+      if ((field.dataset.composing === "dropped" || field.dataset.composeDate !== shownDay(field)) && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
+      field.dataset.composing = "";
       overflow();
-      if (isFutureDate(pageState.selectedPlanningDate)) return;
-      const day = pageState.selectedPlanningDate, text = field.value;
+      const day = shownDay(field);
+      if (isFutureDate(day)) return;
+      const text = syncEditorInput(field, getLog(day).note); // the note may have changed meanwhile (sync)
       updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       clearTimeout(pulse);
       pulse = setTimeout(() => restart(badge.current, "is-saved", 900), 380);
@@ -83,8 +103,12 @@ function JournalPage({ page, live }) {
     const blur = () => { field.scrollTop = 0; overflow(); };
     const observer = new ResizeObserver(overflow);
     observer.observe(field);
-    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
-    const end = () => { field.dataset.composing = ""; if (field.dataset.composeDate === field.dataset.date) input(); };
+    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = shownDay(field); };
+    const end = () => {
+      field.dataset.composing = "";
+      if (field.dataset.composeDate === shownDay(field)) input();
+      else field.value = field.dataset.baseline = getLog(shownDay(field)).note || ""; // the end of a word from another day
+    };
     field.addEventListener("compositionstart", start);
     field.addEventListener("compositionend", end);
     field.addEventListener("input", input);
@@ -93,6 +117,8 @@ function JournalPage({ page, live }) {
     return () => {
       clearTimeout(pulse);
       observer.disconnect();
+      field.removeEventListener("compositionstart", start);
+      field.removeEventListener("compositionend", end);
       field.removeEventListener("input", input);
       field.removeEventListener("blur", blur);
       window.removeEventListener("life-ledger-rendered", overflow);
@@ -203,10 +229,12 @@ function FocusPage({ page }) {
 // Larger window for the day note: edits flow straight into the card's field (and from there into the log).
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
-  big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
-  big.dataset.date = pageState.selectedPlanningDate;
-  big.dataset.baseline = getLog(big.dataset.date).note || "";
-  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(pageState.selectedPlanningDate));
+  const day = shownDay(note), saved = getLog(day).note || "";
+  // The card may not show the newest note yet.
+  big.value = reconcileTextEdit(note.dataset.baseline, note.value, saved); big.disabled = note.disabled; big.placeholder = note.placeholder;
+  big.dataset.date = day;
+  big.dataset.baseline = saved;
+  document.querySelector("#journalPopoutDate").textContent = formatDateChip(parseDate(day));
   dialog.showModal();
   if (!big.disabled) { big.focus(); big.setSelectionRange(big.value.length, big.value.length); }
 }
