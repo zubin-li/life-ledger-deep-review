@@ -8,6 +8,7 @@ All notable changes are documented here.
 - Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 - Today: a day note typed with an input method (Chinese, for example) is saved. The words stood in the field but were gone after a reload, unless something was typed without the input method afterwards.
+- Today: a day's note from another device is no longer lost when it reads the same as something written here for another day, in the note on Today, its larger window and the day drawer. Dictation and the larger window go by the day the note shows.
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 
