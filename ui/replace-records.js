@@ -60,6 +60,10 @@ export function showNoticeAfterReload() {
   else if (notice) showToast(notice.message, { duration: 4500 });
 }
 
+// Right after an update a cache may still serve an older core.js or state-store.js next to this file.
+export const olderFiles = () => !pageState.stateStorage.replaceAll || !globalThis.LifeLedgerCore.restore || !pageState.coreCloud.pause;
+export const olderFilesText = () => languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.");
+
 // Everything that can refuse comes first, so that a refusal has changed nothing. prepare(): whatever has to be waited
 // for (photos, files). build(prepared): the new content of the record keys as in
 // stateStorage.replaceAll, from the records as they are then; it must not wait. after(): this device's small settings.
@@ -70,7 +74,7 @@ export function replaceAndReload({ prepare, build, after, waitForSync = true }) 
     const uncover = coverPage();
     let replaced = false;
     try {
-      if (!pageState.stateStorage.replaceAll) throw Object.assign(new Error("older storage file"), { notice: languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.") });
+      if (olderFiles()) throw Object.assign(new Error("older files"), { notice: olderFilesText() });
       if (waitForSync && running.size) throw Object.assign(new Error("a photo is on its way"), { notice: languageText("照片墙还在处理照片，没有改动。请等它完成后再试。如果一直不完成，请刷新页面再试；那张照片要重新添加。", "A photo wall is still saving a photo; nothing was changed. Try again when it is done. If it never is, reload the page and try again; that photo has to be added again.", "Eine Fotowand speichert noch ein Foto; nichts wurde geändert. Bitte danach erneut versuchen. Falls es nie fertig wird: Seite neu laden und erneut versuchen; dieses Foto muss neu hinzugefügt werden.") });
       if (!await pageLoads()) throw Object.assign(new Error("page does not load"), { notice: languageText("现在连不上服务器，没有改动。请联网后再试。", "The server cannot be reached; nothing was changed. Try again when you are online.", "Der Server ist nicht erreichbar; nichts wurde geändert. Bitte online erneut versuchen.") });
       if (!await pageState.coreCloud.pause(waitForSync ? undefined : 0) && waitForSync) throw Object.assign(new Error("sync is busy"), { notice: languageText("还在同步，没有改动。请稍后再试。", "Still syncing; nothing was changed. Try again in a moment.", "Synchronisierung läuft noch; nichts wurde geändert. Bitte gleich erneut versuchen.") });
@@ -84,7 +88,7 @@ export function replaceAndReload({ prepare, build, after, waitForSync = true }) 
       noticeAfterReload(languageText("记录已经换好，但有些设置没有存下。", "Your records were replaced, but some settings could not be saved.", "Die Einträge wurden ersetzt, aber einige Einstellungen konnten nicht gespeichert werden."), true);
     } finally {
       if (replaced) { location.reload(); await new Promise(() => {}); }
-      pageState.coreCloud.resume();
+      pageState.coreCloud.resume?.();
       uncover();
     }
   });

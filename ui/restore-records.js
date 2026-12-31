@@ -4,7 +4,7 @@ import { readData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
 import { pageState } from "./page.js";
 import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
-import { noticeAfterReload, orSayWhy, replaceAndReload } from "./replace-records.js";
+import { noticeAfterReload, olderFiles, olderFilesText, orSayWhy, replaceAndReload } from "./replace-records.js";
 
 const core = () => globalThis.LifeLedgerCore;
 const place = () => ({ current: readData(), storage: localStorage, suffix: window.LifeLedgerStorageSuffix || "", cloud: pageState.cloudMode, now: Date.now() });
@@ -79,7 +79,8 @@ async function restorePhotos(media) {
 
 export const undoLastRestore = () => askedOnce(async () => {
   const { stateStorage, RESTORE_SAFETY_KEY } = pageState, archiveKey = `${RESTORE_SAFETY_KEY}-history`;
-  const { readUndoCopy } = core().restore; // outside the try: an older core.js from a cache is not a broken undo copy
+  if (olderFiles()) { void window.appAlert(olderFilesText()); return; } // not a broken undo copy
+  const { readUndoCopy } = core().restore;
   const readCopy = () => readUndoCopy(stateStorage.getItem(RESTORE_SAFETY_KEY));
   try { readCopy(); } catch (error) {
     stateStorage.removeItem(RESTORE_SAFETY_KEY);
