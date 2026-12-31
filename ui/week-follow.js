@@ -4,7 +4,7 @@
 //     that an input method is composing is finished. Until then their card stays on that week. An unsubmitted goal stays with its week (drafts in week.jsx).
 //   - Dictation, in the browser or in the voice dialog: from the button press to its last text (dictationWriter).
 import { pageState } from "./page.js";
-import { isoDate, isoWeekKey } from "../core/model.js";
+import { isoDate, isoWeekKey, monthKey, parseDate } from "../core/model.js";
 import { updateData } from "./data-store.js";
 import { renderAll, renderWeeklyWorkspace } from "./page-render.js";
 
@@ -21,11 +21,18 @@ function goOnWith(field) {
   if (card && field.value) edits[card] = { week: cardWeek(card), over: false };
 }
 
+// The calendar shows the month that has just ended. It moves on once nobody is writing that month's review.
+let monthWaits = null; // { cursor, time } as it was then: whoever chooses a month in the meantime changes one of them
+let composingMonth = ""; // the month shown when the word in composingIn was begun
+// The cursor counts also while the user is in another window: document.activeElement stays the field.
+const writingMonth = () => document.body.dataset.activeView === "review" && (document.activeElement?.id === "reviewText"
+  || (composingIn?.id === "reviewText" && composingMonth === monthKey(pageState.cursor)));
+
 export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
 export const weekDictating = () => dictating;
 
 // M5-2: if Today was showing yesterday's date, it now shows today, so a morning check-in or mood is not filed under
-// yesterday. A deliberately chosen other date or week stays. A card whose edit is over follows the page again here and
+// yesterday. A deliberately chosen other date, week or month stays. A card whose edit is over follows the page again here and
 // not at once: a card that changes under a click would swallow it.
 export function followNewDay() {
   const now = isoDate(new Date()), week = isoWeekKey(new Date());
@@ -34,13 +41,21 @@ export function followNewDay() {
     changed ||= edits[card].week !== pageState.selectedWorkspaceWeek;
     edits[card] = null;
   }
+  if (now !== shownToday && pageState.selectedPlanningDate === shownToday) {
+    pageState.selectedPlanningDate = now;
+    if (monthKey(pageState.cursor) === shownToday.slice(0, 7)) {
+      pageState.cursor = parseDate(shownToday); // never the 15th, where every step to a month ends
+      monthWaits = { cursor: pageState.cursor, time: +pageState.cursor };
+    }
+  }
+  if (monthWaits && (pageState.cursor !== monthWaits.cursor || +pageState.cursor !== monthWaits.time)) monthWaits = null;
+  if (monthWaits && (monthKey(pageState.cursor) === now.slice(0, 7) || !writingMonth())) {
+    pageState.cursor = parseDate(now);
+    monthWaits = null;
+    changed = true;
+  }
   if (!changed) return;
   if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
-  if (now !== shownToday && pageState.selectedPlanningDate === shownToday) {
-    pageState.cursor = new Date();
-    pageState.cursor.setHours(12, 0, 0, 0);
-    pageState.selectedPlanningDate = now;
-  }
   shownToday = now;
   shownWeek = week;
   renderAll();
@@ -87,7 +102,7 @@ export function bindWeekEdits() {
     const card = cardOf(field);
     if (card) edits[card] = { week: cardWeek(card), over: field !== composingIn && (field !== cursorIn || !field.value) };
   };
-  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composingIn = type === "compositionstart" ? event.target : null; edited(event.target); });
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composingIn = type === "compositionstart" ? event.target : null; composingMonth = monthKey(pageState.cursor); edited(event.target); });
   // Dictated text arrives as an input event from code (isTrusted false). It ends the word, which not every browser says.
   document.addEventListener("input", event => {
     if (event.isTrusted) edited(event.target);

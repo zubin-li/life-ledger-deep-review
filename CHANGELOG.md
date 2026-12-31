@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Journal, calendar layout: the note you are writing keeps its cursor and an unfinished word when the page is drawn again, for example after a sync. What arrived in the meantime is shown as soon as you leave the field.
+- Review: a monthly reflection written over the end of the month stays in its month, and a month you opened yourself is not changed at midnight any more.
+- Quick record in the hosted edition: pressed right after midnight, it belongs to the new day; yesterday, chosen right after midnight, stays chosen.
 - Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
 - Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.

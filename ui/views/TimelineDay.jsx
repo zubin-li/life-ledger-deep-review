@@ -133,12 +133,16 @@ function DayPage({ date }) {
   const note = useRef(null);
   const pop = el => restartClass(el, "tl-pop");
   const log = getLog(date);
+  const showSaved = () => {
+    const field = note.current, text = getLog(date).note || "";
+    if (field.value !== text) status.current.textContent = "";
+    setEditorText(field, text); field.dataset.baseline = text; field.dataset.date = date;
+  };
+  // With every redraw, but never under someone who is writing: their next character merges, leaving the field catches up.
   useLayoutEffect(() => {
     const field = note.current;
-    if (field && (field.dataset.date !== date || (document.activeElement !== field && field.dataset.composing !== "1"))) {
-      setEditorText(field, log.note || ""); field.dataset.baseline = log.note || ""; field.dataset.date = date;
-    }
-  }, [date, log.note]);
+    if (!field.dataset.date || (document.activeElement !== field && field.dataset.composing !== "1")) showSaved();
+  });
   const label = timelineDateLabel(date);
   const future = isFutureDate(date);
   const events = calendarEventsForDate(date).filter(event => !event.routine);
@@ -191,7 +195,7 @@ function DayPage({ date }) {
       </header>
       <section className="day-page-note">
         <h3 className="day-page-label">{tr("today.reflectionLabel")}</h3>
-        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} defaultValue={log.note || ""} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) typed(e); }} onInput={typed}
+        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} defaultValue={log.note || ""} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) typed(e); }} onInput={typed} onBlur={e => { if (e.currentTarget.dataset.composing !== "1") showSaved(); }}
           placeholder={languageText("这一天发生了什么？点这里直接写。", "What happened this day? Write here.", "Was ist an diesem Tag passiert? Hier schreiben.")} aria-label={tr("today.reflectionLabel")} />
         <small className="tl-note-status" role="status" ref={status}></small>
       </section>
@@ -256,7 +260,7 @@ export function TimelineDetail() {
   });
   return (
     <article className="timeline-detail" id="timelineDetail" aria-live="polite" aria-label={text("条目详情", "Entry detail", "Eintrag")} ref={host}>
-      {ready && (date ? <DayPage date={date} key={`${date}:${tick}`} /> : <p className="timeline-detail-empty">{tr("timeline.selectDay")}</p>)}
+      {ready && (date ? <DayPage date={date} key={date} /> : <p className="timeline-detail-empty">{tr("timeline.selectDay")}</p>)}
     </article>
   );
 }

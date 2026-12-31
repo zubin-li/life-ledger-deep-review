@@ -5,7 +5,7 @@ import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
 import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
-import { dictationWriter, endWeekDictation, cardWeek } from "./week-follow.js";
+import { dictationWriter, endWeekDictation, cardWeek, followNewDay } from "./week-follow.js";
 import { syncWeekReviewEmptyHint } from "./week-journal.js";
 import { openMoodReasonDialog, setDailyToolPage, shownDay } from "./views/DailyToolCard.jsx";
 import { showToast } from "./toast-store.js";
@@ -71,6 +71,7 @@ export function calendarPreviewEvents(date) {
 }
 
 export function selectPlanningDate(date, options = {}) {
+  followNewDay(); // first: yesterday, picked right after midnight, would otherwise be moved on by the next check
   pageState.selectedPlanningDate = date;
   pageState.dayPlanRoutinesExpanded = false;
   const selected = parseDate(date);
@@ -237,6 +238,7 @@ export function initVoiceReflection() {
 }
 // Today's own Quick record button always writes the day note.
 export function openVoiceReflection() {
+  followNewDay(); // midnight may have passed since the last check
   voiceTarget = null;
   // Back to the selected day: an earlier dictation into another field had switched it to today (M6-3).
   pageState.voiceReflection?.setContext(voiceContext());
