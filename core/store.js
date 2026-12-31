@@ -100,7 +100,7 @@ export function update(change, options) {
   return result;
 }
 
-// ---- For page code of 2.3.6 and earlier that a cache still serves next to this file. Nothing here calls it: whole
+// ---- For page code of 2.3.7 and earlier that a cache still serves next to this file. Nothing here calls it: whole
 // records are replaced by ui/replace-records.js. Delete it, with restoreBackupPreferences in preferences.js and the
 // text backup.mediaRestoring in i18n.js, in the release after the first one that has ui/replace-records.js.
 export async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
