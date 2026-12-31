@@ -4,7 +4,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-import { performance } from "node:perf_hooks";
 import { deflateRawSync } from "node:zlib";
 
 const fixtures = new URL("./fixtures/bank/", import.meta.url);
@@ -338,7 +337,8 @@ test("checkClosingBalance warns on statement mismatch", () => {
   assert.notEqual(bad.diff, 0);
 });
 
-test("10k synthetic rows plan+commit under 2s", () => {
+// How the work grows with the rows is in bank-import-cost.test.mjs.
+test("10k synthetic rows are all planned and written", () => {
   const { B, ledger, acc } = ledgerWithAccounts();
   const rows = [];
   for (let i = 0; i < 10000; i++) {
@@ -353,21 +353,13 @@ test("10k synthetic rows plan+commit under 2s", () => {
       accountId: acc.sparkasse,
     });
   }
-  // CPU time of this test process, not wall clock: node --test runs ~70 files at once, so wall time measured the
-  // neighbours (565 ms alone, 2.2-2.8 s inside the full run, 2026-12-25).
-  const t0 = process.cpuUsage();
   const plan = B.planImport(ledger, acc.sparkasse, rows, { skipPending: true });
   const { ledger: next } = B.commitImport(ledger, plan, {
     accountId: acc.sparkasse,
     includeNew: true,
     newIndices: (plan.new || []).map(x => x.index),
   });
-  const used = process.cpuUsage(t0);
-  const ms = (used.user + used.system) / 1000;
   assert.equal(next.transactions.length, 10000);
-  // ~340 ms locally (main and branch alike, 2026-12-22); shared CI runners measured 2,088 ms once, so CI gets headroom.
-  const budget = process.env.CI ? 5000 : 2000;
-  assert.ok(ms < budget, `plan+commit took ${ms.toFixed(0)}ms (budget ${budget})`);
 });
 
 test("kreditkarte CSV is not mis-detected as DKB (High #1)", () => {

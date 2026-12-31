@@ -5,6 +5,7 @@ All notable changes are documented here.
 ## [Unreleased]
 
 - Review on the phone: the "jump to chart" button that was tapped stays highlighted until you scroll. Before, the highlight could move to another button on its own. A tap while the charts are still being drawn also ends at the right place.
+- Tests: the import of 10,000 bank rows is no longer timed; `tests/bank-import-cost.test.mjs` counts how the work grows with the rows, so a slow machine no longer fails it.
 - Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
 - Android: the native backup bridge is now injected before the page scripts run. It could be lost at start, and then backup export and import did not reach the system file picker and Back left the app at once.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
