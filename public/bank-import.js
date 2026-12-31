@@ -1,4 +1,4 @@
-/* Bank statement import — parse, plan, commit, undo. No DOM. MIT — Life Ledger project. */
+/* Bank statement import — parse, plan, commit, undo. No DOM. FSL-1.1-MIT — Life Ledger project. */
 (function (root) {
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const CP1252 = {

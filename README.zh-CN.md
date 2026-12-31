@@ -17,7 +17,7 @@
 <img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/可自托管-2f7a63?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
@@ -110,7 +110,7 @@
 
 缺一张想要的卡片或一种复盘方式？自己加上。Life Ledger 本来就该跟着你的生活一起长。
 
-[MIT 许可](LICENSE) · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT 许可](LICENSE)（源码公开，每个版本发布两年后转为 MIT） · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 反馈时请用虚构示例，不要附上真实账单、日记或备份。
 
