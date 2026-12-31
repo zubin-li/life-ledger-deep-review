@@ -137,12 +137,10 @@ function canPress(button) {
   const box = button.getClientRects()[0];
   if (document.hidden || !box || button.closest("[inert]")) return false;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  const nearX = Math.min(Math.max(x, 0), innerWidth - 1), nearY = Math.min(Math.max(y, 0), innerHeight - 1);
-  const hit = document.elementFromPoint(nearX, nearY);
-  if (!hit || hit.closest(".toast, .main-nav, .topbar, .focus-mini-player, .tc-edit-toggle")) return true;
-  if (nearX === x && nearY === y) return button.contains(hit);
-  // Scrolled away: whatever is open on top of the page is fixed to the window, the page itself is not.
-  for (let el = hit; el; el = el.parentElement) if (getComputedStyle(el).position === "fixed") return false;
+  const hit = document.elementFromPoint(x, y);
+  if (hit) return button.contains(hit) || Boolean(hit.closest(".toast, .main-nav, .topbar, .focus-mini-player, .tc-edit-toggle, .ll-drag"));
+  // Scrolled away: whatever is open on top of the page is fixed to the window and covers its middle, the page itself is not fixed.
+  for (let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2); el; el = el.parentElement) if (getComputedStyle(el).position === "fixed") return false;
   return true;
 }
 // The microphone is on only while its stop button can be pressed. Returns the end of the watch.
