@@ -4,6 +4,10 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.8] - 2026-12-31 (Mac 3.3.8)
+
+- Review, Health: an overall verdict on top, and under steps, exercise, sleep, resting heart rate, HRV and VO2 max a short guide: what the measure is, the reference range (WHO 2020, AASM/NSF, AHA, FRIEND 2022 and other cited sources), a verdict for the chosen window and how to improve. VO2 max is placed by age and sex; HRV is judged against your own 60-day range.
+- Apple Health import also reads exercise minutes (counted once across Watch and iPhone, for the WHO 150 minutes a week) and birth date and sex from the export (for the age and sex references).
 ## [2.3.7] - 2026-12-31 (Mac 3.3.7)
 
 - Today, Daily Foundations (Mac app and desktop browsers): the strip can be dragged with the mouse from anywhere, cards included; a drag past 40px turns one page, a plain click still ticks the card. The page dots no longer bounce back to page 1 halfway through the scroll. Before, page 2 was reachable only by ticking off page 1.

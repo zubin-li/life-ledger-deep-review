@@ -4345,7 +4345,7 @@ var LifeLedgerCore = (() => {
   // core/health-import.js
   (() => {
     const SLEEP = '<Record type="HKCategoryTypeIdentifierSleepAnalysis"';
-    const QTY = { StepCount: "steps", RestingHeartRate: "rhr", HeartRateVariabilitySDNN: "hrv", VO2Max: "vo2" };
+    const QTY = { StepCount: "steps", AppleExerciseTime: "exercise", RestingHeartRate: "rhr", HeartRateVariabilitySDNN: "hrv", VO2Max: "vo2" };
     const QTY_TAG = '<Record type="HKQuantityTypeIdentifier';
     const KIND = {
       HKCategoryValueSleepAnalysisInBed: "inBed",
@@ -4387,7 +4387,7 @@ var LifeLedgerCore = (() => {
       if (!kind || !start || !end || end.at <= start.at) return null;
       return { kind, source: (a.sourceName || "").replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"'), start, end };
     }
-    const UNITS = { steps: {}, rhr: { "count/s": 60 }, hrv: { s: 1e3 }, vo2: { "L/min": null, "mL/min": null } };
+    const UNITS = { steps: {}, exercise: {}, rhr: { "count/s": 60 }, hrv: { s: 1e3 }, vo2: { "L/min": null, "mL/min": null } };
     function qtyFromTag(tag, timeZone, since) {
       const a = attrs(tag), key = QTY[a.type?.slice(24)];
       if (!key || since && String(a.startDate) < since) return null;
@@ -4395,7 +4395,7 @@ var LifeLedgerCore = (() => {
       if (factor == null) return null;
       const value = Number(a.value) * factor, start = parseTime(a.startDate, timeZone);
       if (!start || !(value > 0)) return null;
-      if (key !== "steps") return { key, day: start.wall.slice(0, 10), value };
+      if (key !== "steps" && key !== "exercise") return { key, day: start.wall.slice(0, 10), value };
       const end = parseTime(a.endDate, timeZone), source = a.sourceName || "";
       const endAt = Math.max(start.at, end?.at || start.at);
       if (end && end.wall.slice(0, 10) !== start.wall.slice(0, 10) && endAt > start.at) {
@@ -4412,6 +4412,7 @@ var LifeLedgerCore = (() => {
     }
     async function scanText(chunks, onSample, timeZone, onQty, since, onExportDate) {
       let carry = "", headChunks = onExportDate ? 3 : 0;
+      const head = {};
       const needles = onQty ? [SLEEP, QTY_TAG] : [SLEEP];
       for await (const chunk of chunks) {
         const text = carry + chunk;
@@ -4419,9 +4420,19 @@ var LifeLedgerCore = (() => {
           headChunks--;
           const m = text.match(/<ExportDate value="(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})"/);
           if (m) {
-            headChunks = 0;
             const at = Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`);
-            if (at) onExportDate(new Date(at).toISOString());
+            if (at) head.at = new Date(at).toISOString();
+          }
+          const me = text.match(/<Me [^>]*>/)?.[0];
+          if (me) {
+            const a = attrs(me);
+            const sex = { HKBiologicalSexMale: "male", HKBiologicalSexFemale: "female" }[a.HKCharacteristicTypeIdentifierBiologicalSex] || "";
+            const birth = /^\d{4}-\d{2}-\d{2}$/.test(a.HKCharacteristicTypeIdentifierDateOfBirth || "") ? a.HKCharacteristicTypeIdentifierDateOfBirth : "";
+            if (birth || sex) head.me = { birth, sex };
+          }
+          if (head.at && (me || !headChunks)) {
+            headChunks = 0;
+            onExportDate(head.at, head.me || null);
           }
         }
         let pos = 0, keepFrom = -1;
@@ -4665,7 +4676,7 @@ var LifeLedgerCore = (() => {
       return (await readExport(file, onProgress, timeZone)).sleep;
     }
     async function readExport(file, onProgress, timeZone, now = (/* @__PURE__ */ new Date()).toISOString()) {
-      const samples = [], qty = { steps: [], rhr: [], hrv: [], vo2: [] };
+      const samples = [], qty = { steps: [], exercise: [], rhr: [], hrv: [], vo2: [] };
       const since = new Date(Date.parse(now) - 402 * 864e5).toISOString().slice(0, 10);
       const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
       let stream, total = file.size;
@@ -4677,15 +4688,16 @@ var LifeLedgerCore = (() => {
       } else {
         stream = file.stream();
       }
-      let exportedAt = "";
+      let exportedAt = "", profile = null;
       await scanText(textChunks(counted(stream, total, onProgress)), (s) => {
         if (nightOf(s.start.wall) >= since) samples.push(s);
-      }, timeZone, (q) => qty[q.key].push(q), since, (at) => {
+      }, timeZone, (q) => qty[q.key].push(q), since, (at, me) => {
         exportedAt = at;
+        profile = me;
       });
-      return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
+      return { sleep: summarize(samples), steps: sumSteps(qty.steps), exercise: sumSteps(qty.exercise), profile, vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
     }
-    function merge2(prev, nights, now = (/* @__PURE__ */ new Date()).toISOString(), steps = {}, vitals = {}, exportedAt = "") {
+    function merge2(prev, nights, now = (/* @__PURE__ */ new Date()).toISOString(), steps = {}, vitals = {}, exportedAt = "", exercise = {}, profile = null) {
       const cutoff = new Date(Date.parse(now) - 400 * 864e5).toISOString().slice(0, 10);
       const recent = (all) => Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
       const old = prev && typeof prev === "object" ? prev : {};
@@ -4698,7 +4710,9 @@ var LifeLedgerCore = (() => {
         ...old,
         sleep: recent(join(old.sleep, nights)),
         steps: recent(join(old.steps, steps)),
+        exercise: recent(join(old.exercise, exercise)),
         vitals: v,
+        ...profile && !older ? { profile } : {},
         ...exportedAt && !older ? { exportedAt } : {},
         importedAt: now,
         lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" }
@@ -4721,12 +4735,12 @@ var LifeLedgerCore = (() => {
           const status = input._onStatus;
           try {
             const timeZone = window.LifeLedgerData.read()?.health?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-            const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
+            const { sleep: nights, steps, vitals, exportedAt, exercise, profile } = await readExport(file, (pct) => status?.(say(`\u6B63\u5728\u8BFB\u53D6 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
             const n = Object.keys(nights).length;
             const hasVitals = Object.values(vitals).some((v) => Object.keys(v).length);
             if (!n && !Object.keys(steps).length && !hasVitals) throw new Error("no-sleep");
             window.LifeLedgerData.update((data2) => {
-              data2.health = { ...merge2(data2.health, nights, void 0, steps, vitals, exportedAt), ...timeZone ? { timeZone } : {} };
+              data2.health = { ...merge2(data2.health, nights, void 0, steps, vitals, exportedAt, exercise, profile), ...timeZone ? { timeZone } : {} };
             });
             const state2 = window.LifeLedgerData.read();
             if (n) window.LifeLedgerTodayCards?.show("sleep");

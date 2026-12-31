@@ -816,6 +816,23 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .health-daily :is(td,th) { text-align: start; padding: 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .health-daily .is-selected { background: color-mix(in srgb, var(--sage, #3a8f7a) 12%, transparent); }
 @media (max-width: 600px) { .review-health .panel-heading { flex-wrap: wrap; gap: 12px; } }
+/* Health guide: verdict, meaning, reference range and tips under each measure; overall verdict on top. */
+.health-guide { margin-block: 16px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--w-solid, #3a8f7a) 7%, transparent); }
+.health-guide .health-verdict { margin: 0 0 10px; color: var(--ink); font-weight: 550; }
+.health-guide dl { display: grid; gap: 8px; margin: 0; }
+.health-guide dl > div { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; }
+.health-guide dt { color: var(--muted); font-size: 12px; padding-top: 2px; }
+.health-guide dd { margin: 0; font-size: 13px; line-height: 1.6; }
+.health-metric .health-guide .health-source { margin: 10px 0 0; font-size: 11px; }
+.health-level { display: inline-block; flex: none; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: 1px; color: #2f6f43; background: #e2f2e6; }
+.health-level[data-level="ok"] { color: #8a5a00; background: #fbefd5; }
+.health-level[data-level="low"] { color: #a33d2d; background: #fbe1dc; }
+.health-level[data-level="alert"] { color: #fff; background: #b3261e; }
+.health-summary { padding-block: 20px; border-top: 1px solid var(--border); }
+.health-summary ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 8px 16px; margin: 12px 0; padding: 0; list-style: none; }
+.health-summary li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.health-summary p { color: var(--muted); line-height: 1.6; margin: 0; }
+@media (max-width: 600px) { .health-guide dl > div { grid-template-columns: 1fr; gap: 2px; } }
 
 /* Card mini charts (HTML): fill the remaining card height; labels keep a fixed size. */
 .tw-sleep-week, .tw-steps-week { flex: 1 1 64px; min-height: 52px; display: flex; }

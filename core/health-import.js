@@ -7,7 +7,8 @@
 (() => {
   const SLEEP = '<Record type="HKCategoryTypeIdentifierSleepAnalysis"';
   // Daily numbers next to sleep. Steps are summed (overlap removed); the rest are a daily average.
-  const QTY = { StepCount: "steps", RestingHeartRate: "rhr", HeartRateVariabilitySDNN: "hrv", VO2Max: "vo2" };
+  // Exercise minutes are summed like steps (WHO counts weekly active minutes).
+  const QTY = { StepCount: "steps", AppleExerciseTime: "exercise", RestingHeartRate: "rhr", HeartRateVariabilitySDNN: "hrv", VO2Max: "vo2" };
   const QTY_TAG = '<Record type="HKQuantityTypeIdentifier';
   const KIND = {
     HKCategoryValueSleepAnalysisInBed: "inBed",
@@ -57,7 +58,7 @@
 
   // Known other units are converted to the one shown (HRV in seconds → ms); records in a unit that cannot be
   // converted (VO₂ as L/min without body weight) are skipped instead of summed as is (M6-16).
-  const UNITS = { steps: {}, rhr: { "count/s": 60 }, hrv: { s: 1000 }, vo2: { "L/min": null, "mL/min": null } };
+  const UNITS = { steps: {}, exercise: {}, rhr: { "count/s": 60 }, hrv: { s: 1000 }, vo2: { "L/min": null, "mL/min": null } };
   function qtyFromTag(tag, timeZone, since) {
     const a = attrs(tag), key = QTY[a.type?.slice(24)];
     if (!key || (since && String(a.startDate) < since)) return null;
@@ -65,7 +66,7 @@
     if (factor == null) return null;
     const value = Number(a.value) * factor, start = parseTime(a.startDate, timeZone);
     if (!start || !(value > 0)) return null;
-    if (key !== "steps") return { key, day: start.wall.slice(0, 10), value };
+    if (key !== "steps" && key !== "exercise") return { key, day: start.wall.slice(0, 10), value };
     const end = parseTime(a.endDate, timeZone), source = a.sourceName || "";
     const endAt = Math.max(start.at, end?.at || start.at);
     // A record across midnight is split by time, so each day gets its own share (M6-15).
@@ -86,13 +87,23 @@
   // Scans a stream of XML text chunks for sleep and the daily quantities without holding the file.
   async function scanText(chunks, onSample, timeZone, onQty, since, onExportDate) {
     let carry = "", headChunks = onExportDate ? 3 : 0;
+    const head = {};
     const needles = onQty ? [SLEEP, QTY_TAG] : [SLEEP];
     for await (const chunk of chunks) {
       const text = carry + chunk;
       if (headChunks > 0) { // <ExportDate value="2026-12-17 08:00:00 +0100"/> sits at the top of export.xml
         headChunks--;
         const m = text.match(/<ExportDate value="(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})"/);
-        if (m) { headChunks = 0; const at = Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`); if (at) onExportDate(new Date(at).toISOString()); }
+        if (m) { const at = Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`); if (at) head.at = new Date(at).toISOString(); }
+        // <Me DateOfBirth=… BiologicalSex=…> follows it: age and sex pick the fitness reference table.
+        const me = text.match(/<Me [^>]*>/)?.[0];
+        if (me) {
+          const a = attrs(me);
+          const sex = { HKBiologicalSexMale: "male", HKBiologicalSexFemale: "female" }[a.HKCharacteristicTypeIdentifierBiologicalSex] || "";
+          const birth = /^\d{4}-\d{2}-\d{2}$/.test(a.HKCharacteristicTypeIdentifierDateOfBirth || "") ? a.HKCharacteristicTypeIdentifierDateOfBirth : "";
+          if (birth || sex) head.me = { birth, sex };
+        }
+        if (head.at && (me || !headChunks)) { headChunks = 0; onExportDate(head.at, head.me || null); }
       }
       let pos = 0, keepFrom = -1;
       const next = needles.map(n => text.indexOf(n)); // each needle searched again only once passed
@@ -302,7 +313,7 @@
   }
   // Quantities older than ~13 months are skipped while reading: they would be dropped by merge anyway.
   async function readExport(file, onProgress, timeZone, now = new Date().toISOString()) {
-    const samples = [], qty = { steps: [], rhr: [], hrv: [], vo2: [] };
+    const samples = [], qty = { steps: [], exercise: [], rhr: [], hrv: [], vo2: [] };
     const since = new Date(Date.parse(now) - 402 * 86400000).toISOString().slice(0, 10);
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     let stream, total = file.size;
@@ -314,16 +325,16 @@
     } else {
       stream = file.stream();
     }
-    let exportedAt = "";
+    let exportedAt = "", profile = null;
     // Sleep older than the kept window is dropped while reading instead of held until the end (M6-19).
-    await scanText(textChunks(counted(stream, total, onProgress)), s => { if (nightOf(s.start.wall) >= since) samples.push(s); }, timeZone, q => qty[q.key].push(q), since, at => { exportedAt = at; });
-    return { sleep: summarize(samples), steps: sumSteps(qty.steps), vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
+    await scanText(textChunks(counted(stream, total, onProgress)), s => { if (nightOf(s.start.wall) >= since) samples.push(s); }, timeZone, q => qty[q.key].push(q), since, (at, me) => { exportedAt = at; profile = me; });
+    return { sleep: summarize(samples), steps: sumSteps(qty.steps), exercise: sumSteps(qty.exercise), profile, vitals: { rhr: dailyAverage(qty.rhr, 0), hrv: dailyAverage(qty.hrv, 0), vo2: dailyAverage(qty.vo2, 1) }, exportedAt };
   }
   // Newer export wins for the nights it contains; older nights stay. Only ~13 months are kept (a year plus the
   // month needed for "same time last year"):
   // the full history (back to 2019 here, ~190 KB) would ride along with every sync for nothing.
   // ponytail: fixed 400-day window; make it a setting if long-term sleep trends are ever shown.
-  function merge(prev, nights, now = new Date().toISOString(), steps = {}, vitals = {}, exportedAt = "") {
+  function merge(prev, nights, now = new Date().toISOString(), steps = {}, vitals = {}, exportedAt = "", exercise = {}, profile = null) {
     const cutoff = new Date(Date.parse(now) - 400 * 86400000).toISOString().slice(0, 10);
     const recent = all => Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff));
     const old = prev && typeof prev === "object" ? prev : {};
@@ -338,7 +349,9 @@
       ...old,
       sleep: recent(join(old.sleep, nights)),
       steps: recent(join(old.steps, steps)),
+      exercise: recent(join(old.exercise, exercise)),
       vitals: v,
+      ...(profile && !older ? { profile } : {}),
       ...(exportedAt && !older ? { exportedAt } : {}),
       importedAt: now,
       lastImport: { nights: days.length, from: days[0] || "", to: days.at(-1) || "" },
@@ -365,11 +378,11 @@
           // Wall clock times use the zone of the first import, so a later import while travelling does not shift
           // old nights by hours (M6-25).
           const timeZone = window.LifeLedgerData.read()?.health?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-          const { sleep: nights, steps, vitals, exportedAt } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
+          const { sleep: nights, steps, vitals, exportedAt, exercise, profile } = await readExport(file, pct => status?.(say(`正在读取 ${pct}%`, `Reading ${pct}%`, `Lese ${pct} %`)), timeZone);
           const n = Object.keys(nights).length;
           const hasVitals = Object.values(vitals).some(v => Object.keys(v).length); // vitals alone are a valid import (M6-17)
           if (!n && !Object.keys(steps).length && !hasVitals) throw new Error("no-sleep");
-          window.LifeLedgerData.update(data => { data.health = { ...merge(data.health, nights, undefined, steps, vitals, exportedAt), ...(timeZone ? { timeZone } : {}) }; });
+          window.LifeLedgerData.update(data => { data.health = { ...merge(data.health, nights, undefined, steps, vitals, exportedAt, exercise, profile), ...(timeZone ? { timeZone } : {}) }; });
           const state = window.LifeLedgerData.read();
           if (n) window.LifeLedgerTodayCards?.show("sleep");
           if (Object.keys(state.health.steps).length) window.LifeLedgerTodayCards?.show("steps");
