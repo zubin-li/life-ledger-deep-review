@@ -93,7 +93,7 @@ export function replaceAndReload({ prepare, build, after, waitForSync = true }) 
 // Tells the user that nothing was replaced. Resolves with false or nothing, never with true: see replaceAndReload().
 export const orSayWhy = (work, text) => work.catch(error => {
   console.warn("The records were not replaced", error);
-  void window.appAlert(error?.notice || text || languageText("没有完成，记录没有改动。", "This did not work; your records are unchanged.", "Das hat nicht geklappt; deine Einträge sind unverändert."));
+  void window.appAlert(error?.notice || (error?.otherWindow && languageText("另一个窗口改过记录，这里没有改动。请先刷新页面，再试一次。", "Your records were changed in another window; nothing was changed here. Reload the page and try again.", "Deine Einträge wurden in einem anderen Fenster geändert; hier wurde nichts geändert. Bitte neu laden und erneut versuchen.")) || text || languageText("没有完成，记录没有改动。", "This did not work; your records are unchanged.", "Das hat nicht geklappt; deine Einträge sind unverändert."));
 });
 
 // ---- "Clear this device": the records go in the one write above, together with a mark. The rest (small settings,
@@ -114,7 +114,11 @@ export function clearDevice() {
     waitForSync: false, // the copy to compare with goes too, so a late answer changes nothing here
     build: () => {
       const keys = stateStorage.backend === "indexeddb" ? stateStorage.keys() : Object.keys(localStorage);
-      return { ...Object.fromEntries(keys.filter(key => goes(scope, key)).map(key => [key, null])), [marks[scope]]: "1" };
+      // The record keys also when this window has never seen them: another window may have written them since, and then
+      // the write is refused instead of leaving them behind.
+      const { STORAGE_KEY, RESTORE_SAFETY_KEY, LOCAL_BACKUP_KEY } = pageState;
+      const records = [STORAGE_KEY, RESTORE_SAFETY_KEY, `${RESTORE_SAFETY_KEY}-history`, ...(scope === "own" ? [LOCAL_BACKUP_KEY, "life-ledger-sync-base-v1", "life-ledger-sync-base-v1-local"] : [])];
+      return { ...Object.fromEntries([...records, ...keys.filter(key => goes(scope, key))].map(key => [key, null])), [marks[scope]]: "1" };
     },
   });
 }

@@ -79,7 +79,8 @@ async function restorePhotos(media) {
 
 export const undoLastRestore = () => askedOnce(async () => {
   const { stateStorage, RESTORE_SAFETY_KEY } = pageState, archiveKey = `${RESTORE_SAFETY_KEY}-history`;
-  const readCopy = () => core().restore.readUndoCopy(stateStorage.getItem(RESTORE_SAFETY_KEY));
+  const { readUndoCopy } = core().restore; // outside the try: an older core.js from a cache is not a broken undo copy
+  const readCopy = () => readUndoCopy(stateStorage.getItem(RESTORE_SAFETY_KEY));
   try { readCopy(); } catch (error) {
     stateStorage.removeItem(RESTORE_SAFETY_KEY);
     console.warn("Restore safety copy is unavailable", error);

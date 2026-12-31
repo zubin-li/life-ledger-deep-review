@@ -186,7 +186,7 @@ export function SettingsDialog() {
           {" "}
           <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => clearLocalRecords()}>
             <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
-            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙和外观设置保留" en="Removes records, name and picture, and sample data on this device; day photos, photo walls and appearance stay" de="Löscht Einträge, Name und Bild sowie Beispieldaten auf diesem Gerät; Tagesfotos, Fotowände und Darstellung bleiben">{"删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙和外观设置保留"}</L></small>
+            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留" en="Removes records, name and picture, and sample data on this device; day photos, photo walls, insight originals and appearance stay" de="Löscht Einträge, Name und Bild sowie Beispieldaten auf diesem Gerät; Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben">{"删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留"}</L></small>
           </button>
         </section>
         <p className="settings-version" id="settingsVersion">{s.version || ""}</p>

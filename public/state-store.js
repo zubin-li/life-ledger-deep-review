@@ -138,20 +138,21 @@
   async function put(batch, options) {
     const tx = db.transaction(STORE, "readwrite", options);
     const store = tx.objectStore(STORE);
+    let otherWindow = null;
     // Compare and write in the same IDB transaction: another tab's newer full copy must
     // never be overwritten by this tab's stale in-memory copy. Reload to reconcile.
     for (const [key, value] of batch) {
       const check = store.get(key);
       check.onsuccess = () => {
         if ((check.result ?? null) !== (persisted.get(key) ?? null)) {
-          lastError = new Error("Records changed in another window. Reload before saving.");
+          otherWindow = Object.assign(new Error("Records changed in another window. Reload before saving."), { otherWindow: true });
           tx.abort();
           return;
         }
         value === null ? store.delete(key) : store.put(value, key);
       };
     }
-    await done(tx);
+    await done(tx).catch(error => { throw otherWindow || error; });
     for (const [key, value] of batch) value === null ? persisted.delete(key) : persisted.set(key, value);
   }
 

@@ -37,6 +37,36 @@ both("Clear this device keeps day photos", async page => {
   assert.deepEqual([(await read(page)).logs, await photoDays(page, "life-ledger-photos")], [0, ["2020-01-01"]]);
 });
 
+both("records that another window saved first: clearing is refused and says so, instead of leaving them", async page => {
+  await open(page, LOCAL);
+  await clearDevice(page);
+  await page.evaluate(() => new Promise(done => { // another window, straight into the store
+    const request = indexedDB.open("life-ledger-store");
+    request.onsuccess = () => { const tx = request.result.transaction("kv", "readwrite"); tx.objectStore("kv").put("{}", "life-ledger-sync-base-v1"); tx.oncomplete = () => { request.result.close(); done(); }; };
+  }));
+  const said = await page.evaluate(() => new Promise(done => {
+    window.appConfirm = async () => true;
+    window.appAlert = async text => done(text);
+    document.querySelector("#settingsClearLocal").click();
+  }));
+  assert.match(said, /changed in another window.*Reload the page/);
+  await reload(page);
+  await clearDevice(page);
+  assert.deepEqual(await page.evaluate(() => LifeLedgerStateStore.keys()), []);
+});
+
+both("an older data core from a cache: Undo leaves its copy alone", async page => {
+  await open(page, LOCAL);
+  await update(page, WRITE);
+  await restoreFile(page, { ...DAY_FILE, scope: "all" });
+  await page.evaluate(() => { window.appConfirm = async () => true; window.LifeLedgerCore = { ...LifeLedgerCore, restore: undefined }; LifeLedgerPage.openBackupDialog("import"); document.querySelector("#undoRestore").click(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => LifeLedgerStateStore.flush());
+  await reload(page);
+  await undoRestore(page);
+  assert.equal((await read(page)).mine, "My own example");
+});
+
 both("Undo asks and does nothing on no; when its write fails, the settings are back too", async page => {
   await open(page, LOCAL);
   await update(page, WRITE);

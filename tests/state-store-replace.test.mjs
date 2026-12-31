@@ -126,7 +126,7 @@ test("another window: its newer records are not replaced, and it cannot write ov
   const disk = device(), one = await open(disk), two = await open(disk);
   two.setItem(RECORD, "from the other window");
   await settled(two);
-  await assert.rejects(one.replaceAll(() => ({ [RECORD]: "new", [UNDO]: "old" })));
+  await assert.rejects(one.replaceAll(() => ({ [RECORD]: "new", [UNDO]: "old" })), error => error.otherWindow === true);
   assert.deepEqual([disk.get(RECORD), disk.has(UNDO)], ["from the other window", false]);
   const three = await open(disk);
   await two.replaceAll(() => ({ [RECORD]: null }));
