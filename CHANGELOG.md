@@ -4,6 +4,11 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.9] - 2026-12-31 (Mac 3.3.9)
+
+- Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".
+- Timeline: the Monthly tab is replaced by Yearly (next to Weekly), a feed of years newest first with an always-open year-in-review box per year, saved as `reviews["YYYY"]` and included in ranged backups; and Year stats (last tab), one year at a time with figures, mood and a month table.
+
 ## [2.3.8] - 2026-12-31 (Mac 3.3.8)
 
 - Review, Health: an overall verdict on top, and under steps, exercise, sleep, resting heart rate, HRV and VO2 max a short guide: what the measure is, the reference range (WHO 2020, AASM/NSF, AHA, FRIEND 2022 and other cited sources), a verdict for the chosen window and how to improve. VO2 max is placed by age and sex; HRV is judged against your own 60-day range.
