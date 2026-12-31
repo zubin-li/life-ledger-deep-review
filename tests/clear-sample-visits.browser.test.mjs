@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { both, clear, openView, read } from "./helpers/sample-page.mjs";
 
 both("unchanged sample: the button stays through visits and language changes, and clears", async page => {
-  for (const view of ["week", "longrange", "timeline", "ledger", "review", "today"]) await openView(page, view);
+  const visit = async () => { for (const view of ["week", "longrange", "timeline", "ledger", "review", "today"]) await openView(page, view); };
+  await visit();
   assert.equal(await clear(page).isVisible(), true, "after visiting the pages");
   for (const lang of ["zh", "de", "en"]) {
     const before = await page.evaluate(() => JSON.stringify(LifeLedgerData.read().logs));
     await page.evaluate(next => LifeLedgerPage.changeLanguage(next), lang);
     await page.waitForFunction(old => JSON.stringify(LifeLedgerData.read().logs) !== old, before); // the sample is translated
+    await visit();
     assert.equal(await clear(page).isVisible(), true, lang);
   }
   await page.reload();
