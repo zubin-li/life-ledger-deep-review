@@ -12,6 +12,7 @@ import { bindPageEvents } from "./page-events.js";
 import { initFocusTimer } from "./views/Focus.jsx";
 import { renderHabitSettings } from "./views/HabitEditor.jsx";
 import { renderReview } from "./calendar-review.js";
+import { releaseReviewJump } from "./review-helpers.js";
 import { reloadAfterSave, $, $$ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { openGoogleCalendarSettings, initializeGoogleCalendar } from "./google-calendar.js";
@@ -26,6 +27,7 @@ export function switchToView(view) {
   if (view === "insights" && !pageState.hostedCloudMode) return Promise.resolve();
   if (!pageState.NAV_PAGES.includes(view) && view !== "habits") return Promise.resolve();
   const previous = lastShownView || document.body.dataset.activeView || "";
+  if (previous === "review" && view !== previous) releaseReviewJump();
   const apply = () => {
     // Scroll while the old page is still laid out: after the class toggles below, reading
     // scrollY / scrolling would force a full style+layout pass in the middle of the switch.
