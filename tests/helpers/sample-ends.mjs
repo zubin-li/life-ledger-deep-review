@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { base, both, open, picturesInWebKit, reload, showcase } from "./sample-page.mjs";
 
-const PREVIEW = "-preview-demo-showcase-v1", FORECAST = { utc_offset_seconds: 0, current: { time: "2026-12-30T12:00", weather_code: 0, temperature_2m: 5 } };
+const PREVIEW = "-preview-demo-showcase-v1";
 export const LOCAL = `${base}?mode=local`;
 
 // All three walls hold a sample photo; with `own` the second one also holds one of the user's own.
@@ -64,12 +64,14 @@ export async function onDeviceNowAndLater(page) {
 // An open sample with filled walls, behind the showcase link or in the local edition, optionally with one own photo.
 export function ending(name, run, { own = false } = {}) {
   both(`${name}${own ? ", with one photo of the user's own" : ""}`, async (page, mac) => {
+    // One fixed day: how many sample photos the month shows and the hours of the forecast depend on it.
+    await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
     await page.route("https://api.open-meteo.com/**", route => {
-      const hours = Array.from({ length: 48 }, (_, i) => new Date(Date.UTC(2026, 11, 30, i)).toISOString().slice(0, 16));
-      return route.fulfill({ json: { ...FORECAST, hourly: { time: hours, temperature_2m: hours.map(() => 5), weather_code: hours.map(() => 0) } } });
+      const hours = Array.from({ length: 96 }, (_, i) => new Date(Date.UTC(2026, 11, 29, i)).toISOString().slice(0, 16)), zero = hours.map(() => 0);
+      return route.fulfill({ json: { utc_offset_seconds: 0, current: { time: "2026-12-30T12:00", weather_code: 0, temperature_2m: 5 }, hourly: { time: hours, temperature_2m: zero, weather_code: zero } } });
     });
     if (mac) { await picturesInWebKit(page); await page.addInitScript(() => { window.noFiles = true; }); }
-    await open(page, showcase);
+    await open(page, `${showcase}&demo-reset=1`); // written on that day
     await fillWalls(page, own, PREVIEW);
     await reload(page);
     await run(page, { own, fill: suffix => fillWalls(page, own, suffix) });
@@ -88,4 +90,13 @@ export async function sampleShown(page, own) {
   assert.deepEqual([state.sample, state.notice, state.city, state.walls, state.stored, state.ownShown, state.dismissed], [true, true, "Berlin", own ? "1,2,1" : "1,1,1", own ? "1,2,1" : "1,1,1", own, false]);
   assert.ok(state.days > 50 && state.money > 20 && state.calendarPhotos > 0, JSON.stringify(state));
   return state;
+}
+
+// The question of "Clear this device" is answered with yes and kept for the test.
+export async function clearDevice(page) {
+  await page.evaluate(() => { window.appConfirm = async text => { sessionStorage.setItem("asked", text); return true; }; });
+  await page.evaluate(() => document.querySelector("#settingsButton").click());
+  await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
+  await page.waitForFunction(() => window.LifeLedgerData?.read());
+  return page.evaluate(() => sessionStorage.getItem("asked"));
 }

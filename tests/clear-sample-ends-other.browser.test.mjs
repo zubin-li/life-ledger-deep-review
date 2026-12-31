@@ -2,7 +2,7 @@
 // clear-sample-ends. Everything is fictional.
 import assert from "node:assert/strict";
 import { BLANK, LOCAL, OWN, ending, onDevice, onDeviceNowAndLater, same } from "./helpers/sample-ends.mjs";
-import { DAY_FILE, WRITE, assertKept, clear, moveToLocalEdition, noteOn, open, restoreFile, showcase, undoRestore } from "./helpers/sample-page.mjs";
+import { DAY_FILE, WRITE, clear, moveToLocalEdition, noteOn, open, restoreFile, showcase, undoRestore } from "./helpers/sample-page.mjs";
 
 const yes = page => page.evaluate(() => { window.asked = []; window.appConfirm = async text => { window.asked.push(text); return true; }; });
 
@@ -14,20 +14,13 @@ ending("the clean-up at start leaves nothing of an unchanged sample", async (pag
   same(await onDeviceNowAndLater(page), BLANK, "start");
 });
 
-ending("in the local edition Clear this device also takes the sample's photos, and says so", async (page, { fill }) => {
+ending("a wipe still pending from an older version leaves nothing of the sample", async (page, { fill }) => {
   await moveToLocalEdition(page);
   await fill("");
+  await page.evaluate(() => localStorage.setItem("life-ledger-local-edition", "wipe"));
   await open(page, LOCAL);
-  const before = await onDevice(page);
-  assert.deepEqual([before.sample, before.walls, before.ownShown], [true, "1,2,1", true], "a photo of the user's own keeps the sample at start");
-  await assertKept(page);
-  await page.evaluate(() => { window.appConfirm = async text => { sessionStorage.setItem("asked", text); return true; }; });
-  await page.locator("#settingsButton").click();
-  await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
-  await page.waitForFunction(() => window.LifeLedgerData?.read());
-  assert.match(await page.evaluate(() => sessionStorage.getItem("asked")), /Wall media .* will stay on this device\. The sample's own pictures are removed too\./);
-  same(await onDeviceNowAndLater(page), { ...BLANK, ...OWN }, "settings");
-}, { own: true });
+  same(await onDeviceNowAndLater(page), BLANK, "wipe");
+});
 
 ending("bringing back earlier records ends the sample, and Undo brings it back", async (page, { fill }) => {
   await moveToLocalEdition(page);

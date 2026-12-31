@@ -162,7 +162,7 @@ export async function restoreLocalRecords() {
   if (!backup?.keys) return;
   if (!(await window.appConfirm(languageText("用之前的记录替换当前记录？当前记录会保留为本机恢复副本，照片不会删除。", "Replace current records with earlier records? A local recovery copy will be kept; photos will be preserved.", "Aktuelle Einträge durch frühere ersetzen? Eine lokale Wiederherstellungskopie bleibt erhalten; Fotos bleiben bestehen.")))) return;
   await pageState.coreStore.restoreEarlierRecords({ backupKey: pageState.LOCAL_BACKUP_KEY, safetyKey: pageState.RESTORE_SAFETY_KEY, keys: backup.keys });
-  await endSample();
+  void endSample(); // no waiting: a save before the restart would write the old records back
   reloadAfterSave();
 }
 export async function clearLocalRecords() {

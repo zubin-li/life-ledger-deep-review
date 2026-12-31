@@ -45,7 +45,7 @@ both("only a wall photo added: no button, at once and after a restart", async (p
 });
 
 both("only a day photo added: no button, and the sample is not dropped at start", async page => {
-  await page.evaluate(() => { const [date, log] = Object.entries(LifeLedgerData.read().logs).at(-1); openMoodReasonDialog(date, log.mood); });
+  await page.evaluate(() => { const [date, log] = Object.entries(LifeLedgerData.read().logs).filter(([day]) => !LifeLedgerPage.isFutureDate(day)).at(-1); openMoodReasonDialog(date, log.mood); });
   await page.locator("#moodPhotoInput").setInputFiles(PHOTO);
   await assertKept(page);
   await reload(page);

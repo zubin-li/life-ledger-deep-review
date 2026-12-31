@@ -28,4 +28,8 @@ ending("restoring one day keeps the sample", async page => {
   const before = await sampleShown(page, true);
   await restoreFile(page, DAY_FILE);
   same(await onDeviceNowAndLater(page), { ...before, days: before.days + 1 }, "restore");
+  await undoRestore(page);
+  await page.waitForFunction(days => Object.keys(LifeLedgerData.read().logs).length === days, before.days);
+  await page.evaluate(() => document.querySelector("#exportDialog").close());
+  same(await onDeviceNowAndLater(page), before, "undo");
 }, { own: true });
