@@ -1,5 +1,5 @@
 // Collapsed Week modules: which cards show only their header, remembered per device (life-ledger-week-collapsed).
-// Week.jsx renders from this; a restore that brought other preferences calls syncWeekCollapseState().
+// Week.jsx renders from this.
 import { useSyncExternalStore } from "react";
 import { restartClass } from "./motion.js";
 
@@ -13,11 +13,6 @@ const emit = () => listeners.forEach(listener => listener());
 const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
 
 export const useWeekCollapsed = () => useSyncExternalStore(subscribe, () => collapsed, () => collapsed);
-
-export function syncWeekCollapseState() {
-  collapsed = read();
-  emit();
-}
 
 export function toggleWeekModule(id) {
   const closing = !collapsed.includes(id);
