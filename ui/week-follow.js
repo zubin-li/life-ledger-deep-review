@@ -50,10 +50,10 @@ export function leaveWeekPage() {
   for (const edit of Object.values(edits)) if (edit) edit.over = true;
 }
 
-// `listening`: the browser's own dictation, whose stop button is in the reflection card (the voice dialog has its own).
+// `listening`: the browser's own dictation, whose button is in the reflection card (the voice dialog has its own).
 export function dictationWriter(field, append, listening = false) {
   if (edits.reflection) edits.reflection.over = true;
-  if (listening) dictating = true; // before the page moves, so that the editor with the stop button stays open
+  if (listening) dictating = true; // before the page moves, so that the editor stays open while the browser listens
   followNewDay();
   const week = cardWeek("reflection");
   return text => {

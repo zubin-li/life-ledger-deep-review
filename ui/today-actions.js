@@ -130,28 +130,6 @@ function appendToField(field, text) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
-// Would a press on the button reach it? The browser answers that for anything that hides or covers it: another page or
-// tab, a collapsed or removed card, a dialog, sheet or drawer on top. Two things do not count, as the button is still
-// there: scrolling it out of the window, and the small bars that float over every page.
-function canPress(button) {
-  const box = button.getClientRects()[0];
-  if (document.hidden || !box || button.closest("[inert]")) return false;
-  const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  const hit = document.elementFromPoint(x, y);
-  if (hit) return button.contains(hit) || Boolean(hit.closest(".toast, .sidebar, .topbar, .focus-mini-player, .tc-edit-toggle, .ll-drag"));
-  // Scrolled away: whatever is open on top of the page is fixed to the window and covers its middle, the page itself is not fixed.
-  for (let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2); el; el = el.parentElement) if (getComputedStyle(el).position === "fixed") return false;
-  return true;
-}
-// The microphone is on only while its stop button can be pressed. Returns the end of the watch.
-function stopWhenHidden(button, recognition) {
-  const watch = setInterval(() => {
-    if (canPress(button)) return;
-    clearInterval(watch);
-    recognition.stop();
-  }, 500);
-  return () => clearInterval(watch);
-}
 // Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
 export function dictateInto(field, button) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -172,8 +150,7 @@ export function dictateInto(field, button) {
     updateData(data => { const note = (getLog(targetDay).note || "").trimEnd(); data.logs[targetDay] = { ...getLog(targetDay), note: note ? `${note}\n${text.trim()}` : text.trim() }; });
   };
   recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
-  const unwatch = stopWhenHidden(button, recognition);
-  recognition.onend = () => { unwatch(); button.recognition = null; button.classList.remove("is-listening"); };
+  recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
   button.recognition = recognition;
   recognition.start();
   button.classList.add("is-listening");
@@ -211,20 +188,18 @@ export function attachVoiceInput(field, existingButton) {
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
     recognition = new Speech();
-    const write = dictationWriter(field, text => appendToField(field, text), true);
-    const unwatch = stopWhenHidden(button, recognition);
     recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
     recognition.interimResults = false;
     recognition.continuous = true;
     recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) write(text); };
     recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
     recognition.onend = () => {
-      unwatch();
       recognition = null; button.classList.remove("is-listening"); label();
       endWeekDictation();
       syncWeekReviewEmptyHint(readData().weeklyOutputs[cardWeek("reflection")] || "");
     };
     recognition.start();
+    const write = dictationWriter(field, text => appendToField(field, text), true);
     button.classList.add("is-listening"); label();
   });
   if (!existingButton) field.after(button);

@@ -44,16 +44,6 @@ both("while the browser listens, the editor and its stop button stay in sight, a
   await page.clock.fastForward("02:50");
   await dictate(page).click();
   await visible("started after midnight");
-  await page.evaluate(() => { window.stopped = 0; const { stop } = SpeechRecognition.prototype; SpeechRecognition.prototype.stop = function () { stopped++; stop.call(this); }; });
-  await openView(page, "today");
-  await page.clock.fastForward(1000);
-  assert.equal(await page.evaluate(() => stopped), 1, "the microphone goes off with the page");
-  await openView(page, "week");
-  await openEditor(page);
-  await dictate(page).click();
-  await page.locator('[data-module="review"] .module-collapse-toggle').click();
-  await page.clock.fastForward(1000);
-  assert.equal(await page.evaluate(() => stopped), 2, "and with the collapsed card");
 });
 
 both("dictation going on since Sunday does not hold back a goal or a text started on Monday", "2026-12-27T23:58:30", async page => {
