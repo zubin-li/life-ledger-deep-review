@@ -60,6 +60,11 @@ function both(name, run) {
       await page.addInitScript(() => {
         for (const key of ["life-ledger-demo-dismissed-v1", "life-ledger-ledger-onboarding-dismissed", "life-ledger-today-cards-onboarding-dismissed"]) localStorage.setItem(key, "1");
         localStorage.setItem("life-ledger-language", "zh");
+        window.SpeechRecognition = window.webkitSpeechRecognition = class { // the browser's dictation, driven by hand
+          start() { window.speech = this; }
+          say(text) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }); }
+          stop() { this.onend(); }
+        };
       });
       if (mac) await page.addInitScript(({ shell, shellCss }) => {
         window.__TAURI__ = { core: { invoke: async () => null }, event: { listen: async () => () => {} }, app: { getVersion: async () => "3.1.2" }, window: { getCurrentWindow: () => ({ show: async () => {}, isFullscreen: async () => false }) } };
@@ -158,4 +163,21 @@ both("so do words and letters finished before it, beside a note that is there", 
   await page.keyboard.type("ok");
   await write(ime, ["jin tian", "今天"]);
   assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).map(([day, log]) => [day, log.note])), [[TODAY, "早上\n\nok今天"]]);
+});
+
+both("dictated text in the middle of a word: all of it is saved, and a newer note is not replaced from the larger window", async (page, ime, mac) => {
+  await page.locator("#journalDictate").click();
+  await page.locator("#homeDayNote").click();
+  await write(ime, ["jin tian", "今天"]);
+  await ime.begin("hen hao");
+  await page.evaluate(() => window.speech.say("Spoken"));
+  assert.equal(await note(page), "今天hen hao\nSpoken");
+  await page.keyboard.type(" typed");
+  assert.equal(await note(page), "今天hen hao\nSpoken typed");
+  await page.evaluate(day => { LifeLedgerData.update(data => { data.logs[day] = { ...data.logs[day], note: "手机上写的" }; }); LifeLedgerPage.renderAll(); }, TODAY);
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator("#homeDayNote").inputValue(), "手机上写的", "the card shows the newer note");
+  await page.locator("#journalPopoutButton").click();
+  await write(ime, ["xie xie", "谢谢"]);
+  assert.equal(await note(page), "手机上写的谢谢");
 });

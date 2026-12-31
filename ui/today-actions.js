@@ -122,6 +122,7 @@ let voiceTarget = null;
 function appendToField(field, text) {
   const value = field.value.trimEnd();
   field.value = value ? `${value}\n${text.trim()}` : text.trim();
+  field.dataset.composing = ""; // text set from code ends a word that is being composed; Chromium sends no event for it
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
