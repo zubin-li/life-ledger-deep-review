@@ -354,18 +354,19 @@ function render() {
   if (!viewDay) viewDay = today;
   viewMonth = viewDay.slice(0, 7);
   // Old imports get today's category and card-repayment rules first: one still in its old category does not count as
-  // paid (#114). Once per state object, as a restore or sync puts another one in place.
-  if (refreshedState !== ctx.state()) {
+  // paid (#114). Once per state object, as a restore or sync puts another one in place, and again whenever something is
+  // about to be posted: imports and category rules change without a new object.
+  const due = () => ctx.state()?.meta?.demo?.active ? null : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today });
+  let autoPosted = due();
+  if (refreshedState !== ctx.state() || autoPosted) {
     refreshedState = ctx.state();
     const fix = globalThis.LifeLedgerBankImport?.refreshImportedRows?.(ledger);
     if (fix?.changed) {
       commit(fix.ledger);
       ledger = ledgerState();
+      autoPosted = due();
     }
   }
-  const autoPosted = ctx.state()?.meta?.demo?.active
-    ? null
-    : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today });
   if (autoPosted) {
     commit(autoPosted.ledger);
     ledger = ledgerState();

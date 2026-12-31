@@ -1,7 +1,7 @@
 // A window left open overnight moves to the new day and week. That changes only what is shown (#113): every edit on
 // the Week page keeps the week it was started in and is written there, whatever the page shows by then.
-//   - The reflection and the goal field: from the first input until submitted, cleared or left. Until then their card
-//     stays on that week. An unsubmitted goal stays with its week (drafts in week.jsx).
+//   - The reflection and the goal field: from the first input until submitted, cleared or left, and never before a word
+//     that an input method is composing is finished. Until then their card stays on that week. An unsubmitted goal stays with its week (drafts in week.jsx).
 //   - Dictation, in the browser or in the voice dialog: from the button press to its last text (dictationWriter).
 import { pageState } from "./page.js";
 import { isoDate, isoWeekKey } from "../core/model.js";
@@ -11,6 +11,7 @@ import { renderAll, renderWeeklyWorkspace } from "./page-render.js";
 let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date());
 const edits = { reflection: null, goal: null }; // { week, over } of the text being typed in that card
 let dictating = false; // the browser listens for the weekly reflection
+let composingIn = null; // the field in which an input method is composing a word, on any page
 
 const cardOf = target => target?.id === "weeklyOutputText" ? "reflection" : target?.id === "weeklyGoalInput" || target?.id === "weeklyGoalForm" ? "goal" : "";
 // The cursor is in a text: that text is being edited, before the first new character. The week always comes from
@@ -49,14 +50,14 @@ export function followNewDay() {
 export function chooseWeek(key) {
   pageState.selectedWorkspaceWeek = key;
   shownWeek = isoWeekKey(new Date());
-  edits.reflection = edits.goal = null;
+  edits.reflection = edits.goal = composingIn = null;
   renderWeeklyWorkspace(); // also for the week already on screen: a card may still have been on another one
   setTimeout(() => goOnWith(document.activeElement)); // once drawn: the Mac menu leaves the cursor where it is
 }
 
 // The Week page goes out of sight, perhaps with the cursor still in a field: what was typed there is finished.
 export function leaveWeekPage() {
-  for (const edit of Object.values(edits)) if (edit) edit.over = true;
+  for (const [card, edit] of Object.entries(edits)) if (edit && card !== cardOf(composingIn)) edit.over = true;
 }
 
 // `listening`: the browser's own dictation, whose button is in the reflection card (the voice dialog has its own).
@@ -79,19 +80,22 @@ export function bindWeekEdits() {
   for (const type of ["focus", "keydown", "compositionstart", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
   let cursorIn = null; // not document.activeElement: that stays the field when the user goes to another window
   document.addEventListener("focus", event => { cursorIn = event.target; goOnWith(event.target); }, true);
-  // Over once the field is empty, but not while an input method composes a word: WebKit empties the field in between.
-  // An event that comes after the cursor has left does not start the edit again.
-  let composing = false;
+  // Over once the cursor has left or the field is empty, but not while a word is composed in it: WebKit empties the field
+  // in between, and the word may be finished only after the cursor has left. An event that comes later than that does not
+  // start the edit again.
   const edited = field => {
     const card = cardOf(field);
-    if (card) edits[card] = { week: cardWeek(card), over: field !== cursorIn || (!composing && !field.value) };
+    if (card) edits[card] = { week: cardWeek(card), over: field !== composingIn && (field !== cursorIn || !field.value) };
   };
-  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composing = type === "compositionstart"; edited(event.target); });
-  // Dictated text arrives as an input event from code (isTrusted false).
-  document.addEventListener("input", event => { if (event.isTrusted) edited(event.target); });
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composingIn = type === "compositionstart" ? event.target : null; edited(event.target); });
+  // Dictated text arrives as an input event from code (isTrusted false). It ends the word, which not every browser says.
+  document.addEventListener("input", event => {
+    if (event.isTrusted) edited(event.target);
+    else if (event.target === composingIn && !event.isComposing) { composingIn = null; edited(event.target); }
+  });
   for (const type of ["submit", "blur"]) document.addEventListener(type, event => {
     if (type === "blur") cursorIn = null;
     const edit = edits[cardOf(event.target)];
-    if (edit) edit.over = true;
+    if (edit && event.target !== composingIn) edit.over = true;
   }, type === "blur"); // blur does not bubble
 }

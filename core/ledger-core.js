@@ -1453,6 +1453,14 @@
     return transactions.length ? { ledger: current, transactions } : null;
   }
 
+  // The bank already shows this charge, only in another category: Money's cards count it for the item (fixedSourceForTx),
+  // so it is not posted a second time. Asked only before posting; what is in the ledger stays as it is. An entry typed by
+  // hand in another category does not count: it may be another purchase.
+  function importPaysRecurring(ledger, rec, inPeriod) {
+    return ledger.transactions.some(tx => tx.source === "import" && !tx.recurringId && inPeriod(tx.date)
+      && matchesSubscription(tx, rec) && fixedSourceForTx(ledger, tx)?.id === rec.id);
+  }
+
   /** Idempotent: post monthly recurring templates once their day-of-month has arrived. */
   function autoPostDueMonthlyRecurring(ledger, options = {}) {
     const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(new Date());
@@ -1486,6 +1494,7 @@
         for (const occ of weeklyOccurrenceDatesInMonth(rec, ym)) {
           if (occ > today || rec.skippedWeeks?.includes(isoWeekKeyFromIso(occ))) continue;
           if (current.transactions.some(tx => transactionFulfillsRecurringOccurrence(tx, rec, occ))) continue;
+          if (importPaysRecurring(current, rec, date => isoWeekKeyFromIso(date) === isoWeekKeyFromIso(occ))) continue;
           postOne(rec, occ, `auto-${rec.id}-${occ}`);
         }
         return;
@@ -1494,6 +1503,7 @@
       // Last month is caught up when the app was not opened after its due day, but only for an item that was
       // already running the month before (it was posted then), so a new item never back-fills (M3-44).
       if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options)
+        && !importPaysRecurring(current, rec, date => date.startsWith(prevYm))
         && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
         // A 31st item falls on the last day of a shorter month, never on a date that does not exist.
         const [py, pm] = prevYm.split("-").map(Number), lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
@@ -1502,6 +1512,7 @@
       if (dayNum < dom) return;
       if (rec.skippedMonths?.includes(ym)) return;
       if (recurringPostedInMonth(current, rec, ym, options)) return;
+      if (importPaysRecurring(current, rec, date => date.startsWith(ym))) return;
       const date = `${ym}-${String(dom).padStart(2, "0")}`;
       const accountId = rec.accountId || current.accounts.find(a => !a.archived)?.id;
       if (!accountId || !rec.categoryId) return;

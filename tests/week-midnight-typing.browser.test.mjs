@@ -1,20 +1,9 @@
 // #113: a word from an input method that is started before and finished after midnight, and another window over midnight.
 import assert from "node:assert/strict";
-import { both, goals, openEditor, openView, outputs, write } from "./helpers/midnight-page.mjs";
+import { both, comeBack, compose, goals, leaveWindow, openEditor, openView, outputs, write } from "./helpers/midnight-page.mjs";
 
 const midnightPasses = page => page.clock.setSystemTime(new Date("2026-12-28T00:00:10")); // no timer has run yet
 
-// execCommand gives real input events in both engines; the events of the input method itself are sent by hand.
-const compose = (page, selector, steps) => page.evaluate(([selector, steps]) => {
-  const field = document.querySelector(selector);
-  for (const [step, text] of steps) {
-    if (step === "start" || step === "end") field.dispatchEvent(new CompositionEvent(`composition${step}`, { bubbles: true, data: text }));
-    else {
-      field.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: step === "delete" ? "deleteCompositionText" : "insertFromComposition", data: text }));
-      if (step === "delete") { field.select(); document.execCommand("delete"); } else document.execCommand("insertText", false, text);
-    }
-  }
-}, [selector, steps]);
 const CHECKS = { "before the next check": midnightPasses, "after it": page => page.clock.fastForward("02:00") };
 for (const [when, wait] of Object.entries(CHECKS)) for (const [name, field] of Object.entries({ reflection: "#weeklyOutputText", goal: "#weeklyGoalInput" })) {
   both(`${name}: a word composed across midnight stays in its week, finished ${when}`, "2026-12-27T23:59:20", async page => {
@@ -30,9 +19,6 @@ for (const [when, wait] of Object.entries(CHECKS)) for (const [name, field] of O
   });
 }
 
-// What every engine sends then: blur, and focus on the way back. The field stays document.activeElement.
-const leaveWindow = page => page.evaluate(() => { document.activeElement.dispatchEvent(new FocusEvent("blur")); window.dispatchEvent(new FocusEvent("blur")); });
-const comeBack = page => page.evaluate(() => { document.activeElement.dispatchEvent(new FocusEvent("focus")); window.dispatchEvent(new FocusEvent("focus")); });
 const LEAVE = {
   "the cursor has left": page => page.locator("#weeklyOutputText").blur(),
   "the user has gone to another window": page => leaveWindow(page),
