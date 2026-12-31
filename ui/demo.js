@@ -142,9 +142,7 @@ export function maybeApplyDemoWorkspace() {
     history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     store().replaceState(store().loadState());
   }
-  const macLocal = pageState.desktopMode === "tauri-local";
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(pageState.previewName));
-  const localEdition = macLocal || api.isLocalOnlyEligible({ deploymentMode: pageState.deploymentMode, cloudBaseConfigured: pageState.cloudBaseConfigured });
   // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.
   // A sample still held outside that link stays until the user clears it: its notice says that it is fictional and points
