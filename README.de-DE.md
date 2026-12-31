@@ -17,7 +17,7 @@ Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge ist ein einzige
 <img alt="Local-first" src="https://img.shields.io/badge/lokal_zuerst-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/selbst_hostbar-2f7a63?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/eigene_KI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**Demo ansehen ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de&local-preview=demo-showcase-v1)　·　[Lokal starten](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Rundgang](docs/SHOWCASE.de-DE.md)
@@ -110,7 +110,7 @@ Beim Selbsthosting liegen die Daten in der von dir gewählten Cloud. Die Synchro
 
 Dir fehlt eine Karte oder eine Art Rückblick? Bau sie dir. Life Ledger soll mit dem Leben wachsen, das es festhält.
 
-[MIT-Lizenz](LICENSE) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT-Lizenz](LICENSE) (Quellcode offen; jede Version wird zwei Jahre nach Erscheinen MIT) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Verwende bitte erfundene Beispiele. Hänge keine echten Kontoauszüge, Tagebücher oder Sicherungen an.
 
