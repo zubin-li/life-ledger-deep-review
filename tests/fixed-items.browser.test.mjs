@@ -22,12 +22,12 @@ both("records replaced after Money was already open get today's categories, also
   assert.deepEqual(await openMoney(page), [["imported", "education"]]);
 });
 
-// The payee is enough to see that it was paid. Without that, the categories are looked at again before posting.
-for (const [name, payee] of Object.entries({ "": undefined, ", under another name in the bank": "Example GmbH Fahrschule" })) both(`nor is one that comes into the same records after Money was already open${name}`, FIRST_WEDNESDAY, async page => {
+// An import, or a category rule learned meanwhile, changes the ledger without a new set of records.
+both("nor is one that comes into the same records after Money was already open", FIRST_WEDNESDAY, async page => {
   await openMoney(page);
   await openView(page, "today");
-  await seedOldImport(page, { payee });
-  assert.deepEqual((await openMoney(page)).map(([id]) => id), ["imported"]);
+  await seedOldImport(page);
+  assert.deepEqual(await openMoney(page), [["imported", "education"]]);
 });
 
 both("the same holds for records replaced after Money was already open", null, async page => {

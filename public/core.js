@@ -1313,9 +1313,6 @@ var LifeLedgerCore = (() => {
       });
       return transactions.length ? { ledger: current, transactions } : null;
     }
-    function importPaysRecurring(ledger, rec, inPeriod) {
-      return ledger.transactions.some((tx) => tx.source === "import" && !tx.recurringId && inPeriod(tx.date) && matchesSubscription(tx, rec) && fixedSourceForTx(ledger, tx)?.id === rec.id);
-    }
     function autoPostDueMonthlyRecurring(ledger, options = {}) {
       const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(/* @__PURE__ */ new Date());
       const ym = monthKey2(today);
@@ -1347,20 +1344,18 @@ var LifeLedgerCore = (() => {
           for (const occ of weeklyOccurrenceDatesInMonth(rec, ym)) {
             if (occ > today || rec.skippedWeeks?.includes(isoWeekKeyFromIso(occ))) continue;
             if (current.transactions.some((tx) => transactionFulfillsRecurringOccurrence(tx, rec, occ))) continue;
-            if (importPaysRecurring(current, rec, (date2) => isoWeekKeyFromIso(date2) === isoWeekKeyFromIso(occ))) continue;
             postOne(rec, occ, `auto-${rec.id}-${occ}`);
           }
           return;
         }
         const dom = Math.min(31, Math.max(1, Number(rec.dayOfMonth) || 1));
-        if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options) && !importPaysRecurring(current, rec, (date2) => date2.startsWith(prevYm)) && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
+        if (!rec.skippedMonths?.includes(prevYm) && !recurringPostedInMonth(current, rec, prevYm, options) && recurringPostedInMonth(current, rec, shiftYm(ym, -2), options)) {
           const [py, pm] = prevYm.split("-").map(Number), lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
           postOne(rec, `${prevYm}-${String(Math.min(dom, lastDay)).padStart(2, "0")}`, `auto-${rec.id}-${prevYm}`);
         }
         if (dayNum < dom) return;
         if (rec.skippedMonths?.includes(ym)) return;
         if (recurringPostedInMonth(current, rec, ym, options)) return;
-        if (importPaysRecurring(current, rec, (date2) => date2.startsWith(ym))) return;
         const date = `${ym}-${String(dom).padStart(2, "0")}`;
         const accountId = rec.accountId || current.accounts.find((a) => !a.archived)?.id;
         if (!accountId || !rec.categoryId) return;

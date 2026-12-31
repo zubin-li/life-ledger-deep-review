@@ -115,18 +115,18 @@ export const seedPrivate = page => page.evaluate(() => LifeLedgerData.update(dat
 // What the cards themselves show and write to, not only the page header.
 export const cardWeeks = page => page.evaluate(() => ["weeklyOutputText", "weeklyGoalInput"].map(id => document.getElementById(id).dataset.week));
 // One fixed item, monthly or weekly, and what is there for it: an import still in its old category, or nothing.
-export const seedOldImport = (page, { cadence = "monthly", paid = true, replace = false, payee } = {}) => page.evaluate(({ cadence, paid, replace, payee }) => {
+export const seedOldImport = (page, { cadence = "monthly", paid = true, replace = false } = {}) => page.evaluate(({ cadence, paid, replace }) => {
   const L = LifeLedgerLedger, ledger = L.normalize(L.emptyLedger(), { lang: "en" });
   const category = slug => ledger.categories.find(item => item.defaultSlug === slug).id;
   const now = new Date(), date = LifeLedgerPage.isoDate(cadence === "weekly" ? now : new Date(now.getFullYear(), now.getMonth(), 1));
   const shared = { accountId: ledger.accounts[0].id, amountMinor: -2500, currency: "EUR", note: "Example Fahrschule" };
   ledger.recurring = [{ ...shared, id: "rec-lessons", label: "Example Fahrschule", categoryId: category("education"), dayOfMonth: 1, weekday: now.getDay(), cadence }];
-  ledger.transactions = paid ? [{ ...shared, id: "imported", categoryId: category("other"), date, source: "import", ...(payee && { note: payee }) }] : [];
+  ledger.transactions = paid ? [{ ...shared, id: "imported", categoryId: category("other"), date, source: "import" }] : [];
   if (!replace) { LifeLedgerData.update(data => { data.ledger = ledger; }); return; }
   // As a restore or a sync does it: the whole state is another object from now on.
   LifeLedgerCore.store.replaceState({ ...structuredClone(LifeLedgerData.read()), ledger });
   LifeLedgerCore.store.save();
-}, { cadence, paid, replace, payee });
+}, { cadence, paid, replace });
 export async function openMoney(page) {
   await openView(page, "ledger");
   await page.locator("#ledgerView .money-page").waitFor();

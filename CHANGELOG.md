@@ -12,7 +12,7 @@ All notable changes are documented here.
 - Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).
 - Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week. A week opened on purpose stays open (#113). A word that is still being composed with an input method stays in its week as well, also when you leave the window in between, and text dictated in the middle of a word is saved.
 - Dictation: it stays with the week or day it was started for, and closing the voice dialog from the Mac menu stops its recording. A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn.
-- Money: old imports get today's category rules before fixed items are posted, so an import that already pays a fixed item is no longer counted twice (#114). An import of the same payee and amount counts as paid whatever its category; nothing that is already in your ledger is changed.
+- Money: old imports get today's category rules before fixed items are posted, so an import that already pays a fixed item is no longer counted twice (#114). The categories are looked at again whenever an item is about to be posted.
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 
