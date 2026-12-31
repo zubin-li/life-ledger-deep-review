@@ -1,28 +1,23 @@
-// Review page, "Detailed metrics" disclosure: the summary line (average completion, focus time, top habits) and,
-// while open, focus review (week / month), habit score cards, the daily rhythm bars and the habit comparison
-// chart. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDetails")); a closed
-// disclosure only refreshes its summary, as before.
+// Review page, "Detailed metrics", always expanded: habit score cards, the daily rhythm bars and the habit
+// comparison chart. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDetails")).
+// The focus review and the collapsed summary line left 2026-12-31 (he does not use focus time).
 import { pageState } from "../page.js";
 import React, { useLayoutEffect, useReducer, useRef } from "react";
 import { dataReady, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { T, L, useLang } from "../kit/T.jsx";
-import { uiFlags } from "../shell-store.js";
 import { tr, languageText } from "../i18n.js";
-import { periodTargetFor, versionFor, isoDate, shiftWeekKey, weekDatesFromKey, monthKey, isoWeekKey, focusSessionMinutes, parseDate } from "../../core/model.js";
-import { displayHabitName, renderIcon, iconKey, monthName, weekdayShortName, formatDateChip } from "../page-language.js";
-import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange, focusSessionsBetween, reviewPeriodLabel } from "../habit-model.js";
+import { periodTargetFor, versionFor, isoDate, isoWeekKey, parseDate } from "../../core/model.js";
+import { displayHabitName, renderIcon, iconKey, weekdayShortName } from "../page-language.js";
+import { getLog, formatCompactDateSpan, activeHabits, completionFor, formatWeekRangeFull, formatWeekRange } from "../habit-model.js";
 import { escapeHtml } from "../page-render.js";
 import { renderReview } from "../calendar-review.js";
 import { openHabitDialog } from "./HabitEditor.jsx";
 import { switchToView } from "../boot.js";
 import { colors } from "../runtime.js";
-import { averageRate, formatPreview, pickTopHabitScores } from "../review-metrics-preview.js";
 import { retarget } from "../motion.js";
 
-const OPENED_KEY = "life-ledger-review-metrics-opened";
 const translated = (lang, key, fallback) => globalThis.LifeLedgerCore ? globalThis.LifeLedgerCore.i18n.translate(lang, key) : fallback;
-const minutesOf = sessions => sessions.reduce((sum, session) => sum + focusSessionMinutes(session), 0);
 const addHabit = () => { switchToView("habits"); requestAnimationFrame(() => openHabitDialog()); };
 
 function monthModel() {
@@ -68,25 +63,14 @@ function periodDateGroups(dates, frequency) {
 export function ReviewDetails() {
   const tick = useViewTick("reviewDetails");
   const lang = useLang();
-  const details = useRef(null);
   const live = tick > 0 && dataReady();
   const model = live ? monthModel() : null;
-  const open = live && Boolean(details.current?.open);
-  const hint = live && !uiFlags.get(OPENED_KEY) && !open;
-
-  const onToggle = event => {
-    if (event.currentTarget.open) {
-      uiFlags.set(OPENED_KEY);
-      renderReview();
-    }
-    event.currentTarget.classList.toggle("is-metrics-hint", !uiFlags.get(OPENED_KEY) && !event.currentTarget.open);
-  };
+  const open = live; // always expanded since 2026-12-31 (he asked; the page has room)
   const chartType = type => { pageState.analyticsChartType = type; renderReview(); };
 
   return (
-    <details className={`review-detailed-metrics${hint ? " is-metrics-hint" : ""}`} id="reviewDetailedMetrics" ref={details} onToggle={onToggle}>
-      <summary id="reviewDetailedSummary">{model ? <Summary model={model} /> : "Detailed metrics"}</summary>
-      <FocusReview model={open ? model : null} tick={tick} lang={lang} />
+    <section className="review-detailed-metrics is-always-open" id="reviewDetailedMetrics">
+      <header className="review-detailed-heading" id="reviewDetailedSummary"><h3>{live ? tr("review.detailedSummary") : "Detailed metrics"}</h3></header>
       <ScoreGrid model={open ? model : null} tick={tick} />
       <div className="review-grid">
         <article className="panel chart-panel">
@@ -111,159 +95,11 @@ export function ReviewDetails() {
           <HabitComparison model={open ? model : null} tick={tick} chartType={chartType} lang={lang} />
         </article>
       </div>
-    </details>
+    </section>
   );
 }
 
-function Summary({ model }) {
-  const rates = model.scores.map(score => score.rate);
-  const end = isoDate(new Date(model.year, model.month + 1, 0, 12));
-  const focusMinutes = minutesOf(focusSessionsBetween(`${monthKey(pageState.cursor)}-01`, end));
-  const chips = pickTopHabitScores(model.habits.map((h, i) => ({ rate: rates[i], label: displayHabitName(h), color: (colors[h.color] || colors.sage).solid })), 3) || [];
-  return (
-    <>
-      <span className="review-detailed-summary-title">{tr("review.detailedSummary")}</span>
-      <span className="review-detailed-summary-preview">{formatPreview({ avgRate: averageRate(rates), focusMinutes, lang: pageState.currentLang }) || ""}</span>
-      {chips.length > 0 && (
-        <span className="review-detailed-summary-chips" aria-hidden="true">{chips.map((chip, i) => (
-          <span className="review-detailed-habit-chip" style={{ "--chip-color": chip.color || "" }} key={i}>
-            <span className="review-detailed-habit-chip-rate">{Math.round(Number(chip.rate))}%</span>
-            <span className="review-detailed-habit-chip-name">{chip.label || ""}</span>
-          </span>
-        ))}</span>
-      )}
-    </>
-  );
-}
 
-function focusTopics(sessions) {
-  return [...sessions.reduce((groups, session) => {
-    const label = String(session.label || tr("focus.untitled")).trim() || tr("focus.untitled");
-    groups.set(label, (groups.get(label) || 0) + focusSessionMinutes(session));
-    return groups;
-  }, new Map()).entries()].filter(([, minutes]) => minutes >= .5).sort((a, b) => b[1] - a[1]);
-}
-
-function focusModel({ year, month }) {
-  const weeks = new Set();
-  for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day++) weeks.add(isoWeekKey(new Date(year, month, day, 12)));
-  const keys = [...weeks];
-  if (!keys.includes(pageState.selectedReviewWeek)) pageState.selectedReviewWeek = keys.includes(isoWeekKey(new Date())) ? isoWeekKey(new Date()) : keys[0];
-  const unit = tr("focus.reviewUnit");
-  if (pageState.focusReviewScope === "month") {
-    const [y, m] = pageState.selectedFocusReviewMonth.split("-").map(Number);
-    const daily = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => {
-      const date = new Date(y, m - 1, i + 1, 12);
-      return { date, minutes: minutesOf(focusSessionsBetween(isoDate(date), isoDate(date))) };
-    });
-    const sessions = focusSessionsBetween(`${pageState.selectedFocusReviewMonth}-01`, isoDate(new Date(y, m, 0, 12)));
-    const total = minutesOf(sessions);
-    const previous = new Date(y, m - 2, 1, 12), previousKey = monthKey(previous);
-    // This month so far vs the same days of last month; past months compare whole months (M6-20).
-    const prevLast = new Date(previous.getFullYear(), previous.getMonth() + 1, 0, 12);
-    const prevEnd = pageState.selectedFocusReviewMonth === monthKey(new Date()) ? new Date(previous.getFullYear(), previous.getMonth(), Math.min(new Date().getDate(), prevLast.getDate()), 12) : prevLast;
-    const difference = Math.round(total - minutesOf(focusSessionsBetween(`${previousKey}-01`, isoDate(prevEnd))));
-    const activeDays = daily.filter(item => item.minutes > 0).length;
-    const max = Math.max(1, ...daily.map(item => item.minutes));
-    return {
-      keys, total, topics: focusTopics(sessions), month: true,
-      bars: [
-        ...Array.from({ length: (daily[0].date.getDay() + 6) % 7 }, (_, i) => <span className="focus-heatmap-spacer" key={`s${i}`}></span>),
-        ...daily.map(item => (
-          <span className="focus-heatmap-day" style={{ "--focus-level": item.minutes ? Math.max(.16, item.minutes / max) : 0 }} title={`${formatDateChip(item.date)} · ${Math.round(item.minutes)} ${unit}`} key={item.date.getDate()}>
-            <b>{item.date.getDate()}</b><small>{item.minutes ? Math.round(item.minutes) : ""}</small>
-          </span>
-        )),
-      ],
-      range: reviewPeriodLabel("month", pageState.selectedFocusReviewMonth),
-      comparison: total === 0 ? tr("focus.noFocus") : difference > 0 ? tr("focus.moreThanPreviousMonth", { minutes: difference }) : difference < 0 ? tr("focus.lessThanPreviousMonth", { minutes: Math.abs(difference) }) : tr("focus.sameAsPreviousMonth"),
-      footer: tr("focus.monthActivity", { days: activeDays, average: activeDays ? Math.round(total / activeDays) : 0 }),
-    };
-  }
-  const { monday, sunday } = weekDatesFromKey(pageState.selectedReviewWeek);
-  const daily = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + i);
-    return { date, minutes: minutesOf(focusSessionsBetween(isoDate(date), isoDate(date))) };
-  });
-  const total = daily.reduce((sum, item) => sum + item.minutes, 0);
-  const previous = weekDatesFromKey(shiftWeekKey(pageState.selectedReviewWeek, -1));
-  const difference = Math.round(total - minutesOf(focusSessionsBetween(isoDate(previous.monday), isoDate(previous.sunday))));
-  const monthTotal = minutesOf(focusSessionsBetween(`${year}-${String(month + 1).padStart(2, "0")}-01`, isoDate(new Date(year, month + 1, 0, 12))));
-  const max = Math.max(25, ...daily.map(item => item.minutes));
-  return {
-    keys, total, topics: focusTopics(focusSessionsBetween(isoDate(monday), isoDate(sunday))), month: false,
-    bars: daily.map((item, i) => (
-      <span className="focus-review-day" style={{ "--focus-bar-i": i }} title={`${formatDateChip(item.date)} · ${Math.round(item.minutes)} ${unit}`} key={i}>
-        <b>{item.minutes ? Math.round(item.minutes) : ""}</b><i style={{ height: `${Math.max(4, item.minutes / max * 100)}%` }}></i><small>{weekdayShortName(item.date.getDay())}</small>
-      </span>
-    )),
-    range: formatWeekRange(pageState.selectedReviewWeek),
-    comparison: total === 0 ? tr("focus.noFocus") : difference > 0 ? tr("focus.moreThanPrevious", { minutes: difference }) : difference < 0 ? tr("focus.lessThanPrevious", { minutes: Math.abs(difference) }) : tr("focus.sameAsPrevious"),
-    footer: tr("focus.monthTotal", { month: pageState.currentLang === "zh" ? `${month + 1}月` : monthName(month), minutes: Math.round(monthTotal) }),
-  };
-}
-
-const MONTH_OPTIONS = Array.from({ length: 12 * (Math.max(2035, new Date().getFullYear() + 5) - 2025) }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`);
-
-function FocusReview({ model, tick, lang }) {
-  const focus = model ? focusModel(model) : null;
-  const scope = focus ? pageState.focusReviewScope : "week";
-  const chart = useRef(null);
-  useLayoutEffect(() => { if (focus) retarget(chart.current); }, [tick]);
-  const setScope = value => { pageState.focusReviewScope = value; renderReview(); };
-  return (
-    <article className="panel focus-review-panel">
-      <div className="panel-heading">
-        <ChipTitle icon="timer" tone="violet">
-          <span className="kicker" id="focusReviewKicker"><T k="focus.reviewKicker">{"FOCUS REVIEW"}</T></span>
-          <h3 id="focusReviewTitle"><T k="focus.reviewTitle">{"Focused time"}</T></h3>
-        </ChipTitle>
-        <div className="focus-review-controls">
-          <div className="focus-review-scope" id="focusReviewScope" role="group" aria-label={translated(lang, "focus.reviewScope", "Focus review period")}>
-            <button className={scope === "week" ? "active" : ""} type="button" data-focus-review-scope="week" onClick={() => setScope("week")}><T k="focus.scopeWeek">{"Week"}</T></button>
-            <button className={scope === "month" ? "active" : ""} type="button" data-focus-review-scope="month" onClick={() => setScope("month")}><T k="focus.scopeMonth">{"Month"}</T></button>
-          </div>
-          {" "}
-          <label className="review-week-select" id="focusReviewWeekField" hidden={scope !== "week"}>
-            <span id="focusReviewWeekLabel"><T k="focus.reviewWeek">{"Week"}</T></span>
-            <select id="focusReviewWeekSelect" value={focus ? pageState.selectedReviewWeek : ""} onChange={event => { pageState.selectedReviewWeek = event.target.value; pageState.focusReviewScope = "week"; renderReview(); }}>
-              {focus?.keys.map(key => <option value={key} key={key}>{formatWeekRangeFull(key)}</option>)}
-            </select>
-          </label>
-          {" "}
-          <label className="review-week-select" id="focusReviewMonthField" hidden={scope !== "month"}>
-            <span id="focusReviewMonthLabel"><T k="focus.reviewMonth">{"Month"}</T></span>
-            <select id="focusReviewMonthSelect" value={focus ? pageState.selectedFocusReviewMonth : ""} onChange={event => { pageState.selectedFocusReviewMonth = event.target.value; pageState.focusReviewScope = "month"; renderReview(); }}>
-              {focus && MONTH_OPTIONS.map(key => <option value={key} key={key}>{reviewPeriodLabel("month", key)}</option>)}
-            </select>
-          </label>
-        </div>
-      </div>
-      <div className="focus-review-content">
-        <div className="focus-review-summary">
-          <span id="focusReviewRange">{focus ? focus.range : "10 Aug — 16 Aug"}</span>
-          {" "}
-          <strong>
-            <b id="focusReviewTotal">{focus ? Math.round(focus.total) : "0"}</b>
-            <small id="focusReviewUnit"><T k="focus.reviewUnit">{"min"}</T></small>
-          </strong>
-          {" "}
-          <p id="focusReviewComparison">{focus ? focus.comparison : "No focus time recorded this week."}</p>
-          <div className="focus-review-breakdown" id="focusReviewBreakdown" hidden={!focus?.topics.length}>
-            {focus?.topics.slice(0, 4).map(([label, minutes]) => <span key={label}><b>{label}</b><small>{Math.round(minutes)} {tr("focus.reviewUnit")}</small></span>)}
-          </div>
-        </div>
-        <div className={`focus-review-chart${focus?.month ? " month-view" : ""}`} id="focusReviewBars" aria-label={translated(lang, "focus.reviewChart", "Focused minutes by day")} ref={chart}>
-          {focus && <React.Fragment key={tick}>{focus.bars}</React.Fragment>}
-        </div>
-      </div>
-      <footer className="focus-review-footer">
-        <span id="focusReviewMonthTotal">{focus ? focus.footer : "August · 0 min total"}</span>
-      </footer>
-    </article>
-  );
-}
 
 // Panel titles with a tinted icon chip (was public/pages-art.js).
 const TONES = { sage: ["#dbe6dc", "#6f8f7d"], violet: ["#e7e0f4", "#8b79c6"], blue: ["#d9e4e7", "#6e8c98"] };

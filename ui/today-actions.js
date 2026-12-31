@@ -276,7 +276,7 @@ export async function loadCalendarPhotoMonth(date) {
     photos.forEach(photo => calendarPhotosByDate.set(photo.date, [...(calendarPhotosByDate.get(photo.date) || []), photo]));
     calendarPhotoLoadedMonths.add(key);
     if (monthKey(pageState.cursor) === key) renderCalendar();
-    if (document.querySelector("#timelineView")?.classList.contains("active") && !["weeks", "months", "timeline"].includes(pageState.journalMode)) {
+    if (document.querySelector("#timelineView")?.classList.contains("active") && !["weeks", "years", "yearstats", "timeline"].includes(pageState.journalMode)) {
       renderJournalCalendar();
       setJournalCalendarPaintLoading(false);
     }

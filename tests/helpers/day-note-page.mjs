@@ -23,19 +23,21 @@ after(() => server.kill("SIGTERM"));
 
 export const open = async page => { await page.goto(base); await page.locator("#homeDayNote").waitFor(); };
 export const note = (page, day = TODAY) => page.evaluate(day => LifeLedgerData.read().logs[day]?.note, day);
-// begin() leaves the word open, finish() puts the chosen characters in.
+// begin() leaves the word open, finish() puts the chosen characters in. A word replaces the selected text, or the given
+// range, as when a phone keyboard takes over a word that is already there.
 async function inputMethod(page, mac) {
   if (!mac) {
     const cdp = await page.context().newCDPSession(page);
     return {
-      begin: raw => cdp.send("Input.imeSetComposition", { text: raw, selectionStart: raw.length, selectionEnd: raw.length }),
+      begin: (raw, [replacementStart, replacementEnd] = []) =>
+        cdp.send("Input.imeSetComposition", { text: raw, selectionStart: raw.length, selectionEnd: raw.length, replacementStart, replacementEnd }),
       finish: text => cdp.send("Input.insertText", { text }),
     };
   }
   const send = steps => page.evaluate(steps => {
     const field = document.activeElement, put = (from, to, text) => field.setRangeText(text, from, to, "end");
-    for (const [type, text = ""] of steps) {
-      if (type === "start") { window.composedFrom = window.composedTo = field.selectionStart; field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); }
+    for (const [type, text = "", range] of steps) {
+      if (type === "start") { [window.composedFrom, window.composedTo] = range || [field.selectionStart, field.selectionEnd]; field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); }
       else if (type === "end") field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: text }));
       else {
         put(window.composedFrom, window.composedTo, text);
@@ -45,7 +47,7 @@ async function inputMethod(page, mac) {
     }
   }, steps);
   return {
-    begin: raw => send([["start"], ["insertCompositionText", raw]]),
+    begin: (raw, range) => send([["start", "", range], ["insertCompositionText", raw]]),
     finish: text => send([["deleteCompositionText"], ["insertFromComposition", text], ["end", text]]),
   };
 }

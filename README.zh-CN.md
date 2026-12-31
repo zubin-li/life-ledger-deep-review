@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-zh.svg" width="100%" alt="Life Ledger — 理解过去，塑造未来。">
 
-健康卡片可打开详细复盘，查看个人基准、入睡与起床规律、身体指标趋势及每日历史。
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -17,7 +15,7 @@
 <img alt="Local-first" src="https://img.shields.io/badge/本地优先-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/可自托管-2f7a63?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/自选_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**体验示例 ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh&local-preview=demo-showcase-v1)　·　[本机开始](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=zh)　·　[Mac 版](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[看完整画廊](docs/SHOWCASE.zh-CN.md)
@@ -83,6 +81,8 @@
 
 <a href="docs/images/gallery/zh-04-monthly-review.jpg"><img src="docs/images/gallery/zh-04-monthly-review.jpg" width="100%" alt="月度复盘"></a>
 
+想看身体的变化，点开「今天」里的健康卡片，就能看到个人基准、入睡与起床规律、身体指标趋势和每日历史。
+
 给下个月的自己留一句话。比如：「周三晚上先空着，不急着填满。」
 
 ## AI 辅助，按需开启
@@ -110,7 +110,7 @@
 
 缺一张想要的卡片或一种复盘方式？自己加上。Life Ledger 本来就该跟着你的生活一起长。
 
-[MIT 许可](LICENSE) · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT 许可](LICENSE)（源码公开，每个版本发布两年后转为 MIT） · [更新记录](CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [反馈问题](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 反馈时请用虚构示例，不要附上真实账单、日记或备份。
 

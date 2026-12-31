@@ -66,8 +66,12 @@ function JournalPage({ page, live }) {
     if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
       if (composing) { // the day changed under it: what is in the field stays with the day it was written for
         field.dataset.composing = "dropped";
-        const text = syncEditorInput(field, getLog(day).note);
-        updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+        const saved = field.dataset.baseline;
+        let head = 0; while (head < saved.length && saved[head] === field.value[head]) head++;
+        if (field.value.length >= saved.length && field.value.endsWith(saved.slice(head))) { // not if the word replaced saved text
+          const text = syncEditorInput(field, getLog(day).note);
+          updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+        }
       }
       field.dataset.date = date; // after the text of the other day was saved as that day's
       field.value = field.dataset.baseline = getLog(date).note || "";
