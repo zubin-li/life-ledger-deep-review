@@ -73,6 +73,12 @@ Two rules follow from this:
 2. A new capitalised document must be reachable from `AGENTS.md`, otherwise agents never read
    it. `scripts/docs-refs.mjs` enforces this for the documents listed in it.
 
+## License of contributions
+
+Life Ledger is released under the [Functional Source License 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT). Versions up to and including v2.3.8 remain MIT.
+
+By submitting a contribution (code, documentation, design or any other material) you confirm that you have the right to submit it. You also agree that it is licensed to the project maintainer, Zubin Li, under the MIT License. This lets the maintainer distribute it under the project's license, including any future change of license, without asking each contributor again. You keep the copyright in your contribution.
+
 ## Commit messages
 
 Keep each commit focused on one logical change. Use a concise Conventional Commit-style subject followed by a body that records the result, important behavior, and verification:

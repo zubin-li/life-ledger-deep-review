@@ -17,7 +17,7 @@ Your own AI takes care of the tedious part, so a month of bank statements is one
 <img alt="Local-first" src="https://img.shields.io/badge/local--first-5c8a70?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-5c8a70?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
@@ -110,7 +110,7 @@ If you self-host, your records live in the cloud environment you choose. Cloudfl
 
 Missing a card or a review you want? Build it. Life Ledger is meant to grow with the life it records.
 
-[MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT license](LICENSE) (source available; becomes MIT two years after each release) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Please use fictional examples in reports. Never attach personal statements, journal entries or backups.
 
