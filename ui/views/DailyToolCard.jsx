@@ -47,6 +47,8 @@ const ICON_JOURNAL = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h1
 const ICON_FOCUS = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>;
 const ICON_MIC = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
 
+// The day whose note the field shows. Before the first drawing with data it is the selected one.
+const shownDay = field => field.dataset.date || pageState.selectedPlanningDate;
 function JournalPage({ page, live }) {
   useViewTick("dayPlan");
   useViewTick("homeJournal");
@@ -59,8 +61,17 @@ function JournalPage({ page, live }) {
   const openLabel = live ? languageText("展开查看全文", "Open larger", "Größer öffnen") : "Open in a larger window";
   useLayoutEffect(() => {
     if (!live) return;
-    note.current.value = getLog(date).note || "";
-    note.current.disabled = future;
+    const field = note.current, composing = field.dataset.composing === "1", day = shownDay(field);
+    field.dataset.date = date;
+    if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
+      if (composing) { // the day changed under it: what is in the field stays with the day it was written for
+        field.dataset.composing = "dropped";
+        const text = syncEditorInput(field, getLog(day).note);
+        updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+      }
+      field.value = field.dataset.baseline = getLog(date).note || "";
+    }
+    field.disabled = future;
     section.current.classList.toggle("future-locked", future);
   });
   useEffect(() => {
@@ -73,9 +84,13 @@ function JournalPage({ page, live }) {
     };
     const input = event => {
       if (event?.isComposing || field.dataset.composing === "1") return;
+      // A word from another day: WebKit still puts its end into the field, Chromium just forgets it. Anything else is new text.
+      if ((field.dataset.composing === "dropped" || field.dataset.composeDate !== shownDay(field)) && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
+      field.dataset.composing = "";
       overflow();
-      if (isFutureDate(pageState.selectedPlanningDate)) return;
-      const day = pageState.selectedPlanningDate, text = field.value;
+      const day = shownDay(field);
+      if (isFutureDate(day)) return;
+      const text = syncEditorInput(field, getLog(day).note); // the note may have changed meanwhile (sync)
       updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       clearTimeout(pulse);
       pulse = setTimeout(() => restart(badge.current, "is-saved", 900), 380);
@@ -83,8 +98,12 @@ function JournalPage({ page, live }) {
     const blur = () => { field.scrollTop = 0; overflow(); };
     const observer = new ResizeObserver(overflow);
     observer.observe(field);
-    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
-    const end = () => { field.dataset.composing = ""; if (field.dataset.composeDate === field.dataset.date) input(); };
+    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = shownDay(field); };
+    const end = () => {
+      field.dataset.composing = "";
+      if (field.dataset.composeDate === shownDay(field)) input();
+      else field.value = field.dataset.baseline = getLog(shownDay(field)).note || ""; // the end of a word from another day
+    };
     field.addEventListener("compositionstart", start);
     field.addEventListener("compositionend", end);
     field.addEventListener("input", input);
@@ -93,6 +112,8 @@ function JournalPage({ page, live }) {
     return () => {
       clearTimeout(pulse);
       observer.disconnect();
+      field.removeEventListener("compositionstart", start);
+      field.removeEventListener("compositionend", end);
       field.removeEventListener("input", input);
       field.removeEventListener("blur", blur);
       window.removeEventListener("life-ledger-rendered", overflow);
