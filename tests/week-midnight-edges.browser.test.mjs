@@ -82,15 +82,22 @@ both("a week chosen in the Mac menu with the cursor in its text: the text stays 
   assert.deepEqual(await outputs(page), { "2026-W52": "Sunday goes on" });
 });
 
-both("a word finished only after the cursor has left does not hold its card back", "2026-12-27T23:58:30", async page => {
+const LEAVE = {
+  "the cursor has left": page => page.locator("#weeklyOutputText").blur(),
+  // The field stays document.activeElement then.
+  "the user has gone to another window": page => page.evaluate(() => document.querySelector("#weeklyOutputText").dispatchEvent(new FocusEvent("focusout", { bubbles: true }))),
+};
+for (const [name, leave] of Object.entries(LEAVE)) both(`a word finished only after ${name} does not hold its card back`, "2026-12-27T23:58:30", async page => {
   await openView(page, "week");
   await openEditor(page);
   await page.locator("#weeklyOutputText").click();
   await compose(page, "#weeklyOutputText", [["start"], ["insert", "你好"]]);
-  await page.locator("#weeklyOutputText").blur();
+  await leave(page);
   await compose(page, "#weeklyOutputText", [["end", "你好"]]);
   assert.deepEqual(await outputs(page), { "2026-W52": "你好" });
   await page.clock.fastForward("02:00");
+  assert.equal(await page.locator("#weeklyOutputText").inputValue(), "", "the card is on the new week");
+  await page.locator("#weeklyOutputText").blur();
   await write(page, "Monday");
   assert.deepEqual(await outputs(page), { "2026-W52": "你好", "2026-W53": "Monday" });
 });
