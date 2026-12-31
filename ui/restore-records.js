@@ -1,0 +1,124 @@
+// The three ways back to other records, with their questions: a backup file, "Undo last restore" and "Restore earlier
+// records". What the records become is decided in core/restore.js; replaceAndReload() writes it in one step.
+import { readData } from "./data-store.js";
+import { tr, languageText } from "./i18n.js";
+import { pageState } from "./page.js";
+import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
+import { noticeAfterReload, orSayWhy, replaceAndReload } from "./replace-records.js";
+
+const core = () => globalThis.LifeLedgerCore;
+const place = () => ({ current: readData(), storage: localStorage, suffix: window.LifeLedgerStorageSuffix || "", cloud: pageState.cloudMode, now: Date.now() });
+const undoCopyWaits = () => pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY) !== null;
+const undoFirst = () => languageText("请先撤销上次恢复或导出当前记录，再处理恢复副本。", "Undo the previous restore before restoring again. Export current records first.", "Vor einer weiteren Wiederherstellung zuerst die letzte rückgängig machen. Aktuelle Einträge vorher exportieren.");
+
+// One at a time, from the question to the end, and always of the file that was confirmed: another one can be picked in
+// the dialog meanwhile.
+let asking = false;
+async function askedOnce(work) {
+  if (asking) return;
+  asking = true;
+  try { await work(); } finally { asking = false; }
+}
+
+export const restorePendingImport = () => askedOnce(async () => {
+  const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
+  if (!picked) return;
+  if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
+  if (!await window.appConfirm(`${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
+  let settings, left = 0;
+  await orSayWhy(replaceAndReload({
+    // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are
+    // only added: when the records cannot be written nothing is lost, and trying again adds none twice.
+    prepare: async () => ({ unchanged: await checkSampleUnchanged(), skipped: await restorePhotos(media) }),
+    build: ({ unchanged, skipped }) => {
+      if (undoCopyWaits()) throw Object.assign(new Error("undo copy waits"), { notice: undoFirst() }); // another window restored
+      // A complete restore replaces everything, as its question says. A part starts from blank records only instead of
+      // an unchanged sample; into one with the user's changes it merges like into any records.
+      const sampleShown = isDemoWorkspaceActive(), sampleEnds = sampleShown && (picked.scope === "all" || (unchanged && sampleRecordsUnchanged()));
+      const next = core().restore.restoredRecords({ ...place(), picked, lang: pageState.currentLang, sampleShown, sampleEnds, blank: cleanStarterWorkspaceBase() });
+      settings = next.settings;
+      left = skipped;
+      return { [pageState.RESTORE_SAFETY_KEY]: JSON.stringify(next.undoCopy), [pageState.STORAGE_KEY]: JSON.stringify(next.records) };
+    },
+    after: () => {
+      noticeAfterReload(left ? tr("backup.mediaDayFull").replace("{n}", String(left)) : tr("toast.restored"), left > 0);
+      settings.write();
+    },
+  }));
+});
+
+// Returns how many photos were left out: a day that already holds three must not stop the rest (M2-18).
+async function restorePhotos(media) {
+  let skipped = 0, source;
+  const restoreOne = async (photo, blob) => {
+    try { await pageState.photoMemories.restorePhoto(photo, blob); } catch (error) {
+      if (error?.code !== "PHOTO_DAY_LIMIT") throw error;
+      skipped += 1;
+    }
+  };
+  try {
+    if (media?.androidImport && media?.androidUri) {
+      const { parseBundlePreview, parseBundleStream } = window.LifeLedgerMediaBackup;
+      const read = () => core().backup.androidReadSource(window.LifeLedgerAndroidBackup, media.androidUri);
+      // The whole file is checked before the first photo is written.
+      source = await read();
+      await parseBundlePreview(source, source.length);
+      await source.close();
+      source = await read();
+      const parsed = await parseBundleStream(source, source.length);
+      for (const entry of parsed.entries) await restoreOne(entry.photo, await entry.readBlob());
+      await source.close(); // surfaces a native checksum mismatch; the finally below only cleans up
+    } else {
+      for (const entry of media?.entries || []) await restoreOne(entry.photo, entry.blob);
+    }
+  } catch (error) {
+    throw Object.assign(error, { notice: tr("backup.mediaInvalid") });
+  } finally { await source?.close().catch(() => {}); }
+  return skipped;
+}
+
+export const undoLastRestore = () => askedOnce(async () => {
+  const { stateStorage, RESTORE_SAFETY_KEY } = pageState, archiveKey = `${RESTORE_SAFETY_KEY}-history`;
+  const { readUndoCopy } = core().restore; // outside the try: an older core.js from a cache is not a broken undo copy
+  const readCopy = () => readUndoCopy(stateStorage.getItem(RESTORE_SAFETY_KEY));
+  try { readCopy(); } catch (error) {
+    stateStorage.removeItem(RESTORE_SAFETY_KEY);
+    console.warn("Restore safety copy is unavailable", error);
+    window.LifeLedgerViews.render("backupDialog");
+    return;
+  }
+  if (!await window.appConfirm(languageText(
+    "回到恢复前？恢复之后在这台设备上看到的改动会一起撤掉。名字和头像如果之后又改过，会保留新的。",
+    "Go back to before the restore? Changes made since then that you can see on this device are undone too. A name or photo changed since then stays.",
+    "Zum Stand vor der Wiederherstellung zurück? Seitdem auf diesem Gerät sichtbare Änderungen werden ebenfalls zurückgenommen. Ein seitdem geänderter Name oder ein geändertes Foto bleibt."))) return;
+  let settings;
+  await orSayWhy(replaceAndReload({
+    build: () => {
+      if (!undoCopyWaits()) return null; // undone in another window
+      const next = core().restore.undoneRecords({ ...place(), copy: readCopy(), archive: JSON.parse(stateStorage.getItem(archiveKey) || "[]") });
+      settings = next.settings;
+      settings.write(); // before the records, because the copy they come from goes with this write
+      return { [archiveKey]: JSON.stringify(next.archive), [pageState.STORAGE_KEY]: JSON.stringify(next.records), [RESTORE_SAFETY_KEY]: null };
+    },
+    after: () => noticeAfterReload(tr("toast.restoreUndone")),
+  }).catch(error => { settings?.putBack(); throw error; }), languageText("未能撤销恢复；当前记录和恢复副本已保留，请先导出备份。", "Restore could not be undone; current records and the recovery copy are kept. Export a backup first.", "Wiederherstellung nicht rückgängig gemacht; Einträge und Wiederherstellungskopie bleiben. Bitte zuerst exportieren."));
+});
+
+export const restoreLocalRecords = () => askedOnce(async () => {
+  if (pageState.previewName === "demo-showcase-v1") return;
+  if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
+  if (!(await window.appConfirm(languageText("用之前的记录替换当前记录？当前记录会保留为本机恢复副本，照片不会删除。", "Replace current records with earlier records? A local recovery copy will be kept; photos will be preserved.", "Aktuelle Einträge durch frühere ersetzen? Eine lokale Wiederherstellungskopie bleibt erhalten; Fotos bleiben bestehen.")))) return;
+  let settings;
+  await orSayWhy(replaceAndReload({
+    build: () => {
+      if (undoCopyWaits()) throw Object.assign(new Error("undo copy waits"), { notice: undoFirst() });
+      let keys;
+      try { keys = JSON.parse(pageState.stateStorage.getItem(pageState.LOCAL_BACKUP_KEY)).keys; } catch { /* unreadable */ }
+      const next = keys && core().restore.earlierRecords({ ...place(), keys, recordKey: pageState.STORAGE_KEY });
+      if (!next) throw new Error("no earlier records");
+      settings = next.settings;
+      return { [pageState.RESTORE_SAFETY_KEY]: JSON.stringify(next.undoCopy), [pageState.STORAGE_KEY]: JSON.stringify(next.records), [pageState.LOCAL_BACKUP_KEY]: null };
+    },
+    after: () => { noticeAfterReload(tr("toast.restored")); settings.write(); },
+  }));
+});

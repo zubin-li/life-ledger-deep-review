@@ -177,23 +177,29 @@ export function demoNoticeCopy(lang) {
   const table = {
     en: {
       message: "This workspace shows fictional sample data stored only on this device.",
+      changed: "This workspace contains fictional sample data and may also hold your own changes. To clear it, back up first, then use Settings.",
       clear: "Clear demo & start fresh",
       confirm: "Remove only the fictional sample data and keep your theme and language settings?",
       cleared: "Sample data cleared. Your workspace is ready.",
+      kept: "Nothing was cleared: there may be changes of your own here.",
       previewReset: "Reset preview demo",
     },
     zh: {
       message: "当前工作区包含仅保存在本机的虚构示例数据。",
+      changed: "这里混有虚构示例数据，也可能有你自己的改动。要清空，请先备份，再到「设置」里清除。",
       clear: "清除示例并开始使用",
       confirm: "仅移除虚构示例数据，并保留你的主题与语言设置吗？",
       cleared: "示例数据已清除，可以开始记录自己的内容。",
+      kept: "没有清除：这里可能有你自己的改动。",
       previewReset: "重置预览示例",
     },
     de: {
       message: "Dieser Arbeitsbereich zeigt fiktive Beispieldaten, die nur auf diesem Gerät liegen.",
+      changed: "Dieser Arbeitsbereich enthält fiktive Beispieldaten und möglicherweise eigene Änderungen. Zum Leeren zuerst ein Backup erstellen, dann in den Einstellungen löschen.",
       clear: "Demo löschen & neu starten",
       confirm: "Nur die fiktiven Beispieldaten entfernen und Design sowie Sprache behalten?",
       cleared: "Beispieldaten entfernt. Dein Arbeitsbereich ist bereit.",
+      kept: "Nichts wurde gelöscht: Hier gibt es möglicherweise eigene Änderungen.",
       previewReset: "Vorschau-Demo zurücksetzen",
     },
   };

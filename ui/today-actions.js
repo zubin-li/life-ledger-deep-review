@@ -14,6 +14,7 @@ import { renderAll, setJournalCalendarPaintLoading, renderTimeline, autoGrowText
 import { getLog, activeHabits } from "./habit-model.js";
 import { renderCalendar } from "./calendar-review.js";
 import { displayHabitName } from "./page-language.js";
+import { checkSampleUnchanged } from "./demo.js";
 import { calendarPhotoLoadingMonths, calendarPhotoLoadedMonths, calendarPhotosByDate, $ } from "./runtime.js";
 import { renderJournalCalendar } from "./journal.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
@@ -249,6 +250,7 @@ export function initPhotoMemories() {
     language: pageState.currentLang,
     onToast: showToast,
     onChange: ({ date, photos }) => {
+      void checkSampleUnchanged();
       if (photos) calendarPhotosByDate.set(date, photos); else calendarPhotosByDate.delete(date);
       calendarPhotoLoadedMonths.delete(date.slice(0, 7));
       renderCalendar();

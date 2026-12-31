@@ -59,14 +59,18 @@ export function both(name, time, run, query = "mode=local") {
 export const habit = id => ({ id, name: `Example ${id}`, icon: "book", color: "blue", active: true, versions: [{ trackingMode: "check", target: 1, unit: "", frequency: "daily", countsTowardDaily: true, effectiveDate: "2026-01-01" }] });
 export const LEGACY = ["wake", "move", "protein", "example-custom"];
 export const habitIds = page => page.evaluate(() => LifeLedgerData.read().habits.map(item => item.id));
+// A restore and its undo load the page again.
+export async function replaces(page, button) {
+  await Promise.all([page.waitForEvent("load"), page.locator(button).click()]);
+  await page.waitForFunction(() => window.LifeLedgerData?.read() && window.LifeLedgerPage);
+}
 export async function restore(page, habits, logs) {
   await page.evaluate(() => { window.appConfirm = async () => true; LifeLedgerPage.openBackupDialog("import"); });
   await page.locator("#importFile").setInputFiles({
     name: "backup.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ format: "life-ledger-backup", schemaVersion: 4, scope: "all", exportedAt: "2026-01-10T09:00:00.000Z", data: { habits: habits.map(habit), logs } })),
   });
-  await page.locator("#restoreImport").click();
-  await page.waitForFunction(() => !document.querySelector("#exportDialog").open);
+  await replaces(page, "#restoreImport");
 }
 export const SUNDAY_NIGHT = "2026-12-27T23:50:00"; // 2026-W52; Monday 28 December starts 2026-W53
 export const outputs = page => page.evaluate(() => ({ ...LifeLedgerData.read().weeklyOutputs }));
