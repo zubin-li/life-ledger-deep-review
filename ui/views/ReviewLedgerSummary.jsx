@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { RawSvg } from "../kit/RawSvg.jsx";
-import { disconnectReviewScatterJumpSpy, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, buildLedgerMonthDailyRows, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle } from "../review-helpers.js";
+import { chartsPending, holdReviewJump, disconnectReviewScatterJumpSpy, bindReviewScatterDotTips, bindReviewScatterJumpSpy, scrollToLedgerRecurringDue, buildLedgerMonthDailyRows, openLedgerForReviewMonth, tryFocusPendingReviewScatter, runWhenIdle } from "../review-helpers.js";
 import { languageText } from "../i18n.js";
 import { ReviewAnalysis } from "./MoneyPage.jsx";
 import { parseDate, monthKey } from "../../core/model.js";
@@ -219,24 +219,23 @@ function ScatterChart({ chart, model }) {
 
 function jumpTo(button, id, el) {
   pulseReviewScatterJumpChip(button);
-  el._reviewJumpHoldId = id;
-  el._reviewJumpHoldUntil = performance.now() + 650;
+  holdReviewJump(id);
   el.querySelectorAll(".review-scatter-jump-chip").forEach(chip => {
     chip.classList.toggle("is-active", chip === button);
     if (chip === button) chip.setAttribute("aria-current", "location");
     else chip.removeAttribute("aria-current");
   });
-  const target = document.getElementById(id);
-  if (!target && el.querySelector(".review-scatter-grid.is-scatter-pending")) {
-    pageState.pendingReviewScatterFocus = id;
-    return;
-  }
   const reduced = document.documentElement.classList.contains("motion-reduced");
-  spotlightReviewScatterSection(target);
   if (reduced) {
     const live = el.querySelector(".review-scatter-live");
     if (live) live.textContent = button.textContent.trim();
   }
+  const target = document.getElementById(id);
+  if (chartsPending()) { // also for a section that is there already: the charts will push it down
+    pageState.pendingReviewScatterFocus = id;
+    return;
+  }
+  spotlightReviewScatterSection(target);
   target?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
   target?.focus?.({ preventScroll: true });
 }
