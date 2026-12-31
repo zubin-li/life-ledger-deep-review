@@ -75,9 +75,10 @@ export function endWeekDictation() { dictating = false; }
 export function bindWeekEdits() {
   // Before a new edit takes effect, so its first character is already in the right week.
   // An input method starts with compositionstart, in WebKit even before the key.
-  for (const type of ["focusin", "keydown", "compositionstart", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
+  // focus and blur, not focusin and focusout: only those are sure to come when the user goes to another window and back.
+  for (const type of ["focus", "keydown", "compositionstart", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
   let cursorIn = null; // not document.activeElement: that stays the field when the user goes to another window
-  document.addEventListener("focusin", event => { cursorIn = event.target; goOnWith(event.target); });
+  document.addEventListener("focus", event => { cursorIn = event.target; goOnWith(event.target); }, true);
   // Over once the field is empty, but not while an input method composes a word: WebKit empties the field in between.
   // An event that comes after the cursor has left does not start the edit again.
   let composing = false;
@@ -88,9 +89,9 @@ export function bindWeekEdits() {
   for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composing = type === "compositionstart"; edited(event.target); });
   // Dictated text arrives as an input event from code (isTrusted false).
   document.addEventListener("input", event => { if (event.isTrusted) edited(event.target); });
-  for (const type of ["submit", "focusout"]) document.addEventListener(type, event => {
-    if (type === "focusout") cursorIn = null;
+  for (const type of ["submit", "blur"]) document.addEventListener(type, event => {
+    if (type === "blur") cursorIn = null;
     const edit = edits[cardOf(event.target)];
     if (edit) edit.over = true;
-  });
+  }, type === "blur"); // blur does not bubble
 }
