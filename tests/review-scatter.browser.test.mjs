@@ -104,13 +104,13 @@ test(
       await openView(page, "review");
       await page.waitForSelector(".review-scatter-jump", { timeout: 20_000 });
       await page.waitForFunction(() => {
-        const el = document.getElementById("review-scatter-focus");
+        const el = document.getElementById("review-scatter-mood");
         if (!el) return false;
         const rect = el.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       }, null, { timeout: 30_000 });
       await page.evaluate(() => {
-        const el = document.getElementById("review-scatter-focus");
+        const el = document.getElementById("review-scatter-mood");
         if (!el) return;
         const anchor = window.innerHeight * 0.36;
         const rect = el.getBoundingClientRect();
@@ -119,12 +119,12 @@ test(
       });
       // Jump spy binds only after scatter charts finish hydrating.
       await page.waitForFunction(
-        () => document.querySelector('.review-scatter-jump-chip.is-active[data-review-scatter-jump="review-scatter-focus"]'),
+        () => document.querySelector('.review-scatter-jump-chip.is-active[data-review-scatter-jump="review-scatter-mood"]'),
         null,
         { timeout: 20_000 },
       );
-      const activeFromScroll = await page.locator('.review-scatter-jump-chip.is-active[data-review-scatter-jump="review-scatter-focus"]').count();
-      assert.equal(activeFromScroll, 1, "scrolling to focus scatter should highlight focus chip");
+      const activeFromScroll = await page.locator('.review-scatter-jump-chip.is-active[data-review-scatter-jump="review-scatter-mood"]').count();
+      assert.equal(activeFromScroll, 1, "scrolling to mood scatter should highlight mood chip");
       await page.locator('[data-review-scatter-jump="review-scatter-habit"]').click();
       await page.waitForFunction(
         () => document.querySelector('.review-scatter-jump-chip.is-active[data-review-scatter-jump="review-scatter-habit"]'),

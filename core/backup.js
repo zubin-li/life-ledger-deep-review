@@ -66,7 +66,9 @@ export function scopedState(state, range, lang) {
   Object.entries(state.logs || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.logs[key] = value; });
   Object.entries(state.dailyGoals || {}).forEach(([key, value]) => { if (withinRange(key, range)) result.dailyGoals[key] = value; });
   Object.entries(state.reviews || {}).forEach(([key, value]) => {
-    if (range.scope === "all" || (range.start.slice(0, 7) <= key && key <= range.end.slice(0, 7))) result.reviews[key] = value;
+    // Monthly keys are "YYYY-MM"; the year-in-review text is "YYYY" (2026-12-31).
+    const n = /^\d{4}$/.test(key) ? 4 : 7;
+    if (range.scope === "all" || (range.start.slice(0, n) <= key && key <= range.end.slice(0, n))) result.reviews[key] = value;
   });
   for (const part of ["weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
     Object.entries(state[part] || {}).forEach(([key, value]) => { if (weekOverlaps(key)) result[part][key] = value; });
