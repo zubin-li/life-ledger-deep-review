@@ -33,14 +33,9 @@ test("today keeps focus controls inline and reports minutes rather than sessions
   assert.match(uiSource(), /defaultTopic/);
 });
 
-test("review uses focused-time analytics instead of duplicating weekly notes", () => {
-  assert.match(index, /class="panel focus-review-panel"/);
-  assert.match(index, /id="focusReviewBars"/);
-  assert.doesNotMatch(index, /class="panel weekly-output-archive"/);
-  assert.match(uiSource(), /function FocusReview\(/);
-  assert.match(index, /id="focusReviewBreakdown"/);
-  assert.match(index, /data-focus-review-scope="month"/);
-  assert.match(index, /id="focusReviewMonthSelect"/);
-  assert.match(uiSource(), /focus-heatmap-day/);
-  assert.ok(index.indexOf('class="panel focus-review-panel"') < index.indexOf('class="review-grid"'));
+test("review no longer shows focus time (owner 2026-12-31: he does not use it; Today keeps its focus card)", () => {
+  assert.doesNotMatch(index, /class="panel focus-review-panel"/);
+  assert.doesNotMatch(index, /id="focusReviewBars"/);
+  assert.doesNotMatch(uiSource(), /function FocusReview\(/);
+  assert.doesNotMatch(uiSource(), /review-scatter-focus/);
 });
