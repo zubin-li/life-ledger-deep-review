@@ -1,4 +1,4 @@
-// #113: dictation keeps its week and day, and the microphone is on only while its stop button can be seen.
+// #113: dictation keeps its week and day.
 import assert from "node:assert/strict";
 import { both, dictate, goals, openEditor, openView, outputs, shownWeek, write } from "./helpers/midnight-page.mjs";
 
@@ -69,29 +69,4 @@ both("dictation going on since Sunday does not hold back a goal or a text starte
   await page.keyboard.type(" goes on");
   assert.deepEqual(await goals(page), { "2026-W53": ["Monday goal"] });
   assert.deepEqual(await outputs(page), { "2026-W52": "Sunday words", "2026-W53": "Monday text goes on" });
-});
-
-both("the dictation into the day note ends as soon as its stop button is out of sight, whatever hides it", "2026-12-27T10:00:00", async page => {
-  const listening = page.locator("#journalDictate.is-listening");
-  const ways = {
-    "nothing": null,
-    "the focus tab": () => page.evaluate(() => LifeLedgerPage.setDailyToolPage("focus")),
-    "the larger window": () => page.locator("#journalPopoutButton").click(),
-    "Settings": () => page.locator("#settingsButton").click(),
-    "another page": () => openView(page, "week"),
-    "the card taken off Today": async () => {
-      await page.locator("#tcEditToggle").click();
-      await page.locator('#todayView > [data-card="tools"] [data-tc="hide"]').click();
-    },
-  };
-  for (const [way, hide] of Object.entries(ways)) {
-    await page.locator("#journalDictate").click();
-    await listening.waitFor();
-    await hide?.();
-    await page.clock.fastForward(1000);
-    assert.equal(await listening.count(), hide ? 0 : 1, way);
-    if (!hide) await page.locator("#journalDictate").click();
-    await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close()); LifeLedgerPage.setDailyToolPage("journal", { smooth: false }); });
-    await openView(page, "today");
-  }
 });

@@ -9,7 +9,7 @@ All notable changes are documented here.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 - Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).
 - Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week. A week opened on purpose stays open (#113).
-- Dictation: it stays with the week or day it was started for, and the microphone goes off when its stop button goes out of sight (another page or tab, a collapsed card, a closed window). A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn.
+- Dictation: it stays with the week or day it was started for, and the microphone goes off when its stop button cannot be pressed any more (another page or tab, a collapsed card, something open on top). A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn.
 - Money: old imports get today's category rules before fixed items are posted, so an import that already pays a fixed item is no longer counted twice (#114).
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)

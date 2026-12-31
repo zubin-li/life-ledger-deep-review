@@ -130,12 +130,25 @@ function appendToField(field, text) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
-// The microphone is on only while its stop button can be seen and pressed. One check for every way to lose the button:
-// another page or tab, a collapsed or removed card, a window on top. Returns the end of the watch.
+// Would a press on the button reach it? The browser answers that for anything that hides or covers it: another page or
+// tab, a collapsed or removed card, a dialog, sheet or drawer on top. Two things do not count, as the button is still
+// there: scrolling it out of the window, and the small bars that float over every page.
+function canPress(button) {
+  const box = button.getClientRects()[0];
+  if (document.hidden || !box || button.closest("[inert]")) return false;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const nearX = Math.min(Math.max(x, 0), innerWidth - 1), nearY = Math.min(Math.max(y, 0), innerHeight - 1);
+  const hit = document.elementFromPoint(nearX, nearY);
+  if (!hit || hit.closest(".toast, .main-nav, .topbar, .focus-mini-player, .tc-edit-toggle")) return true;
+  if (nearX === x && nearY === y) return button.contains(hit);
+  // Scrolled away: whatever is open on top of the page is fixed to the window, the page itself is not.
+  for (let el = hit; el; el = el.parentElement) if (getComputedStyle(el).position === "fixed") return false;
+  return true;
+}
+// The microphone is on only while its stop button can be pressed. Returns the end of the watch.
 function stopWhenHidden(button, recognition) {
   const watch = setInterval(() => {
-    const covered = [...document.querySelectorAll("dialog[open]")].some(dialog => !dialog.contains(button));
-    if (button.getClientRects().length && !button.closest("[inert]") && !covered) return;
+    if (canPress(button)) return;
     clearInterval(watch);
     recognition.stop();
   }, 500);
