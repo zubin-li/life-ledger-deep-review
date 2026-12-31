@@ -56,6 +56,17 @@ both("opening Week right after midnight shows the new week at once", "2026-12-27
   assert.equal(await page.locator("#weekCalendar .is-today").count(), 1, "the calendar shows the new week too");
 });
 
+both("going back into a reflection just before midnight goes on with it", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await write(page, "Sunday");
+  await page.locator("#weekPageTitle").click();
+  await page.locator("#weeklyOutputText").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.clock.fastForward("02:00");
+  await page.keyboard.type(" evening");
+  assert.deepEqual(await outputs(page), { "2026-W52": "Sunday evening" });
+});
+
 both("going back into an unsubmitted goal just before midnight goes on with it", "2026-12-27T23:58:30", async page => {
   await openView(page, "week");
   await page.locator("#weeklyGoalInput").fill("Sunday");

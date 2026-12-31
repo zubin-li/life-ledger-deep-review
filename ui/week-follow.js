@@ -37,7 +37,7 @@ export function followNewDay() {
   renderAll();
 }
 
-// The user picked a week: it stays until the calendar moves on from the week it was picked in.
+// The user picked a week, which stays. Only the current week moves on with the calendar.
 export function chooseWeek(key) {
   pageState.selectedWorkspaceWeek = key;
   shownWeek = isoWeekKey(new Date());
@@ -67,8 +67,11 @@ export function bindWeekEdits() {
   const cardOf = target => target.id === "weeklyOutputText" ? "reflection" : target.id === "weeklyGoalInput" || target.id === "weeklyGoalForm" ? "goal" : "";
   // Before a new edit takes effect, so its first character is already in the right week.
   for (const type of ["focusin", "keydown", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
-  // Going back into an unsubmitted goal goes on with it, before the first new character.
-  document.addEventListener("focusin", event => { if (cardOf(event.target) === "goal" && event.target.value) edits.goal = { week: event.target.dataset.week, over: false }; });
+  // Going back into a text goes on with it, before the first new character.
+  document.addEventListener("focusin", event => {
+    const card = cardOf(event.target);
+    if (card && event.target.value) edits[card] = { week: event.target.dataset.week, over: false };
+  });
   // Dictated text arrives as an input event from code (isTrusted false).
   document.addEventListener("input", event => {
     const card = event.isTrusted && cardOf(event.target);
