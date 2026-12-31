@@ -2,7 +2,6 @@
 // Week.jsx renders from this; a restore that brought other preferences calls syncWeekCollapseState().
 import { useSyncExternalStore } from "react";
 import { restartClass } from "./motion.js";
-import { leaveWeekPage } from "./week-follow.js";
 
 export const WEEK_COLLAPSE_KEY = "life-ledger-week-collapsed";
 const listeners = new Set();
@@ -22,7 +21,6 @@ export function syncWeekCollapseState() {
 
 export function toggleWeekModule(id) {
   const closing = !collapsed.includes(id);
-  if (closing && id === "review") leaveWeekPage(); // its Dictate button goes out of sight
   collapsed = closing ? [...collapsed, id] : collapsed.filter(item => item !== id);
   globalThis.LifeLedgerCore?.devicePrefs.setPref(WEEK_COLLAPSE_KEY, JSON.stringify(collapsed));
   emit();

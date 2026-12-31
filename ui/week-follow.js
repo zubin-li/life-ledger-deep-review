@@ -10,10 +10,10 @@ import { renderAll, renderWeeklyWorkspace } from "./page-render.js";
 
 let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date());
 const edits = { reflection: null, goal: null }; // { week, over } of the text being typed in that card
-let stopDictation = null; // set while the browser listens for the weekly reflection
+let dictating = false; // the browser listens for the weekly reflection
 
 export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
-export const weekDictating = () => Boolean(stopDictation);
+export const weekDictating = () => dictating;
 
 // M5-2: if Today was showing yesterday's date, it now shows today, so a morning check-in or mood is not filed under
 // yesterday. A deliberately chosen other date or week stays. A card whose edit is over follows the page again here and
@@ -45,16 +45,15 @@ export function chooseWeek(key) {
   renderWeeklyWorkspace(); // also for the week already on screen: a card may still have been on another one
 }
 
-// The Week page goes out of sight: what was typed is finished, and the microphone never stays on unseen.
+// The Week page goes out of sight, perhaps with the cursor still in a field: what was typed there is finished.
 export function leaveWeekPage() {
   for (const edit of Object.values(edits)) if (edit) edit.over = true;
-  stopDictation?.();
 }
 
-// `stop` ends the browser's dictation; the voice dialog has none, it stays on screen by itself.
-export function dictationWriter(field, append, stop = null) {
+// `listening`: the browser's own dictation, whose stop button is in the reflection card (the voice dialog has its own).
+export function dictationWriter(field, append, listening = false) {
   if (edits.reflection) edits.reflection.over = true;
-  if (stop) stopDictation = stop; // before the page moves, so that the editor with the stop button stays open
+  if (listening) dictating = true; // before the page moves, so that the editor with the stop button stays open
   followNewDay();
   const week = cardWeek("reflection");
   return text => {
@@ -62,12 +61,14 @@ export function dictationWriter(field, append, stop = null) {
     updateData(data => { const before = (data.weeklyOutputs[week] || "").trimEnd(); data.weeklyOutputs[week] = before ? `${before}\n${text.trim()}` : text.trim(); });
   };
 }
-export function endWeekDictation() { stopDictation = null; }
+export function endWeekDictation() { dictating = false; }
 
 export function bindWeekEdits() {
   const cardOf = target => target.id === "weeklyOutputText" ? "reflection" : target.id === "weeklyGoalInput" || target.id === "weeklyGoalForm" ? "goal" : "";
   // Before a new edit takes effect, so its first character is already in the right week.
   for (const type of ["focusin", "keydown", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
+  // Going back into an unsubmitted goal goes on with it, before the first new character.
+  document.addEventListener("focusin", event => { if (cardOf(event.target) === "goal" && event.target.value) edits.goal = { week: event.target.dataset.week, over: false }; });
   // Dictated text arrives as an input event from code (isTrusted false).
   document.addEventListener("input", event => {
     const card = event.isTrusted && cardOf(event.target);

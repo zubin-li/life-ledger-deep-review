@@ -31,12 +31,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 let toolPage = "journal";
 const pageListeners = new Set();
 const subscribePage = listener => { pageListeners.add(listener); return () => pageListeners.delete(listener); };
-const showPage = page => {
-  if (page === toolPage) return;
-  if (page !== "journal") document.querySelector("#journalDictate")?.recognition?.stop(); // its stop button goes out of sight
-  toolPage = page;
-  pageListeners.forEach(listener => listener());
-};
+const showPage = page => { if (page !== toolPage) { toolPage = page; pageListeners.forEach(listener => listener()); } };
 export function setDailyToolPage(page, options = {}) {
   showPage(page === "focus" ? "focus" : "journal");
   const viewport = document.querySelector("#dailyToolViewport");
@@ -208,7 +203,6 @@ function FocusPage({ page }) {
 // Larger window for the day note: edits flow straight into the card's field (and from there into the log).
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
-  document.querySelector("#journalDictate")?.recognition?.stop(); // the window covers its stop button
   big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
   big.dataset.date = pageState.selectedPlanningDate;
   big.dataset.baseline = getLog(big.dataset.date).note || "";

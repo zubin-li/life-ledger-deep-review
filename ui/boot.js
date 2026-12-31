@@ -31,9 +31,8 @@ export function switchToView(view) {
     // Scroll while the old page is still laid out: after the class toggles below, reading
     // scrollY / scrolling would force a full style+layout pass in the middle of the switch.
     if (view !== previous && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
-    // The microphone never stays on where its stop button is out of sight.
     if (previous === "week" && view !== "week") leaveWeekPage();
-    if (previous === "today" && view !== "today") $("#journalDictate")?.recognition?.stop();
+    if (view === "week") followNewDay(); // midnight may have passed since the last check
     window.LifeLedgerShell.setView(view);
     $$(".view").forEach(section => section.classList.toggle("active", section.id === view + "View"));
     // entrance stagger only right after switching (re-renders inside a page must not replay it)
@@ -44,7 +43,7 @@ export function switchToView(view) {
     }
     document.body.dataset.activeView = view;
     lastShownView = view;
-    if (view === "week") { followNewDay(); renderWeeklyWorkspace(); } // midnight may have passed since the last check
+    if (view === "week") renderWeeklyWorkspace();
     if (view === "longrange") renderLongRange();
     if (view === "insights") renderInsights();
     if (view === "timeline") void renderTimeline();

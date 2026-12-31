@@ -130,6 +130,17 @@ function appendToField(field, text) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
+// The microphone is on only while its stop button can be seen and pressed. One check for every way to lose the button:
+// another page or tab, a collapsed or removed card, a window on top. Returns the end of the watch.
+function stopWhenHidden(button, recognition) {
+  const watch = setInterval(() => {
+    const covered = [...document.querySelectorAll("dialog[open]")].some(dialog => !dialog.contains(button));
+    if (button.getClientRects().length && !button.closest("[inert]") && !covered) return;
+    clearInterval(watch);
+    recognition.stop();
+  }, 500);
+  return () => clearInterval(watch);
+}
 // Daily review (user 10/27): dictation in every edition, and a larger pop-out to read and write the whole entry.
 export function dictateInto(field, button) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -150,7 +161,8 @@ export function dictateInto(field, button) {
     updateData(data => { const note = (getLog(targetDay).note || "").trimEnd(); data.logs[targetDay] = { ...getLog(targetDay), note: note ? `${note}\n${text.trim()}` : text.trim() }; });
   };
   recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
-  recognition.onend = () => { button.recognition = null; button.classList.remove("is-listening"); };
+  const unwatch = stopWhenHidden(button, recognition);
+  recognition.onend = () => { unwatch(); button.recognition = null; button.classList.remove("is-listening"); };
   button.recognition = recognition;
   recognition.start();
   button.classList.add("is-listening");
@@ -188,13 +200,15 @@ export function attachVoiceInput(field, existingButton) {
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
     recognition = new Speech();
-    const write = dictationWriter(field, text => appendToField(field, text), () => recognition?.stop());
+    const write = dictationWriter(field, text => appendToField(field, text), true);
+    const unwatch = stopWhenHidden(button, recognition);
     recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
     recognition.interimResults = false;
     recognition.continuous = true;
     recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) write(text); };
     recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
     recognition.onend = () => {
+      unwatch();
       recognition = null; button.classList.remove("is-listening"); label();
       endWeekDictation();
       syncWeekReviewEmptyHint(readData().weeklyOutputs[cardWeek("reflection")] || "");
