@@ -141,13 +141,21 @@ both("text goes to the day the field shows, also when another day was selected w
   assert.deepEqual([await note(page), await note(page, YESTERDAY)], ["今天很好", "昨天"]);
 });
 
-both("a word begun before the records were there does not get into a day of its own", async (page, ime) => {
-  await page.evaluate(() => { delete document.querySelector("#homeDayNote").dataset.date; }); // as before the first drawing with data
+// As before the first drawing with data.
+const undrawn = page => page.evaluate(() => { const field = document.querySelector("#homeDayNote"); delete field.dataset.date; delete field.dataset.baseline; });
+both("a word begun before the first drawing goes to the selected day", async (page, ime) => {
+  await undrawn(page);
   await ime.begin("jin tian");
   await page.evaluate(() => LifeLedgerPage.renderAll());
   await page.waitForTimeout(100);
   await ime.finish("今天");
-  await page.keyboard.type(" ok");
-  const logs = await page.evaluate(() => Object.keys(LifeLedgerData.read().logs));
-  assert.deepEqual(logs, [TODAY]);
+  assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).map(([day, log]) => [day, log.note])), [[TODAY, "今天"]]);
+});
+
+both("so do words and letters finished before it, beside a note that is there", async (page, ime) => {
+  await page.evaluate(day => LifeLedgerData.update(data => { data.logs[day] = { completed: [], note: "早上" }; }), TODAY);
+  await undrawn(page);
+  await page.keyboard.type("ok");
+  await write(ime, ["jin tian", "今天"]);
+  assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).map(([day, log]) => [day, log.note])), [[TODAY, "早上\n\nok今天"]]);
 });

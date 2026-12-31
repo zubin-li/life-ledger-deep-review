@@ -47,6 +47,8 @@ const ICON_JOURNAL = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h1
 const ICON_FOCUS = <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>;
 const ICON_MIC = <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
 
+// The day whose note the field shows. Before the first drawing with data it is the selected one.
+const shownDay = field => field.dataset.date || pageState.selectedPlanningDate;
 function JournalPage({ page, live }) {
   useViewTick("dayPlan");
   useViewTick("homeJournal");
@@ -59,15 +61,13 @@ function JournalPage({ page, live }) {
   const openLabel = live ? languageText("展开查看全文", "Open larger", "Größer öffnen") : "Open in a larger window";
   useLayoutEffect(() => {
     if (!live) return;
-    const field = note.current, composing = field.dataset.composing === "1", day = field.dataset.date;
+    const field = note.current, composing = field.dataset.composing === "1", day = shownDay(field);
+    field.dataset.date = date;
     if (!composing || day !== date) { // a redraw must not cut off a word that an input method is still composing
-      field.dataset.date = date;
       if (composing) { // the day changed under it: what is in the field stays with the day it was written for
         field.dataset.composing = "dropped";
-        if (day) { // none yet: the word was begun before the records were there
-          const text = syncEditorInput(field, getLog(day).note);
-          updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
-        }
+        const text = syncEditorInput(field, getLog(day).note);
+        updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       }
       field.value = field.dataset.baseline = getLog(date).note || "";
     }
@@ -88,7 +88,7 @@ function JournalPage({ page, live }) {
       if (field.dataset.composing === "dropped" && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
       field.dataset.composing = "";
       overflow();
-      const day = field.dataset.date; // the day whose note is shown
+      const day = shownDay(field);
       if (isFutureDate(day)) return;
       const text = syncEditorInput(field, getLog(day).note); // the note may have changed meanwhile (sync)
       updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
@@ -98,11 +98,11 @@ function JournalPage({ page, live }) {
     const blur = () => { field.scrollTop = 0; overflow(); };
     const observer = new ResizeObserver(overflow);
     observer.observe(field);
-    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = field.dataset.date; };
+    const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = shownDay(field); };
     const end = () => {
       field.dataset.composing = "";
-      if (field.dataset.composeDate === field.dataset.date) input();
-      else field.value = field.dataset.baseline = getLog(field.dataset.date).note || ""; // the end of a word from another day
+      if (field.dataset.composeDate === shownDay(field)) input();
+      else field.value = field.dataset.baseline = getLog(shownDay(field)).note || ""; // the end of a word from another day
     };
     field.addEventListener("compositionstart", start);
     field.addEventListener("compositionend", end);
