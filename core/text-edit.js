@@ -13,6 +13,9 @@ export function reconcileTextEdit(base, edited, latest, ownSaves = []) {
 // ponytail: last 50 texts per field, enough to recognise a sync echo while one person types. With the day they belong
 // to (data-date): a field goes on with another day, whose note may well say the same as one saved here before.
 const ownSaves = new WeakMap();
+// The stored text is no longer the one the field last saved or took over: an older text of its own, arriving now,
+// is a change like any other and no echo.
+export const forgetSaves = field => ownSaves.delete(field);
 // Shared input step for every live text editor: merge with the stored text, show it, remember it.
 export function syncEditorInput(field, latest) {
   const own = ownSaves.get(field) || [], day = field.dataset.date;

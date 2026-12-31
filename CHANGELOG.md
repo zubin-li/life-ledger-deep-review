@@ -5,8 +5,8 @@ All notable changes are documented here.
 ## [Unreleased]
 
 - Journal, calendar layout: the note you are writing keeps its cursor and an unfinished word when the page is drawn again, for example after a sync. What arrived in the meantime is shown as soon as you leave the field.
-- Review: a monthly reflection written over the end of the month stays in its month, and a month you opened yourself is not changed at midnight any more.
-- Yesterday, chosen right after midnight, stays chosen. In the hosted edition, Quick record pressed right after midnight belongs to the new day.
+- Review: a monthly reflection written over the end of the month stays in its month, and a month you opened yourself is not changed at midnight any more (except the month that just ended, when you choose it in the first minute after midnight).
+- Yesterday, chosen right after midnight, stays chosen. In the hosted edition, Quick record pressed right after midnight belongs to the new day when Today showed the current day.
 - Review on the phone: the "jump to chart" button that was tapped stays highlighted until you scroll. Before, the highlight could move to another button on its own. A tap while the charts are still being drawn also ends at the right place.
 - Tests: the import of 10,000 bank rows is no longer timed; `tests/bank-import-cost.test.mjs` counts how the work grows with the rows, so a slow machine no longer fails it.
 - Android: release builds use the id `app.zubinli.lifeledger` through the overlay `src-tauri/tauri.android.release.conf.json`; test builds keep `app.zubinli.lifeledger.androidtest`, so both can be installed side by side. `versionCode` is now an explicit integer starting at 2002000, above the build delivered on 2026-12-07, and Android has its own `version`, starting at 1.0.0, which Settings shows as "Android 1.0 (android-v1.0.0)" (#86). A test app installed earlier has a higher code and needs `adb install -r -d` once (debug builds) or an uninstall.
