@@ -4864,7 +4864,9 @@ var LifeLedgerCore = (() => {
     migrateLocalStarterPack: () => migrateLocalStarterPack,
     notify: () => notify,
     onLocalSaveError: () => onLocalSaveError,
+    removeRestoreSafety: () => removeRestoreSafety,
     replaceState: () => replaceState,
+    restoreEarlierRecords: () => restoreEarlierRecords,
     save: () => save,
     stateStorage: () => stateStorage,
     subscribe: () => subscribe,
@@ -4974,6 +4976,19 @@ var LifeLedgerCore = (() => {
     save(options);
     return result;
   }
+  async function restoreEarlierRecords({ backupKey, safetyKey, keys }) {
+    if (stateStorage.getItem(safetyKey)) throw new Error("restore-safety-already-exists");
+    stateStorage.setItem(safetyKey, JSON.stringify(state));
+    const error = await stateStorage.flush?.();
+    if (error) throw error;
+    for (const [key, value] of Object.entries(keys)) stateStorage.setItem(key, value);
+    const writeError = await stateStorage.flush?.();
+    if (writeError) throw writeError;
+    stateStorage.removeItem(backupKey);
+  }
+  function removeRestoreSafety(key) {
+    stateStorage.removeItem(key);
+  }
 
   // core/sync.js
   var sync_exports = {};
@@ -5057,6 +5072,7 @@ var LifeLedgerCore = (() => {
     encodeBackupPreferences: () => encodeBackupPreferences,
     importedBackupPreferences: () => importedBackupPreferences,
     profileFrame: () => profileFrame,
+    restoreBackupPreferences: () => restoreBackupPreferences,
     validAvatar: () => validAvatar
   });
   function validAvatar(value) {
@@ -5270,6 +5286,9 @@ var LifeLedgerCore = (() => {
       }
     }
     return true;
+  }
+  function restoreBackupPreferences(storage2, snapshot, options = {}) {
+    return applyBackupPreferences(storage2, snapshot, options);
   }
   var RESTORE_SAFETY_VERSION = 1;
   function createRestoreSafetySnapshot(currentState, storage2, { suffix = "" } = {}) {
@@ -6980,6 +6999,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "\u7167\u7247\u5907\u4EFD\u4EC5\u652F\u6301\u6307\u5B9A\u6708\u4EFD\u3002",
         monthInvalid: "\u8BF7\u6309 2026-03 \u8FD9\u6837\u7684\u683C\u5F0F\u586B\u5199\u6708\u4EFD\u3002",
         mediaExporting: "\u6B63\u5728\u6574\u7406\u7167\u7247\u5907\u4EFD\u2026\u2026",
+        mediaRestoring: "\u6B63\u5728\u6062\u590D\u7167\u7247\u2026\u2026",
         mediaDayFull: "\u5176\u4F59\u5185\u5BB9\u5DF2\u6062\u590D\uFF1B\u6709 {n} \u5F20\u7167\u7247\u6CA1\u6709\u6062\u590D\uFF0C\u56E0\u4E3A\u90A3\u4E00\u5929\u5DF2\u7ECF\u6709 3 \u5F20\u7167\u7247\u3002",
         mediaInvalid: "\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u7167\u7247\u5907\u4EFD\u3002\u8BF7\u9009\u62E9 Life Ledger \u5BFC\u51FA\u7684 .llmedia \u6587\u4EF6\u3002",
         summary: "{scope} \xB7 {habits} \u4E2A\u4E60\u60EF \xB7 {days} \u5929\u8BB0\u5F55 \xB7 \u5BFC\u51FA\u4E8E {date}",
@@ -7783,6 +7803,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "Photo backups are available for one selected month at a time.",
         monthInvalid: "Enter the month like 2026-03.",
         mediaExporting: "Preparing photo backup\u2026",
+        mediaRestoring: "Restoring photos\u2026",
         mediaDayFull: "Everything else was restored; {n} photo(s) were left out because that day already has three photos.",
         mediaInvalid: "This photo backup could not be read. Choose a .llmedia file exported by Life Ledger.",
         summary: "{scope} \xB7 {habits} habits \xB7 {days} recorded days \xB7 exported {date}",
@@ -8586,6 +8607,7 @@ var LifeLedgerCore = (() => {
         mediaOnlyMonth: "Fotosicherungen sind jeweils f\xFCr einen ausgew\xE4hlten Monat verf\xFCgbar.",
         monthInvalid: "Gib den Monat im Format 2026-03 ein.",
         mediaExporting: "Fotosicherung wird vorbereitet \u2026",
+        mediaRestoring: "Fotos werden wiederhergestellt \u2026",
         mediaDayFull: "Alles andere wurde wiederhergestellt; {n} Foto(s) fehlen, weil dieser Tag schon drei Fotos hat.",
         mediaInvalid: "Diese Fotosicherung konnte nicht gelesen werden. W\xE4hle eine von Life Ledger exportierte .llmedia-Datei.",
         summary: "{scope} \xB7 {habits} Gewohnheiten \xB7 {days} Tage mit Eintr\xE4gen \xB7 exportiert {date}",

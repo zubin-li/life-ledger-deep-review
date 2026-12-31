@@ -55,13 +55,23 @@ both("records that another window saved first: clearing is refused and says so, 
   assert.deepEqual(await page.evaluate(() => LifeLedgerStateStore.keys()), []);
 });
 
-both("an older data core from a cache: Undo leaves its copy alone", async page => {
+both("an older data core from a cache: undo and clearing change nothing and ask to reload", async page => {
   await open(page, LOCAL);
   await update(page, WRITE);
   await restoreFile(page, { ...DAY_FILE, scope: "all" });
-  await page.evaluate(() => { window.appConfirm = async () => true; window.LifeLedgerCore = { ...LifeLedgerCore, restore: undefined }; LifeLedgerPage.openBackupDialog("import"); document.querySelector("#undoRestore").click(); });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => LifeLedgerStateStore.flush());
+  const stored = () => page.evaluate(async () => { await LifeLedgerStateStore.flush(); return JSON.stringify(LifeLedgerStateStore.keys().sort().map(key => [key, LifeLedgerStateStore.getItem(key)])); });
+  const before = await stored();
+  await page.evaluate(() => {
+    window.LifeLedgerCore = { ...LifeLedgerCore, restore: undefined };
+    LifeLedgerPage.page.coreCloud = { ...LifeLedgerPage.page.coreCloud, pause: undefined, resume: undefined };
+    LifeLedgerPage.openBackupDialog("import");
+  });
+  for (const button of ["#undoRestore", "#settingsClearLocal"]) {
+    const said = await page.evaluate(button => new Promise(done => { window.appConfirm = async () => true; window.appAlert = async text => done(text); document.querySelector(button).click(); }), button);
+    assert.match(said, /just updated: reload the page first/, button);
+    assert.equal(await page.evaluate(() => document.body.inert), false);
+  }
+  assert.equal(await stored(), before);
   await reload(page);
   await undoRestore(page);
   assert.equal((await read(page)).mine, "My own example");
