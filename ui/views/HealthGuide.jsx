@@ -124,24 +124,22 @@ export function Vo2Guide({ a }) {
 }
 
 // Overall verdict at the top of the health section.
-// Overall verdict: one line per measure with its key number and level. This is also all that shows while the
-// health block is collapsed, so the number matters as much as the badge.
 export function HealthSummary({ a }) {
   const rows = [
-    [text("步数", "Steps", "Schritte"), a.steps.level, `${num(a.steps.value)} ${text("步/天", "/day", "/Tag")}`],
-    [text("锻炼（WHO 每周 150 分钟）", "Exercise (WHO 150 min/week)", "Training (WHO 150 Min./Woche)"), a.exercise?.level, a.exercise ? `${num(a.exercise.weekly)} ${text("分钟/周", "min/week", "Min./Woche")}` : ""],
-    [text("睡眠时长", "Sleep duration", "Schlafdauer"), a.sleep.level, a.sleep.value ? S.duration(a.sleep.value) : ""],
-    [text("作息规律", "Sleep regularity", "Schlafrhythmus"), a.sleep.regularity, a.sleep.regularity ? `±${S.duration(a.sleep.bedSd)}` : ""],
-    [text("静息心率", "Resting HR", "Ruhepuls"), a.rhr.level, a.rhr.value ? `${num(a.rhr.value)} bpm` : ""],
-    ["HRV", a.hrv.level, a.hrv.value ? `${num(a.hrv.value)} ms` : ""],
-    ["VO2 max", a.vo2.level, a.vo2.value ? String(a.vo2.value) : ""],
+    [text("步数", "Steps", "Schritte"), a.steps.level],
+    [text("锻炼（WHO 每周 150 分钟）", "Exercise (WHO 150 min/week)", "Training (WHO 150 Min./Woche)"), a.exercise?.level],
+    [text("睡眠时长", "Sleep duration", "Schlafdauer"), a.sleep.level],
+    [text("作息规律", "Sleep regularity", "Schlafrhythmus"), a.sleep.regularity],
+    [text("静息心率", "Resting HR", "Ruhepuls"), a.rhr.level],
+    ["HRV", a.hrv.level],
+    ["VO2 max", a.vo2.level],
   ].filter(([, level]) => level);
   if (!rows.length) return null;
   const weak = rows.filter(([, l]) => l === "low" || l === "alert").map(([n]) => n);
   return (
     <div className="health-summary">
       <h3>{text("总评", "Overall", "Gesamtbild")}</h3>
-      <ul>{rows.map(([name, level, value]) => <li key={name}><span>{name}</span><b className="health-summary-value">{value}</b><Badge level={level} /></li>)}</ul>
+      <ul>{rows.map(([name, level]) => <li key={name}><span>{name}</span><Badge level={level} /></li>)}</ul>
       <p>{weak.length
         ? text(`优先改善：${weak.join("、")}。各项下面有说明和建议。`, `Focus first on: ${weak.join(", ")}. Each section below explains why and how.`, `Zuerst angehen: ${weak.join(", ")}. Erklärung und Tipps stehen jeweils unten.`)
         : text("各项都在合理范围，保持现在的习惯即可。", "Everything is in a reasonable range; keep your current habits.", "Alles im vernünftigen Bereich; Gewohnheiten beibehalten.")}

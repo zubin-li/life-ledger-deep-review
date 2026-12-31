@@ -291,27 +291,29 @@ function HabitCompare({ m }) {
             <strong>{r.eligible ? `${r.percent}%` : "—"}</strong>
           </div>
         ))}</div>
-        <PeriodHabits dates={dates} />
       </section>
     </>
   );
 }
 
-// Weekly / monthly habits, under the weekday panel (moved there 2026-12-31 to save a full-width row).
-function PeriodHabits({ dates }) {
+export function ReviewPeriodHabits() {
+  const [tick, m] = useReport();
   const list = useRef(null);
-  const items = periodHabits(dates);
+  const items = m?.current ? periodHabits(m.dates) : [];
   useLayoutEffect(() => {
     if (!list.current) return;
     const frame = requestAnimationFrame(() => list.current?.classList.add("review-period-habits-list--enter"));
     return () => cancelAnimationFrame(frame);
-  }, []);
-  if (!items.length) return null;
+  }, [tick]);
   return (
-    <div id="reviewPeriodHabits" className="insight-period-habits rv-weekday-period">
-      <h3>{t("按周、按月计的习惯", "Weekly & monthly habits", "Wöchentliche & monatliche Gewohnheiten")}</h3>
-      <div className="review-period-habits-list review-period-habits-list--live" ref={list}>{items}</div>
-    </div>
+    <section id="reviewPeriodHabits" className="insight-period-habits">
+      {items.length > 0 && (
+        <React.Fragment key={tick}>
+          <h3>{t("按周、按月计的习惯", "Weekly & monthly habits", "Wöchentliche & monatliche Gewohnheiten")}</h3>
+          <div className="review-period-habits-list review-period-habits-list--live" ref={list}>{items}</div>
+        </React.Fragment>
+      )}
+    </section>
   );
 }
 

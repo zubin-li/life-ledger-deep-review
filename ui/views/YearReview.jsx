@@ -1,8 +1,9 @@
-// Timeline → "Year in review" (2026-12-31, replaced the Monthly tab): one year at a time, the current year first,
-// stepping back to the earliest year with data. Built only from what is already recorded (daily notes, moods,
-// habits, spending, Apple Health), so nothing has to be written by hand.
-import React, { useState } from "react";
-import { readData, useData } from "../data-store.js";
+// Timeline → "Year in review" (2026-12-31, replaced the Monthly tab). Like the weekly tab it is a place to write:
+// every year with data, newest first, all expanded (only a handful of years). Each year: the reflection he writes
+// (data.reviews["2026"], next to the monthly "2026-12" keys), then that year's figures from what is recorded.
+import React, { useLayoutEffect, useRef } from "react";
+import { readData, updateData, useData } from "../data-store.js";
+import { useReflection } from "../reflection.jsx";
 import { pageState } from "../page.js";
 import { languageText } from "../i18n.js";
 import { completionOn } from "../../core/model.js";
@@ -50,6 +51,9 @@ export function yearModel(data, year, todayIso, ledger, L) {
     const spend = ledger && L ? -L.monthSummary(ledger, ym).expenseMinor : null;
     months.push({ ym, noted: mNoted, completion: mDays ? Math.round(mSum / mDays) : null, spend, steps: Math.round(S.windowMean(data.health?.steps || {}, end, span)) || null });
   }
+  // Months before the first record would be a column of zeros: start the table at the first month with anything.
+  const blank = row => !row.noted && row.completion === null && !row.spend && !row.steps;
+  while (months.length > 1 && blank(months[0])) months.shift();
   const steps = data.health?.steps || {}, sleep = data.health?.sleep || {};
   const daysSoFar = Math.round((Date.parse(`${last}T12:00:00Z`) - Date.parse(`${year}-01-01T12:00:00Z`)) / 864e5) + 1;
   const sleepStats = S.sleepStats(sleep, last, daysSoFar);
@@ -72,20 +76,39 @@ function ledgerNow(data) {
   return ledger?.transactions?.length ? { ledger, L } : {};
 }
 
+function YearReflection({ year, saved }) {
+  const key = String(year);
+  const { draft, field } = useReflection({
+    scope: key, saved, lang: pageState.currentLang,
+    read: () => ({ scope: key, text: readData().reviews?.[key] || "" }),
+    write: (scope, text) => updateData(data => { data.reviews ||= {}; data.reviews[scope] = text; }),
+    show: () => {},
+  });
+  const box = useRef(null);
+  // Grows with its text instead of scrolling inside a small box.
+  useLayoutEffect(() => { const el = box.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }, [draft]);
+  return (
+    <textarea ref={box} className="year-review-text" data-year-review-text={key} rows={8}
+      aria-label={t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}
+      placeholder={t("这一年，什么值得记住？\n哪些做法想带进下一年，哪些想改变？", "What is worth remembering from this year?\nWhat will you carry into next year, and what will you change?", "Was bleibt von diesem Jahr?\nWas nimmst du mit ins nächste Jahr, was möchtest du ändern?")}
+      {...field} />
+  );
+}
+
 export function YearReview() {
   useData();
   const data = readData();
   const todayIso = effectiveDemoTodayIso();
-  const thisYear = Number(todayIso.slice(0, 4));
-  const years = yearsWithData(data, thisYear);
-  const [picked, setPicked] = useState(thisYear);
-  const year = years.includes(picked) ? picked : thisYear;
+  const years = yearsWithData(data, Number(todayIso.slice(0, 4)));
+  return <div className="year-review-list" id="yearReview">{years.map(year => <YearCard key={year} year={year} data={data} todayIso={todayIso} />)}</div>;
+}
+
+function YearCard({ year, data, todayIso }) {
   const { ledger, L } = ledgerNow(data);
   const m = yearModel(data, year, todayIso, ledger, L);
   const locale = pageState.i18n?.[pageState.currentLang]?.locale || "de-DE";
   const money = minor => L ? L.formatMoney(minor, ledger.settings.defaultCurrency, locale, { maximumFractionDigits: 0, minimumFractionDigits: 0 }) : "—";
   const num = v => v === null || v === undefined ? "—" : Number(v).toLocaleString(locale);
-  const i = years.indexOf(year);
   const stats = [
     [t("记录的天数", "Days logged", "Erfasste Tage"), num(m.logged)],
     [t("写下文字的天数", "Days with a note", "Tage mit Notiz"), num(m.noted)],
@@ -96,13 +119,17 @@ export function YearReview() {
   ];
   const maxMood = Math.max(1, ...m.moods.map(([, n]) => n));
   return (
-    <section className="year-review" id="yearReview" aria-labelledby="yearReviewTitle">
+    <article className="year-review" data-year={year} aria-labelledby={`yearReviewTitle-${year}`}>
       <header className="year-review-head">
-        <button type="button" className="icon-button" data-year-step="prev" disabled={i >= years.length - 1} aria-label={t("上一年", "Previous year", "Vorheriges Jahr")} onClick={() => setPicked(years[i + 1])}>‹</button>
-        <h2 id="yearReviewTitle">{t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}</h2>
-        <button type="button" className="icon-button" data-year-step="next" disabled={i <= 0} aria-label={t("下一年", "Next year", "Nächstes Jahr")} onClick={() => setPicked(years[i - 1])}>›</button>
+        <h2 id={`yearReviewTitle-${year}`}>{t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}</h2>
+        <span className="year-review-span">{`${year}-01-01 — ${m.last}`}</span>
       </header>
-      <p className="year-review-span">{`${year}-01-01 — ${m.last}`}</p>
+      <section className="year-review-writing">
+        <h3>{t("我的总结", "In my words", "In meinen Worten")}</h3>
+        <YearReflection year={year} saved={data.reviews?.[String(year)] || ""} />
+      </section>
+      <section className="year-review-figures">
+      <h3>{t("这一年的数据", "This year in numbers", "Das Jahr in Zahlen")}</h3>
       <dl className="year-review-stats">{stats.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {m.moods.length > 0 && (
         <section className="year-review-moods">
@@ -125,6 +152,7 @@ export function YearReview() {
           ))}</tbody>
         </table>
       </section>
-    </section>
+      </section>
+    </article>
   );
 }

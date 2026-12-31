@@ -868,9 +868,5 @@ html.motion-reduced .tw-art.is-drawn svg * { animation: none !important; stroke-
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital-list { gap: 4px; margin: 0; }
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital { grid-template-columns: 5.5em minmax(30px, 1fr) auto; }
 .tc-grid.tc-2col > .tc-card[data-size="M"] .tw-vital dd span { display: inline; margin-inline-start: 6px; }
-/* Review health collapsed by default (2026-12-31): verdict lines carry the key number. */
-.health-summary li { display: grid; grid-template-columns: 1fr auto auto; }
-.health-summary-value { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-.health-periods .health-expand { margin-left: 8px; }
-.review-health.is-collapsed .health-summary { padding-bottom: 4px; }
+
 }

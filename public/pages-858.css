@@ -2898,19 +2898,17 @@ html[data-theme="dark"] .topbar .settings-button { border-color: rgba(255,255,25
 }
 /* 1280 two-column review: the nowrap header pushed past the card edge. */
 #reviewView .rv-table thead th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 500; white-space: normal; word-break: keep-all; }
-/* Weekly / monthly habits now sit under "which weekday is steadiest" (2026-12-31). */
-#reviewView .insight-period-habits.rv-weekday-period { margin-top: 18px; padding: 14px 0 0 !important; border: 0 !important; border-top: 1px solid var(--desk-border) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
-#reviewView .rv-weekday-period h3 { margin: 0 0 8px; font-size: 14px; }
-#reviewView .rv-weekday-period .review-period-habits-list--live { grid-template-columns: minmax(0, 1fr) !important; }
-#reviewView .rv-weekday-period .review-period-habits-list--live > article { flex: none !important; width: 100%; }
 /* Timeline → Year in review (2026-12-31). The month filter, feed heading and "read further back" belong to the feed. */
 #timelineView[data-journal-layout="years"] :is(.journal-feed-heading, #journalLoadMore, .journal-load-more) { display: none !important; }
-.year-review { display: grid; gap: 22px; padding: 4px 0 24px; }
-.year-review-head { display: flex; align-items: center; gap: 12px; }
+.year-review-list { display: grid; gap: 48px; }
+.year-review { display: grid; gap: 18px; padding: 4px 0 8px; }
+.year-review-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .year-review-head h2 { margin: 0; font: 600 28px/1.2 var(--font-display, var(--font-body)); letter-spacing: -.01em; }
-.year-review-head .icon-button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--desk-border); background: var(--desk-card); font-size: 18px; line-height: 1; color: inherit; }
-.year-review-head .icon-button:disabled { opacity: .35; }
-.year-review-span { margin: -14px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-review-span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-review-text { display: block; width: 100%; min-height: 220px; resize: none; overflow: hidden; padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 16px; background: var(--desk-canvas, transparent); font: inherit; font-size: 15px; line-height: 1.7; color: inherit; }
+.year-review-text:focus { outline: 2px solid color-mix(in srgb, var(--desk-teal, var(--sage)) 45%, transparent); outline-offset: 1px; }
+.year-review-figures { display: grid; gap: 16px; }
+.year-review-figures > section { padding: 0; border: 0; background: none; }
 .year-review-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
 .year-review-stats > div { padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
 .year-review-stats dt { font-size: 12px; color: var(--muted); }

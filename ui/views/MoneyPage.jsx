@@ -12,7 +12,6 @@ import {
   addRecurringFromCandidate, openIconPicker,
 } from "../money-ui.js";
 import { budgetUse } from "../../core/page-figures.js";
-import { isoDate } from "../../core/model.js";
 import { afterRender } from "../motion.js";
 import { PageArt } from "../kit/PageArt.jsx";
 
@@ -488,65 +487,16 @@ export function MoneyPage({ ym, isCurrent, storedLedger, ledger, mm, prev, histo
   );
 }
 
-// Spending bars for the review: one bar per day (this month) or per week (last 3 months), the fixed part
-// (rent, subscriptions) drawn darker under the day-to-day part. Hover/title gives the amounts.
-function addDays(iso, n) { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-export function spendBuckets(L, ledger, ym, range, todayIso) {
-  const shift = (m, by) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + by, 1)); return d.toISOString().slice(0, 7); };
-  const months = range === "3" ? [shift(ym, -2), shift(ym, -1), ym] : [ym];
-  const days = months.flatMap(m => L.moneyMonth(ledger, m).days).map(d => ({ ...d, future: d.date > todayIso }));
-  if (range !== "3") return days.map(d => ({ key: d.date, label: String(Number(d.date.slice(8))), from: d.date, to: d.date, fixedMinor: d.fixedMinor, variableMinor: d.variableMinor, future: d.future }));
-  const weeks = new Map();
-  for (const d of days) {
-    const wd = (new Date(`${d.date}T12:00:00Z`).getUTCDay() + 6) % 7, monday = addDays(d.date, -wd);
-    const w = weeks.get(monday) || { key: monday, from: d.date, to: d.date, fixedMinor: 0, variableMinor: 0, future: true };
-    w.to = d.date; w.fixedMinor += d.fixedMinor; w.variableMinor += d.variableMinor; w.future = w.future && d.future;
-    weeks.set(monday, w);
-  }
-  return [...weeks.values()].map(w => ({ ...w, label: `${Number(w.from.slice(5, 7))}/${Number(w.from.slice(8))}` }));
-}
-
-function SpendBars({ buckets, format, axisFormat, text, weekly, todayIso }) {
-  const total = b => Math.max(0, b.fixedMinor + b.variableMinor);
-  const hi = Math.max(100, ...buckets.map(total));
-  const fixedLabel = text("固定支出", "Fixed costs", "Fixkosten"), dayLabel = text("日常支出", "Day-to-day", "Alltag");
-  const step = weekly ? 1 : Math.ceil(buckets.length / 16);
-  return (
-    <>
-      <p className="money-history-legend"><span><i className="money-dot" style={{ background: "var(--cat-4)" }}></i>{dayLabel}</span><span><i className="money-dot money-dot--fixed"></i>{fixedLabel}</span></p>
-      <div className="money-month-plot money-spend-plot"><span className="money-month-axis"><span>{axisFormat(hi)}</span><span>{axisFormat(0)}</span></span>
-        <div className="money-spend-bars" data-spend-bars={weekly ? "week" : "day"}>{buckets.map((b, i) => {
-          const span = b.from === b.to ? b.from : `${b.from} – ${b.to}`;
-          const title = b.future ? span : `${span} · ${format(total(b))}${b.fixedMinor ? ` · ${fixedLabel} ${format(b.fixedMinor)}` : ""}`;
-          return (
-            <span key={b.key} className={`money-spend-bar${b.future ? " is-future" : ""}${!weekly && b.from === todayIso ? " is-today" : ""}`} title={title} aria-label={title} role="img">
-              <span className="money-spend-stack">
-                <i className="day" style={{ height: `${Math.max(0, b.variableMinor) / hi * 100}%` }}></i>
-                <i className="fixed" style={{ height: `${Math.max(0, b.fixedMinor) / hi * 100}%` }}></i>
-              </span>
-              <small>{i % step === 0 || i === buckets.length - 1 ? b.label : ""}</small>
-            </span>
-          );
-        })}</div>
-      </div>
-    </>
-  );
-}
-
-/** Review page "History analysis": this month day by day (default), the last 3 months week by week, or the whole
- * history month by month, plus the selected month's category comparison (ui/views/ReviewLedgerSummary.jsx). */
-export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth, todayIso = isoDate(new Date()), initialRange }) {
-  const [range, setRange] = useState(() => { const r = initialRange || reviewAnalysis.range; return ["month", "3", "all"].includes(r) ? r : "month"; });
+/** Review page "History analysis": month trend plus the selected month's category comparison (ui/views/ReviewLedgerSummary.jsx). */
+export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth }) {
+  const [range, setRange] = useState(reviewAnalysis.range);
   const strip = useRef(null);
   const L = core(), currency = ledger.settings.defaultCurrency;
   const format = v => L.formatMoney(v, currency, locale);
   const axisFormat = v => L.formatMoney(Math.max(0, v), currency, locale, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
-  // Monthly averages in the comparison: last 12 months unless the whole history is shown.
-  const avgRange = range === "all" ? "all" : "12";
-  const history = L.moneyHistory(ledger, avgRange);
+  const history = L.moneyHistory(ledger, range);
   const mm = L.moneyMonth(ledger, ym);
-  const buckets = range === "all" ? null : spendBuckets(L, ledger, ym, range, todayIso);
-  const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, avgRange, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])
+  const comparison = spendRollup(ledger, L.moneyMonthComparison(ledger, ym, range, { history, month: mm }), ["amountMinor", "averageMinor", "differenceMinor"])
     .filter(c => c.amountMinor !== 0 || (c.averageMinor !== null && c.averageMinor !== 0));
   const showDifference = comparison.some(c => c.differenceMinor !== null);
   const averageText = value => value < 0 ? `${text("退款", "Refund", "Erstattung")} ${format(Math.abs(value))}` : format(value);
@@ -563,12 +513,9 @@ export function ReviewAnalysis({ ledger, ym, text, lang, locale, onMonth, todayI
   const cols = [text("类别", "Category", "Kategorie"), text("当月金额", "Month amount", "Monatsbetrag"), text("月均", "Monthly average", "Monatsdurchschnitt"), ...(showDifference ? [text("差额", "Difference", "Differenz")] : [])];
   return (
     <section className="money-review-analysis" ref={strip}>
-      <header className="module-header"><div><span className="kicker">{range === "month" ? text("每日支出", "Daily spending", "Tagesausgaben") : range === "3" ? text("每周支出", "Weekly spending", "Wochenausgaben") : text("历史分析", "History analysis", "Verlaufsanalyse")}</span>
-        <h3>{range === "month" ? ym : range === "3" ? `${buckets[0].from.slice(0, 7)} — ${ym}` : `${history.startMonth} — ${history.endMonth}`}</h3></div>
-        <div className="money-history-ranges" role="group" aria-label={text("分析范围", "Analysis period", "Analysezeitraum")}>{[["month", text("本月每天", "This month", "Dieser Monat")], ["3", text("最近3个月", "Last 3 months", "Letzte 3 Monate")], ["all", text("全部历史", "All time", "Gesamter Zeitraum")]].map(([r, title]) => <button key={r} type="button" className="secondary-button" data-review-money-range={r} aria-pressed={String(range === r)} onClick={() => { reviewAnalysis.range = r; setRange(r); }}>{title}</button>)}</div></header>
-      {buckets
-        ? <SpendBars buckets={buckets} format={format} axisFormat={axisFormat} text={text} weekly={range === "3"} todayIso={todayIso} />
-        : <MonthChart history={history} ym={ym} format={format} axisFormat={axisFormat} t={text} review onPick={month => onMonth?.(month)} />}
+      <header className="module-header"><div><span className="kicker">{text("历史分析", "History analysis", "Verlaufsanalyse")}</span><h3>{`${history.startMonth} — ${history.endMonth}`}</h3></div>
+        <div className="money-history-ranges" role="group" aria-label={text("分析范围", "Analysis period", "Analysezeitraum")}>{[["12", text("最近12个月", "Last 12 months", "Letzte 12 Monate")], ["all", text("全部历史", "All time", "Gesamter Zeitraum")]].map(([r, title]) => <button key={r} type="button" className="secondary-button" data-review-money-range={r} aria-pressed={String(range === r)} onClick={() => { reviewAnalysis.range = r; setRange(r); }}>{title}</button>)}</div></header>
+      <MonthChart history={history} ym={ym} format={format} axisFormat={axisFormat} t={text} review onPick={month => onMonth?.(month)} />
       {/* A range change rebuilt the whole block before, closing the comparison; keyed so it still does. */}
       <details key={range} className="money-review-compare"><summary data-review-money-selected="">{`${ym} · ${text("分类对比", "Category comparison", "Kategorievergleich")}`}</summary>
         <p className="money-hint">{text(`月均仅计各账户记录均覆盖的已结束月份（${history.completeMonths} 个月）；缺失或不完整月份不参与平均。`, `Averages use ${history.completeMonths} finished months within every account’s recorded range; missing or partial months are excluded.`, `Durchschnitt aus ${history.completeMonths} abgeschlossenen Monaten im erfassten Zeitraum aller Konten; fehlende oder unvollständige Monate zählen nicht mit.`)}</p>

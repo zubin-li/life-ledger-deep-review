@@ -1,6 +1,6 @@
 // Review → Health: steps, sleep and vitals history for the statistics window (7/30/90 days). Repaints when the
 // review renderer asks (LifeLedgerViews.render("reviewHealth")), like the rest of the review page.
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import * as S from "../../core/health-stats.js";
 import { readData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
@@ -66,18 +66,11 @@ function Trend({ model }) {
 }
 
 const Stat = ({ name, value }) => <div><dt>{name}</dt><dd>{value}</dd></div>;
-// Collapsed (default) shows only the overall verdict with each key number; the charts open on demand. The choice
-// lasts for the session (ponytail: not saved across launches; persist via shell prefs if he wants it remembered).
-let expandedPref = false;
-export function expandReviewHealth() { expandedPref = true; window.dispatchEvent(new Event("life-ledger-health-expand")); }
 const Metric = ({ id, title, children }) => <article id={`reviewHealth-${id}`} className="health-metric" tabIndex={-1}><h3>{title}</h3>{children}</article>;
 
 export function ReviewHealth() {
   const tick = useViewTick("reviewHealth");
   const [scrubbed, setScrubbed] = useState(null);
-  const [expanded, setExpandedState] = useState(expandedPref);
-  const setExpanded = on => { expandedPref = on; setExpandedState(on); };
-  useEffect(() => { const on = () => setExpandedState(true); window.addEventListener("life-ledger-health-expand", on); return () => window.removeEventListener("life-ledger-health-expand", on); }, []);
   const health = tick ? readData().health : null;
   const has = Boolean(health && [health.steps, health.sleep, ...Object.values(health.vitals || {})].some(d => Object.keys(d || {}).length));
   const n = pageState.analyticsWindow;
@@ -105,7 +98,7 @@ export function ReviewHealth() {
   const vo2 = v.vo2 || {}, vo2Days = Object.keys(vo2).filter(d => d <= end && d >= S.shift(end, -399) && vo2[d] > 0).sort(), [first, lastVo2] = [vo2Days[0], vo2Days.at(-1)];
   const dash = "—", guide = assess(health, end, n);
   return (
-    <section className={`panel review-health${expanded ? "" : " is-collapsed"}`} id="reviewHealth" aria-label={text("健康", "Health", "Gesundheit")}>
+    <section className="panel review-health" id="reviewHealth" aria-label={text("健康", "Health", "Gesundheit")}>
       <header className="panel-heading">
         <div>
           <span className="kicker">{text("健康历史", "HEALTH HISTORY", "GESUNDHEITSVERLAUF")}</span>
@@ -114,13 +107,9 @@ export function ReviewHealth() {
         </div>
         <div className="health-periods">
           {[7, 30, 90].map(k => <button key={k} type="button" data-health-window={k} aria-pressed={String(k === n)} onClick={() => setAnalyticsWindow(k)}>{`${k} ${text("天", "days", "Tage")}`}</button>)}
-          <button type="button" className="health-expand" data-health-expand aria-expanded={String(expanded)} aria-controls="reviewHealthDetails" onClick={() => setExpanded(!expanded)}>
-            {expanded ? text("收起", "Collapse", "Einklappen") : text("展开详情", "Show details", "Details zeigen")}
-          </button>
         </div>
       </header>
       <HealthSummary a={guide} />
-      {expanded && <div id="reviewHealthDetails" className="health-details">
       <Metric id="steps" title={text("步数", "Steps", "Schritte")}>
         <p className="health-headline">{scrubbed?.tick === tick ? scrubbed.text : <>{xs.length ? num(avg) : dash} <small>{text("日均", "daily average", "Tagesmittel")}</small></>}</p>
         <p>{`${xs.length}/${n} ${text("天有记录", "days recorded", "Tage erfasst")} · ${partial(health, end)}`}</p>
@@ -190,8 +179,6 @@ export function ReviewHealth() {
           </table>
         </div>
       </details>
-      </div>}
-      
     </section>
   );
 }

@@ -8,7 +8,6 @@ import { dataReady, readData, useData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
 import { tr } from "../i18n.js";
 import { switchToView } from "../boot.js";
-import { expandReviewHealth } from "./ReviewHealth.jsx";
 import { partial, sleepNote, text as say } from "../health-charts.js";
 import { useTw } from "./today-widget-text.js";
 import { CardArticle } from "./TodayWidgetShells.jsx";
@@ -36,7 +35,6 @@ function openHealthReview(metric) {
   const end = monthKey(pageState.cursor) === H.iso(new Date()).slice(0, 7) ? H.iso(new Date()) : H.iso(new Date(pageState.cursor.getFullYear(), pageState.cursor.getMonth() + 1, 0, 12));
   const needed = H.dates(end, 31).indexOf(day);
   if (!H.dates(end, pageState.analyticsWindow).includes(day)) pageState.analyticsWindow = needed === 0 ? 90 : 30;
-  expandReviewHealth(); // the metric block only exists while Review's health section is expanded
   Promise.resolve(switchToView("review")).then(() => requestAnimationFrame(() => {
     const block = document.getElementById(`reviewHealth-${metric}`);
     block?.scrollIntoView({ block: "start" });

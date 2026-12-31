@@ -265,7 +265,7 @@ function MoneyAnalysis({ model }) {
     renderAll();
     requestAnimationFrame(() => document.querySelector(`#reviewLedgerSummary [data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
   };
-  return <div data-review-money-analysis=""><ReviewAnalysis ledger={model.ledger} ym={model.ym} text={languageText} lang={pageState.currentLang} locale={model.locale} onMonth={onMonth} todayIso={effectiveDemoTodayIso()} /></div>;
+  return <div data-review-money-analysis=""><ReviewAnalysis ledger={model.ledger} ym={model.ym} text={languageText} lang={pageState.currentLang} locale={model.locale} onMonth={onMonth} /></div>;
 }
 
 function ScatterEmpty() {

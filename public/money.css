@@ -597,17 +597,5 @@ html[data-theme="dark"] .money-coverage { color: var(--desk-warn, #f5b971); }
   .money-fixed-open .money-fixed-amount .money-num { margin-left: 0; }
   .money-fixed-amount .money-num.is-pending, .money-fixed-amount small { white-space: nowrap; }
 }
-/* Review spending bars: this month per day / last 3 months per week; fixed costs stacked under day-to-day. */
-.money-dot--fixed { background: color-mix(in srgb, var(--cat-4) 45%, #2a2a2a); }
-.money-spend-plot { margin-top: 4px; }
-.money-spend-bars { display: flex; flex: 1; min-width: 0; gap: 3px; align-items: stretch; padding: 4px 0 0; }
-.money-spend-bar { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
-.money-spend-stack { display: flex; flex-direction: column-reverse; height: 170px; border-radius: 4px; background: color-mix(in srgb, var(--desk-border) 35%, transparent); overflow: hidden; }
-.money-spend-stack i { display: block; flex: none; }
-.money-spend-stack .day { background: var(--cat-4); order: 0; }
-.money-spend-stack .fixed { background: color-mix(in srgb, var(--cat-4) 45%, #2a2a2a); order: -1; }
-.money-spend-bar.is-future .money-spend-stack { background: transparent; border: 1px dashed var(--desk-border); }
-.money-spend-bar.is-today .money-spend-stack { box-shadow: 0 0 0 2px color-mix(in srgb, var(--cat-4) 35%, transparent); }
-.money-spend-bar small { height: 28px; padding-top: 6px; font-size: 10px; text-align: center; color: var(--desk-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; }
-.money-spend-plot .money-month-axis { padding-bottom: 28px; }
+
 }

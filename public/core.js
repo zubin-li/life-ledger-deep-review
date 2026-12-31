@@ -9146,7 +9146,8 @@ var LifeLedgerCore = (() => {
       if (withinRange(key, range)) result.dailyGoals[key] = value;
     });
     Object.entries(state2.reviews || {}).forEach(([key, value]) => {
-      if (range.scope === "all" || range.start.slice(0, 7) <= key && key <= range.end.slice(0, 7)) result.reviews[key] = value;
+      const n = /^\d{4}$/.test(key) ? 4 : 7;
+      if (range.scope === "all" || range.start.slice(0, n) <= key && key <= range.end.slice(0, n)) result.reviews[key] = value;
     });
     for (const part of ["weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
       Object.entries(state2[part] || {}).forEach(([key, value]) => {
