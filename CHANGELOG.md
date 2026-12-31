@@ -4,6 +4,9 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Review on the phone: the "jump to chart" button that was tapped stays highlighted until you scroll. Before, the highlight could move to another button on its own. A tap while the charts are still being drawn also ends at the right place.
+- Tests: the import of 10,000 bank rows is no longer timed; `tests/bank-import-cost.test.mjs` counts how the work grows with the rows, so a slow machine no longer fails it.
+
 ## [2.3.8] - 2026-12-31 (Mac 3.3.8)
 
 - Review, Health: an overall verdict on top, and under steps, exercise, sleep, resting heart rate, HRV and VO2 max a short guide: what the measure is, the reference range (WHO 2020, AASM/NSF, AHA, FRIEND 2022 and other cited sources), a verdict for the chosen window and how to improve. VO2 max is placed by age and sex; HRV is judged against your own 60-day range.
