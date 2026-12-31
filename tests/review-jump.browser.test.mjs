@@ -1,8 +1,8 @@
 // Review, phone width: the "jump to chart" chip that was tapped stays lit until the user scrolls.
 import assert from "node:assert/strict";
-import { HABIT, serve, each, chip, lit, byPosition, settle, openReview, tapHeld } from "./helpers/review-jump-page.mjs";
+import { HABIT, serve, each, chip, lit, byPosition, onScreen, settle, openReview, tapHeld } from "./helpers/review-jump-page.mjs";
 
-serve(5291);
+serve(5391);
 
 async function everyChipThenWheel(page) {
   await openReview(page);
@@ -20,6 +20,7 @@ async function everyChipThenWheel(page) {
   await settle(page);
   const now = await byPosition(page);
   assert.notEqual(now, HABIT);
+  assert.equal(await onScreen(page, HABIT), true, "only the wheel can end the hold here");
   assert.equal(await lit(page), now);
 }
 each("the tapped chip stays lit, the wheel follows the page again", everyChipThenWheel);

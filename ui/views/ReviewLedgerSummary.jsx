@@ -225,17 +225,17 @@ function jumpTo(button, id, el) {
     if (chip === button) chip.setAttribute("aria-current", "location");
     else chip.removeAttribute("aria-current");
   });
+  const reduced = document.documentElement.classList.contains("motion-reduced");
+  if (reduced) {
+    const live = el.querySelector(".review-scatter-live");
+    if (live) live.textContent = button.textContent.trim();
+  }
   const target = document.getElementById(id);
   if (chartsPending()) { // also for a section that is there already: the charts will push it down
     pageState.pendingReviewScatterFocus = id;
     return;
   }
-  const reduced = document.documentElement.classList.contains("motion-reduced");
   spotlightReviewScatterSection(target);
-  if (reduced) {
-    const live = el.querySelector(".review-scatter-live");
-    if (live) live.textContent = button.textContent.trim();
-  }
   target?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
   target?.focus?.({ preventScroll: true });
 }

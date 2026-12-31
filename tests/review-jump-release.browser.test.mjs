@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openView } from "./playwright-resolve.mjs";
 import { HABIT, FOCUS, INSIGHTS, serve, each, chip, lit, drawn, byPosition, settle, onScreen, openReview, tapHeld } from "./helpers/review-jump-page.mjs";
 
-serve(5292);
+serve(5392);
 
 each("a scroll animation of 1.5 seconds changes nothing", async page => {
   await openReview(page);
@@ -25,12 +25,15 @@ each("a scroll animation of 1.5 seconds changes nothing", async page => {
 each("the keyboard and a finger follow the page again", async page => {
   await openReview(page);
   await tapHeld(page, HABIT);
-  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowDown");
   await settle(page);
+  assert.equal(await onScreen(page, HABIT), true, "only the key can end the hold here");
+  assert.notEqual(await byPosition(page), HABIT);
   assert.equal(await lit(page), await byPosition(page));
   await tapHeld(page, FOCUS);
   await page.evaluate(() => { document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" })); window.scrollBy({ top: 40, behavior: "instant" }); });
   await settle(page);
+  assert.equal(await onScreen(page, FOCUS), true, "only the finger can end the hold here");
   assert.notEqual(await byPosition(page), FOCUS);
   assert.equal(await lit(page), await byPosition(page));
 }, { engines: ["chromium"] });
@@ -46,6 +49,20 @@ each("the hold ends when the section has left the screen, as with the scroll bar
   assert.notEqual(await lit(page), FOCUS);
 });
 
+each("a jump in one step, as from a screen reader, ends the hold although the tap moved nothing", async page => {
+  await openReview(page);
+  await page.evaluate(() => document.querySelector(".review-scatter-jump").scrollIntoView({ behavior: "instant", block: "center" }));
+  const at = await page.evaluate(() => scrollY);
+  await chip(page, HABIT).click();
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => scrollY), at);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  assert.equal(await onScreen(page, HABIT), false);
+  assert.equal(await lit(page), await byPosition(page));
+  assert.notEqual(await lit(page), HABIT);
+}, { engines: ["chromium"] });
+
 // Charts are drawn once the browser is idle; the test decides when that is.
 async function openWaiting(page) {
   await page.evaluate(() => { const held = window.heldIdle = []; window.requestIdleCallback = fn => held.push(fn); });
@@ -54,16 +71,17 @@ async function openWaiting(page) {
   assert.ok(await page.locator(".review-scatter-grid.is-scatter-pending").count());
 }
 const draw = async page => { await page.evaluate(() => window.heldIdle.splice(0).forEach(fn => fn({ didTimeout: false, timeRemaining: () => 50 }))); await drawn(page); };
-each("a chip tapped before the charts are drawn is jumped to afterwards", async page => {
+for (const id of [FOCUS, INSIGHTS]) each(`${id}, tapped before the charts are drawn, is jumped to afterwards`, async page => {
   await openWaiting(page);
-  await chip(page, INSIGHTS).click();
-  await page.evaluate(() => window.LifeLedgerViews.render("review")); // a redraw must not use the jump up
+  await chip(page, id).click();
+  assert.equal(await page.locator(".review-scatter-live").textContent(), await chip(page, id).textContent());
+  await page.evaluate(() => window.LifeLedgerPage.switchToView("review")); // a redraw must not use the jump up
   await page.waitForTimeout(200);
   await draw(page);
   await settle(page);
-  assert.equal(await lit(page), INSIGHTS);
-  assert.ok(await page.evaluate(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight - 100 && r.bottom > 100; }, INSIGHTS), "the section is in view");
-}, { engines: ["chromium"] });
+  assert.equal(await lit(page), id);
+  assert.ok(await page.evaluate(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight - 100 && r.bottom > 100; }, id), "the section is in view");
+}, { engines: ["chromium"], reducedMotion: "reduce" });
 each("someone who scrolls on while the charts wait is not pulled back", async page => {
   await openWaiting(page);
   await chip(page, FOCUS).click();

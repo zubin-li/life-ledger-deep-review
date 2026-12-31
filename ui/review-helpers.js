@@ -187,7 +187,14 @@ export function bindReviewScatterDotTips(host) {
 // the scroll bar and screen readers send no event of their own).
 let jump = null; // { id, ym, seen }
 export const chartsPending = () => !!document.querySelector(".review-scatter-grid.is-scatter-pending");
-export function holdReviewJump(id) { jump = { id, ym: monthKey(pageState.cursor), seen: false }; }
+const onScreen = section => {
+  const rect = section.getBoundingClientRect();
+  return rect.bottom > 0 && rect.top < window.innerHeight;
+};
+export function holdReviewJump(id) {
+  const section = document.getElementById(id);
+  jump = { id, ym: monthKey(pageState.cursor), seen: !!section && !chartsPending() && onScreen(section) };
+}
 // Also forgets a jump that still waits for the charts: nobody is pulled back after scrolling on.
 export function releaseReviewJump() {
   jump = null;
@@ -200,8 +207,7 @@ function heldSection(sections) {
   const section = jump && jump.ym === monthKey(pageState.cursor) && sections.find(sec => sec.id === jump.id);
   if (!section) return jump = null;
   if (chartsPending()) return jump.id;
-  const rect = section.getBoundingClientRect();
-  if (rect.bottom > 0 && rect.top < window.innerHeight) jump.seen = true;
+  if (onScreen(section)) jump.seen = true;
   else if (jump.seen) jump = null;
   return jump?.id;
 }
