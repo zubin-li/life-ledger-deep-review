@@ -151,7 +151,7 @@ test("P0 M2-10: failed undo preserves safety copy and archives post-restore edit
     readData: () => current, localStorage: memory(), isRecord: value => value && typeof value === "object" && !Array.isArray(value),
     importedPayload: data => ({ data }), keepCloudWallMedia: data => data,
     createRestoreSafetySnapshot: state => ({ state: structuredClone(state) }),
-    languageText: (zh, en) => en, inTurn: step => step(),
+    languageText: (zh, en) => en, inTurn: step => step(), isDemoWorkspaceActive: () => false,
     window: { LifeLedgerViews: { render() {} } }, console: { warn() {} },
     showToast: () => { toasted = true; },
   };
@@ -205,7 +205,7 @@ test("P0 M2-34: clearing records preserves wall databases and never schedules a 
     pageState: { stateStorage: storage, KEEP_ON_CLEAR: new Set(), LOCAL_EDITION_KEY: "edition" },
     languageText: (zh, en) => en, window: { appConfirm: async message => { confirmation = message; return true; } },
     lifeLedgerStorageKeys: () => ["life-ledger-v1"], setPref: (key, value) => preferences.set(key, value),
-    demoDismissedStorageKey: () => "dismissed", reloadAfterSave() {},
+    demoDismissedStorageKey: () => "dismissed", reloadAfterSave() {}, isDemoWorkspaceActive: () => false, async endSample() {},
     indexedDB: { deleteDatabase() { removedDatabases++; } },
   };
   vm.createContext(context); vm.runInContext(fn, context);

@@ -112,7 +112,7 @@ export function mergeDemoTimelinePhotos(photos, from, to) {
 
 export function syncDemoCalendarPhotos(date) {
   const api = demoWorkspaceApi();
-  if (!api?.isDemoActive(data())) return;
+  if (!api?.isDemoActive(data())) { stripDemoCalendarPhotos(); return; }
   const year = date.getFullYear();
   const month = date.getMonth();
   const from = isoDate(new Date(year, month, 1, 12));
@@ -153,7 +153,7 @@ export function maybeApplyDemoWorkspace() {
   const localEdition = macLocal || api.isLocalOnlyEligible({ deploymentMode: pageState.deploymentMode, cloudBaseConfigured: pageState.cloudBaseConfigured });
   if (!showcase && localEdition && localStorage.getItem(pageState.LOCAL_EDITION_KEY) === "wipe") {
     wipeLocalRecords(); // finishing "清除本机数据": photos go here, before anything reopens them
-    setFlag(demoDismissedStorageKey(), "1"); // the user chose a blank start
+    void endSample(); // the user chose a blank start
     setFlag(pageState.LOCAL_EDITION_KEY, pageState.LOCAL_EDITION);
     store().replaceState(store().loadState());
   }
@@ -229,18 +229,35 @@ export function maybeClipDemoLedgerFuture() {
 
 export function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
 
-// Replaces the sample with a blank workspace: records, plans, money, focus and the sample photos on the walls.
+const undoHoldsSample = () => {
+  try {
+    const copy = JSON.parse(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
+    return Boolean(demoWorkspaceApi().isDemoActive(copy.state ?? copy));
+  } catch { return false; }
+};
+// The one way out of the sample, called by everything that replaces or removes its records. Whatever shows sample
+// content (notice, walls, calendar, weather) goes by the records themselves; this is the rest: the sample does not come
+// back by itself, what is on screen is drawn again, and its photos on the walls are deleted. Only those: the user's own
+// have other ids. While the copy for Undo holds the sample, its photos stay, unseen, so that Undo brings all of it back.
+export async function endSample({ undoable = true } = {}) {
+  setFlag(demoDismissedStorageKey(), "1");
+  stripDemoCalendarPhotos();
+  window.LifeLedgerTodayWidgets?.sampleChanged?.();
+  if (!undoable || !undoHoldsSample()) await removeDemoWallPhotos();
+}
+// Undo brought the sample back: as before the restore, it is not dismissed.
+export function sampleReturned() {
+  localStorage.removeItem(demoDismissedStorageKey());
+  window.LifeLedgerTodayWidgets?.sampleChanged?.();
+}
+
+// Replaces the sample with a blank workspace: records, plans, money and focus.
 export function dropSampleWorkspace(api) {
   store().replaceState(api.buildClearedWorkspace({
     seedHabits: pageState.cloneData(pageState.seed.habits),
     starterPackVersion: pageState.STARTER_PACK_VERSION,
   }));
-  setFlag(demoDismissedStorageKey(), "1");
-  stripDemoCalendarPhotos();
-  // The walls may have read the sample photos already, or be reading them now.
-  const forget = () => window.LifeLedgerTodayWidgets?.forgetSamplePhotos?.();
-  forget();
-  void removeDemoWallPhotos().then(forget);
+  void endSample();
   store().save();
 }
 
@@ -301,13 +318,5 @@ export function cleanStarterWorkspaceBase() {
     ...pageState.cloneData(pageState.seed),
     meta: { updatedAt: Date.now(), starterPackVersion: pageState.STARTER_PACK_VERSION },
   };
-}
-
-export function dismissDemoMetadataAfterRestore() {
-  const api = demoWorkspaceApi();
-  if (!api) return;
-  setFlag(demoDismissedStorageKey(), "1");
-  if (!api.isDemoActive(data())) return;
-  store().replaceState({ ...data(), meta: { ...(data().meta || {}), demo: { version: api.DEMO_META_VERSION, active: false } } });
 }
 

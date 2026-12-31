@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readData, renderView, updateData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
-import { checkSampleUnchanged, isDemoWorkspaceActive } from "../demo.js";
+import { checkSampleUnchanged } from "../demo.js";
 import { useTw } from "./today-widget-text.js";
 import { NS, readPref, savePref } from "./today-prefs.js";
 import { Art } from "./TodayWidgetShells.jsx";
@@ -14,6 +14,8 @@ const view = () => document.getElementById("todayView");
 const cardEl = id => document.querySelector(`#todayView > [data-card="${id}"]`);
 const onScreen = id => { const c = cardEl(id); return Boolean(c) && !c.hidden && view().classList.contains("active") && !document.hidden; };
 const pos = row => `${row.x ?? 50}% ${row.y ?? 50}%`;
+
+const sampleActive = () => Boolean(globalThis.LifeLedgerDemoWorkspace?.isDemoActive?.(readData()));
 
 function makeWall(id, suffix) {
   // Local edition: a tiny IndexedDB store per wall.
@@ -77,8 +79,13 @@ function makeWall(id, suffix) {
   const store = { all: () => (cloudOn() ? cloud : local).all(), put: row => (cloudOn() ? cloud : local).put(row), delete: key => (cloudOn() ? cloud : local).delete(key) };
   const listeners = new Set();
   const PREFS = "life-ledger-wall-prefs" + suffix;
+  let at = 0;
   const w = {
-    id, rows: [], at: 0, loaded: false, hold: false, waiting: false, sig: "", version: 0,
+    id, all: [], loaded: false, hold: false, waiting: false, sig: "", version: 0,
+    // Sample photos are on the wall only while the sample is there.
+    get rows() { return sampleActive() ? w.all : w.all.filter(row => !String(row.id).startsWith("demo-")); },
+    get at() { return Math.max(0, Math.min(at, w.rows.length - 1)); },
+    set at(i) { at = i; },
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     emit() { w.version += 1; listeners.forEach(fn => fn()); },
     prefs: () => ({ auto: true, fit: "cover", ...(readPref(PREFS) || {}) }),
@@ -89,21 +96,13 @@ function makeWall(id, suffix) {
     load() {
       if (w.loaded || cardEl(id)?.hidden !== false) return;
       w.loaded = true; w.sig = cloudOn() ? JSON.stringify(cloud.list()) : "";
-      const reading = w.reading = {}; // only the newest reading counts
       store.all().then(rows => {
-        if (w.reading !== reading) return;
-        w.reading = null;
         const failed = rows.failed || 0;
-        w.rows = rows.sort((a, b) => a.created - b.created); w.at = Math.min(w.at, Math.max(0, w.rows.length - 1)); w.emit();
+        w.all = rows.sort((a, b) => a.created - b.created); w.emit();
         // Some files did not download (offline, hiccup): load again a few times, and when back online (M5-36).
         if (failed && (w.retries = (w.retries || 0) + 1) <= 3) setTimeout(() => { w.loaded = false; w.load(); }, 20000);
         else if (!failed) w.retries = 0;
-      }).catch(() => { if (w.reading === reading) { w.reading = null; w.loaded = false; } });
-    },
-    // The sample was dropped: its photos leave the screen too, and a reading that is under way starts again.
-    forgetSample() {
-      w.rows = w.rows.filter(row => !isSamplePhoto(row)); w.at = 0; w.emit();
-      if (w.reading) { w.loaded = false; w.load(); }
+      }).catch(() => { w.loaded = false; });
     },
     async add(files) {
       try {
@@ -111,7 +110,7 @@ function makeWall(id, suffix) {
         const ok = f => f.size && f.size <= 50 * 1024 * 1024 && (/^image\/(jpeg|png|webp|gif)$/.test(f.type) || (/^video\//.test(f.type) && document.createElement("video").canPlayType(f.type)));
         if (!files.every(ok)) throw new Error("invalid");
         const now = Date.now();
-        for (const [i, f] of files.entries()) { const row = { id: crypto.randomUUID(), name: f.name, type: f.type, blob: f, created: now + i, x: 50, y: 50 }; await store.put(row); w.rows.push(row); }
+        for (const [i, f] of files.entries()) { const row = { id: crypto.randomUUID(), name: f.name, type: f.type, blob: f, created: now + i, x: 50, y: 50 }; await store.put(row); w.all.push(row); }
         w.at = Math.max(0, w.rows.length - files.length);
         return cloudOn() ? "wallCloud" : "wallLocal"; // says where it was really saved (M5-25)
       } catch (e) { return e.message === "invalid" ? "invalidMedia" : "storageError"; }
@@ -123,13 +122,13 @@ function makeWall(id, suffix) {
       if (!row) return;
       // Kept on screen when the delete failed, so it does not come back later by surprise (M5-17).
       try { await store.delete(row.id); } catch { return "storageError"; }
-      w.rows.splice(w.at, 1); w.at = Math.max(0, Math.min(w.at, w.rows.length - 1)); w.emit(); void checkSampleUnchanged();
+      w.all = w.all.filter(other => other !== row); w.emit(); void checkSampleUnchanged();
     },
     // The sample workspace starts with a filled, visible photo wall (persona photos stored like user media).
     async seedDemo(names) {
       if ((await store.all()).length) return;
       for (const [i, name] of names.entries()) {
-        try { const blob = await (await fetch(`./assets/demo-memories/${name}.jpg`)).blob(); if (!isDemoWorkspaceActive()) return; await store.put({ id: "demo-" + name, name, type: "image/jpeg", blob, created: i, x: 50, y: 50 }); } catch { /* sample photo missing */ }
+        try { const blob = await (await fetch(`./assets/demo-memories/${name}.jpg`)).blob(); if (!sampleActive()) return; await store.put({ id: "demo-" + name, name, type: "image/jpeg", blob, created: i, x: 50, y: 50 }); } catch { /* sample photo missing */ }
       }
       w.loaded = false; globalThis.LifeLedgerTodayCards?.show(id); w.load();
     },
@@ -139,7 +138,6 @@ function makeWall(id, suffix) {
   return w;
 }
 
-const isSamplePhoto = row => String(row.id).startsWith("demo-");
 export const walls = { wall: makeWall("wall", ""), wall2: makeWall("wall2", "-2"), wall3: makeWall("wall3", "-3") };
 if (typeof window !== "undefined") window.addEventListener("online", () => Object.values(walls).forEach(w => { if (w.retries) { w.retries = 0; w.loaded = false; w.load(); } }));
 const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.version);
@@ -148,7 +146,7 @@ const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.
 globalThis.LifeLedgerTodayWidgets = {
   render: () => renderView("todayWidgets"),
   reload: () => renderView("todayWidgets"),
-  forgetSamplePhotos: () => Object.values(walls).forEach(w => w.forgetSample()),
+  sampleChanged: () => Object.values(walls).forEach(w => w.emit()),
   syncWalls: () => Object.values(walls).forEach(w => w.sync()),
 };
 
@@ -157,7 +155,7 @@ function seedDemoWalls() {
   if (seeded) return;
   seeded = true;
   setTimeout(() => {
-    if (!globalThis.LifeLedgerDemoWorkspace?.isDemoActive?.(readData()) || readPref("life-ledger-wall-demo-seeded")) return;
+    if (!sampleActive() || readPref("life-ledger-wall-demo-seeded")) return;
     savePref("life-ledger-wall-demo-seeded", 1);
     void walls.wall.seedDemo(["spree-sunset", "run-park", "meetup-talk", "weekend-hike", "analyst-desk", "dinner-friends"]);
     // a second wall shows that any card can be added more than once (user 10/21)

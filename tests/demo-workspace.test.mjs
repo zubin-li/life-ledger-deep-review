@@ -261,9 +261,8 @@ test("app integration wires demo photos and controls", () => {
   assert.match(app, /demoPhotosForRange\(from, to, demoPhotoAnchorDate\(\)\)/);
   assert.match(app, /function renderCalendar\(\)[\s\S]*syncDemoCalendarPhotos\((?:pageState\.)?cursor\);[\s\S]*calendarPhotosByDate\.get/);
   assert.match(app, /demoWasActive[\s\S]*mergeBackupData\(sampleEnds \? cleanStarterWorkspaceBase\(\) : (?:state|readData\(\))/);
-  assert.match(app, /if \(sampleEnds\)[\s\S]*dismissDemoMetadataAfterRestore\(\)/);
+  assert.match(app, /if \(sampleEnds\) void endSample\(\)/);
   assert.match(app, /clearDemoWorkspace/);
-  assert.match(app, /dismissDemoMetadataAfterRestore/);
   assert.match(app, /life-ledger-preview-demo-showcase-v1/);
   assert.match(index, /id="demoWorkspaceNotice"/);
   assert.match(index, /id="clearDemoWorkspace"/);

@@ -1,7 +1,7 @@
 // What can happen while the app is still checking whether the sample is unchanged: the photo check is held back here.
 // Everything is fictional.
 import assert from "node:assert/strict";
-import { DAY_FILE, PHOTO, WRITE, assertKept, base, both, checksWaiting, clear, holdChecks, moveToLocalEdition, noteOn, putPhoto, read, releaseChecks, restoreFile, started, undoRestore, update } from "./helpers/sample-page.mjs";
+import { DAY_FILE, WRITE, assertKept, base, both, checksWaiting, clear, holdChecks, moveToLocalEdition, noteOn, picturesInWebKit, putPhoto, read, releaseChecks, restoreFile, started, undoRestore, update } from "./helpers/sample-page.mjs";
 
 const PHOTOS = "life-ledger-photos-preview-demo-showcase-v1";
 const file = data => ({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format: "life-ledger-backup", schemaVersion: 4, exportedAt: "2026-12-30T12:00:00.000Z", ...data })) });
@@ -72,14 +72,7 @@ both("a language switch during a restore waits for it", async page => {
 });
 
 both("the sample photos leave the wall when the sample is dropped at start after the wall has shown them", async (page, mac) => {
-  // The test's WebKit stores no files in IndexedDB: there the picture is added to the row when it is read.
-  if (mac) await page.addInitScript(base64 => {
-    const { getAll } = IDBObjectStore.prototype, blob = new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: "image/jpeg" });
-    IDBObjectStore.prototype.getAll = function (...args) {
-      const real = getAll.apply(this, args);
-      return this.transaction.db.name.startsWith("life-ledger-wall") ? { get result() { return real.result.map(photo => ({ ...photo, blob })); } } : real;
-    };
-  }, PHOTO.buffer.toString("base64"));
+  if (mac) await picturesInWebKit(page);
   await page.goto(`${base}?mode=local`);
   await started(page);
   await page.evaluate(async mac => {

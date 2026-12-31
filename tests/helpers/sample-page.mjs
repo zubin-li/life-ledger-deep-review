@@ -145,3 +145,11 @@ export async function undoRestore(page) {
 }
 // Drops the safety copy, so that another file can be restored.
 export const forgetUndo = page => page.evaluate(() => LifeLedgerStateStore.keys().filter(key => key.includes("restore-safety")).forEach(key => LifeLedgerStateStore.removeItem(key)));
+// The test's WebKit stores no files in IndexedDB: there the picture is added to a wall's rows when they are read.
+export const picturesInWebKit = page => page.addInitScript(base64 => {
+  const { getAll } = IDBObjectStore.prototype, blob = new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: "image/jpeg" });
+  IDBObjectStore.prototype.getAll = function (...args) {
+    const real = getAll.apply(this, args);
+    return this.transaction.db.name.startsWith("life-ledger-wall") ? { get result() { return real.result.map(photo => ({ ...photo, blob })); } } : real;
+  };
+}, PHOTO.buffer.toString("base64"));

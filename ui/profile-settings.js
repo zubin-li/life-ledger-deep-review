@@ -4,7 +4,7 @@ import { pageState } from "./page.js";
 import { readData, updateData } from "./data-store.js";
 import { saveModeTitle, saveStatus, profileSaveModeText } from "./data-bridge.js";
 import { tr, languageText } from "./i18n.js";
-import { demoWorkspaceApi, demoDismissedStorageKey, markSample, sampleLooksUnchanged } from "./demo.js";
+import { demoWorkspaceApi, demoDismissedStorageKey, endSample, isDemoWorkspaceActive, markSample, sampleLooksUnchanged } from "./demo.js";
 import { quoteFor, applyFont, applyTheme, applyLanguage, parseCustomQuotes } from "./page-language.js";
 import { renderAll, pulseModalDialog } from "./page-render.js";
 import { $, reloadAfterSave, removeLocalKeys, lifeLedgerStorageKeys, wipeLocalRecords, removeDemoWallPhotos } from "./runtime.js";
@@ -162,14 +162,16 @@ export async function restoreLocalRecords() {
   if (!backup?.keys) return;
   if (!(await window.appConfirm(languageText("用之前的记录替换当前记录？当前记录会保留为本机恢复副本，照片不会删除。", "Replace current records with earlier records? A local recovery copy will be kept; photos will be preserved.", "Aktuelle Einträge durch frühere ersetzen? Eine lokale Wiederherstellungskopie bleibt erhalten; Fotos bleiben bestehen.")))) return;
   await pageState.coreStore.restoreEarlierRecords({ backupKey: pageState.LOCAL_BACKUP_KEY, safetyKey: pageState.RESTORE_SAFETY_KEY, keys: backup.keys });
-  setPref(demoDismissedStorageKey(), "1");
+  await endSample();
   reloadAfterSave();
 }
 export async function clearLocalRecords() {
+  const sample = isDemoWorkspaceActive() ? languageText("示例自带的照片会一并删除。", "The sample's own pictures are removed too. ", "Die Bilder des Beispiels werden mit entfernt. ") : "";
   if (!(await window.appConfirm(languageText(
-    "清除本机记录？照片墙媒体不在备份中，将保留在本机；其它记录请先备份。此操作不能撤销。",
-    "Clear local records? Wall media is not included in backups and will stay on this device. Back up other records first. This cannot be undone.",
-    "Lokale Einträge löschen? Wandmedien sind nicht in Backups enthalten und bleiben auf diesem Gerät. Andere Einträge vorher sichern. Nicht rückgängig zu machen.")))) return;
+    `清除本机记录？照片墙媒体不在备份中，将保留在本机；${sample}其它记录请先备份。此操作不能撤销。`,
+    `Clear local records? Wall media is not included in backups and will stay on this device. ${sample}Back up other records first. This cannot be undone.`,
+    `Lokale Einträge löschen? Wandmedien sind nicht in Backups enthalten und bleiben auf diesem Gerät. ${sample}Andere Einträge vorher sichern. Nicht rückgängig zu machen.`)))) return;
+  await endSample({ undoable: false });
   if (pageState.previewName === "demo-showcase-v1") {
     pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
     pageState.stateStorage.removeItem(pageState.RESTORE_SAFETY_KEY);

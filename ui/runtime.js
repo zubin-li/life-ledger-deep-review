@@ -24,15 +24,15 @@ export function wipeLocalRecords() {
 export function removeLocalKeys() {
   lifeLedgerStorageKeys().filter(key => key.startsWith("life-ledger") && !pageState.KEEP_ON_CLEAR.has(key)).forEach(key => pageState.stateStorage.removeItem(key));
 }
+// Storage that does not answer must not hold up everything that waits for it.
+const answered = (otherwise, work) => Promise.race([work, new Promise(done => setTimeout(() => done(otherwise), 5000))]);
 // Photos and insight originals of the user's own on this device (the sample's wall photos are "demo-*"). They are
 // not part of the records. Anything that cannot be read counts as "yes".
 export async function hasOwnMedia() {
   if (pageState.cloudMode) return true; // Cloudflare or CloudBase: its photos are not listed here
   const ns = window.LifeLedgerStorageSuffix || "";
   const names = ["life-ledger-photos", "life-ledger-insights", "life-ledger-wall", "life-ledger-wall-2", "life-ledger-wall-3"];
-  // Storage that does not answer must not hold up everything that waits for this.
-  const noAnswer = new Promise(done => setTimeout(() => done([true]), 5000));
-  const found = await Promise.race([noAnswer, Promise.all(names.map(name => new Promise(done => {
+  const found = await answered([true], Promise.all(names.map(name => new Promise(done => {
     let missing = false;
     const request = indexedDB.open(name + ns);
     request.onupgradeneeded = () => { missing = true; request.transaction.abort(); }; // no such database: do not create it
@@ -45,22 +45,22 @@ export async function hasOwnMedia() {
         keys.onerror = () => finish(true);
       } catch { finish(true); }
     };
-  })))]).catch(() => [true]);
+  })))).catch(() => [true]);
   return found.includes(true);
 }
 export function removeDemoWallPhotos() {
   const ns = window.LifeLedgerStorageSuffix || "";
-  return Promise.all(["", "-2", "-3"].map(suffix => new Promise(done => {
+  return answered([], Promise.all(["", "-2", "-3"].map(suffix => new Promise(done => {
     const request = indexedDB.open(`life-ledger-wall${suffix}${ns}`, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("photos", { keyPath: "id" });
-    request.onerror = () => done();
+    request.onupgradeneeded = () => request.transaction.abort(); // no such wall: do not create it
+    request.onerror = event => { event.preventDefault(); done(); };
     request.onsuccess = () => {
       const db = request.result, tx = db.transaction("photos", "readwrite"), store = tx.objectStore("photos");
       const keys = store.getAllKeys();
       keys.onsuccess = () => keys.result.filter(key => String(key).startsWith("demo-")).forEach(key => store.delete(key));
       tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); done(); };
     };
-  })));
+  })))).catch(() => {});
 }
 export const colors = {
   sage: { solid: "#6f8f7d", soft: "#dbe6dc" },

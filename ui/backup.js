@@ -7,7 +7,7 @@ import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderDrawer } from "./views/DayDrawer.jsx";
 import { renderAll, pulseModalDialog } from "./page-render.js";
-import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, inTurn } from "./demo.js";
+import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, endSample, inTurn, sampleReturned } from "./demo.js";
 import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
 import { syncWeekCollapseState } from "./week-collapse.js";
 import { reloadReminders } from "./reminders.js";
@@ -418,10 +418,6 @@ async function restoreImport(picked, media) {
   let replacementText;
   try {
   pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
-  if (sampleEnds) {
-    dismissDemoMetadataAfterRestore();
-    stripDemoCalendarPhotos();
-  }
   if (isComplete && picked.preferences && applyBackupPreferences(localStorage, picked.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
@@ -440,6 +436,7 @@ async function restoreImport(picked, media) {
     pageState.backupRestoring = "";
     throw error;
   }
+  if (sampleEnds) void endSample();
   pageState.selectedAnalyticsHabitIds = [];
   pageState.backupRestoring = "";
   if (skippedPhotos) void window.appAlert(tr("backup.mediaDayFull").replace("{n}", String(skippedPhotos)));
@@ -485,6 +482,7 @@ async function undoRestore() {
     const historyError = await pageState.stateStorage.flush?.();
     if (historyError) throw historyError;
     if (JSON.stringify(readData()) !== beforeUndo) throw new Error("records-changed-during-undo");
+    const sampleWasActive = isDemoWorkspaceActive();
     undoApplied = true;
     pageState.coreStore.replaceState(keepCloudWallMedia(previous, readData().wallMedia));
     if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
@@ -499,6 +497,7 @@ async function undoRestore() {
     pageState.coreStore.save();
     // Undo is single-use: drop the safety copy so no redo toggle is created.
     pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
+    if (isDemoWorkspaceActive()) sampleReturned(); else if (sampleWasActive) void endSample();
     window.LifeLedgerViews.render("backupDialog");
     pageState.selectedAnalyticsHabitIds = [];
     renderAll();

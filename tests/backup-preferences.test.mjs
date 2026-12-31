@@ -571,8 +571,8 @@ async function checkSampleUnchanged() { return false; }
 async function inTurn(step) { return step(); }
 let restoring = false;
 function cleanStarterWorkspaceBase() { return { habits: [], logs: {} }; }
-function dismissDemoMetadataAfterRestore() {}
-function stripDemoCalendarPhotos() {}
+async function endSample() {}
+function sampleReturned() {}
 function clearImportSelection() { pendingImport = null; pendingMediaImport = null; }
 `;
 function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix = "" } = {}) {

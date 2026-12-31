@@ -9,7 +9,7 @@ All notable changes are documented here.
 - Docs: `docs/android-build.md` describes the Android test build on Windows and how to check it in an emulator; the generated permission files of the Android backup commands are now tracked like the others.
 - Sample data: "Clear demo" and "Reset preview demo" are offered only while the sample is unchanged, and check again after the question. They used to replace every record, including your own. Once anything was changed or a photo added, and for samples stored by earlier versions, the notice points to a backup and Settings instead. The clean-up and adjustments at start, the update to a newer sample, a language switch and restoring a part of a backup use the same check, and "Clear this device" in Settings now asks first behind the sample link too.
 - Backup: "Undo last restore" keeps the synced name and photo. Pressing "Restore" or "Undo" twice does it once, and a restore always uses the file that was confirmed; a second one could replace the copy that Undo needs.
-- Sample data: the photos of a dropped sample leave the photo walls at once, not only after a restart.
+- Sample data: however the sample ends, nothing of it stays in sight: records, notice, calendar photos, wall photos and the city of its weather. "Clear this device" behind the sample link now leads to a blank workspace instead of a new sample, and removes the sample's own wall photos, never yours. After a restore, "Undo last restore" brings the whole sample back, photos included.
 
 ## [2.3.6] - 2026-12-28 (Mac 3.3.6)
 

@@ -80,8 +80,8 @@ both("Clear this device in Settings asks first behind the sample link too", asyn
   assert.match(await page.evaluate(() => asked.join()), /^Clear local records\?.*cannot be undone/);
   await page.evaluate(() => { window.appConfirm = async () => true; });
   await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
-  await clear(page).waitFor({ state: "visible" });
-  assert.equal((await read(page)).mine, undefined);
+  await page.waitForFunction(() => window.LifeLedgerData?.read());
+  assert.deepEqual(await read(page), { active: false, logs: 0, mine: undefined });
 });
 
 both("a synced workspace is never cleared, with either cloud provider", async page => {
