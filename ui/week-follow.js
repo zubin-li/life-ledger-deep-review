@@ -77,18 +77,16 @@ export function bindWeekEdits() {
   // An input method starts with compositionstart, in WebKit even before the key.
   for (const type of ["focusin", "keydown", "compositionstart", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
   document.addEventListener("focusin", event => goOnWith(event.target));
-  // A word being composed with an input method is an edit until it is done. WebKit empties the field in between.
+  // Over once the field is empty, but not while an input method composes a word: WebKit empties the field in between.
+  // An event that comes after the cursor has left does not start the edit again.
   let composing = false;
-  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => {
-    const card = cardOf(event.target);
-    composing = type === "compositionstart";
-    if (card) edits[card] = { week: cardWeek(card), over: !composing && !event.target.value };
-  });
+  const edited = field => {
+    const card = cardOf(field);
+    if (card) edits[card] = { week: cardWeek(card), over: field !== document.activeElement || (!composing && !field.value) };
+  };
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composing = type === "compositionstart"; edited(event.target); });
   // Dictated text arrives as an input event from code (isTrusted false).
-  document.addEventListener("input", event => {
-    const card = event.isTrusted && cardOf(event.target);
-    if (card) edits[card] = { week: cardWeek(card), over: !composing && !event.target.value };
-  });
+  document.addEventListener("input", event => { if (event.isTrusted) edited(event.target); });
   for (const type of ["submit", "focusout"]) document.addEventListener(type, event => {
     const edit = edits[cardOf(event.target)];
     if (edit) edit.over = true;

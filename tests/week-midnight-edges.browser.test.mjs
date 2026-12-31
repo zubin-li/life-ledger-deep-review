@@ -81,3 +81,16 @@ both("a week chosen in the Mac menu with the cursor in its text: the text stays 
   await page.keyboard.type(" goes on");
   assert.deepEqual(await outputs(page), { "2026-W52": "Sunday goes on" });
 });
+
+both("a word finished only after the cursor has left does not hold its card back", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator("#weeklyOutputText").click();
+  await compose(page, "#weeklyOutputText", [["start"], ["insert", "你好"]]);
+  await page.locator("#weeklyOutputText").blur();
+  await compose(page, "#weeklyOutputText", [["end", "你好"]]);
+  assert.deepEqual(await outputs(page), { "2026-W52": "你好" });
+  await page.clock.fastForward("02:00");
+  await write(page, "Monday");
+  assert.deepEqual(await outputs(page), { "2026-W52": "你好", "2026-W53": "Monday" });
+});
