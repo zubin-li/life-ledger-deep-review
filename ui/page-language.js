@@ -76,10 +76,11 @@ function relocalizeDemo() {
   const api = demoWorkspaceApi();
   if (!api) return;
   const { store } = globalThis.LifeLedgerCore;
-  let next = api.relocalizeDemoWorkspace(store.getState(), pageState.currentLang);
-  if (window.LifeLedgerLedger?.relocalizeDemoLedger) next = { ...next, ledger: window.LifeLedgerLedger.relocalizeDemoLedger(next.ledger, pageState.currentLang) };
   pageState.demoLanguageSynced = pageState.currentLang;
-  adjustSample(next, { skipCloud: true });
+  void adjustSample(() => {
+    const next = api.relocalizeDemoWorkspace(store.getState(), pageState.currentLang);
+    return window.LifeLedgerLedger?.relocalizeDemoLedger ? { ...next, ledger: window.LifeLedgerLedger.relocalizeDemoLedger(next.ledger, pageState.currentLang) } : next;
+  }, { skipCloud: true });
 }
 
 export function applyLanguage() {

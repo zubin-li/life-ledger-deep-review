@@ -7,7 +7,7 @@ import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderDrawer } from "./views/DayDrawer.jsx";
 import { renderAll, pulseModalDialog } from "./page-render.js";
-import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, sampleRecordsUnchanged, checkSampleUnchanged } from "./demo.js";
+import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged } from "./demo.js";
 import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
 import { syncWeekCollapseState } from "./week-collapse.js";
 import { reloadReminders } from "./reminders.js";
@@ -331,15 +331,20 @@ export async function restorePendingImport() {
     void window.appAlert(languageText("请先撤销上次恢复或导出当前记录，再处理恢复副本。", "Undo the previous restore before restoring again. Export current records first.", "Vor einer weiteren Wiederherstellung zuerst die letzte rückgängig machen. Aktuelle Einträge vorher exportieren."));
     return;
   }
-  pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
-  const safetyError = await pageState.stateStorage.flush?.();
-  if (safetyError) throw safetyError;
-  const beforeRestore = pageState.cloneData(readData());
-  const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const demoWasActive = isDemoWorkspaceActive();
   // A complete restore replaces everything, as its question says, and Undo brings it back. A merge starts from blank
   // records only instead of an unchanged sample; into one with the user's changes it merges like into any records.
-  const sampleEnds = demoWasActive && (isComplete || sampleRecordsUnchanged());
+  const sampleEnds = demoWasActive && (isComplete || await checkSampleUnchanged());
+  const checkedState = JSON.stringify(readData());
+  pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
+  const safetyError = await pageState.stateStorage.flush?.();
+  if (safetyError) throw safetyError;
+  if (JSON.stringify(readData()) !== checkedState) {
+    pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
+    throw new Error("records-changed-during-restore");
+  }
+  const beforeRestore = pageState.cloneData(readData());
+  const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const restored = isComplete
     ? pageState.cloneData(pageState.pendingImport.data)
     : mergeBackupData(sampleEnds ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
@@ -452,6 +457,9 @@ export async function undoLastRestore() {
     const previous = importedPayload(previousState).data;
     // Sample records come back with the notice that says what they are.
     if (previousState.meta?.demo) previous.meta = { ...previous.meta, demo: previousState.meta.demo };
+    // The synced name and photo are not part of a backup: as they were then, or else as they are now (M2-25).
+    const profile = previousState.profile ?? readData().profile;
+    if (profile) previous.profile = readDeviceProfile(profile);
     validated = true;
     // Keep the post-restore edits recoverable even though undo replaces the workspace.
     const historyKey = `${pageState.RESTORE_SAFETY_KEY}-history`;

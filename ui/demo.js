@@ -33,24 +33,30 @@ function recordsMark(workspace) {
 export function markSample(workspace) {
   return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
 }
-// Asked before every step that rewrites, clips or drops the sample's records. A changed sample is the user's data.
-export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
+const recordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
 
-// The app's own adjustments (dates, language): only for an unchanged sample, which they leave unchanged.
-export function adjustSample(next, options) {
-  if (!sampleRecordsUnchanged()) return;
+// The app's own adjustments (dates, language): only for an unchanged sample, which they leave unchanged. `adjust`
+// builds the new state from the records as they are after the check, or returns nothing.
+export async function adjustSample(adjust, options) {
+  if (!(await checkSampleUnchanged())) return;
+  const next = adjust();
+  if (!next) return;
+  const { mark } = data().meta.demo;
   store().replaceState(markSample(next));
   store().save(options);
+  if (data().meta.demo.mark !== mark) renderAll();
 }
 
 // For the notice, which asks on every shell update: one answer per saved revision. Hidden until photos were checked.
 let ownMedia = true, shown = { revision: -1, unchanged: false };
 export function sampleLooksUnchanged() {
   if (ownMedia) return false;
-  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: sampleRecordsUnchanged() };
+  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: recordsUnchanged() };
   return shown.unchanged;
 }
-// The deciding check: photos first, then the records with nothing awaited in between.
+// The one question before every step that rewrites, clips or drops the sample: is it unchanged? The cloud, photos of the
+// user's own and storage that cannot be read count as changed. Photos first, then the records, so that the caller can
+// act on the answer with nothing awaited in between.
 let noticeFollows = false;
 export async function checkSampleUnchanged() {
   if (!isDemoWorkspaceActive()) return false;
@@ -58,7 +64,7 @@ export async function checkSampleUnchanged() {
   if (!noticeFollows) { noticeFollows = true; store().subscribe(renderDemoNotice); }
   ownMedia = await hasOwnMedia();
   renderDemoNotice();
-  return !ownMedia && sampleRecordsUnchanged();
+  return !ownMedia && recordsUnchanged();
 }
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */
@@ -188,9 +194,10 @@ function seedSample(api) {
 export function maybeRealignDemoInsights() {
   const api = demoWorkspaceApi();
   if (!api?.needsDemoInsightAlign?.(data())) return;
-  const patch = api.realignDemoInsights(data(), window.LifeLedgerLedger, new Date());
-  if (!patch) return;
-  adjustSample({ ...data(), ...patch });
+  void adjustSample(() => {
+    const patch = api.realignDemoInsights(data(), window.LifeLedgerLedger, new Date());
+    return patch && { ...data(), ...patch };
+  });
 }
 
 export function maybeClipDemoLedgerFuture() {
@@ -198,9 +205,8 @@ export function maybeClipDemoLedgerFuture() {
   const clip = window.LifeLedgerLedger?.clipDemoTransactionsToRealToday;
   if (!clip) return;
   const real = isoDate(new Date());
-  const next = clip(data().ledger, real);
-  if (next === data().ledger || !next) return;
-  adjustSample({ ...data(), ledger: next });
+  if (!data().ledger?.transactions?.some(tx => tx.date > real)) return;
+  void adjustSample(() => ({ ...data(), ledger: clip(data().ledger, real) }));
 }
 
 export function renderDemoNotice() { window.LifeLedgerShell?.notify(); }
