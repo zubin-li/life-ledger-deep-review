@@ -101,3 +101,16 @@ both("last week opened on purpose after midnight stays open", "2026-12-27T23:58:
   await page.clock.fastForward("08:00");
   assert.equal(await shownWeek(page), "2026-W52");
 });
+
+both("typing right after opening a week from the Journal goes to that week", "2026-12-23T10:00:00", async page => {
+  await page.evaluate(() => LifeLedgerData.update(data => { data.weeklyOutputs = { "2026-W51": "Last week", "2026-W52": "This week" }; }));
+  await openView(page, "timeline");
+  await page.locator("#journalModeWeeks").click();
+  await page.locator('[data-feed-open="2026-W51"]').click();
+  await page.waitForFunction(() => document.activeElement?.id === "weeklyOutputText");
+  assert.equal(await page.locator("#weeklyOutputText").inputValue(), "Last week");
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(", more");
+  assert.deepEqual(await outputs(page), { "2026-W51": "Last week, more", "2026-W52": "This week" });
+  assert.equal(await shownWeek(page), "2026-W51");
+});

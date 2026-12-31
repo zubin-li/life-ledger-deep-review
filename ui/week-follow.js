@@ -64,18 +64,19 @@ export function dictationWriter(field, append, listening = false) {
 export function endWeekDictation() { dictating = false; }
 
 export function bindWeekEdits() {
+  // The week always comes from cardWeek(), never from the field: opening a week focuses the field before it is redrawn.
   const cardOf = target => target.id === "weeklyOutputText" ? "reflection" : target.id === "weeklyGoalInput" || target.id === "weeklyGoalForm" ? "goal" : "";
   // Before a new edit takes effect, so its first character is already in the right week.
   for (const type of ["focusin", "keydown", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
   // Going back into a text goes on with it, before the first new character.
   document.addEventListener("focusin", event => {
     const card = cardOf(event.target);
-    if (card && event.target.value) edits[card] = { week: event.target.dataset.week, over: false };
+    if (card && event.target.value) edits[card] = { week: cardWeek(card), over: false };
   });
   // Dictated text arrives as an input event from code (isTrusted false).
   document.addEventListener("input", event => {
     const card = event.isTrusted && cardOf(event.target);
-    if (card) edits[card] = { week: event.target.dataset.week, over: !event.target.value };
+    if (card) edits[card] = { week: cardWeek(card), over: !event.target.value };
   });
   for (const type of ["submit", "focusout"]) document.addEventListener(type, event => {
     const edit = edits[cardOf(event.target)];
