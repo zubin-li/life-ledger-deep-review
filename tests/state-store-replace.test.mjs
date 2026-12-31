@@ -63,6 +63,13 @@ test("everything is written at once and durably, and the copy of an earlier move
   assert.equal(control.options.durability, "strict");
 });
 
+test("the copy that the move itself makes can be deleted in the same session", async () => {
+  const disk = new Map([[RECORD, '{"meta":{"updatedAt":2}}']]), store = await open(disk, {}, new Map([[RECORD, '{"meta":{"updatedAt":1}}']]));
+  assert.ok(disk.has(MOVED_COPY));
+  await store.replaceAll(() => Object.fromEntries(store.keys().map(key => [key, null])));
+  assert.equal(disk.size, 0);
+});
+
 test("a save made during or after the write never comes back", async () => {
   const disk = device(), store = await open(disk);
   const replaced = store.replaceAll(() => ({ [RECORD]: "new" }));

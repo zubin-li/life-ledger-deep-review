@@ -100,6 +100,9 @@ both("Clear this device takes name, key, timer, copies and undo archive; the loo
   for (const key of Object.keys(PERSONAL)) assert.equal(await setting(page, key), null, key);
   assert.equal(await setting(page, "life-ledger-theme"), "dark");
   assert.equal((await read(page)).logs, 0);
+  await settings(page, PERSONAL); // and again, with no records there at all
+  await clearDevice(page);
+  for (const key of Object.keys(PERSONAL)) assert.equal(await setting(page, key), null, `again: ${key}`);
   await page.evaluate(() => LifeLedgerPage.switchToView("week"));
   assert.equal(await page.locator('#weekView [aria-expanded="false"]').count(), 0, "nothing still goes by a setting read before it went");
 });

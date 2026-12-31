@@ -34,7 +34,7 @@ function recordsMark(workspace) {
 export function markSample(workspace) {
   return { ...workspace, meta: { ...workspace.meta, demo: { ...workspace.meta.demo, mark: recordsMark(workspace) } } };
 }
-const recordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
+export const sampleRecordsUnchanged = () => isDemoWorkspaceActive() && Boolean(data().meta.demo.mark) && data().meta.demo.mark === recordsMark(data());
 
 // A step of the app itself that is only for an unchanged sample.
 const whenUnchanged = step => inTurn(async () => {
@@ -57,7 +57,7 @@ export const adjustSample = (adjust, options) => whenUnchanged(() => {
 let ownMedia = true, shown = { revision: -1, unchanged: false };
 export function sampleLooksUnchanged() {
   if (ownMedia) return false;
-  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: recordsUnchanged() };
+  if (shown.revision !== store().getRevision()) shown = { revision: store().getRevision(), unchanged: sampleRecordsUnchanged() };
   return shown.unchanged;
 }
 // The one question before every step that rewrites, clips or drops the sample: is it unchanged? The cloud, photos of the
@@ -79,7 +79,7 @@ export async function checkSampleUnchanged() {
   return sampleUnchangedNow();
 }
 // The same by the last look at the photos, for a step that must not wait.
-export const sampleUnchangedNow = () => !ownMedia && recordsUnchanged();
+export const sampleUnchangedNow = () => !ownMedia && sampleRecordsUnchanged();
 
 /** Demo workspaces pretend today is at least mid-month in the current month so review charts are not empty on the 1st. */
 export function effectiveDemoTodayIso() {

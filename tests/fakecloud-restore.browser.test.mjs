@@ -61,6 +61,18 @@ cloudTest("a complete restore reaches the cloud as it is, and so does its undo; 
   await page.context().close();
 });
 
+cloudTest("clearing this device leaves the cloud as it is, and the records come back from there", async () => {
+  const page = await start({ "2020-01-01": day("one") });
+  await page.evaluate(() => { window.appConfirm = async () => true; });
+  // The button is only shown with CloudBase; what it does is the same.
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => document.querySelector("#settingsClearLocal").click())]);
+  await loaded(page);
+  await synced(page);
+  const before = { logs: { "2020-01-01": "one" }, wall: WALL };
+  assert.deepEqual([await here(page), await inCloud(page)], [before.logs, before]);
+  await page.context().close();
+});
+
 cloudTest("an upload still on its way is waited for: it does not delete again what the file brings back", async () => {
   const page = await start({ "2020-01-01": day("one"), "2020-01-02": day("two") });
   // The cloud has it at once, only its answer takes a while: until then this device does not know that it arrived.

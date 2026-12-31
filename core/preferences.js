@@ -189,9 +189,6 @@ export function applyBackupPreferences(storage, envelope, { suffix = "", permiss
   }
   return true;
 }
-export function restoreBackupPreferences(storage, snapshot, options = {}) {
-  return applyBackupPreferences(storage, snapshot, options);
-}
 export const RESTORE_SAFETY_VERSION = 1;
 export function createRestoreSafetySnapshot(currentState, storage, { suffix = "" } = {}) {
   return {

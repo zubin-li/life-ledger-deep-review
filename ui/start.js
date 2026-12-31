@@ -19,7 +19,11 @@ export async function runtime() {
   if (started) return;
   started = true;
   // Some modules read a setting when they load, before this: after the settings went, the page is loaded once more.
-  if (clearPending() && await finishClear()) { location.reload(); await new Promise(() => {}); }
+  if (clearPending()) {
+    document.body.inert = true;
+    if (await finishClear()) { location.reload(); await new Promise(() => {}); }
+    document.body.inert = false;
+  }
   initRuntime();
   publishPageApi();
   connectData();

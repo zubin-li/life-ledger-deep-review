@@ -1,7 +1,7 @@
 // Moved from ui/legacy/18-backup.js (the old public/app.js): export, picking and checking a file, conflict copies.
 // Restoring and undoing: ui/restore-records.js.
 import { readData } from "./data-store.js";
-import { tr, languageText } from "./i18n.js";
+import { tr } from "./i18n.js";
 import { $$, $ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";

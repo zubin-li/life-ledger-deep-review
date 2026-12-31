@@ -3,7 +3,7 @@
 import { readData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
 import { pageState } from "./page.js";
-import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleUnchangedNow } from "./demo.js";
+import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
 import { noticeAfterReload, orSayWhy, replaceAndReload } from "./replace-records.js";
 
 const core = () => globalThis.LifeLedgerCore;
@@ -27,20 +27,21 @@ export const restorePendingImport = () => askedOnce(async () => {
   if (!await window.appConfirm(`${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
   let settings, left = 0;
   await orSayWhy(replaceAndReload({
-    // Photos first, and only added: when the records cannot be written nothing is lost, and trying again adds none twice.
-    prepare: async () => { const skipped = await restorePhotos(media); await checkSampleUnchanged(); return skipped; },
-    build: skipped => {
+    // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are
+    // only added: when the records cannot be written nothing is lost, and trying again adds none twice.
+    prepare: async () => ({ unchanged: await checkSampleUnchanged(), skipped: await restorePhotos(media) }),
+    build: ({ unchanged, skipped }) => {
       if (undoCopyWaits()) throw Object.assign(new Error("undo copy waits"), { notice: undoFirst() }); // another window restored
       // A complete restore replaces everything, as its question says. A part starts from blank records only instead of
       // an unchanged sample; into one with the user's changes it merges like into any records.
-      const sampleShown = isDemoWorkspaceActive(), sampleEnds = sampleShown && (picked.scope === "all" || sampleUnchangedNow());
+      const sampleShown = isDemoWorkspaceActive(), sampleEnds = sampleShown && (picked.scope === "all" || (unchanged && sampleRecordsUnchanged()));
       const next = core().restore.restoredRecords({ ...place(), picked, lang: pageState.currentLang, sampleShown, sampleEnds, blank: cleanStarterWorkspaceBase() });
       settings = next.settings;
       left = skipped;
       return { [pageState.RESTORE_SAFETY_KEY]: JSON.stringify(next.undoCopy), [pageState.STORAGE_KEY]: JSON.stringify(next.records) };
     },
     after: () => {
-      noticeAfterReload(left ? `${tr("toast.restored")} ${tr("backup.mediaDayFull").replace("{n}", String(left))}` : tr("toast.restored"));
+      noticeAfterReload(left ? tr("backup.mediaDayFull").replace("{n}", String(left)) : tr("toast.restored"), left > 0);
       settings.write();
     },
   }));

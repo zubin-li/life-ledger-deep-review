@@ -36,35 +36,41 @@ function coverPage() {
 // The Mac app's cloud window has no offline copy of the page: without the server a reload would end on an error page.
 async function pageLoads() {
   if (!window.__TAURI__ || !pageState.cloudMode) return true;
-  return fetch(location.href, { method: "HEAD", cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
+  // A redirect is the sign-in page, which leads back here; an error page would not.
+  return fetch(location.href, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000) }).then(answer => answer.ok || answer.type === "opaqueredirect", () => false);
 }
 
 const NOTICE = "life-ledger-notice-after-reload";
-export const noticeAfterReload = message => { try { sessionStorage.setItem(NOTICE, message); } catch { /* no notice */ } };
+// important: a dialog that stays until it is read, instead of the short notice at the bottom.
+export const noticeAfterReload = (message, important = false) => { try { sessionStorage.setItem(NOTICE, JSON.stringify({ message, important })); } catch { /* no notice */ } };
 export function showNoticeAfterReload() {
-  let message = null;
-  try { message = sessionStorage.getItem(NOTICE); sessionStorage.removeItem(NOTICE); } catch { /* no notice */ }
-  if (message) showToast(message, { duration: 4500 });
+  let notice = null;
+  try { notice = JSON.parse(sessionStorage.getItem(NOTICE)); sessionStorage.removeItem(NOTICE); } catch { /* no notice */ }
+  if (notice?.important) void window.appAlert(notice.message);
+  else if (notice) showToast(notice.message, { duration: 4500 });
 }
 
-// prepare(): whatever has to be waited for (photos, files). build(prepared): the new content of the record keys as in
+// Everything that can refuse comes first, so that a refusal has changed nothing. prepare(): whatever has to be waited
+// for (photos, files). build(prepared): the new content of the record keys as in
 // stateStorage.replaceAll, from the records as they are then; it must not wait. after(): this device's small settings.
-// waitForSync: give up when the sync cannot be held. Its late answer could mix older records into a restored copy.
+// waitForSync: give up when a running sync does not end. Its late answer could mix older records into a restored copy.
 // Never returns when the records were replaced. False when build() found nothing to do; throws when nothing was replaced.
 export function replaceAndReload({ prepare, build, after, waitForSync = true }) {
   return inTurn(async () => {
     const uncover = coverPage();
     let replaced = false;
     try {
-      const prepared = await prepare?.();
+      if (!pageState.stateStorage.replaceAll) throw Object.assign(new Error("older storage file"), { notice: languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.") });
       if (!await pageLoads()) throw Object.assign(new Error("page does not load"), { notice: languageText("现在连不上服务器，没有改动。请联网后再试。", "The server cannot be reached; nothing was changed. Try again when you are online.", "Der Server ist nicht erreichbar; nichts wurde geändert. Bitte online erneut versuchen.") });
-      if (!await pageState.coreCloud.pause() && waitForSync) throw Object.assign(new Error("sync is busy"), { notice: languageText("还在同步，没有改动。请稍后再试。", "Still syncing; nothing was changed. Try again in a moment.", "Synchronisierung läuft noch; nichts wurde geändert. Bitte gleich erneut versuchen.") });
+      if (!await pageState.coreCloud.pause(waitForSync ? undefined : 0) && waitForSync) throw Object.assign(new Error("sync is busy"), { notice: languageText("还在同步，没有改动。请稍后再试。", "Still syncing; nothing was changed. Try again in a moment.", "Synchronisierung läuft noch; nichts wurde geändert. Bitte gleich erneut versuchen.") });
+      const prepared = await prepare?.();
       replaced = await pageState.stateStorage.replaceAll(() => build(prepared));
       if (replaced) after?.();
       return replaced;
     } catch (error) {
       if (!replaced) throw error;
       console.warn("Settings after replacing the records", error);
+      noticeAfterReload(languageText("记录已经换好，但有些设置没有存下。", "Your records were replaced, but some settings could not be saved.", "Die Einträge wurden ersetzt, aber einige Einstellungen konnten nicht gespeichert werden."), true);
     } finally {
       if (replaced) { location.reload(); await new Promise(() => {}); }
       pageState.coreCloud.resume();
@@ -96,7 +102,7 @@ export function clearDevice() {
   return replaceAndReload({
     waitForSync: false, // the copy to compare with goes too, so a late answer changes nothing here
     build: () => {
-      const keys = stateStorage.keys().length ? stateStorage.keys() : Object.keys(localStorage);
+      const keys = stateStorage.backend === "indexeddb" ? stateStorage.keys() : Object.keys(localStorage);
       return { ...Object.fromEntries(keys.filter(key => goes(scope, key)).map(key => [key, null])), [marks[scope]]: "1" };
     },
   });

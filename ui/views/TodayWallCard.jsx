@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { readData, renderView, updateData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
 import { checkSampleUnchanged } from "../demo.js";
+import { inTurn } from "../replace-records.js";
 import { useTw } from "./today-widget-text.js";
 import { NS, readPref, savePref } from "./today-prefs.js";
 import { Art } from "./TodayWidgetShells.jsx";
@@ -76,7 +77,8 @@ function makeWall(id, suffix) {
       },
     };
   })();
-  const store = { all: () => (cloudOn() ? cloud : local).all(), put: row => (cloudOn() ? cloud : local).put(row), delete: key => (cloudOn() ? cloud : local).delete(key) };
+  // In turn: a restore that ran meanwhile would not know of the photo, and its list would miss it.
+  const store = { all: () => (cloudOn() ? cloud : local).all(), put: row => (cloudOn() ? inTurn(() => cloud.put(row)) : local.put(row)), delete: key => (cloudOn() ? inTurn(() => cloud.delete(key)) : local.delete(key)) };
   const listeners = new Set();
   const PREFS = "life-ledger-wall-prefs" + suffix;
   let at = 0;

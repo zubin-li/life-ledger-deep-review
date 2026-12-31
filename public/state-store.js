@@ -78,7 +78,10 @@
       const current = memory.get(key);
       const keepCurrent = current != null && current !== legacy && updatedAt(current) > updatedAt(legacy);
       const tx = database.transaction(STORE, "readwrite");
-      if (current != null && current !== legacy) tx.objectStore(STORE).put(keepCurrent ? legacy : current, `${key}-superseded`);
+      if (current != null && current !== legacy) {
+        memory.set(`${key}-superseded`, keepCurrent ? legacy : current);
+        tx.objectStore(STORE).put(memory.get(`${key}-superseded`), `${key}-superseded`);
+      }
       if (!keepCurrent) tx.objectStore(STORE).put(legacy, key);
       await done(tx);
       const check = await request(database.transaction(STORE).objectStore(STORE).get(key));
