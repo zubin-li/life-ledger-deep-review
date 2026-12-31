@@ -4,7 +4,7 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
-## [2.3.9] - 2026-12-31 (Mac 3.3.9)
+## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
 - Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".
 - Timeline: the Monthly tab is replaced by Yearly (next to Weekly), a feed of years newest first with an always-open year-in-review box per year, saved as `reviews["YYYY"]` and included in ranged backups; and Year stats (last tab), one year at a time with figures, mood and a month table.
