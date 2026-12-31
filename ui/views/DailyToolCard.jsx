@@ -31,7 +31,12 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 let toolPage = "journal";
 const pageListeners = new Set();
 const subscribePage = listener => { pageListeners.add(listener); return () => pageListeners.delete(listener); };
-const showPage = page => { if (page !== toolPage) { toolPage = page; pageListeners.forEach(listener => listener()); } };
+const showPage = page => {
+  if (page === toolPage) return;
+  if (page !== "journal") document.querySelector("#journalDictate")?.recognition?.stop(); // its stop button goes out of sight
+  toolPage = page;
+  pageListeners.forEach(listener => listener());
+};
 export function setDailyToolPage(page, options = {}) {
   showPage(page === "focus" ? "focus" : "journal");
   const viewport = document.querySelector("#dailyToolViewport");

@@ -328,11 +328,14 @@ both("the day's own recording keeps its day and its context when midnight passes
   assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).filter(([, log]) => /Spoken/.test(log.note || "")).map(([date]) => date)), ["2026-12-27"]);
 }, "mode=cloudflare");
 
-both("leaving Today ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
-  await page.locator("#journalDictate").click();
-  await page.locator("#journalDictate.is-listening").waitFor();
-  await openView(page, "week");
-  assert.equal(await page.locator("#journalDictate.is-listening").count(), 0);
+both("leaving Today, or its journal tab, ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
+  for (const leave of [() => page.locator("#focusToolTab").click(), () => openView(page, "week")]) {
+    await page.locator("#journalDictate").click();
+    await page.locator("#journalDictate.is-listening").waitFor();
+    await leave();
+    assert.equal(await page.locator("#journalDictate.is-listening").count(), 0);
+    await page.evaluate(() => LifeLedgerPage.setDailyToolPage("journal", { smooth: false }));
+  }
 });
 
 // What the cards themselves show and write to, not only the page header.
