@@ -335,7 +335,7 @@ export function focusQuickEntry() {
   input.select?.();
 }
 
-let importsRefreshed = false;
+let refreshedState = null;
 let moneyLoading = null;
 function render() {
   if (globalThis.LifeLedgerLoadMoney && (!globalThis.echarts || !globalThis.BRAND_LOGOS || !globalThis.LifeLedgerBankImport)) {
@@ -353,21 +353,19 @@ function render() {
   const today = ctx.iso(new Date());
   if (!viewDay) viewDay = today;
   viewMonth = viewDay.slice(0, 7);
-  const postDue = () => ctx.state()?.meta?.demo?.active
-    ? null
-    : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today });
-  let autoPosted = postDue();
-  // Old imports get today's category and card-repayment rules once per session, and again before anything is posted
-  // (a restore or sync can bring old rows in): one still in its old category does not count as paid (#114).
-  if (!importsRefreshed || autoPosted) {
-    importsRefreshed = true;
+  // Old imports get today's category and card-repayment rules first: one still in its old category does not count as
+  // paid (#114). Once per state object, as a restore or sync puts another one in place.
+  if (refreshedState !== ctx.state()) {
+    refreshedState = ctx.state();
     const fix = globalThis.LifeLedgerBankImport?.refreshImportedRows?.(ledger);
     if (fix?.changed) {
       commit(fix.ledger);
       ledger = ledgerState();
-      autoPosted = postDue();
     }
   }
+  const autoPosted = ctx.state()?.meta?.demo?.active
+    ? null
+    : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today });
   if (autoPosted) {
     commit(autoPosted.ledger);
     ledger = ledgerState();

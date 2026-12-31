@@ -328,15 +328,28 @@ both("the day's own recording keeps its day and its context when midnight passes
   assert.deepEqual(await page.evaluate(() => Object.entries(LifeLedgerData.read().logs).filter(([, log]) => /Spoken/.test(log.note || "")).map(([date]) => date)), ["2026-12-27"]);
 }, "mode=cloudflare");
 
-both("leaving Today, or its journal tab, ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
-  for (const leave of [() => page.evaluate(() => LifeLedgerPage.setDailyToolPage("focus")), () => openView(page, "week")]) {
+both("leaving Today or its journal tab, or opening the larger window, ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
+  for (const leave of [() => page.evaluate(() => LifeLedgerPage.setDailyToolPage("focus")), () => page.locator("#journalPopoutButton").click(), () => openView(page, "week")]) {
     await page.locator("#journalDictate").click();
     await page.locator("#journalDictate.is-listening").waitFor();
     await leave();
     assert.equal(await page.locator("#journalDictate.is-listening").count(), 0);
-    await page.evaluate(() => LifeLedgerPage.setDailyToolPage("journal", { smooth: false }));
+    await page.evaluate(() => { document.querySelector("#journalPopout").close(); LifeLedgerPage.setDailyToolPage("journal", { smooth: false }); });
   }
 });
+
+both("a voice dialog closed from outside stops recording and sends nothing", "2026-12-27T10:00:00", async page => {
+  const sent = await fakeRecorder(page);
+  await openView(page, "week");
+  await openEditor(page);
+  await startDialog(page);
+  await page.evaluate(() => { window.recorderStops = 0; const { stop } = MediaRecorder.prototype; MediaRecorder.prototype.stop = function () { window.recorderStops++; stop.call(this); }; });
+  await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close())); // as the Mac menu does
+  await page.waitForFunction(() => window.recorderStops === 1, null, { timeout: 5000 });
+  await openView(page, "today");
+  await page.clock.fastForward("11:00"); // past the ten minutes after which a recording is sent by itself
+  assert.equal(sent.length, 0);
+}, "mode=cloudflare");
 
 // What the cards themselves show and write to, not only the page header.
 const cardWeeks = page => page.evaluate(() => ["weeklyOutputText", "weeklyGoalInput"].map(id => document.getElementById(id).dataset.week));
@@ -461,6 +474,14 @@ both("a fixed item that nothing has paid is still posted when Money opens", FIRS
   await seedOldImport(page, { paid: false });
   await page.reload();
   assert.deepEqual(await openMoney(page), [["auto-rec-lessons-2026-12", "education"]]);
+});
+
+both("records replaced after Money was already open get today's categories, also when nothing is due", FIRST_WEDNESDAY, async page => {
+  await openMoney(page);
+  await openView(page, "today");
+  await seedOldImport(page, { replace: true });
+  await page.evaluate(() => { LifeLedgerData.read().ledger.recurring = []; });
+  assert.deepEqual(await openMoney(page), [["imported", "education"]]);
 });
 
 both("the same holds for records replaced after Money was already open", null, async page => {

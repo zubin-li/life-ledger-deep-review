@@ -208,6 +208,7 @@ function FocusPage({ page }) {
 // Larger window for the day note: edits flow straight into the card's field (and from there into the log).
 function openJournalPopout() {
   const note = document.querySelector("#homeDayNote"), dialog = document.querySelector("#journalPopout"), big = document.querySelector("#journalPopoutText");
+  document.querySelector("#journalDictate")?.recognition?.stop(); // the window covers its stop button
   big.value = note.value; big.disabled = note.disabled; big.placeholder = note.placeholder;
   big.dataset.date = pageState.selectedPlanningDate;
   big.dataset.baseline = getLog(big.dataset.date).note || "";
