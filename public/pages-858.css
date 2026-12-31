@@ -2330,10 +2330,10 @@ html[data-workspace] #habitsView.active,
 .horizon-steps time { display: none; }
 }
 #journalFeedPane { display: none; }
-html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]),
-#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]) { display: block; height: 100%; overflow: hidden auto; padding: 28px 36px 72px; background: radial-gradient(ellipse at 100% 0,#84b6ef20,transparent 60%),var(--desk-canvas); color: var(--desk-text); }
-#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]) :is(.timeline-layout, .journal-photo-library, .journal-calendar-empty, .view-scroll-header) { display: none !important; }
-#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]) #journalFeedPane { display: block; max-width: 1040px; margin: 0px auto; }
+html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
+#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) { display: block; height: 100%; overflow: hidden auto; padding: 28px 36px 72px; background: radial-gradient(ellipse at 100% 0,#84b6ef20,transparent 60%),var(--desk-canvas); color: var(--desk-text); }
+#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) :is(.timeline-layout, .journal-photo-library, .journal-calendar-empty, .view-scroll-header) { display: none !important; }
+#timelineView:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) #journalFeedPane { display: block; max-width: 1040px; margin: 0px auto; }
 #timelineView .journal-mode-switch { position: relative; display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 4px; margin-bottom: 28px; padding: 5px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
 #timelineView .journal-mode-switch button { min-height: 44px; padding: 8px 18px; border-radius: 13px; font-size: 13px; color: var(--desk-muted); border: 0px; background: transparent; }
 #timelineView .journal-mode-switch button.active { color: var(--desk-accent); background: color-mix(in srgb,var(--desk-accent) 11%,transparent); box-shadow: none; }
@@ -2476,8 +2476,8 @@ html[data-workspace] #reviewView[data-insight-view="trend"] > .review-habit-comp
 #reviewView .review-habit-compare { grid-template-columns: minmax(0px, 1fr); }
 }
 @media (max-width: 760px) {
-html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]),
-#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]),
+html[data-workspace] #timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
+#timelineView.active:is([data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]),
 html[data-workspace] #reviewView.active,
 #reviewView.active { padding: 20px 18px 100px; }
 .journal-feed-entry { grid-template-columns: 19px minmax(0px, 1fr); gap: 12px; }
@@ -2898,5 +2898,32 @@ html[data-theme="dark"] .topbar .settings-button { border-color: rgba(255,255,25
 }
 /* 1280 two-column review: the nowrap header pushed past the card edge. */
 #reviewView .rv-table thead th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 500; white-space: normal; word-break: keep-all; }
-
+/* Weekly / monthly habits now sit under "which weekday is steadiest" (2026-12-31). */
+#reviewView .insight-period-habits.rv-weekday-period { margin-top: 18px; padding: 14px 0 0 !important; border: 0 !important; border-top: 1px solid var(--desk-border) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+#reviewView .rv-weekday-period h3 { margin: 0 0 8px; font-size: 14px; }
+#reviewView .rv-weekday-period .review-period-habits-list--live { grid-template-columns: minmax(0, 1fr) !important; }
+#reviewView .rv-weekday-period .review-period-habits-list--live > article { flex: none !important; width: 100%; }
+/* Timeline → Year in review (2026-12-31). The month filter, feed heading and "read further back" belong to the feed. */
+#timelineView[data-journal-layout="years"] :is(.journal-feed-heading, #journalLoadMore, .journal-load-more) { display: none !important; }
+.year-review { display: grid; gap: 22px; padding: 4px 0 24px; }
+.year-review-head { display: flex; align-items: center; gap: 12px; }
+.year-review-head h2 { margin: 0; font: 600 28px/1.2 var(--font-display, var(--font-body)); letter-spacing: -.01em; }
+.year-review-head .icon-button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--desk-border); background: var(--desk-card); font-size: 18px; line-height: 1; color: inherit; }
+.year-review-head .icon-button:disabled { opacity: .35; }
+.year-review-span { margin: -14px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-review-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.year-review-stats > div { padding: 14px 16px; border: 1px solid var(--desk-border); border-radius: 18px; background: var(--desk-card); }
+.year-review-stats dt { font-size: 12px; color: var(--muted); }
+.year-review-stats dd { margin: 4px 0 0; font: 600 24px/1.1 var(--font-body); font-variant-numeric: tabular-nums; }
+.year-review section { padding: 18px 20px; border: 1px solid var(--desk-border); border-radius: 22px; background: var(--desk-card); }
+.year-review section h3 { margin: 0 0 12px; font-size: 15px; }
+.year-review-moods ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.year-review-moods li { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 10px; }
+.year-review-moods li i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--desk-teal, var(--sage)), var(--desk-accent, var(--sage))); }
+.year-review-moods li b { text-align: right; font-variant-numeric: tabular-nums; }
+.year-review-months table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.year-review-months :is(th, td) { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--desk-border); }
+.year-review-months :is(th:first-child) { text-align: left; }
+.year-review-months thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
+@media (max-width: 640px) { .year-review-months { overflow-x: auto; } .year-review-head h2 { font-size: 22px; } }
 }

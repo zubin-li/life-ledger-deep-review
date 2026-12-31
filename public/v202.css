@@ -152,7 +152,7 @@ html[data-theme="dark"] .profile-editor-actions .text-button { color: #f0a27e; }
 html[data-workspace] :is(#weekView, #longrangeView, #timelineView, #reviewView, #habitsView).active { height: auto; overflow: visible; }
 :is(#weekView, #longrangeView, #timelineView, #reviewView, #habitsView).active { height: auto; overflow: visible; }
 .app-shell:has(#reviewView.active) { overflow: visible; }
-html[data-workspace] #timelineView.active:is([data-journal-layout], [data-journal-layout="weeks"], [data-journal-layout="months"], [data-journal-layout="timeline"]) { height: auto; overflow: visible; }
+html[data-workspace] #timelineView.active:is([data-journal-layout], [data-journal-layout="weeks"], [data-journal-layout="years"], [data-journal-layout="timeline"]) { height: auto; overflow: visible; }
 :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect):hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 :is(#focusReviewWeekSelect, #focusReviewMonthSelect, #journalMonthFilter, #horizonPhaseSelect):focus-visible { outline: 2px solid color-mix(in srgb, var(--sage) 50%, transparent); outline-offset: 1px; }
 

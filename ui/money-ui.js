@@ -451,7 +451,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   }
 
   // Review analysis range, kept for the session (ui/views/MoneyPage.jsx ReviewAnalysis).
-  const reviewAnalysis = { range: "12" };
+  const reviewAnalysis = { range: "month" }; // review spending chart: month (daily) | 3 (weekly) | all (monthly)
 
 
   function nextDue(rec, todayIso) {

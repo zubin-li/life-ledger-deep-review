@@ -40,7 +40,7 @@ export function setJournalMode(mode) {
   const previousRects = pageState.journalMode === "photos" || mode === "photos"
     ? captureSiblingRects(".journal-photo-library img, .timeline-entry-list img", node => node.src)
     : null;
-  pageState.journalMode = ['weeks','months','photos','calendar'].includes(mode) ? mode : 'timeline';
+  pageState.journalMode = ['weeks','years','photos','calendar'].includes(mode) ? mode : 'timeline';
   pageState.journalVisibleCount = 24;
   const layout = $(".timeline-layout");
   if (layout) layout.dataset.journalLayout = pageState.journalMode;
@@ -50,7 +50,7 @@ export function setJournalMode(mode) {
   if (pageState.journalMode === "photos") pageState.timelineFilter = "photos";
   else if (pageState.timelineFilter === "photos") pageState.timelineFilter = "all";
   window.LifeLedgerViews.render("journalMode");
-  const feedModes = ["weeks", "months", "timeline"];
+  const feedModes = ["weeks", "years", "timeline"];
   const feedModeChanged = feedModes.includes(previousMode) && feedModes.includes(pageState.journalMode) && previousMode !== pageState.journalMode;
   const feedPane = $("#journalFeedPane");
   if (feedModeChanged && feedPane) feedPane.classList.add("is-mode-entering");

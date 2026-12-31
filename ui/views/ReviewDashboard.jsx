@@ -1,5 +1,5 @@
-// Review page, monthly report: the month stepper title, headline metrics (habit completion, focus time, days with
-// an entry, mood), the day-by-day completion chart, habit-by-habit table with daily sparks, the weekday panel and
+// Review page, monthly report: the month stepper title, headline metrics (habit completion, days with an entry,
+// mood; focus time left the review 2026-12-31), the day-by-day completion chart, habit-by-habit table with daily sparks, the weekday panel and
 // the weekly / monthly habits. Repaints when the old review renderer asks (LifeLedgerViews.render("reviewDashboard")).
 // Each block's content is keyed per render (fresh DOM, as the old innerHTML rebuild gave) inside a stable host
 // that remembers the previous values for the roll animations.
@@ -10,9 +10,9 @@ import { cssVars, dataReady, readData, useViewTick } from "../data-store.js";
 import { HairlineEmpty } from "../kit/HairlineEmpty.jsx";
 import { useLang } from "../kit/T.jsx";
 import { rollInsightMetricValues, reviewMonthDates, reportRangeSentence, insightDailyModel } from "../review-helpers.js";
-import { periodTargetFor, versionFor, parseDate, isoWeekKey, weekDatesFromKey, isoDate, countsTowardDaily, focusSessionMinutes, monthKey } from "../../core/model.js";
+import { periodTargetFor, versionFor, parseDate, isoWeekKey, weekDatesFromKey, isoDate, countsTowardDaily, monthKey } from "../../core/model.js";
 import { tr, languageText } from "../i18n.js";
-import { frequencyLabel, habitStyle, getLog, activeHabits, focusSessionsBetween } from "../habit-model.js";
+import { frequencyLabel, habitStyle, getLog, activeHabits } from "../habit-model.js";
 import { displayHabitName, iconKey, renderIcon, moodLabel } from "../page-language.js";
 import { moodCalendarIcon } from "../calendar-review.js";
 import { renderAll } from "../page-render.js";
@@ -32,14 +32,10 @@ function reportModel(tick) {
   if (dates.length && globalThis.LifeLedgerAnalytics?.dailySummary) {
     const prevDates = reviewMonthDates(prevMonth);
     const current = insightDailyModel(dates), previous = insightDailyModel(prevDates);
-    const minutesIn = ds => ds.length ? Math.round(focusSessionsBetween(ds[0], ds.at(-1)).reduce((n, s) => n + focusSessionMinutes(s), 0)) : 0;
     const moods = { "很好": 0, "平静": 0, "低落": 0 };
     dates.forEach(d => { const mood = getLog(d).mood; if (mood in moods) moods[mood] += 1; });
     model = {
       ...model, current, previous, hasPrev: previous.eligible > 0, moods,
-      // A month still running is compared with the same days of last month, not all of it (M6-20).
-      minutes: minutesIn(dates), prevMinutes: minutesIn(model.canGoNext ? prevDates : prevDates.slice(0, dates.length)),
-      sessions: focusSessionsBetween(dates[0], dates.at(-1)).length,
     };
   }
   cached = { tick, model };
@@ -95,16 +91,11 @@ function Metrics({ m }) {
   return (
     <>
       <p className="rv-range">{reportRangeSentence(dates)} · {span} · {t(`与 ${prev} 比较`, `compared with ${prev}`, `im Vergleich zu ${prev}`)}</p>
-      <div className="insight-metrics rv-metrics">
+      <div className="insight-metrics rv-metrics rv-metrics--3">
         <article>
           <span>{t("习惯完成率", "Habit completion", "Gewohnheiten erfüllt")}</span>
           <strong><span className="insight-metric-roll">{current.percent ?? 0}</span><em>%</em><Delta value={diff(m, current.percent, previous.percent)} /></strong>
           <small>{t(`完成 ${current.completed} 次 · 应做 ${current.eligible} 次`, `${current.completed} done of ${current.eligible} planned`, `${current.completed} von ${current.eligible} geplant`)}</small>
-        </article>
-        <article>
-          <span>{t("专注时长", "Focus time", "Fokuszeit")}</span>
-          <strong><span className="insight-metric-roll">{(m.minutes / 60).toFixed(1)}</span><em> {t("小时", "h", "Std.")}</em><Delta value={m.hasPrev ? Math.round((m.minutes - m.prevMinutes) / 6) / 10 : null} /></strong>
-          <small>{t(`${m.sessions} 次专注`, `${m.sessions} sessions`, `${m.sessions} Einheiten`)}</small>
         </article>
         <article>
           <span>{t("有记录的天数", "Days with an entry", "Tage mit Eintrag")}</span>
@@ -300,29 +291,27 @@ function HabitCompare({ m }) {
             <strong>{r.eligible ? `${r.percent}%` : "—"}</strong>
           </div>
         ))}</div>
+        <PeriodHabits dates={dates} />
       </section>
     </>
   );
 }
 
-export function ReviewPeriodHabits() {
-  const [tick, m] = useReport();
+// Weekly / monthly habits, under the weekday panel (moved there 2026-12-31 to save a full-width row).
+function PeriodHabits({ dates }) {
   const list = useRef(null);
-  const items = m?.current ? periodHabits(m.dates) : [];
+  const items = periodHabits(dates);
   useLayoutEffect(() => {
     if (!list.current) return;
     const frame = requestAnimationFrame(() => list.current?.classList.add("review-period-habits-list--enter"));
     return () => cancelAnimationFrame(frame);
-  }, [tick]);
+  }, []);
+  if (!items.length) return null;
   return (
-    <section id="reviewPeriodHabits" className="insight-period-habits">
-      {items.length > 0 && (
-        <React.Fragment key={tick}>
-          <h3>{t("按周、按月计的习惯", "Weekly & monthly habits", "Wöchentliche & monatliche Gewohnheiten")}</h3>
-          <div className="review-period-habits-list review-period-habits-list--live" ref={list}>{items}</div>
-        </React.Fragment>
-      )}
-    </section>
+    <div id="reviewPeriodHabits" className="insight-period-habits rv-weekday-period">
+      <h3>{t("按周、按月计的习惯", "Weekly & monthly habits", "Wöchentliche & monatliche Gewohnheiten")}</h3>
+      <div className="review-period-habits-list review-period-habits-list--live" ref={list}>{items}</div>
+    </div>
   );
 }
 

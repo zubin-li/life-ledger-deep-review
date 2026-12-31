@@ -16,7 +16,7 @@ function setup() {
   // The page body is React: render it to static markup in host.innerHTML (the old string renderer's output).
   const UI = { ...root.LifeLedgerMoneyUI,
     // Review "History analysis" (ui/views/MoneyPage.jsx ReviewAnalysis) as static markup.
-    renderReviewAnalysis(target, ledger, ym, { text, lang, locale, onMonth }) { target.innerHTML = M.html(M.createElement(M.ReviewAnalysis, { ledger, ym, text, lang, locale, onMonth })); },
+    renderReviewAnalysis(target, ledger, ym, { text, lang, locale, onMonth, today, range = 'all' }) { target.innerHTML = M.html(M.createElement(M.ReviewAnalysis, { ledger, ym, text, lang, locale, onMonth, todayIso: today, initialRange: range })); },
     render(target, ctx, nav) { if (ctx) M.setContext(ctx); if (nav) M.setNav(nav); target.innerHTML = M.html(M.MoneyPage(M.pageModel())); return true; } };
   UI._testRoot = root;
   const ledger = L.normalize(null, { lang: 'en' });
@@ -364,4 +364,23 @@ test('Round 3 Review omits unavailable differences and labels negative group ave
     assert.equal((table.match(/scope="col"/g) || []).length, 3);
     assert.equal((table.match(/<td>/g) || []).length, 2);
   }
+});
+
+test('Review spending defaults to this month day by day; last 3 months goes week by week (owner 2026-12-31)', () => {
+  const { UI, ledger, row, host, text, escape } = setup();
+  ledger.transactions = [row('2026-10-03', 'groceries', -1500, 'Sample Grocer'), row('2026-12-02', 'groceries', -4200, 'Sample Grocer'),
+    row('2026-12-09', 'groceries', -800, 'Sample Grocer')];
+  host.querySelector = () => null;
+  UI.renderReviewAnalysis(host, ledger, '2026-12', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10', range: 'month' });
+  const days = host.innerHTML.match(/class="money-spend-bar[" ]/g) || [];
+  assert.equal(days.length, 31);
+  assert.match(host.innerHTML, /data-spend-bars="day"/);
+  assert.match(host.innerHTML, /title="2026-12-02 · €42\.00"/);
+  assert.equal((host.innerHTML.match(/money-spend-bar is-future/g) || []).length, 21);
+  assert.match(host.innerHTML, /data-review-money-range="month" aria-pressed="true"/);
+  UI.renderReviewAnalysis(host, ledger, '2026-12', { text, escape, lang: 'en', locale: 'en-GB', today: '2026-12-10', range: '3' });
+  assert.match(host.innerHTML, /data-spend-bars="week"/);
+  const weeks = host.innerHTML.match(/class="money-spend-bar[" ]/g) || [];
+  assert.ok(weeks.length >= 13 && weeks.length <= 14, `weeks: ${weeks.length}`);
+  assert.match(host.innerHTML, /title="2026-09-28 – 2026-10-04 · €15\.00"|title="2026-10-01 – 2026-10-04 · €15\.00"/);
 });

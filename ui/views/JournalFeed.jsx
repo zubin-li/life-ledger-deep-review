@@ -13,13 +13,13 @@ import { switchToView } from "../boot.js";
 import { openDrawer } from "./DayDrawer.jsx";
 import { moodCalendarIcon, moodCalendarClass } from "../calendar-review.js";
 import { moodLabel } from "../page-language.js";
-import { renderAll, renderTimeline } from "../page-render.js";
+import { renderTimeline } from "../page-render.js";
 import { formatWeekRange } from "../habit-model.js";
 import { goTodayJournal, formatLocalizedDate, feedMoodClass, openWeekFromTimeline, finishJournalFeedFilterMotion, pulseJournalFeedFilter, dominantMoodBetween, journalMonths } from "../week-journal.js";
 import { mergeDemoTimelinePhotos } from "../demo.js";
-import { writtenReview } from "../../core/reviews.js";
 import { observeScrollReveal } from "../motion.js";
 import { frameStyle } from "../photo-memories.js";
+import { YearReview } from "./YearReview.jsx";
 
 // header: what the page heading shows now; list: the entries on screen (kept while the next daily feed loads);
 // pending: null, "skeleton" (nothing worth keeping on screen) or "stale" (old entries under a veil).
@@ -46,12 +46,6 @@ function collectEntries(mode, month) {
         const from = isoDate(monday), to = isoDate(sunday);
         return { key, from, to, text: data.weeklyOutputs?.[key] || "", mood: dominantMoodBetween(from, to), label: formatWeekRange(key) };
       });
-  } else if (mode === "months") {
-    entries = Object.entries(data.reviews || {}).filter(([key]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key))
-      .map(([key, text]) => ({
-        key, from: `${key}-01`, to: isoDate(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0, 12)),
-        text: writtenReview(text), label: formatLocalizedDate(parseDate(`${key}-01`), { year: "numeric", month: "long" }),
-      }));
   } else {
     entries = Object.entries(data.logs || {}).filter(([, log]) => String(log.note || log.moodReason || "").trim())
       .map(([date, log]) => ({ key: date, from: date, to: date, text: log.note || log.moodReason || "", mood: log.mood, label: dayLabel(date) }));
@@ -65,6 +59,7 @@ export async function loadJournalFeed(version) {
   const select = document.querySelector("#journalMonthFilter");
   if (select.value && !journalMonths().includes(select.value)) select.value = "";
   const mode = pageState.journalMode, month = document.querySelector("#journalMonthFilter").value;
+  if (mode === "years") { publish({ header: { mode, month: "", streak: 0, lang: pageState.currentLang }, pending: null, painted: true, list: { version, mode, month: "", visible: [], photos: [], hasMore: false } }); return; }
   const daily = mode === "timeline";
   const streak = daily ? (window.LifeLedgerAnalytics?.reflectionStreak?.(readData().logs, isoDate(new Date())) || 0) : 0;
   const header = { mode, month, streak, lang: pageState.currentLang };
@@ -97,7 +92,7 @@ const t = (...args) => languageText(...args);
 export function JournalFeedHeading() {
   const { header } = useFeed();
   if (!header) return (<><span className="kicker" id="journalFeedKicker"></span><h2 id="journalFeedTitle"></h2><p id="journalFeedDescription"></p></>);
-  const words = header.mode === "weeks" ? t("周度", "Weekly", "Wöchentlich") : header.mode === "months" ? t("月度", "Monthly", "Monatlich") : t("日度", "Daily", "Täglich");
+  const words = header.mode === "weeks" ? t("周度", "Weekly", "Wöchentlich") : t("日度", "Daily", "Täglich");
   return (
     <>
       <span className="kicker" id="journalFeedKicker">{t("留下来的，都是生活", "LIFE, IN YOUR OWN WORDS", "DAS LEBEN, IN EIGENEN WORTEN")}</span>
@@ -144,11 +139,13 @@ export function JournalFeed() {
   const host = useRef(null);
   useLayoutEffect(() => {
     if (!list || pending) return;
+    if (list.mode === "years") return;
     document.querySelector("#journalFeedPane")?.classList.toggle("journal-feed-pane--empty", !list.visible.length);
     finishJournalFeedFilterMotion();
     pageState.journalFeedRevealFrom = 0;
     observeScrollReveal(host.current);
   }, [list, pending]);
+  if (list?.mode === "years") return <div id="journalFeed" className="ll-paint-host ll-paint-host--ready"><YearReview /></div>;
   const ready = painted && pending !== "skeleton";
   const className = `ll-paint-host${ready ? " ll-paint-host--ready" : ""}${pending === "stale" ? " ll-paint-host--stale" : ""}`;
   return (
@@ -182,12 +179,7 @@ function journalBlocks(text) {
 
 function openEntry(mode, key) {
   if (mode === "weeks") return openWeekFromTimeline(key);
-  if (mode !== "months") return openDrawer(key);
-  const [year, month] = key.split("-").map(Number);
-  pageState.cursor = new Date(year, month - 1, 15, 12);
-  renderAll();
-  switchToView("review");
-  requestAnimationFrame(() => document.querySelector("#reviewText")?.scrollIntoView({ block: "center" }));
+  return openDrawer(key);
 }
 
 function FeedEntry({ entry, mode, appended, images }) {
@@ -284,17 +276,12 @@ function FeedEmpty({ mode, month }) {
       </div>
     );
   }
-  const openReview = () => {
-    switchToView("review");
-    requestAnimationFrame(() => document.querySelector("#reviewText")?.scrollIntoView({ block: "center" }));
-  };
   return (
     <div className="feed-empty ll-polished">
       <HairlineEmpty asset="./assets/hairline/empty-journal.svg" title={t("这里，留给以后的回看", "Room for the next chapter", "Platz für das nächste Kapitel")}
         help={t("这个范围还没有文字或照片。先在今天写下一段复盘吧。", "No writing or photos here yet. Start with today's reflection.", "Noch keine Texte oder Fotos. Beginne mit der heutigen Reflexion.")} />
       {mode === "timeline" && <button type="button" className="primary-button" id="journalEmptyWriteToday" onClick={goTodayJournal}>{t("去写今日复盘", "Write today's reflection", "Heutige Reflexion schreiben")}</button>}
       {mode === "weeks" && <button type="button" className="primary-button" id="journalEmptyOpenWeek" onClick={() => switchToView("week")}>{t("打开本周视图", "Open this week", "Diese Woche öffnen")}</button>}
-      {mode === "months" && <button type="button" className="primary-button" id="journalEmptyOpenReview" onClick={openReview}>{t("打开月度复盘", "Open monthly review", "Monatsrückblick öffnen")}</button>}
     </div>
   );
 }

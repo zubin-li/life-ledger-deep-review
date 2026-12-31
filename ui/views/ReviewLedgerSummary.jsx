@@ -43,8 +43,9 @@ function monthModel() {
   const analysisEnd = todayIso.startsWith(ym) ? todayIso : monthEnd;
   const covered = coverage.months.includes(ym) && coverage.start <= `${ym}-01` && coverage.end >= analysisEnd;
   const dailyRows = covered ? (buildLedgerMonthDailyRows(ym) || []) : [];
-  const scatter = { mood: L.moodSpendScatter(dailyRows), habit: L.habitCompletionSpendScatter(dailyRows), focus: L.focusSpendScatter(dailyRows) };
-  const compare = { mood: L.moodSpendComparison(dailyRows), focus: L.focusSpendInsight(dailyRows), habit: L.habitCompletionSpendInsight(dailyRows) };
+  // Focus vs spending left the review 2026-12-31 (he does not use focus time).
+  const scatter = { mood: L.moodSpendScatter(dailyRows), habit: L.habitCompletionSpendScatter(dailyRows) };
+  const compare = { mood: L.moodSpendComparison(dailyRows), habit: L.habitCompletionSpendInsight(dailyRows) };
   const overs = L.budgetOverspendList(ledger, ym);
   const isCurrentMonth = ym === monthKey(parseDate(todayIso));
   const pending = isCurrentMonth && L.recurringPendingForMonth(ledger, ym, { lang: pageState.currentLang }).length
@@ -55,8 +56,8 @@ function monthModel() {
     : null;
   return {
     L, ledger, ym, locale, cur, money, todayIso, covered, isCurrentMonth, dailyRows, scatter, compare, overs, pending, topCategory,
-    hasCharts: Boolean(scatter.mood || scatter.habit || scatter.focus),
-    hasInsights: Boolean(compare.mood || compare.focus || compare.habit || overs.length),
+    hasCharts: Boolean(scatter.mood || scatter.habit),
+    hasInsights: Boolean(compare.mood || compare.habit || overs.length),
     hasSpending: summary.expenseMinor < 0,
     stats: [money(-summary.expenseMinor), money(summary.incomeMinor), money(summary.netMinor)],
     spendHint: temporalSpendCompareHint(L.alignedMonthSpendCompare(ledger, ym, todayIso), {
@@ -115,7 +116,6 @@ function LedgerPanel({ model, gen, host }) {
   const chips = [
     scatter.mood && ["review-scatter-mood", t("心情", "Mood", "Stimmung")],
     scatter.habit && ["review-scatter-habit", t("习惯", "Habits", "Gewohnheiten")],
-    scatter.focus && ["review-scatter-focus", t("专注", "Focus", "Fokus")],
     model.hasInsights && ["review-ledger-insights", t("洞察", "Insights", "Einblicke")],
   ].filter(Boolean);
   return (
@@ -131,7 +131,7 @@ function LedgerPanel({ model, gen, host }) {
         {stat(2, t("结余", "Net", "Saldo"))}
       </div>
       {!model.covered && !model.isCurrentMonth && (
-        <p className="money-coverage">{t("所选月的账户记录不完整；这里只显示已记录金额，暂不做支出与心情、习惯或专注的对比。", "Account records are incomplete for this month. Amounts reflect recorded entries; spending comparisons with mood, habits and focus are paused.", "Die Kontoeinträge für diesen Monat sind unvollständig. Beträge zeigen erfasste Einträge; Ausgabenvergleiche mit Stimmung, Gewohnheiten und Fokus pausieren.")}</p>
+        <p className="money-coverage">{t("所选月的账户记录不完整；这里只显示已记录金额，暂不做支出与心情或习惯的对比。", "Account records are incomplete for this month. Amounts reflect recorded entries; spending comparisons with mood and habits are paused.", "Die Kontoeinträge für diesen Monat sind unvollständig. Beträge zeigen erfasste Einträge; Ausgabenvergleiche mit Stimmung und Gewohnheiten pausieren.")}</p>
       )}
       {model.pending > 0 && <RecurringDue ym={ym} count={model.pending} />}
       {model.topCategory && (
@@ -157,15 +157,13 @@ function LedgerPanel({ model, gen, host }) {
   );
 }
 
-// Mood / habit / focus vs daily spending. Charts appear one per frame once the browser is idle (drawing all
+// Mood / habit vs daily spending. Charts appear one per frame once the browser is idle (drawing all
 // three at once janks the month switch); dot tips bind before the first chart so a dot focused mid-way works.
 const SCATTER_CHARTS = [
   { key: "mood", render: "renderMoodSpendScatterSvg", caption: ["心情与当日支出", "Mood vs daily spending", "Stimmung und Tagesausgaben"],
     legend: s => s.moodOrder.map(mood => ({ attr: { "data-mood": mood }, label: mood === "很好" ? ["很好", "Good", "Gut"] : mood === "平静" ? ["平静", "Calm", "Ruhig"] : ["低落", "Low", "Schwer"] })) },
   { key: "habit", render: "renderHabitCompletionSpendScatterSvg", caption: ["习惯完成度与当日支出", "Habit completion vs daily spending", "Gewohnheitsquote und Tagesausgaben"],
     legend: () => [{ attr: { "data-band": "high" }, label: ["习惯完成高", "High habit completion", "Hohe Gewohnheitsquote"] }, { attr: { "data-band": "low" }, label: ["习惯完成低", "Low habit completion", "Niedrige Gewohnheitsquote"] }] },
-  { key: "focus", render: "renderFocusSpendScatterSvg", caption: ["专注时长与当日支出", "Focus time vs daily spending", "Fokuszeit und Tagesausgaben"],
-    legend: () => [{ attr: { "data-band": "high" }, label: ["专注较多", "More focus time", "Mehr Fokuszeit"] }, { attr: { "data-band": "low" }, label: ["专注较少", "Less focus time", "Weniger Fokuszeit"] }] },
 ];
 
 function ScatterGrid({ model, host }) {
@@ -267,7 +265,7 @@ function MoneyAnalysis({ model }) {
     renderAll();
     requestAnimationFrame(() => document.querySelector(`#reviewLedgerSummary [data-review-money-month="${month}"]`)?.focus({ preventScroll: true }));
   };
-  return <div data-review-money-analysis=""><ReviewAnalysis ledger={model.ledger} ym={model.ym} text={languageText} lang={pageState.currentLang} locale={model.locale} onMonth={onMonth} /></div>;
+  return <div data-review-money-analysis=""><ReviewAnalysis ledger={model.ledger} ym={model.ym} text={languageText} lang={pageState.currentLang} locale={model.locale} onMonth={onMonth} todayIso={effectiveDemoTodayIso()} /></div>;
 }
 
 function ScatterEmpty() {
@@ -281,7 +279,7 @@ function ScatterEmpty() {
     <div className="review-scatter-empty ll-polished" id="reviewScatterEmptyHint">
       <HairlineEmpty asset="./assets/hairline/empty-insights.svg"
         title={t("散点图还需要一点数据", "Scatter charts need a few more days", "Streudiagramme brauchen noch Tage")}
-        help={t("连续记录心情、习惯完成与支出后，心情 / 习惯 / 专注与支出的对照图会自动出现。", "Log mood, habit completion, and spending on more days and mood, habit, and focus vs spend charts will appear.", "Erfasse an mehr Tagen Stimmung, Gewohnheiten und Ausgaben — dann erscheinen die Vergleichsdiagramme.")} />
+        help={t("连续记录心情、习惯完成与支出后，心情 / 习惯与支出的对照图会自动出现。", "Log mood, habit completion, and spending on more days and mood and habit vs spend charts will appear.", "Erfasse an mehr Tagen Stimmung, Gewohnheiten und Ausgaben — dann erscheinen die Vergleichsdiagramme.")} />
       <ul className="review-scatter-empty-steps" aria-label={t("还需要的数据", "Still needed", "Noch nötig")}>
         {steps.map(([view, label], i) => (
           <li key={view}><button type="button" className="review-scatter-empty-step" data-scatter-empty-target={view} style={{ "--step-i": i }} onClick={() => switchToView(view)}>{label}</button></li>
@@ -344,14 +342,6 @@ function insightLines({ L, money, compare, overs, ledger, ym, dailyRows }) {
       delta={deltaText(L, high, low,
         pct => t(`完成度较高日约高出 ${pct}%。`, `Higher-completion days ran about ${pct}% higher.`, `An starken Gewohnheitstagen etwa ${pct} % mehr.`),
         pct => t(`完成度较低日约高出 ${pct}%。`, `Lower-completion days ran about ${pct}% higher.`, `An schwachen Gewohnheitstagen etwa ${pct} % mehr.`))} />);
-  }
-  if (compare.focus) {
-    const { highFocusAvg: high, lowFocusAvg: low } = compare.focus;
-    lines.push(<InsightLine key="focus" className="review-ledger-focus" index={1} kicker={t("专注", "Focus", "Fokus")}
-      body={t(`专注较多日平均支出 ${money(high)}，专注较少日 ${money(low)}。`, `On your most focused days you spent ${money(high)} on average vs ${money(low)} when focus was lighter.`, `An fokussierten Tagen im Schnitt ${money(high)} Ausgaben, an ruhigeren ${money(low)}.`)}
-      delta={deltaText(L, high, low,
-        pct => t(`专注较多日约高出 ${pct}%。`, `Focused days ran about ${pct}% higher.`, `An fokussierten Tagen etwa ${pct} % mehr.`),
-        pct => t(`专注较少日约高出 ${pct}%。`, `Lighter-focus days ran about ${pct}% higher.`, `An ruhigeren Tagen etwa ${pct} % mehr.`))} />);
   }
   if (overs.length) {
     const total = money(overs.reduce((sum, row) => sum + row.overMinor, 0));

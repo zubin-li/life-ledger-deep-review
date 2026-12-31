@@ -3,7 +3,7 @@
 import { pageState } from "../page.js";
 import React, { useState } from "react";
 import { ReviewLedgerSummary } from "./ReviewLedgerSummary.jsx";
-import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewPeriodHabits, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
+import { ReviewHabitCompare, ReviewMetrics, ReviewObservations, ReviewTitle, ReviewTrendChart } from "./ReviewDashboard.jsx";
 import { ReviewDetails } from "./ReviewDetails.jsx";
 import { ReviewHealth } from "./ReviewHealth.jsx";
 import { T, L, Tx } from "../kit/T.jsx";
@@ -60,17 +60,7 @@ export function ReviewView() {
       <ReviewTrendChart />
       <div className="review-heatmap-card" id="reviewHeatmap"></div>
       <ReviewHabitCompare />
-      <ReviewPeriodHabits />
-      <section className="review-narrative monthly-reflection-panel">
-        <header className="review-narrative-header">
-          <h3 id="reviewNarrativeTitle">{"Monthly reflection"}</h3>
-          <div className="reflection-actions">
-            <span className="review-narrative-autosave" id="reviewNarrativeAutosave">{"Autosaved"}</span>
-          </div>
-        </header>
-        {" "}
-        <textarea id="reviewText" placeholder="What changed this month? What deserves to continue, and what should change next month?" />
-      </section>
+      {/* Monthly reflection removed 2026-12-31: he never writes one. Weekly/monthly habits sit under the weekday panel. */}
       <ReviewDetails />
     </section>
   );

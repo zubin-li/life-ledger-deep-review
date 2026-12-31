@@ -170,7 +170,7 @@ export function setJournalCalendarPaintLoading(loading) {
 }
 
 export async function renderTimeline() {
-  if (['weeks','months','timeline'].includes(pageState.journalMode)) {
+  if (['weeks','years','timeline'].includes(pageState.journalMode)) {
     const version = ++pageState.timelineRenderVersion;
     await window.LifeLedgerViews.journalFeed(version);
     return;
