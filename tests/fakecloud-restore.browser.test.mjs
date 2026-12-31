@@ -1,6 +1,7 @@
 // Restoring and undoing in the synced edition: the page is loaded again and pulls first, and the cloud ends with what was
 // restored. Against the local stand-in for the cloud. Everything is fictional.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test, { after, before } from "node:test";
@@ -18,6 +19,7 @@ before(async () => {
 after(async () => { await browser?.close(); if (cloud) try { process.kill(-cloud.pid, "SIGTERM"); } catch { cloud.kill("SIGTERM"); } });
 
 const FILE = logs => ({ format: "life-ledger-backup", schemaVersion: 4, scope: "all", exportedAt: "2026-12-30T12:00:00.000Z", data: { habits: [], logs } });
+const PHOTO = readFileSync(new URL("../public/assets/demo-memories/run-park.jpg", import.meta.url));
 const day = note => ({ completed: [], note });
 const WALL = { wall2: [{ id: "11111111-1111-4111-8111-111111111111", x: 30, y: 60 }] };
 const synced = page => page.waitForFunction(() => LifeLedgerCore.cloud.syncReady() && !LifeLedgerCore.cloud.runtime.state.dirty && !Boolean(LifeLedgerCore.cloud.push.inflight), null, { timeout: 20000 });
@@ -27,7 +29,7 @@ const loaded = async page => { await page.waitForFunction(() => window.LifeLedge
 
 async function start(logs) {
   const context = await browser.newContext(), page = await context.newPage();
-  await page.addInitScript(() => localStorage.setItem("life-ledger-language", "en"));
+  await page.addInitScript(() => { localStorage.setItem("life-ledger-language", "en"); localStorage.setItem("life-ledger-today-cards-onboarding-dismissed", "1"); });
   await page.goto(base);
   await loaded(page);
   await synced(page);
@@ -45,6 +47,12 @@ const replaced = async (page, button) => {
   await Promise.all([page.waitForEvent("load"), page.locator(button).click()]);
   await loaded(page);
   await synced(page);
+};
+const addToWall = async page => {
+  await page.evaluate(() => LifeLedgerTodayCards.show("wall"));
+  await page.locator("#tcEditToggle").click();
+  await page.locator('#todayView > [data-card="wall"] [data-tc="settings"]').click();
+  await page.locator(".tw-wall-files").first().setInputFiles({ name: "example.jpg", mimeType: "image/jpeg", buffer: PHOTO });
 };
 const cloudTest = (name, run) => test(name, { skip: !hasPlaywright, timeout: 60000 }, run);
 
@@ -87,6 +95,44 @@ cloudTest("an upload still on its way is waited for: it does not delete again wh
   await page.waitForFunction(() => Boolean(LifeLedgerCore.cloud.push.inflight));
   await replaced(page, "#restoreImport");
   assert.deepEqual([await here(page), (await inCloud(page)).logs], [{ "2020-01-01": "one" }, { "2020-01-01": "one" }]);
+  await page.context().close();
+});
+
+cloudTest("a wall photo still being uploaded: the restore is refused, and the photo gets its place in the list", async () => {
+  const page = await start({ "2020-01-01": day("one") });
+  let release;
+  const held = new Promise(done => { release = done; });
+  await page.route("**/api/wall/**", async route => { if (route.request().method() === "PUT") { await held; return route.fulfill({ status: 200, json: {} }); } return route.continue(); });
+  await addToWall(page);
+  await pick(page, FILE({ "2020-02-02": day("restored") }));
+  await page.locator("#restoreImport").click();
+  await page.waitForFunction(() => window.said);
+  assert.match(await page.evaluate(() => window.said), /photo wall is still saving/);
+  release();
+  await page.waitForFunction(() => LifeLedgerData.read().wallMedia.wall?.length === 1);
+  await synced(page);
+  assert.deepEqual(await here(page), { "2020-01-01": "one" });
+  await page.evaluate(() => LifeLedgerPage.openBackupDialog("import"));
+  await pick(page, FILE({ "2020-02-02": day("restored") }));
+  await replaced(page, "#restoreImport");
+  assert.deepEqual([await here(page), (await inCloud(page)).wall.wall.length], [{ "2020-02-02": "restored" }, 1]);
+  await page.context().close();
+});
+
+cloudTest("a wall photo whose upload never ends does not block restoring for good: a reload is enough", async () => {
+  const page = await start({ "2020-01-01": day("one") });
+  await page.route("**/api/wall/**", route => { if (route.request().method() !== "PUT") return route.continue(); }); // never answered
+  await addToWall(page);
+  await pick(page, FILE({ "2020-02-02": day("restored") }));
+  await page.locator("#restoreImport").click();
+  await page.waitForFunction(() => window.said);
+  assert.match(await page.evaluate(() => window.said), /reload the page and try again/);
+  await page.reload();
+  await loaded(page);
+  await synced(page);
+  await pick(page, FILE({ "2020-02-02": day("restored") }));
+  await replaced(page, "#restoreImport");
+  assert.deepEqual(await here(page), { "2020-02-02": "restored" });
   await page.context().close();
 });
 

@@ -40,6 +40,16 @@ async function pageLoads() {
   return fetch(location.href, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000) }).then(answer => answer.ok || answer.type === "opaqueredirect", () => false);
 }
 
+// Work that writes into the records only when it is done, such as a photo upload: a restore is refused until then. Work
+// that never ends goes with a reload, which the refusal says.
+const running = new Set();
+export function unfinished(work) {
+  running.add(work);
+  const done = () => { running.delete(work); };
+  work.then(done, done);
+  return work;
+}
+
 const NOTICE = "life-ledger-notice-after-reload";
 // important: a dialog that stays until it is read, instead of the short notice at the bottom.
 export const noticeAfterReload = (message, important = false) => { try { sessionStorage.setItem(NOTICE, JSON.stringify({ message, important })); } catch { /* no notice */ } };
@@ -61,6 +71,7 @@ export function replaceAndReload({ prepare, build, after, waitForSync = true }) 
     let replaced = false;
     try {
       if (!pageState.stateStorage.replaceAll) throw Object.assign(new Error("older storage file"), { notice: languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.") });
+      if (waitForSync && running.size) throw Object.assign(new Error("a photo is on its way"), { notice: languageText("照片墙还在处理照片，没有改动。请等它完成后再试。如果一直不完成，请刷新页面再试；那张照片要重新添加。", "A photo wall is still saving a photo; nothing was changed. Try again when it is done. If it never is, reload the page and try again; that photo has to be added again.", "Eine Fotowand speichert noch ein Foto; nichts wurde geändert. Bitte danach erneut versuchen. Falls es nie fertig wird: Seite neu laden und erneut versuchen; dieses Foto muss neu hinzugefügt werden.") });
       if (!await pageLoads()) throw Object.assign(new Error("page does not load"), { notice: languageText("现在连不上服务器，没有改动。请联网后再试。", "The server cannot be reached; nothing was changed. Try again when you are online.", "Der Server ist nicht erreichbar; nichts wurde geändert. Bitte online erneut versuchen.") });
       if (!await pageState.coreCloud.pause(waitForSync ? undefined : 0) && waitForSync) throw Object.assign(new Error("sync is busy"), { notice: languageText("还在同步，没有改动。请稍后再试。", "Still syncing; nothing was changed. Try again in a moment.", "Synchronisierung läuft noch; nichts wurde geändert. Bitte gleich erneut versuchen.") });
       const prepared = await prepare?.();

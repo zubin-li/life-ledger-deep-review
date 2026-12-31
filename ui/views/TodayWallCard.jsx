@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { readData, renderView, updateData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
 import { checkSampleUnchanged } from "../demo.js";
-import { inTurn } from "../replace-records.js";
+import { unfinished } from "../replace-records.js";
 import { useTw } from "./today-widget-text.js";
 import { NS, readPref, savePref } from "./today-prefs.js";
 import { Art } from "./TodayWidgetShells.jsx";
@@ -77,8 +77,7 @@ function makeWall(id, suffix) {
       },
     };
   })();
-  // In turn: a restore that ran meanwhile would not know of the photo, and its list would miss it.
-  const store = { all: () => (cloudOn() ? cloud : local).all(), put: row => (cloudOn() ? inTurn(() => cloud.put(row)) : local.put(row)), delete: key => (cloudOn() ? inTurn(() => cloud.delete(key)) : local.delete(key)) };
+  const store = { all: () => (cloudOn() ? cloud : local).all(), put: row => (cloudOn() ? cloud : local).put(row), delete: key => (cloudOn() ? cloud : local).delete(key) };
   const listeners = new Set();
   const PREFS = "life-ledger-wall-prefs" + suffix;
   let at = 0;
@@ -106,7 +105,9 @@ function makeWall(id, suffix) {
         else if (!failed) w.retries = 0;
       }).catch(() => { w.loaded = false; });
     },
-    async add(files) {
+    // The record gets a photo's entry only after the upload: until then no restore may replace the records.
+    add: files => unfinished(w.addFiles(files)),
+    async addFiles(files) {
       try {
         if (w.rows.length + files.length > 20) throw new Error("invalid");
         const ok = f => f.size && f.size <= 50 * 1024 * 1024 && (/^image\/(jpeg|png|webp|gif)$/.test(f.type) || (/^video\//.test(f.type) && document.createElement("video").canPlayType(f.type)));
@@ -119,7 +120,8 @@ function makeWall(id, suffix) {
       finally { w.emit(); void checkSampleUnchanged(); }
     },
     commit() { const row = w.rows[w.at]; if (row) store.put(row).catch(() => {}); w.emit(); },
-    async remove() {
+    remove: () => unfinished(w.removeShown()),
+    async removeShown() {
       const row = w.rows[w.at];
       if (!row) return;
       // Kept on screen when the delete failed, so it does not come back later by surprise (M5-17).
