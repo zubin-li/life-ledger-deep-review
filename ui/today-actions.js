@@ -7,7 +7,7 @@ import { tr, languageText } from "./i18n.js";
 import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
 import { dictationWriter, endWeekDictation, cardWeek } from "./week-follow.js";
 import { syncWeekReviewEmptyHint } from "./week-journal.js";
-import { openMoodReasonDialog, setDailyToolPage } from "./views/DailyToolCard.jsx";
+import { openMoodReasonDialog, setDailyToolPage, shownDay } from "./views/DailyToolCard.jsx";
 import { showToast } from "./toast-store.js";
 import { renderDrawer, drawerIsOpen } from "./views/DayDrawer.jsx";
 import { renderAll, setJournalCalendarPaintLoading, renderTimeline, autoGrowTextarea } from "./page-render.js";
@@ -127,6 +127,7 @@ let voiceTarget = null;
 function appendToField(field, text) {
   const value = field.value.trimEnd();
   field.value = value ? `${value}\n${text.trim()}` : text.trim();
+  field.dataset.composing = ""; // text set from code ends a word that is being composed; Chromium sends no event for it
   field.dispatchEvent(new Event("input", { bubbles: true }));
   autoGrowTextarea?.(field);
 }
@@ -142,11 +143,11 @@ export function dictateInto(field, button) {
   recognition.interimResults = false;
   recognition.continuous = true;
   // The day note field is reused when the day changes: text spoken for one day is saved to that day (M5-26).
-  const targetDay = field.id === "homeDayNote" ? pageState.selectedPlanningDate : "";
+  const targetDay = field.id === "homeDayNote" ? shownDay(field) : "";
   recognition.onresult = event => {
     const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join("");
     if (!text.trim()) return;
-    if (!targetDay || targetDay === pageState.selectedPlanningDate) { appendToField(field, text); return; }
+    if (!targetDay || targetDay === shownDay(field)) { appendToField(field, text); return; }
     updateData(data => { const note = (getLog(targetDay).note || "").trimEnd(); data.logs[targetDay] = { ...getLog(targetDay), note: note ? `${note}\n${text.trim()}` : text.trim() }; });
   };
   recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
