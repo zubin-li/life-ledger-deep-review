@@ -1,7 +1,8 @@
 // Timeline → "Year in review" (2026-12-31, replaced the Monthly tab). Like the weekly tab it is a place to write:
-// every year with data, newest first, all expanded (only a handful of years). Each year: the reflection he writes
-// (data.reviews["2026"], next to the monthly "2026-12" keys), then that year's figures from what is recorded.
-import React, { useLayoutEffect, useRef } from "react";
+// a timeline of years, newest first (2026, 2025, 2024 …), all expanded. Each year has two pages side by side,
+// switched by tabs or a horizontal swipe: the reflection he writes (data.reviews["2026"], next to the monthly
+// "2026-12" keys) and that year's figures from what is recorded.
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { readData, updateData, useData } from "../data-store.js";
 import { useReflection } from "../reflection.jsx";
 import { pageState } from "../page.js";
@@ -16,11 +17,13 @@ import { effectiveDemoTodayIso } from "../demo.js";
 const t = (...args) => languageText(...args);
 const pad = n => String(n).padStart(2, "0");
 
+// Every year from the earliest record (or text) to now, and always last year too, so an older year in review can
+// be written down even before that year has any data here.
 function yearsWithData(data, thisYear) {
-  const keys = [...Object.keys(data.logs || {}), ...Object.keys(data.health?.steps || {}), ...(data.ledger?.transactions || []).map(tx => tx.date || "")];
-  const years = new Set([thisYear]);
-  for (const k of keys) if (/^\d{4}-/.test(k) && Number(k.slice(0, 4)) <= thisYear) years.add(Number(k.slice(0, 4)));
-  return [...years].sort((a, b) => b - a);
+  const keys = [...Object.keys(data.logs || {}), ...Object.keys(data.health?.steps || {}), ...Object.keys(data.reviews || {}), ...(data.ledger?.transactions || []).map(tx => tx.date || "")];
+  let first = thisYear - 1;
+  for (const k of keys) if (/^\d{4}/.test(k)) { const y = Number(k.slice(0, 4)); if (y >= 1990 && y < first) first = y; }
+  return Array.from({ length: thisYear - first + 1 }, (_, i) => thisYear - i);
 }
 
 // Pure: everything the year page shows. Exported for tests.
@@ -105,6 +108,10 @@ export function YearReview() {
 
 function YearCard({ year, data, todayIso }) {
   const { ledger, L } = ledgerNow(data);
+  const [page, setPage] = useState(0);
+  const strip = useRef(null);
+  const go = i => { setPage(i); strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: "smooth" }); };
+  const onScroll = e => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i !== page) setPage(i); };
   const m = yearModel(data, year, todayIso, ledger, L);
   const locale = pageState.i18n?.[pageState.currentLang]?.locale || "de-DE";
   const money = minor => L ? L.formatMoney(minor, ledger.settings.defaultCurrency, locale, { maximumFractionDigits: 0, minimumFractionDigits: 0 }) : "—";
@@ -123,13 +130,17 @@ function YearCard({ year, data, todayIso }) {
       <header className="year-review-head">
         <h2 id={`yearReviewTitle-${year}`}>{t(`${year} 年终总结`, `${year} in review`, `Jahresrückblick ${year}`)}</h2>
         <span className="year-review-span">{`${year}-01-01 — ${m.last}`}</span>
+        <div className="year-review-tabs" role="tablist">
+          {[t("总结", "Summary", "Rückblick"), t("统计", "Numbers", "Zahlen")].map((label, i) => (
+            <button key={i} type="button" role="tab" data-year-page={i} aria-selected={String(page === i)} onClick={() => go(i)}>{label}</button>
+          ))}
+        </div>
       </header>
+      <div className="year-review-pages" data-page={page} ref={strip} onScroll={onScroll}>
       <section className="year-review-writing">
-        <h3>{t("我的总结", "In my words", "In meinen Worten")}</h3>
         <YearReflection year={year} saved={data.reviews?.[String(year)] || ""} />
       </section>
       <section className="year-review-figures">
-      <h3>{t("这一年的数据", "This year in numbers", "Das Jahr in Zahlen")}</h3>
       <dl className="year-review-stats">{stats.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {m.moods.length > 0 && (
         <section className="year-review-moods">
@@ -153,6 +164,7 @@ function YearCard({ year, data, todayIso }) {
         </table>
       </section>
       </section>
+      </div>
     </article>
   );
 }
