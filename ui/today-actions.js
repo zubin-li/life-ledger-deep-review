@@ -138,7 +138,7 @@ function canPress(button) {
   if (document.hidden || !box || button.closest("[inert]")) return false;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   const hit = document.elementFromPoint(x, y);
-  if (hit) return button.contains(hit) || Boolean(hit.closest(".toast, .main-nav, .topbar, .focus-mini-player, .tc-edit-toggle, .ll-drag"));
+  if (hit) return button.contains(hit) || Boolean(hit.closest(".toast, .sidebar, .topbar, .focus-mini-player, .tc-edit-toggle, .ll-drag"));
   // Scrolled away: whatever is open on top of the page is fixed to the window and covers its middle, the page itself is not fixed.
   for (let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2); el; el = el.parentElement) if (getComputedStyle(el).position === "fixed") return false;
   return true;
