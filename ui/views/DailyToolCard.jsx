@@ -84,8 +84,8 @@ function JournalPage({ page, live }) {
     };
     const input = event => {
       if (event?.isComposing || field.dataset.composing === "1") return;
-      // A dropped word: WebKit still puts its end into the field, Chromium just forgets it. Anything else is new text.
-      if (field.dataset.composing === "dropped" && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
+      // A word from another day: WebKit still puts its end into the field, Chromium just forgets it. Anything else is new text.
+      if ((field.dataset.composing === "dropped" || field.dataset.composeDate !== shownDay(field)) && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
       field.dataset.composing = "";
       overflow();
       const day = shownDay(field);

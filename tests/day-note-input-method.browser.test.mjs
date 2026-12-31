@@ -181,3 +181,14 @@ both("dictated text in the middle of a word: all of it is saved, and a newer not
   await write(ime, ["xie xie", "谢谢"]);
   assert.equal(await note(page), "手机上写的谢谢");
 });
+
+both("dictated text and then another day in the middle of a word: its end does not get into the new day", async (page, ime, mac) => {
+  await page.evaluate(day => LifeLedgerData.update(data => { data.logs[day] = { completed: [], note: "昨天" }; }), YESTERDAY);
+  await page.locator("#journalDictate").click();
+  await page.locator("#homeDayNote").click();
+  await ime.begin("jin tian");
+  await page.evaluate(() => { window.speech.say("Spoken"); LifeLedgerPage.shiftPlanningDay(-1); });
+  await page.waitForTimeout(100);
+  await ime.finish("今天"); // in Chromium a new word by now, see above
+  assert.deepEqual([await note(page), await note(page, YESTERDAY)], ["jin tian\nSpoken", mac ? "昨天" : "昨天今天"]);
+});
