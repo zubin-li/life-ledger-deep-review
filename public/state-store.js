@@ -41,13 +41,14 @@
     "life-ledger-restore-safety-v1", "life-ledger-earlier-records", "life-ledger-sync-base-v1",
     "life-ledger-restore-safety-v1-demo-showcase-v1", "life-ledger-sync-base-v1-local",
     "life-ledger-restore-safety-v1-history", "life-ledger-restore-safety-v1-demo-showcase-v1-history",
+    "life-ledger-clearing", "life-ledger-clearing-demo-showcase-v1",
   ]);
   const memory = new Map();
   const pending = new Map();
   const persisted = new Map();
   const flushWaiters = [];
   let db = null;
-  let writing = false;
+  let writing = false, sealed = false;
   let lastError = null;
   let errorHandler = null;
 
@@ -133,6 +134,26 @@
     document.body.append(box);
   }
 
+  async function put(batch, options) {
+    const tx = db.transaction(STORE, "readwrite", options);
+    const store = tx.objectStore(STORE);
+    // Compare and write in the same IDB transaction: another tab's newer full copy must
+    // never be overwritten by this tab's stale in-memory copy. Reload to reconcile.
+    for (const [key, value] of batch) {
+      const check = store.get(key);
+      check.onsuccess = () => {
+        if ((check.result ?? null) !== (persisted.get(key) ?? null)) {
+          lastError = new Error("Records changed in another window. Reload before saving.");
+          tx.abort();
+          return;
+        }
+        value === null ? store.delete(key) : store.put(value, key);
+      };
+    }
+    await done(tx);
+    for (const [key, value] of batch) value === null ? persisted.delete(key) : persisted.set(key, value);
+  }
+
   async function drain() {
     writing = true;
     let reopened = false;
@@ -140,23 +161,7 @@
       const batch = [...pending];
       pending.clear();
       try {
-        const tx = db.transaction(STORE, "readwrite");
-        const store = tx.objectStore(STORE);
-        // Compare and write in the same IDB transaction: another tab's newer full copy must
-        // never be overwritten by this tab's stale in-memory copy. Reload to reconcile.
-        for (const [key, value] of batch) {
-          const check = store.get(key);
-          check.onsuccess = () => {
-            if ((check.result ?? null) !== (persisted.get(key) ?? null)) {
-              lastError = new Error("Records changed in another window. Reload before saving.");
-              tx.abort();
-              return;
-            }
-            value === null ? store.delete(key) : store.put(value, key);
-          };
-        }
-        await done(tx);
-        for (const [key, value] of batch) value === null ? persisted.delete(key) : persisted.set(key, value);
+        await put(batch);
         lastError = null;
       } catch (error) {
         // Keep the unsaved values (unless a newer one is queued) so the next save retries them.
@@ -175,6 +180,44 @@
     flushWaiters.splice(0).forEach(resolve => resolve(lastError));
   }
 
+  // Replaces whole records: everything build() returns ({ key: text, or null to delete }) in one write, or nothing.
+  // build() runs when no other write is out, so it sees every save made before. After that this page writes nothing
+  // more, whatever still runs in it: the caller reloads. False when build() returned nothing; throws when the write
+  // failed, and then the page goes on as before.
+  async function replaceAll(build) {
+    while (writing) await new Promise(resolve => flushWaiters.push(resolve));
+    if (sealed) throw new Error("Already replaced");
+    const values = build();
+    if (!values) return false;
+    const entries = Object.entries(values);
+    if (!db) { replaceInLocalStorage(entries); return sealed = true; }
+    for (const [key] of entries) if (!BIG_KEYS.has(key) && !memory.has(key)) throw new Error(`Not a record key: ${key}`);
+    writing = true;
+    const write = () => put(new Map([...pending, ...entries]), { durability: "strict" });
+    try {
+      await write().catch(async error => {
+        if (error?.name !== "InvalidStateError") throw error;
+        db = await openDb();
+        return write();
+      });
+      sealed = true;
+      pending.clear();
+    } finally {
+      writing = false;
+      if (pending.size) void drain();
+      else flushWaiters.splice(0).forEach(resolve => resolve(lastError));
+    }
+    return true;
+  }
+
+  // Without IndexedDB: one by one, deletions last, so that a whole copy exists at every moment.
+  function replaceInLocalStorage(entries) {
+    const before = entries.map(([key]) => [key, root.localStorage.getItem(key)]);
+    const put = ([key, value]) => value === null ? root.localStorage.removeItem(key) : root.localStorage.setItem(key, value);
+    try { [...entries].sort((a, b) => (a[1] === null) - (b[1] === null)).forEach(put); }
+    catch (error) { before.forEach(put); throw error; }
+  }
+
   function queue(key, value) {
     pending.set(key, value);
     if (!writing) void drain();
@@ -185,13 +228,16 @@
       if (!db || !BIG_KEYS.has(key)) return root.localStorage.getItem(key);
       return memory.has(key) ? memory.get(key) : null;
     },
+    replaceAll,
     setItem(key, value) {
+      if (sealed) return;
       if (!db || !BIG_KEYS.has(key)) return root.localStorage.setItem(key, value);
       memory.set(key, String(value));
       queue(key, String(value));
     },
     removeItem(key) {
-      if (!db || !BIG_KEYS.has(key)) return root.localStorage.removeItem(key);
+      if (sealed) return;
+      if (!db || !(BIG_KEYS.has(key) || memory.has(key))) return root.localStorage.removeItem(key);
       memory.delete(key);
       queue(key, null);
     },
