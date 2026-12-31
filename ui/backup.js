@@ -7,7 +7,7 @@ import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderDrawer } from "./views/DayDrawer.jsx";
 import { renderAll, pulseModalDialog } from "./page-render.js";
-import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, sampleRecordsUnchanged } from "./demo.js";
+import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, sampleRecordsUnchanged, checkSampleUnchanged } from "./demo.js";
 import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
 import { syncWeekCollapseState } from "./week-collapse.js";
 import { reloadReminders } from "./reminders.js";
@@ -484,6 +484,7 @@ export async function undoLastRestore() {
     renderAll();
     if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
     showToast(tr("toast.restoreUndone"));
+    void checkSampleUnchanged(); // the sample may be back: its notice needs the answer
   } catch (error) {
     if (!validated) pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
     if (undoApplied && beforeUndoState && JSON.stringify(readData()) === undoReplacementText) {

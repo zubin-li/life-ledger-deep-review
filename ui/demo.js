@@ -51,8 +51,11 @@ export function sampleLooksUnchanged() {
   return shown.unchanged;
 }
 // The deciding check: photos first, then the records with nothing awaited in between.
+let noticeFollows = false;
 export async function checkSampleUnchanged() {
   if (!isDemoWorkspaceActive()) return false;
+  // From now on the notice follows every save: its buttons go away with the first change.
+  if (!noticeFollows) { noticeFollows = true; store().subscribe(renderDemoNotice); }
   ownMedia = await hasOwnMedia();
   renderDemoNotice();
   return !ownMedia && sampleRecordsUnchanged();

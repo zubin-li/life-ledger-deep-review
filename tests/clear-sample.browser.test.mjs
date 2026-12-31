@@ -309,6 +309,20 @@ both("a complete restore replaces a changed sample entirely, and undoing it brin
   await assertKept(page);
 });
 
+both("undoing a restore over an unchanged sample offers to clear it again, until something is changed", async page => {
+  await clear(page).waitFor({ state: "visible" });
+  await restoreFile(page, { ...DAY_FILE, scope: "all" });
+  await page.reload();
+  await page.locator(".main-nav > .nav-item").first().waitFor({ state: "attached" });
+  await page.evaluate(() => LifeLedgerPage.openBackupDialog("import"));
+  await page.locator("#undoRestore").click();
+  await page.waitForFunction(() => LifeLedgerData.read().meta?.demo?.active);
+  await page.evaluate(() => document.querySelector("#exportDialog").close());
+  await clear(page).waitFor({ state: "visible", timeout: 5000 });
+  await update(page, WRITE);
+  await assertKept(page);
+});
+
 both("a synced workspace is never cleared, with either cloud provider", async page => {
   for (const [cloudMode, hostedCloudMode] of [[true, false], [true, true]]) {
     await clear(page).waitFor({ state: "visible" });
