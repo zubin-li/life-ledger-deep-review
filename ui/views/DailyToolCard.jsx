@@ -64,10 +64,10 @@ function JournalPage({ page, live }) {
       field.dataset.date = date;
       if (composing) { // the day changed under it: what is in the field stays with the day it was written for
         field.dataset.composing = "dropped";
-        const text = field.value;
+        const text = syncEditorInput(field, getLog(day).note);
         updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       }
-      field.value = getLog(date).note || "";
+      field.value = field.dataset.baseline = getLog(date).note || "";
     }
     field.disabled = future;
     section.current.classList.toggle("future-locked", future);
@@ -86,8 +86,9 @@ function JournalPage({ page, live }) {
       if (field.dataset.composing === "dropped" && ["deleteCompositionText", "insertFromComposition"].includes(event?.inputType)) return;
       field.dataset.composing = "";
       overflow();
-      if (isFutureDate(pageState.selectedPlanningDate)) return;
-      const day = pageState.selectedPlanningDate, text = field.value;
+      const day = field.dataset.date; // the day whose note is shown
+      if (isFutureDate(day)) return;
+      const text = syncEditorInput(field, getLog(day).note); // the note may have changed meanwhile (sync)
       updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
       clearTimeout(pulse);
       pulse = setTimeout(() => restart(badge.current, "is-saved", 900), 380);
@@ -99,7 +100,7 @@ function JournalPage({ page, live }) {
     const end = () => {
       field.dataset.composing = "";
       if (field.dataset.composeDate === field.dataset.date) input();
-      else field.value = getLog(field.dataset.date).note || ""; // the end of a word from another day
+      else field.value = field.dataset.baseline = getLog(field.dataset.date).note || ""; // the end of a word from another day
     };
     field.addEventListener("compositionstart", start);
     field.addEventListener("compositionend", end);

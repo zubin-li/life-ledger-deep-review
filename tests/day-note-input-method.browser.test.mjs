@@ -95,9 +95,27 @@ both("a redraw does not cut off the word being written", async (page, ime) => {
   await ime.begin("hen hao");
   await page.evaluate(() => { LifeLedgerData.update(data => { data.reviews["2026-12"] = "Example"; }); LifeLedgerPage.renderAll(); });
   await page.waitForTimeout(100);
+  assert.equal(await page.locator("#homeDayNote").inputValue(), "今天hen hao");
   await ime.finish("很好");
   assert.deepEqual([await note(page), await page.locator("#homeDayNote").inputValue()], ["今天很好", "今天很好"]);
 });
+
+for (const [name, day] of Object.entries({ "the end of the word": 0, "another day": -1 })) {
+  both(`a newer note that a sync brings in the middle of a word is kept beside the text, at ${name}`, async (page, ime) => {
+    await write(ime, ["jin tian", "今天"]);
+    await ime.begin("hen hao");
+    await page.evaluate(day => {
+      LifeLedgerData.update(data => { data.logs[day] = { ...data.logs[day], note: "手机上写的\n今天" }; });
+      LifeLedgerPage.renderAll();
+    }, TODAY);
+    await page.waitForTimeout(100);
+    if (day) await page.evaluate(day => LifeLedgerPage.shiftPlanningDay(day), day);
+    else await ime.finish("很好");
+    await page.waitForTimeout(100);
+    // Both texts, as the other fields for this note do when they cannot be joined.
+    assert.equal(await note(page), `手机上写的\n今天\n\n今天${day ? "hen hao" : "很好"}`);
+  });
+}
 
 both("another day in the middle of a word: what was written stays with its day, and writing goes on in the new one", async (page, ime, mac) => {
   await page.evaluate(day => LifeLedgerData.update(data => { data.logs[day] = { completed: [], note: "昨天" }; }), YESTERDAY);
@@ -114,4 +132,11 @@ both("another day in the middle of a word: what was written stays with its day, 
   await page.keyboard.type(" ok");
   await write(ime, ["hao", "好"]);
   assert.deepEqual([await note(page), await note(page, YESTERDAY)], ["今天hen hao", `${now} ok好`]);
+});
+
+both("text goes to the day the field shows, also when another day was selected without a redraw", async (page, ime) => {
+  await write(ime, ["jin tian", "今天"]);
+  await page.evaluate(day => { LifeLedgerData.update(data => { data.logs[day] = { completed: [], note: "昨天" }; }); LifeLedgerPage.page.selectedPlanningDate = day; }, YESTERDAY);
+  await write(ime, ["hen hao", "很好"]);
+  assert.deepEqual([await note(page), await note(page, YESTERDAY)], ["今天很好", "昨天"]);
 });
