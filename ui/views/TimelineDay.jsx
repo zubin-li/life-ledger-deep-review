@@ -138,7 +138,7 @@ function DayPage({ date }) {
     if (field.value !== text) status.current.textContent = "";
     setEditorText(field, text); field.dataset.baseline = text; field.dataset.date = date;
   };
-  const forgetIfChanged = () => { if ((getLog(date).note || "") !== note.current.dataset.baseline) forgetSaves(note.current); };
+  const forgetIfChanged = () => { if ((getLog(date).note || "") !== note.current.dataset.baseline) { forgetSaves(note.current); status.current.textContent = ""; } };
   // The only writer of the field: a defaultValue would follow the records by itself while nothing was typed yet.
   // With every redraw, but never under someone who is writing: their next character merges, leaving the field catches up.
   useLayoutEffect(() => {
