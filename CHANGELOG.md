@@ -5,7 +5,7 @@ All notable changes are documented here.
 ## [Unreleased]
 
 - Journal, calendar layout: the note you are writing keeps its cursor and an unfinished word when the page is drawn again, for example after a sync. What arrived in the meantime is shown as soon as you leave the field.
-- Review: a monthly reflection written over the end of the month stays in its month, and a month you opened yourself is not changed at midnight any more (except the month that just ended, when you choose it in the first minute after midnight).
+- Review and Today: a month you opened yourself in Review or in the calendar is not changed at midnight any more (except the month that just ended).
 - Yesterday, chosen right after midnight, stays chosen. In the hosted edition, Quick record pressed right after midnight belongs to the new day when Today showed the current day.
 
 - Backup: habits from the original starter set stay after a restore, or after undoing one; the next launch used to replace them with the current starter habits (#112).

@@ -21,11 +21,6 @@ function goOnWith(field) {
   if (card && field.value) edits[card] = { week: cardWeek(card), over: false };
 }
 
-// The calendar shows the month that has just ended. It moves on once nobody is writing that month's review.
-let monthWaits = null; // { cursor, time } as it was then: whoever chooses a month in the meantime changes one of them
-// The cursor counts also while the user is in another window: document.activeElement stays the field.
-const writingMonth = () => document.body.dataset.activeView === "review" && (document.activeElement?.id === "reviewText" || composingIn?.id === "reviewText");
-
 export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
 export const weekDictating = () => dictating;
 
@@ -41,16 +36,7 @@ export function followNewDay() {
   }
   if (now !== shownToday && pageState.selectedPlanningDate === shownToday) {
     pageState.selectedPlanningDate = now;
-    if (monthKey(pageState.cursor) === shownToday.slice(0, 7)) {
-      pageState.cursor.setDate(1); // a mark: every step to a month ends on the 15th
-      monthWaits = { cursor: pageState.cursor, time: +pageState.cursor };
-    }
-  }
-  if (monthWaits && (pageState.cursor !== monthWaits.cursor || +pageState.cursor !== monthWaits.time)) monthWaits = null;
-  if (monthWaits && (monthKey(pageState.cursor) === now.slice(0, 7) || !writingMonth())) {
-    pageState.cursor = parseDate(now);
-    monthWaits = null;
-    changed = true;
+    if (monthKey(pageState.cursor) === shownToday.slice(0, 7)) pageState.cursor = parseDate(now);
   }
   if (!changed) return;
   if (pageState.selectedWorkspaceWeek === shownWeek) pageState.selectedWorkspaceWeek = week;
