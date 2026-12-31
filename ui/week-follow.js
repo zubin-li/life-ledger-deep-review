@@ -12,6 +12,14 @@ let shownToday = isoDate(new Date()), shownWeek = isoWeekKey(new Date());
 const edits = { reflection: null, goal: null }; // { week, over } of the text being typed in that card
 let dictating = false; // the browser listens for the weekly reflection
 
+const cardOf = target => target?.id === "weeklyOutputText" ? "reflection" : target?.id === "weeklyGoalInput" || target?.id === "weeklyGoalForm" ? "goal" : "";
+// The cursor is in a text: that text is being edited, before the first new character. The week always comes from
+// cardWeek(), never from the field: opening a week focuses the field before it is redrawn.
+function goOnWith(field) {
+  const card = cardOf(field);
+  if (card && field.value) edits[card] = { week: cardWeek(card), over: false };
+}
+
 export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
 export const weekDictating = () => dictating;
 
@@ -43,6 +51,7 @@ export function chooseWeek(key) {
   shownWeek = isoWeekKey(new Date());
   edits.reflection = edits.goal = null;
   renderWeeklyWorkspace(); // also for the week already on screen: a card may still have been on another one
+  setTimeout(() => goOnWith(document.activeElement)); // once drawn: the Mac menu leaves the cursor where it is
 }
 
 // The Week page goes out of sight, perhaps with the cursor still in a field: what was typed there is finished.
@@ -64,20 +73,21 @@ export function dictationWriter(field, append, listening = false) {
 export function endWeekDictation() { dictating = false; }
 
 export function bindWeekEdits() {
-  // The week always comes from cardWeek(), never from the field: opening a week focuses the field before it is redrawn.
-  const cardOf = target => target.id === "weeklyOutputText" ? "reflection" : target.id === "weeklyGoalInput" || target.id === "weeklyGoalForm" ? "goal" : "";
   // Before a new edit takes effect, so its first character is already in the right week.
   // An input method starts with compositionstart, in WebKit even before the key.
   for (const type of ["focusin", "keydown", "compositionstart", "beforeinput"]) document.addEventListener(type, event => { if (cardOf(event.target)) followNewDay(); }, true);
-  // Going back into a text goes on with it, before the first new character.
-  document.addEventListener("focusin", event => {
+  document.addEventListener("focusin", event => goOnWith(event.target));
+  // A word being composed with an input method is an edit until it is done. WebKit empties the field in between.
+  let composing = false;
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => {
     const card = cardOf(event.target);
-    if (card && event.target.value) edits[card] = { week: cardWeek(card), over: false };
+    composing = type === "compositionstart";
+    if (card) edits[card] = { week: cardWeek(card), over: !composing && !event.target.value };
   });
   // Dictated text arrives as an input event from code (isTrusted false).
   document.addEventListener("input", event => {
     const card = event.isTrusted && cardOf(event.target);
-    if (card) edits[card] = { week: cardWeek(card), over: !event.target.value };
+    if (card) edits[card] = { week: cardWeek(card), over: !composing && !event.target.value };
   });
   for (const type of ["submit", "focusout"]) document.addEventListener(type, event => {
     const edit = edits[cardOf(event.target)];
