@@ -1,7 +1,7 @@
 // #113: a word from an input method that is still unfinished when the user leaves the window, midnight passes, or
 // dictation writes into its field.
 import assert from "node:assert/strict";
-import { both, comeBack, compose, dictate, goals, leaveWindow, openEditor, openView, outputs, write } from "./helpers/midnight-page.mjs";
+import { both, comeBack, compose, dictate, goals, leaveWindow, openEditor, openView, outputs, shownWeek, write } from "./helpers/midnight-page.mjs";
 
 // Left in the middle of a word, back after midnight. Browsers differ in when they finish the word, so both orders.
 const FINISH = {
@@ -52,4 +52,42 @@ both("dictated text in the middle of a word is saved, ends the word and does not
   await page.locator("#weeklyOutputText").click();
   await page.keyboard.type("Monday");
   assert.deepEqual(await outputs(page), { "2026-W52": "Text ni\nspoken!", "2026-W53": "Monday" });
+});
+
+both("a word still being composed when the page is left belongs to its week", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator("#weeklyOutputText").click();
+  await compose(page, "#weeklyOutputText", [["start"], ["insert", "ni"]]);
+  await page.evaluate(() => LifeLedgerPage.switchToView("today")); // the Mac menu: the cursor stays where it is
+  await page.clock.fastForward("02:00");
+  await compose(page, "#weeklyOutputText", [["end", "ni"]]);
+  assert.deepEqual(await outputs(page), { "2026-W52": "ni" });
+});
+
+both("a word still being composed when dictation starts belongs to its week", "2026-12-27T23:58:30", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator("#weeklyOutputText").click();
+  await compose(page, "#weeklyOutputText", [["start"], ["insert", "ni"]]);
+  await dictate(page).evaluate(button => button.click()); // no real click, which could finish the word first
+  await page.evaluate(() => speech.end());
+  await page.clock.fastForward("02:00");
+  await compose(page, "#weeklyOutputText", [["end", "ni"]]);
+  assert.deepEqual(await outputs(page), { "2026-W52": "ni" });
+});
+
+both("choosing a week forgets a word whose end the browser never reported", "2026-12-27T23:55:00", async page => {
+  await openView(page, "week");
+  await openEditor(page);
+  await page.locator("#weeklyOutputText").click();
+  await compose(page, "#weeklyOutputText", [["start"], ["insert", "ni"]]);
+  for (const button of ["#previousWorkspaceWeek", "#nextWorkspaceWeek"]) await page.evaluate(button => document.querySelector(button).click(), button);
+  await openEditor(page);
+  await page.locator("#weeklyOutputText").click();
+  await page.keyboard.type("Sunday");
+  await page.locator("#weeklyOutputText").evaluate(field => field.blur());
+  await page.clock.fastForward("06:00");
+  assert.equal(await page.locator("#weeklyOutputText").inputValue(), "");
+  assert.equal(await shownWeek(page), "2026-W53");
 });
