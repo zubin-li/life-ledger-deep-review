@@ -30,7 +30,8 @@ after(async () => {
   server.kill("SIGTERM");
 });
 
-export function both(name, run) {
+// `prepare` runs before the first page is opened.
+export function both(name, run, prepare) {
   for (const mac of [false, true]) test(`${name} (${mac ? "Mac shell" : "web"})`, { skip: !hasPlaywright, timeout: 60000 }, async () => {
     const engine = mac ? "webkit" : "chromium", pw = await import(join(playwrightRoot, "index.mjs"));
     const browser = browsers[engine] ??= await pw[engine].launch({ headless: true });
@@ -42,6 +43,7 @@ export function both(name, run) {
         new Function(shell)();
         document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = shellCss; document.head.append(s); });
       }, { shell, shellCss });
+      await prepare?.(page, mac);
       await open(page, showcase);
       await run(page, mac);
     } finally { await page.context().close(); }

@@ -1,6 +1,6 @@
 // Everything a sample leaves on the device, for the tests of its endings: read in one go, before and after a restart.
 import assert from "node:assert/strict";
-import { base, both, open, picturesInWebKit, reload, showcase } from "./sample-page.mjs";
+import { base, both, picturesInWebKit, reload } from "./sample-page.mjs";
 
 const PREVIEW = "-preview-demo-showcase-v1";
 export const LOCAL = `${base}?mode=local`;
@@ -63,7 +63,11 @@ export async function onDeviceNowAndLater(page) {
 
 // An open sample with filled walls, behind the showcase link or in the local edition, optionally with one own photo.
 export function ending(name, run, { own = false } = {}) {
-  both(`${name}${own ? ", with one photo of the user's own" : ""}`, async (page, mac) => {
+  both(`${name}${own ? ", with one photo of the user's own" : ""}`, async page => {
+    await fillWalls(page, own, PREVIEW);
+    await reload(page);
+    await run(page, { own, fill: suffix => fillWalls(page, own, suffix) });
+  }, async (page, mac) => {
     // One fixed day: how many sample photos the month shows and the hours of the forecast depend on it.
     await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
     await page.route("https://api.open-meteo.com/**", route => {
@@ -71,10 +75,6 @@ export function ending(name, run, { own = false } = {}) {
       return route.fulfill({ json: { utc_offset_seconds: 0, current: { time: "2026-12-30T12:00", weather_code: 0, temperature_2m: 5 }, hourly: { time: hours, temperature_2m: zero, weather_code: zero } } });
     });
     if (mac) { await picturesInWebKit(page); await page.addInitScript(() => { window.noFiles = true; }); }
-    await open(page, `${showcase}&demo-reset=1`); // written on that day
-    await fillWalls(page, own, PREVIEW);
-    await reload(page);
-    await run(page, { own, fill: suffix => fillWalls(page, own, suffix) });
   });
 }
 

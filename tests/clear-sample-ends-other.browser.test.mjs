@@ -15,7 +15,7 @@ ending("the clean-up at start leaves nothing of an unchanged sample", async (pag
 });
 
 ending("a wipe still pending from an older version leaves nothing of the sample", async (page, { fill }) => {
-  await moveToLocalEdition(page);
+  await moveToLocalEdition(page, WRITE); // changed, so only the wipe takes it
   await fill("");
   await page.evaluate(() => localStorage.setItem("life-ledger-local-edition", "wipe"));
   await open(page, LOCAL);
