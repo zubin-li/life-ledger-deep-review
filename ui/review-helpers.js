@@ -3,7 +3,7 @@
 // month links. Used by ui/views/Review*.jsx, HabitLibrary.jsx and the ledger page bridge.
 import { pageState } from "./page.js";
 import { readData } from "./data-store.js";
-import { countsTowardDaily, versionFor, parseDate, isoDate, focusSessionMinutes } from "../core/model.js";
+import { countsTowardDaily, versionFor, parseDate, isoDate, monthKey, focusSessionMinutes } from "../core/model.js";
 import { tr } from "./i18n.js";
 import { spotlightReviewScatterSection } from "./page-render.js";
 import { switchToView } from "./boot.js";
@@ -183,6 +183,29 @@ export function bindReviewScatterDotTips(host) {
   grid.addEventListener("keydown", host._scatterTipKey);
 }
 
+// The chip that was tapped stays lit until the user scrolls, or its section was on screen and has left it (dragging
+// the scroll bar and screen readers send no event of their own).
+let jump = null; // { id, ym, seen }
+export const chartsPending = () => !!document.querySelector(".review-scatter-grid.is-scatter-pending");
+export function holdReviewJump(id) { jump = { id, ym: monthKey(pageState.cursor), seen: false }; }
+// Also forgets a jump that still waits for the charts: nobody is pulled back after scrolling on.
+export function releaseReviewJump() {
+  jump = null;
+  pageState.pendingReviewScatterFocus = "";
+}
+// A tap on a chip releases, too; its click then holds again.
+for (const type of ["wheel", "keydown", "pointerdown"]) globalThis.addEventListener?.(type, releaseReviewJump, { capture: true, passive: true });
+
+function heldSection(sections) {
+  const section = jump && jump.ym === monthKey(pageState.cursor) && sections.find(sec => sec.id === jump.id);
+  if (!section) return jump = null;
+  if (chartsPending()) return jump.id;
+  const rect = section.getBoundingClientRect();
+  if (rect.bottom > 0 && rect.top < window.innerHeight) jump.seen = true;
+  else if (jump.seen) jump = null;
+  return jump?.id;
+}
+
 export function bindReviewScatterJumpSpy(panel) {
   const nav = panel?.querySelector(".review-scatter-jump");
   if (!nav) return;
@@ -221,15 +244,9 @@ export function bindReviewScatterJumpSpy(panel) {
     return bestId;
   };
   const syncActiveFromScroll = () => {
-    const holdUntil = panel._reviewJumpHoldUntil || 0;
-    if (panel._reviewJumpHoldId && performance.now() < holdUntil) {
-      setActive(panel._reviewJumpHoldId);
-      return;
-    }
-    panel._reviewJumpHoldId = "";
     afterRender(() => {
       if (!panel.isConnected) return;
-      const id = pickSectionByViewport();
+      const id = heldSection(sections) || pickSectionByViewport();
       return () => { if (panel.isConnected) setActive(id); };
     }, panel);
   };
@@ -318,11 +335,12 @@ export function openLedgerForReviewMonth(ym) {
 }
 
 export function tryFocusPendingReviewScatter() {
-  if (!pageState.pendingReviewScatterFocus) return;
+  if (!pageState.pendingReviewScatterFocus || chartsPending()) return;
   const scatterId = pageState.pendingReviewScatterFocus;
   const target = document.getElementById(scatterId);
   if (!target) return;
   pageState.pendingReviewScatterFocus = "";
+  holdReviewJump(scatterId);
   const reduced = document.documentElement.classList.contains("motion-reduced");
   spotlightReviewScatterSection(target);
   target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
