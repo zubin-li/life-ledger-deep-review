@@ -329,7 +329,7 @@ both("the day's own recording keeps its day and its context when midnight passes
 }, "mode=cloudflare");
 
 both("leaving Today, or its journal tab, ends the dictation into the day note", "2026-12-27T10:00:00", async page => {
-  for (const leave of [() => page.locator("#focusToolTab").click(), () => openView(page, "week")]) {
+  for (const leave of [() => page.evaluate(() => LifeLedgerPage.setDailyToolPage("focus")), () => openView(page, "week")]) {
     await page.locator("#journalDictate").click();
     await page.locator("#journalDictate.is-listening").waitFor();
     await leave();
