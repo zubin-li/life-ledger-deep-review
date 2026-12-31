@@ -64,8 +64,10 @@ function JournalPage({ page, live }) {
       field.dataset.date = date;
       if (composing) { // the day changed under it: what is in the field stays with the day it was written for
         field.dataset.composing = "dropped";
-        const text = syncEditorInput(field, getLog(day).note);
-        updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+        if (day) { // none yet: the word was begun before the records were there
+          const text = syncEditorInput(field, getLog(day).note);
+          updateData(data => { data.logs[day] = { ...getLog(day), note: text }; });
+        }
       }
       field.value = field.dataset.baseline = getLog(date).note || "";
     }

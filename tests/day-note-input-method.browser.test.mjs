@@ -140,3 +140,14 @@ both("text goes to the day the field shows, also when another day was selected w
   await write(ime, ["hen hao", "很好"]);
   assert.deepEqual([await note(page), await note(page, YESTERDAY)], ["今天很好", "昨天"]);
 });
+
+both("a word begun before the records were there does not get into a day of its own", async (page, ime) => {
+  await page.evaluate(() => { delete document.querySelector("#homeDayNote").dataset.date; }); // as before the first drawing with data
+  await ime.begin("jin tian");
+  await page.evaluate(() => LifeLedgerPage.renderAll());
+  await page.waitForTimeout(100);
+  await ime.finish("今天");
+  await page.keyboard.type(" ok");
+  const logs = await page.evaluate(() => Object.keys(LifeLedgerData.read().logs));
+  assert.deepEqual(logs, [TODAY]);
+});
