@@ -5,6 +5,8 @@ import * as S from "../../core/health-stats.js";
 import { readData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
 import { reviewHealthEnd, setAnalyticsWindow } from "../calendar-review.js";
+import { assess } from "../../core/health-guide.js";
+import { HealthSummary, HrvGuide, RhrGuide, SleepGuide, StepsGuide, Vo2Guide } from "./HealthGuide.jsx";
 import { barsModel, monthLabel, num, partial, sleepNote, text, timingModel, trendModel } from "../health-charts.js";
 
 const Chart = ({ width = 640, label, role = "img", children, ...rest }) => (
@@ -94,7 +96,7 @@ export function ReviewHealth() {
     return { day: S.iso(d), label: monthLabel(d), value: Math.round(S.windowMean(steps, cutoff, new Date(`${cutoff}T12:00:00`).getDate())) };
   });
   const vo2 = v.vo2 || {}, vo2Days = Object.keys(vo2).filter(d => d <= end && d >= S.shift(end, -399) && vo2[d] > 0).sort(), [first, lastVo2] = [vo2Days[0], vo2Days.at(-1)];
-  const dash = "—";
+  const dash = "—", guide = assess(health, end, n);
   return (
     <section className="panel review-health" id="reviewHealth" aria-label={text("健康", "Health", "Gesundheit")}>
       <header className="panel-heading">
@@ -107,6 +109,7 @@ export function ReviewHealth() {
           {[7, 30, 90].map(k => <button key={k} type="button" data-health-window={k} aria-pressed={String(k === n)} onClick={() => setAnalyticsWindow(k)}>{`${k} ${text("天", "days", "Tage")}`}</button>)}
         </div>
       </header>
+      <HealthSummary a={guide} />
       <Metric id="steps" title={text("步数", "Steps", "Schritte")}>
         <p className="health-headline">{scrubbed?.tick === tick ? scrubbed.text : <>{xs.length ? num(avg) : dash} <small>{text("日均", "daily average", "Tagesmittel")}</small></>}</p>
         <p>{`${xs.length}/${n} ${text("天有记录", "days recorded", "Tage erfasst")} · ${partial(health, end)}`}</p>
@@ -120,6 +123,7 @@ export function ReviewHealth() {
         </dl>
         <h4>{text("近12个月日均", "12-month daily averages", "Tagesmittel der letzten 12 Monate")}</h4>
         <Bars model={barsModel(months, 0, text("月度日均步数", "Monthly daily steps", "Monatliches Tagesmittel"), true)} />
+        <StepsGuide a={guide} />
       </Metric>
       <Metric id="sleep" title={text("睡眠", "Sleep", "Schlaf")}>
         <p className="health-headline">{ss.count ? S.duration(ss.duration) : dash}</p>
@@ -133,6 +137,7 @@ export function ReviewHealth() {
           <Stat name={text("平均REM", "Average REM", "Ø REM")} value={ss.rem ? S.duration(ss.rem) : dash} />
           <Stat name={text("周末−工作日入睡差", "Weekend − weekday bedtime", "Wochenende − Werktag Schlafenszeit")} value={ss.jetlag === null ? dash : `${ss.jetlag < 0 ? "−" : "+"}${S.duration(Math.abs(ss.jetlag))}`} />
         </dl>
+        <SleepGuide a={guide} />
       </Metric>
       <Metric id="vitals" title={text("生命体征", "Vitals", "Körperwerte")}>
         {["rhr", "hrv"].map(k => {
@@ -143,12 +148,14 @@ export function ReviewHealth() {
               <p>{`${count}/${n} · ${count ? num(S.windowMean(data, end, n)) : dash} ${unit} · ${text("较前期", "Previous period", "Vorperiode")} ${comparison(data, S.shift(end, -n))}`}</p>
               <Trend model={trendModel(data, end, n, label)} />
               <p>{text("每日点 · 7天均线 · 截至7天前的60天常态范围（均值±1标准差）", "Daily dots · 7-day mean · 60-day typical range ending 7 days earlier (mean ± 1 SD)", "Tagespunkte · 7-Tage-Mittel · 60-Tage-Bereich bis vor 7 Tagen (Mittel ± 1 SD)")}</p>
+              {k === "rhr" ? <RhrGuide a={guide} /> : <HrvGuide a={guide} />}
             </React.Fragment>
           );
         })}
         <h4>VO2 max</h4>
         <p>{first ? `${first}: ${vo2[first]} → ${lastVo2}: ${vo2[lastVo2]} · Δ ${(vo2[lastVo2] - vo2[first]).toFixed(1)} ml/kg/min` : dash}</p>
         <Trend model={trendModel(vo2, end, 400, "VO2 max", true)} />
+        <Vo2Guide a={guide} />
       </Metric>
       <details className="health-daily">
         <summary>{text("全部每日数据", "All daily data", "Alle Tagesdaten")}</summary>
