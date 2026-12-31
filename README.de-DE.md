@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-de.svg" width="100%" alt="Life Ledger — Vergangenheit verstehen. Zukunft gestalten.">
 
-Gesundheitskarten öffnen eine detaillierte Rückschau mit persönlichen Vergleichswerten, Schlafzeiten, Vitalwerten und Tagesverlauf.
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -17,7 +15,7 @@ Deine eigene KI übernimmt das Mühsame: Ein Monat Kontoauszüge ist ein einzige
 <img alt="Local-first" src="https://img.shields.io/badge/lokal_zuerst-2f7a63?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/selbst_hostbar-2f7a63?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/eigene_KI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**Demo ansehen ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de&local-preview=demo-showcase-v1)　·　[Lokal starten](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=de)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Rundgang](docs/SHOWCASE.de-DE.md)
@@ -83,6 +81,8 @@ Importiere wöchentlich Karten, die du mit einem anderen Werkzeug aufbereitet ha
 
 <a href="docs/images/gallery/de-04-monthly-review.jpg"><img src="docs/images/gallery/de-04-monthly-review.jpg" width="100%" alt="Monatsrückblick"></a>
 
+Die Gesundheitskarten unter „Heute“ öffnen eine eigene Rückschau mit persönlichen Vergleichswerten, Schlafzeiten, Vitalwerten und Tagesverlauf.
+
 Hinterlasse dir eine Notiz für den nächsten Monat: „Mittwochabend bleibt frei. Ich muss ihn nicht gleich verplanen.“
 
 ## KI auf Wunsch
@@ -110,7 +110,7 @@ Beim Selbsthosting liegen die Daten in der von dir gewählten Cloud. Die Synchro
 
 Dir fehlt eine Karte oder eine Art Rückblick? Bau sie dir. Life Ledger soll mit dem Leben wachsen, das es festhält.
 
-[MIT-Lizenz](LICENSE) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT-Lizenz](LICENSE) (Quellcode offen; jede Version wird zwei Jahre nach Erscheinen MIT) · [Änderungen](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Problem melden](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Verwende bitte erfundene Beispiele. Hänge keine echten Kontoauszüge, Tagebücher oder Sicherungen an.
 

@@ -1,7 +1,5 @@
 <img src="docs/images/hero-sage-en.svg" width="100%" alt="Life Ledger — Understand your past. Shape your future.">
 
-Health cards open a detailed Review with personal baselines, sleep timing, vital trends and daily history.
-
 <div align="center">
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de-DE.md)
@@ -17,7 +15,7 @@ Your own AI takes care of the tedious part, so a month of bank statements is one
 <img alt="Local-first" src="https://img.shields.io/badge/local--first-5c8a70?style=flat-square">
 <img alt="Self-hostable" src="https://img.shields.io/badge/self--hostable-5c8a70?style=flat-square">
 <img alt="Bring your own AI" src="https://img.shields.io/badge/bring_your_own_AI-B5452D?style=flat-square">
-<img alt="License" src="https://img.shields.io/github/license/zubin-li/life-ledger-deep-review?style=flat-square&color=173d36">
+<img alt="License" src="https://img.shields.io/badge/license-FSL--1.1--MIT-173d36?style=flat-square">
 </p>
 
 [**Try sample data ↗**](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en&local-preview=demo-showcase-v1)　·　[Start locally](https://zubin-li.github.io/life-ledger-deep-review/?mode=local&lang=en)　·　[Mac](https://github.com/zubin-li/life-ledger-deep-review/releases/latest)　·　[Take the tour](docs/SHOWCASE.md)
@@ -83,6 +81,8 @@ Import weekly cards prepared in another tool. Revisit sources, fact checks and t
 
 <a href="docs/images/gallery/en-04-monthly-review.jpg"><img src="docs/images/gallery/en-04-monthly-review.jpg" width="100%" alt="Monthly review"></a>
 
+The health cards on Today open their own Review, with your personal baselines, sleep timing, vital trends and daily history.
+
 Leave yourself a note for next month: “Keep Wednesday evening open. No need to fill it yet.”
 
 ## Optional AI assistance
@@ -110,7 +110,7 @@ If you self-host, your records live in the cloud environment you choose. Cloudfl
 
 Missing a card or a review you want? Build it. Life Ledger is meant to grow with the life it records.
 
-[MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
+[FSL-1.1-MIT license](LICENSE) (source available; becomes MIT two years after each release) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/zubin-li/life-ledger-deep-review/issues)
 
 Please use fictional examples in reports. Never attach personal statements, journal entries or backups.
 

@@ -6,7 +6,8 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { hasPlaywright, playwrightRoot, openView } from "../playwright-resolve.mjs";
 
-export const HABIT = "review-scatter-habit", FOCUS = "review-scatter-focus", INSIGHTS = "review-ledger-insights";
+// MIDDLE: the chart between the first and the last (was Focus, removed 2026-12-31; now Habits).
+export const HABIT = "review-scatter-habit", MIDDLE = HABIT, INSIGHTS = "review-ledger-insights";
 let server, pw, base;
 export const serve = port => {
 before(async () => {

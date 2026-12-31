@@ -7,7 +7,7 @@ serve(5391);
 async function everyChipThenWheel(page) {
   await openReview(page);
   const ids = await page.locator("[data-review-scatter-jump]").evaluateAll(all => all.map(c => c.dataset.reviewScatterJump));
-  assert.equal(ids.length, 4);
+  assert.equal(ids.length, 3); // mood, habits, insights (focus removed 2026-12-31)
   for (const from of ["top", "chips"]) for (const id of ids) {
     await page.evaluate(from => from === "top" ? window.scrollTo({ top: 0, behavior: "instant" }) : document.querySelector(".review-scatter-jump").scrollIntoView({ behavior: "instant", block: "start" }), from);
     await chip(page, id).click();
