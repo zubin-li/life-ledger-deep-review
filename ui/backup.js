@@ -7,7 +7,7 @@ import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { renderDrawer } from "./views/DayDrawer.jsx";
 import { renderAll, pulseModalDialog } from "./page-render.js";
-import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged } from "./demo.js";
+import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, inTurn } from "./demo.js";
 import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
 import { syncWeekCollapseState } from "./week-collapse.js";
 import { reloadReminders } from "./reminders.js";
@@ -306,12 +306,20 @@ export function syncBackupPreferencesToRuntime() {
     pageState.coreStore.replaceState(Object.keys(nextPrefs).length ? { ...records, prefs: nextPrefs } : records);
   }
 }
+// One restore at a time, from the question to the end, and always of the file that was confirmed: another one can be
+// picked in the dialog meanwhile.
+let restoring = false;
 export async function restorePendingImport() {
-  if (!pageState.pendingImport) return;
-  const isComplete = pageState.pendingImport.scope === "all";
-  const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
-  if (!(await window.appConfirm(warning))) return;
-  const media = pageState.pendingMediaImport;
+  const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
+  if (!picked || restoring) return;
+  restoring = true;
+  try {
+    const warning = `${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
+    if (await window.appConfirm(warning)) await inTurn(() => restoreImport(picked, media));
+  } finally { restoring = false; }
+}
+async function restoreImport(picked, media) {
+  const isComplete = picked.scope === "all";
   // Validate media first. A truncated/unreadable bundle must never replace the current records.
   try {
     if (media?.androidImport && media?.androidUri) {
@@ -346,8 +354,8 @@ export async function restorePendingImport() {
   const beforeRestore = pageState.cloneData(readData());
   const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const restored = isComplete
-    ? pageState.cloneData(pageState.pendingImport.data)
-    : mergeBackupData(sampleEnds ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
+    ? pageState.cloneData(picked.data)
+    : mergeBackupData(sampleEnds ? cleanStarterWorkspaceBase() : readData(), picked.data);
   // Older full exports omitted planning. Absence is not a request to erase local phases.
   if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
     restored.planning = pageState.cloneData(readData().planning);
@@ -414,7 +422,7 @@ export async function restorePendingImport() {
     dismissDemoMetadataAfterRestore();
     stripDemoCalendarPhotos();
   }
-  if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
+  if (isComplete && picked.preferences && applyBackupPreferences(localStorage, picked.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
   replacementText = JSON.stringify(readData());
@@ -441,7 +449,8 @@ export async function restorePendingImport() {
   if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
   showToast(tr("toast.restored"));
 }
-export async function undoLastRestore() {
+export async function undoLastRestore() { await inTurn(undoRestore); }
+async function undoRestore() {
   let validated = false, undoApplied = false, undoReplacementText, beforeUndoState, beforePreferences;
   const suffix = window.LifeLedgerStorageSuffix || "";
   try {

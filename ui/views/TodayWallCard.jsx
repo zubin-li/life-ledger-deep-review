@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readData, renderView, updateData, useViewTick } from "../data-store.js";
 import { pageState } from "../page.js";
-import { checkSampleUnchanged } from "../demo.js";
+import { checkSampleUnchanged, isDemoWorkspaceActive } from "../demo.js";
 import { useTw } from "./today-widget-text.js";
 import { NS, readPref, savePref } from "./today-prefs.js";
 import { Art } from "./TodayWidgetShells.jsx";
@@ -89,13 +89,21 @@ function makeWall(id, suffix) {
     load() {
       if (w.loaded || cardEl(id)?.hidden !== false) return;
       w.loaded = true; w.sig = cloudOn() ? JSON.stringify(cloud.list()) : "";
+      const reading = w.reading = {}; // only the newest reading counts
       store.all().then(rows => {
+        if (w.reading !== reading) return;
+        w.reading = null;
         const failed = rows.failed || 0;
         w.rows = rows.sort((a, b) => a.created - b.created); w.at = Math.min(w.at, Math.max(0, w.rows.length - 1)); w.emit();
         // Some files did not download (offline, hiccup): load again a few times, and when back online (M5-36).
         if (failed && (w.retries = (w.retries || 0) + 1) <= 3) setTimeout(() => { w.loaded = false; w.load(); }, 20000);
         else if (!failed) w.retries = 0;
-      }).catch(() => { w.loaded = false; });
+      }).catch(() => { if (w.reading === reading) { w.reading = null; w.loaded = false; } });
+    },
+    // The sample was dropped: its photos leave the screen too, and a reading that is under way starts again.
+    forgetSample() {
+      w.rows = w.rows.filter(row => !isSamplePhoto(row)); w.at = 0; w.emit();
+      if (w.reading) { w.loaded = false; w.load(); }
     },
     async add(files) {
       try {
@@ -121,7 +129,7 @@ function makeWall(id, suffix) {
     async seedDemo(names) {
       if ((await store.all()).length) return;
       for (const [i, name] of names.entries()) {
-        try { const blob = await (await fetch(`./assets/demo-memories/${name}.jpg`)).blob(); await store.put({ id: "demo-" + name, name, type: "image/jpeg", blob, created: i, x: 50, y: 50 }); } catch { /* sample photo missing */ }
+        try { const blob = await (await fetch(`./assets/demo-memories/${name}.jpg`)).blob(); if (!isDemoWorkspaceActive()) return; await store.put({ id: "demo-" + name, name, type: "image/jpeg", blob, created: i, x: 50, y: 50 }); } catch { /* sample photo missing */ }
       }
       w.loaded = false; globalThis.LifeLedgerTodayCards?.show(id); w.load();
     },
@@ -131,6 +139,7 @@ function makeWall(id, suffix) {
   return w;
 }
 
+const isSamplePhoto = row => String(row.id).startsWith("demo-");
 export const walls = { wall: makeWall("wall", ""), wall2: makeWall("wall2", "-2"), wall3: makeWall("wall3", "-3") };
 if (typeof window !== "undefined") window.addEventListener("online", () => Object.values(walls).forEach(w => { if (w.retries) { w.retries = 0; w.loaded = false; w.load(); } }));
 const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.version);
@@ -139,6 +148,7 @@ const useWall = w => useSyncExternalStore(w.subscribe, () => w.version, () => w.
 globalThis.LifeLedgerTodayWidgets = {
   render: () => renderView("todayWidgets"),
   reload: () => renderView("todayWidgets"),
+  forgetSamplePhotos: () => Object.values(walls).forEach(w => w.forgetSample()),
   syncWalls: () => Object.values(walls).forEach(w => w.sync()),
 };
 

@@ -30,7 +30,9 @@ export async function hasOwnMedia() {
   if (pageState.cloudMode) return true; // Cloudflare or CloudBase: its photos are not listed here
   const ns = window.LifeLedgerStorageSuffix || "";
   const names = ["life-ledger-photos", "life-ledger-insights", "life-ledger-wall", "life-ledger-wall-2", "life-ledger-wall-3"];
-  const found = await Promise.all(names.map(name => new Promise(done => {
+  // Storage that does not answer must not hold up everything that waits for this.
+  const noAnswer = new Promise(done => setTimeout(() => done([true]), 5000));
+  const found = await Promise.race([noAnswer, Promise.all(names.map(name => new Promise(done => {
     let missing = false;
     const request = indexedDB.open(name + ns);
     request.onupgradeneeded = () => { missing = true; request.transaction.abort(); }; // no such database: do not create it
@@ -43,7 +45,7 @@ export async function hasOwnMedia() {
         keys.onerror = () => finish(true);
       } catch { finish(true); }
     };
-  }))).catch(() => [true]);
+  })))]).catch(() => [true]);
   return found.includes(true);
 }
 export function removeDemoWallPhotos() {

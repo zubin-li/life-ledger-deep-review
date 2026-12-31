@@ -110,6 +110,35 @@ export async function refusePhotos(page) {
   await page.addInitScript(refuse);
   await page.evaluate(refuse);
 }
+// The answers of photo checks from now on wait for releaseChecks(): `checks` of them, or all and every later one. Each
+// check reads five stores. A check opens them without a version, unlike everything else that uses them.
+export async function holdChecks(page, alsoAfterReload = false) {
+  const hold = () => {
+    const { open } = IDBFactory.prototype, waiting = window.heldChecks = [];
+    window.holding = true;
+    IDBFactory.prototype.open = function (...args) {
+      const real = open.apply(this, args);
+      if (!window.holding || args.length > 1) return real;
+      const held = {};
+      real.onupgradeneeded = event => { held.transaction = real.transaction; held.onupgradeneeded(event); };
+      real.onerror = event => { event.preventDefault(); waiting.push(() => held.onerror(event)); };
+      // The photos are read now, the answer comes when it is released.
+      real.onsuccess = event => {
+        const db = real.result, name = db.objectStoreNames[0], keys = db.transaction(name).objectStore(name).getAllKeys();
+        const getAllKeys = () => { const answer = { result: keys.result }; queueMicrotask(() => answer.onsuccess()); return answer; };
+        held.result = { objectStoreNames: [name], close: () => db.close(), transaction: () => ({ objectStore: () => ({ getAllKeys }) }) };
+        keys.onsuccess = () => waiting.push(() => held.onsuccess(event));
+      };
+      return held;
+    };
+  };
+  if (alsoAfterReload) await page.addInitScript(hold); else await page.evaluate(hold);
+}
+export const checksWaiting = (page, checks) => page.waitForFunction(count => window.heldChecks.length >= count, checks * 5);
+export const releaseChecks = (page, from = 0, checks = 0) => page.evaluate(([from, count]) => {
+  if (!count) window.holding = false;
+  window.heldChecks.splice(from * 5, count || Infinity).forEach(answer => answer());
+}, [from, checks * 5]);
 export async function undoRestore(page) {
   await page.evaluate(() => LifeLedgerPage.openBackupDialog("import"));
   await page.locator("#undoRestore").click();

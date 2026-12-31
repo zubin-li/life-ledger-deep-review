@@ -568,6 +568,8 @@ function readDeviceProfile() { return {}; }
 function localPrefs() { return {}; }
 function isDemoWorkspaceActive() { return false; }
 async function checkSampleUnchanged() { return false; }
+async function inTurn(step) { return step(); }
+let restoring = false;
 function cleanStarterWorkspaceBase() { return { habits: [], logs: {} }; }
 function dismissDemoMetadataAfterRestore() {}
 function stripDemoCalendarPhotos() {}
@@ -616,7 +618,9 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),
     extractFunctionSource(app, "async function restorePendingImport()"),
+    extractFunctionSource(app, "async function restoreImport(picked, media)"),
     extractFunctionSource(app, "async function undoLastRestore()"),
+    extractFunctionSource(app, "async function undoRestore()"),
   ].join("\n"), context);
   assert.equal(vm.runInContext("RESTORE_SAFETY_KEY", context), SAFETY_KEY);
   vm.runInContext("coreStore.writeLocal = () => {}; coreStore.removeRestoreSafety = key => stateStorage.removeItem(key);", context);
