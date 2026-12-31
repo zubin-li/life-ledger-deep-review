@@ -18,7 +18,8 @@ let started = false;
 export async function runtime() {
   if (started) return;
   started = true;
-  if (clearPending()) await finishClear(); // before anything reads a setting or decides about the sample
+  // Some modules read a setting when they load, before this: after the settings went, the page is loaded once more.
+  if (clearPending() && await finishClear()) { location.reload(); await new Promise(() => {}); }
   initRuntime();
   publishPageApi();
   connectData();

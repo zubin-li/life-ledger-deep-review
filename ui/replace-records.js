@@ -80,7 +80,7 @@ export const orSayWhy = (work, text) => work.catch(error => {
 });
 
 // ---- "Clear this device": the records go in the one write above, together with a mark. The rest (small settings,
-// stores of other features) goes at the next start, before anything reads it; an interrupted clear is finished then.
+// stores of other features) goes at the next start; an interrupted clear is finished then.
 const SAMPLE = "demo-showcase-v1";
 const marks = { sample: `life-ledger-clearing-${SAMPLE}`, own: "life-ledger-clearing" };
 const dismissed = { sample: `life-ledger-preview-${SAMPLE}-dismissed`, own: "life-ledger-demo-dismissed-v1" }; // as in public/demo-workspace.js
@@ -109,8 +109,10 @@ const stores = [];
 export const onClear = empty => { stores.push(empty); };
 
 export const clearPending = () => Object.values(marks).some(mark => globalThis.LifeLedgerCore.store.stateStorage.getItem(mark) !== null);
+// Returns whether settings went, which can only happen once per clear.
 export async function finishClear() {
   const { stateStorage } = globalThis.LifeLedgerCore.store;
+  let went = false;
   for (const [scope, mark] of Object.entries(marks)) {
     const step = stateStorage.getItem(mark);
     if (step === null) continue;
@@ -118,11 +120,13 @@ export async function finishClear() {
       Object.keys(localStorage).filter(key => goes(scope, key) && !isMark(key)).forEach(key => localStorage.removeItem(key));
       globalThis.LifeLedgerCore.devicePrefs.setPref(dismissed[scope], "1"); // a blank start, not the sample again
       stateStorage.setItem(mark, "2");
-      await stateStorage.flush?.();
+      went = true;
     }
     try {
       if (scope === "own") await Promise.race([Promise.all(stores.map(empty => empty())), new Promise((_, reject) => setTimeout(() => reject(new Error("no answer")), 5000))]);
       stateStorage.removeItem(mark);
     } catch (error) { console.warn("Clearing goes on at the next start", error); }
   }
+  // Only when the mark is safely gone or moved on: otherwise the next start would do the same again, and reload again.
+  return went && !await stateStorage.flush?.();
 }

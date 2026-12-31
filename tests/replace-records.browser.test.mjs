@@ -79,7 +79,7 @@ both("a save that comes after the write does not bring the old records back: cle
   assert.equal((await read(page)).logs, 0);
 });
 
-const PERSONAL = { "life-ledger-device-profile": '{"name":"Example"}', "ll-device-deepseek-key": "example-key", "life-ledger-focus-active": '{"status":"paused"}', "life-ledger-weather-city": '{"name":"Lisbon","latitude":1,"longitude":2}' };
+const PERSONAL = { "life-ledger-device-profile": '{"name":"Example"}', "ll-device-deepseek-key": "example-key", "life-ledger-focus-active": '{"status":"paused"}', "life-ledger-weather-city": '{"name":"Lisbon","latitude":1,"longitude":2}', "life-ledger-week-collapsed": '["review","goals"]' };
 
 both("Clear this device takes name, key, timer, copies and undo archive; the look of the app stays", async page => {
   await open(page, LOCAL);
@@ -100,6 +100,8 @@ both("Clear this device takes name, key, timer, copies and undo archive; the loo
   for (const key of Object.keys(PERSONAL)) assert.equal(await setting(page, key), null, key);
   assert.equal(await setting(page, "life-ledger-theme"), "dark");
   assert.equal((await read(page)).logs, 0);
+  await page.evaluate(() => LifeLedgerPage.switchToView("week"));
+  assert.equal(await page.locator('#weekView [aria-expanded="false"]').count(), 0, "nothing still goes by a setting read before it went");
 });
 
 both("a clear that was cut off is finished at the next start, once", async page => {
@@ -108,6 +110,7 @@ both("a clear that was cut off is finished at the next start, once", async page 
   const mark = step => page.evaluate(async step => { LifeLedgerStateStore.setItem("life-ledger-clearing", step); await LifeLedgerStateStore.flush(); }, step);
   await mark("1");
   await reload(page);
+  await page.waitForFunction(() => window.LifeLedgerData?.read());
   for (const key of Object.keys(PERSONAL)) assert.equal(await setting(page, key), null, key);
   assert.equal(await page.evaluate(() => LifeLedgerStateStore.getItem("life-ledger-clearing")), null);
   await settings(page, PERSONAL); // chosen since; only the stores of other features were left to do

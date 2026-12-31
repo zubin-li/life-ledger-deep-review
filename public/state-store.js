@@ -1,8 +1,6 @@
-// Big state blobs live in IndexedDB: localStorage is capped at ~5 MB per origin (WebKit counts
-// UTF-16), and a 2,200-row bank import overflowed it so "Import" silently did nothing (12/2026).
-// The facade below stays synchronous and localStorage-shaped so app.js keeps its synchronous
-// state model: boot preloads every IndexedDB entry into memory, then loads the app scripts.
-// Writes update memory at once and reach IndexedDB in the background (latest value per key wins).
+// Whole copies of the records live in IndexedDB: localStorage holds ~5 MB per origin (UTF-16 in WebKit), and a bank
+// import overflowed it silently (12/2026). The facade stays synchronous: boot reads every entry into memory, writes
+// change memory at once and reach IndexedDB in the background (latest value per key wins).
 (function (root) {
   "use strict";
   const scriptLoads = new Map();
@@ -256,10 +254,8 @@
     get backend() { return db ? "indexeddb" : "localStorage"; },
   };
 
-  // The app scripts sit in an inert <template> and run only after the state is in memory.
-  // They were written for parser-time loading (they wait for DOMContentLoaded when readyState is
-  // "loading"), so readyState reads "loading" until the last one ran, then DOMContentLoaded (and
-  // load, if it already passed) is replayed. Same boot order as before, no per-script changes.
+  // The app scripts sit in an inert <template> and run once the state is in memory. They expect parser-time loading, so
+  // readyState reads "loading" until the last one ran; then DOMContentLoaded (and load, if it passed) is replayed.
   function loadScripts() {
     const template = document.getElementById("lifeLedgerScripts");
     if (!template) return Promise.resolve();
@@ -278,10 +274,8 @@
       script.onerror = () => reject(new Error(`Script load failed: ${script.src}`));
       document.body.appendChild(script);
     });
-    // React renders the whole document first (ui/app.jsx), so every page script finds its elements; then
-    // classic scripts run in document order, then modules, then React starts the parts that read data.
-    // The <script data-ui-runtime> placeholder marks where the page runtime (ui/app/) starts: after the data
-    // core, before the classic scripts that use its functions.
+    // React renders the document first, then classic scripts in document order, then modules, then the live React parts.
+    // The page runtime (ui/start.js) starts at the <script data-ui-runtime> placeholder: after the data core.
     const classic = tags.filter(tag => tag.type !== "module");
     const modules = tags.filter(tag => tag.type === "module");
     const at = classic.findIndex(tag => tag.hasAttribute("data-ui-runtime"));
