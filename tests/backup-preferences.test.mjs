@@ -48,6 +48,7 @@ function loadApp() {
     constLine(/^const BACKUP_FORMAT = .*;$/m),
     constLine(/^const BACKUP_SCHEMA_VERSION = \d+;$/m),
     constLine(/^const NAV_PAGES = \[[^\]]*\];$/m),
+    constLine(/^const STARTER_PACK_VERSION = \d+;$/m),
     extractFunctionSource(app, "function validAvatar(value)"),
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
@@ -506,7 +507,7 @@ test("importedPayload discards unknown application data keys and keeps the known
     "__proto__":{"polluted":true},"polluted":true
   }`;
   const knownKeys = [
-    "dailyGoals", "focusSessions", "focusSettings", "habits", "logs", "longTermGoals",
+    "dailyGoals", "focusSessions", "focusSettings", "habits", "logs", "longTermGoals", "meta",
     "quoteSettings", "reviews", "weeklyGoals", "weeklyOutputs", "weeklyReviews",
   ];
   const inputs = {
@@ -533,6 +534,7 @@ test("importedPayload discards unknown application data keys and keeps the known
       focusSessions: [{ id: "f1", date: "2026-10-01" }],
       focusSettings: { focusMinutes: 30 },
       quoteSettings: { mode: "daily" },
+      meta: { starterPackVersion: 2 },
     }, label);
   }
 });

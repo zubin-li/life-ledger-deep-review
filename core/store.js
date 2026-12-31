@@ -18,7 +18,10 @@ export function migrateLocalStarterPack(stored) {
   const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some(id => id !== "strength" && ids.has(id));
   const meta = { ...(stored.meta || {}), starterPackVersion: STARTER_PACK_VERSION };
 
-  if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+  // Starter habits with check-ins are the user's own history, never a set to swap (#112).
+  const used = Object.values(stored.logs || {}).some(log => Array.isArray(log?.completed) && log.completed.some(id => LEGACY_STARTER_HABIT_IDS.has(id)));
+
+  if (legacyCount < 3 || alreadyCurrent || used) return { ...stored, meta };
 
   const customHabits = habits.filter(habit => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
   return {
