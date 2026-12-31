@@ -86,8 +86,22 @@ both("another day has a field of its own; mood and habits leave the note alone",
   for (const [day, text] of [["2026-12-15", "The day before"], [DAY, "Before one"]]) {
     await page.evaluate(day => { LifeLedgerPage.page.selectedTimelineDate = day; LifeLedgerViews.render("timelineDetail"); }, day);
     assert.equal(await shown(page), text);
+    assert.equal(await page.evaluate(field => document.querySelector(field) === window.sameField, NOTE), false, "not the field of the day before it");
+    await page.locator(NOTE).evaluate(field => { window.sameField = field; });
   }
   assert.deepEqual(await saved(page), { "2026-12-15": "The day before", [DAY]: "Before one" });
+});
+
+both("a photo that has loaded appears beside the note being written", NOON, async page => {
+  await open(page);
+  await writeAtEnd(page, " one");
+  await page.evaluate(day => {
+    LifeLedgerPage.page.photoMemories.listRange = async () => [{ date: day, url: "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=" }];
+    LifeLedgerPage.renderAll();
+  }, DAY);
+  await page.locator("#timelineDetailPhotos img").waitFor({ state: "attached" });
+  await page.keyboard.type(" two");
+  assert.equal((await saved(page))[DAY], "Before one two");
 });
 
 both("typing goes on over midnight, also into another month", "2026-12-31T23:58:30", async page => {
@@ -99,4 +113,15 @@ both("typing goes on over midnight, also into another month", "2026-12-31T23:58:
   await page.clock.fastForward("03:00");
   await page.keyboard.type(", still");
   assert.deepEqual(await saved(page), { "2026-12-31": "Old year, still" });
+});
+
+both("a note that arrives while the cursor is in the empty field is neither shown there nor doubled", NOON, async page => {
+  await open(page, "");
+  await page.locator(NOTE).click();
+  await arrives(page, "From the phone");
+  assert.equal(await shown(page), "", "not under the cursor");
+  await page.keyboard.type("x");
+  const note = (await saved(page))[DAY];
+  assert.equal(note.split("From the phone").length, 2, note);
+  assert.ok(note.includes("x"), note);
 });

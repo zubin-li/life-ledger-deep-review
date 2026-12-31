@@ -138,6 +138,7 @@ function DayPage({ date }) {
     if (field.value !== text) status.current.textContent = "";
     setEditorText(field, text); field.dataset.baseline = text; field.dataset.date = date;
   };
+  // The only writer of the field: a defaultValue would follow the records by itself while nothing was typed yet.
   // With every redraw, but never under someone who is writing: their next character merges, leaving the field catches up.
   useLayoutEffect(() => {
     const field = note.current;
@@ -195,7 +196,7 @@ function DayPage({ date }) {
       </header>
       <section className="day-page-note">
         <h3 className="day-page-label">{tr("today.reflectionLabel")}</h3>
-        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} defaultValue={log.note || ""} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) typed(e); }} onInput={typed} onBlur={e => { if (e.currentTarget.dataset.composing !== "1") showSaved(); }}
+        <textarea ref={note} className="timeline-detail-note tl-note" data-tl-note={date} rows="4" disabled={future || undefined} onCompositionStart={e => { e.currentTarget.dataset.composing = "1"; e.currentTarget.dataset.composeDate = date; }} onCompositionEnd={e => { e.currentTarget.dataset.composing = ""; if (e.currentTarget.dataset.composeDate === date) typed(e); }} onInput={typed} onBlur={e => { if (e.currentTarget.dataset.composing !== "1") showSaved(); }}
           placeholder={languageText("这一天发生了什么？点这里直接写。", "What happened this day? Write here.", "Was ist an diesem Tag passiert? Hier schreiben.")} aria-label={tr("today.reflectionLabel")} />
         <small className="tl-note-status" role="status" ref={status}></small>
       </section>

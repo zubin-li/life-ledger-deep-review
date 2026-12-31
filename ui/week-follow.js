@@ -23,10 +23,8 @@ function goOnWith(field) {
 
 // The calendar shows the month that has just ended. It moves on once nobody is writing that month's review.
 let monthWaits = null; // { cursor, time } as it was then: whoever chooses a month in the meantime changes one of them
-let composingMonth = ""; // the month shown when the word in composingIn was begun
 // The cursor counts also while the user is in another window: document.activeElement stays the field.
-const writingMonth = () => document.body.dataset.activeView === "review" && (document.activeElement?.id === "reviewText"
-  || (composingIn?.id === "reviewText" && composingMonth === monthKey(pageState.cursor)));
+const writingMonth = () => document.body.dataset.activeView === "review" && (document.activeElement?.id === "reviewText" || composingIn?.id === "reviewText");
 
 export const cardWeek = card => edits[card]?.week ?? pageState.selectedWorkspaceWeek;
 export const weekDictating = () => dictating;
@@ -44,7 +42,7 @@ export function followNewDay() {
   if (now !== shownToday && pageState.selectedPlanningDate === shownToday) {
     pageState.selectedPlanningDate = now;
     if (monthKey(pageState.cursor) === shownToday.slice(0, 7)) {
-      pageState.cursor = parseDate(shownToday); // never the 15th, where every step to a month ends
+      pageState.cursor.setDate(1); // a mark: every step to a month ends on the 15th
       monthWaits = { cursor: pageState.cursor, time: +pageState.cursor };
     }
   }
@@ -102,7 +100,7 @@ export function bindWeekEdits() {
     const card = cardOf(field);
     if (card) edits[card] = { week: cardWeek(card), over: field !== composingIn && (field !== cursorIn || !field.value) };
   };
-  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composingIn = type === "compositionstart" ? event.target : null; composingMonth = monthKey(pageState.cursor); edited(event.target); });
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, event => { composingIn = type === "compositionstart" ? event.target : null; edited(event.target); });
   // Dictated text arrives as an input event from code (isTrusted false). It ends the word, which not every browser says.
   document.addEventListener("input", event => {
     if (event.isTrusted) edited(event.target);

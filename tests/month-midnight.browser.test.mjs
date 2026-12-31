@@ -100,6 +100,25 @@ both("choosing a month while the page waits is the user's last word", LAST_NIGHT
   assert.equal((await state(page)).month, "2027-01");
 });
 
+both("asleep from the 15th into the next month: there and back is a choice there, too", "2026-11-15T12:00:00", async page => {
+  await begin(page, "November");
+  await page.clock.setFixedTime(new Date("2026-12-01T08:00:00"));
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
+  assert.deepEqual(await state(page), { month: "2026-11", day: "2026-12-01", text: { "2026-11": "November" } });
+  for (const by of [-1, 1]) await page.evaluate(by => document.querySelector(`[data-rv-month="${by}"]`).click(), by);
+  await leaveField(page);
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
+  assert.equal((await state(page)).month, "2026-11");
+});
+
+both("within a month nothing waits: the calendar goes on to the new day", "2026-12-30T23:58:30", async page => {
+  await begin(page, "December");
+  await midnight(page);
+  assert.equal(await page.evaluate(() => LifeLedgerPage.isoDate(LifeLedgerPage.page.cursor)), "2026-12-31");
+  await page.keyboard.type("!");
+  assert.deepEqual((await state(page)).text, { "2026-12": "December!" });
+});
+
 both("another day chosen on Today leaves the calendar where it is", LAST_NIGHT, async page => {
   await page.evaluate(() => LifeLedgerPage.selectPlanningDate("2026-12-10"));
   await midnight(page);
