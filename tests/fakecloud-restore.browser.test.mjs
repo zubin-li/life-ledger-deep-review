@@ -63,7 +63,13 @@ cloudTest("a complete restore reaches the cloud as it is, and so does its undo; 
 
 cloudTest("an upload still on its way is waited for: it does not delete again what the file brings back", async () => {
   const page = await start({ "2020-01-01": day("one"), "2020-01-02": day("two") });
-  await page.route("**/api/state**", async route => { if (route.request().method() === "PUT") await new Promise(done => setTimeout(done, 2500)); await route.continue(); });
+  // The cloud has it at once, only its answer takes a while: until then this device does not know that it arrived.
+  await page.route("**/api/state**", async route => {
+    if (route.request().method() !== "PUT") return route.continue();
+    const response = await route.fetch();
+    await new Promise(done => setTimeout(done, 2500));
+    await route.fulfill({ response }).catch(() => {}); // the page may be gone
+  });
   await page.evaluate(() => LifeLedgerData.update(data => { delete data.logs["2020-01-01"]; }));
   await pick(page, FILE({ "2020-01-01": day("one") }));
   await page.waitForFunction(() => Boolean(LifeLedgerCore.cloud.push.inflight));
