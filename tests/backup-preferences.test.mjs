@@ -48,6 +48,7 @@ function loadApp() {
     constLine(/^const BACKUP_FORMAT = .*;$/m),
     constLine(/^const BACKUP_SCHEMA_VERSION = \d+;$/m),
     constLine(/^const NAV_PAGES = \[[^\]]*\];$/m),
+    constLine(/^const STARTER_PACK_VERSION = \d+;$/m),
     extractFunctionSource(app, "function validAvatar(value)"),
     extractFunctionSource(app, "function profileFrame(f)"),
     extractFunctionSource(app, "function isRecord(value)"),
@@ -507,7 +508,7 @@ test("importedPayload discards unknown application data keys and keeps the known
     "__proto__":{"polluted":true},"polluted":true
   }`;
   const knownKeys = [
-    "dailyGoals", "focusSessions", "focusSettings", "habits", "logs", "longTermGoals",
+    "dailyGoals", "focusSessions", "focusSettings", "habits", "logs", "longTermGoals", "meta",
     "quoteSettings", "reviews", "weeklyGoals", "weeklyOutputs", "weeklyReviews",
   ];
   const inputs = {
@@ -534,6 +535,7 @@ test("importedPayload discards unknown application data keys and keeps the known
       focusSessions: [{ id: "f1", date: "2026-10-01" }],
       focusSettings: { focusMinutes: 30 },
       quoteSettings: { mode: "daily" },
+      meta: { starterPackVersion: 2 },
     }, label);
   }
 });
@@ -596,6 +598,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     constLine(/^const BACKUP_FORMAT = .*;$/m),
     constLine(/^const BACKUP_SCHEMA_VERSION = \d+;$/m),
     constLine(/^const NAV_PAGES = \[[^\]]*\];$/m),
+    constLine(/^const STARTER_PACK_VERSION = \d+;$/m),
     constLine(/^const LANGUAGE_KEY = .*;$/m),
     constLine(/^const LANGUAGE_PREFERENCE_KEY = .*;$/m),
     constLine(/^const THEME_KEY = .*;$/m),
@@ -775,6 +778,14 @@ test("a full restore followed by undo returns both state and preferences to wher
   assert.equal(context.currentLang, "en");
   assert.deepEqual(calls.toasts, ["toast.restored", "toast.restoreUndone"]);
   assert.deepEqual(calls.warnings, []);
+});
+
+test("a full restore and its undo both leave records marked as past the starter set change (#112)", async () => {
+  const harness = loadRestoreHarness({ state: OLD_STATE });
+  await restoreWith(harness, fullBackup());
+  assert.equal(harness.context.state.meta?.starterPackVersion, 2, "after the restore");
+  await harness.context.undoLastRestore();
+  assert.equal(harness.context.state.meta?.starterPackVersion, 2, "after the undo");
 });
 
 test("undoLastRestore restores a legacy raw-state snapshot, keeps current preferences and deletes the safety key", async () => {
