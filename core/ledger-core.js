@@ -2791,21 +2791,10 @@
     return logs;
   }
 
-  function mergeById(left, right, { newerWins = false } = {}) {
-    const map = new Map((left || []).filter(Boolean).map(item => [item.id, item]));
-    (right || []).filter(Boolean).forEach(item => {
-      // An entry changed here after the backup was made keeps the newer change (M3-24).
-      const mine = map.get(item.id);
-      if (newerWins && Number(mine?.updatedAt) > Number(item.updatedAt || 0)) return;
-      map.set(item.id, { ...item });
-    });
-    return [...map.values()];
-  }
-
-  function mergeBudgetsByMonthCategory(left, right) {
-    const map = new Map();
-    (left || []).filter(Boolean).forEach(b => map.set(`${b.month}:${b.categoryId}`, { ...b }));
-    (right || []).filter(Boolean).forEach(b => map.set(`${b.month}:${b.categoryId}`, { ...b }));
+  // What `theirs` has and `mine` lacks, after mine; a record on both sides stays as it is in mine.
+  function addMissing(mine, theirs) {
+    const map = new Map(mine.map(item => [item.id, item]));
+    for (const item of theirs) if (!map.has(item.id)) map.set(item.id, item);
     return [...map.values()];
   }
 
@@ -2832,37 +2821,23 @@
     };
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
       && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
-    if (!current || pristine) return add;
-    // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
-    const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
-    for (const account of add.accounts) {
-      if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
-    }
+    // A part of the ledger never brings fixed items: they post money by themselves.
+    if (!current || pristine) return { ...add, recurring: [] };
+    // Restoring a day, week or month only adds: the missing entries, and what they need of accounts and categories.
+    const known = new Set(base.transactions.map(tx => tx.id));
+    const added = add.transactions.filter(tx => !known.has(tx.id));
+    const accountIds = new Set(added.flatMap(tx => [tx.accountId, tx.transferAccountId]));
+    const categoryIds = new Set(added.map(tx => tx.categoryId));
+    // Groups have no parent of their own, so one step is enough.
+    for (const category of add.categories) if (categoryIds.has(category.id)) categoryIds.add(category.parentId);
     return {
       ...base,
-      settings: { ...base.settings, ...add.settings,
-        ownerNames: [...new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
-        fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
-        subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
-      },
-      meta: { ...base.meta,
-        noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
-        merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
-        merchantIcons: { ...base.meta.merchantIcons, ...add.meta.merchantIcons },
-        recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
-        aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
-        dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
-        // Earlier imports stay undoable after the merge (M3-23).
-        importBatches: mergeById(base.meta.importBatches || [], add.meta.importBatches || []),
-      },
-      accounts: mergeById(base.accounts, add.accounts),
-      categories: mergeById(base.categories, add.categories),
-      transactions: mergeById(base.transactions, add.transactions, { newerWins: true }).sort((a, b) => {
+      accounts: addMissing(base.accounts, add.accounts.filter(a => accountIds.has(a.id))),
+      categories: addMissing(base.categories, add.categories.filter(c => categoryIds.has(c.id))),
+      transactions: addMissing(base.transactions, added).sort((a, b) => {
         const byDate = String(a.date).localeCompare(String(b.date));
         return byDate || String(a.id).localeCompare(String(b.id));
       }),
-      budgets: mergeBudgetsByMonthCategory(base.budgets, add.budgets),
-      recurring: mergeById(base.recurring, add.recurring),
     };
   }
 

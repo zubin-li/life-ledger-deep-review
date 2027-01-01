@@ -86,7 +86,7 @@ test('varying monthly essentials remain candidates and varying transport differs
   for (const candidate of candidates) assert.equal(L.recurringGroup(ledger, candidate), 'fixed');
 });
 
-test('candidate preference survives confirmation, template normalization and backup merge', () => {
+test('candidate preference survives confirmation, template normalization and a partial restore', () => {
   const { L, ledger, row, id } = setup();
   ledger.transactions = [row('2026-10-10', 'subscriptions', -1200, 'Sample Service'), row('2026-11-10', 'subscriptions', -1200, 'Sample Service')];
   const candidate = L.detectRecurringCandidates(ledger, { today: '2026-12-09' })[0];
@@ -96,7 +96,7 @@ test('candidate preference survives confirmation, template normalization and bac
   assert.equal(L.recurringGroup(confirmed, L.subscriptionSources(confirmed)[0]), 'fixed');
   const movedConfirmed = L.setRecurringGroup(confirmed, L.subscriptionSources(confirmed)[0], 'subscription');
   assert.equal(L.recurringGroup(L.normalize(movedConfirmed), L.subscriptionSources(movedConfirmed)[0]), 'subscription');
-  const merged = L.mergeLedgerForBackup(ledger, confirmed);
+  const merged = L.mergeLedgerForBackup(confirmed, ledger); // an older file, restored here
   assert.equal(L.recurringGroup(merged, L.subscriptionSources(merged)[0]), 'fixed');
   const template = { id: 'manual-source', label: 'Sample Cover', accountId: ledger.accounts[0].id, categoryId: id('insurance'), amountMinor: -3000, currency: 'EUR', expenseGroup: 'subscription' };
   ledger.recurring = [template];
