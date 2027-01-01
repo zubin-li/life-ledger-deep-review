@@ -26,6 +26,7 @@ const { STORAGE_KEY, seed } = await import("../core/config.js");
 const habits = await import("../core/habits.js");
 const insights = await import("../core/insights.js");
 const backup = await import("../core/backup.js");
+const { readUndoCopy, restoredRecords, undoneRecords } = await import("../core/restore.js");
 const ledger = globalThis.LifeLedgerLedger;
 store.onLocalSaveError(() => {});
 
@@ -238,6 +239,38 @@ function quietly(run) {
   try { run(); } finally { console.warn = warn; }
   return warned.length;
 }
+
+test("a partial restore that adds goals and joins texts: what stayed keeps its time, what it changed has none", () => {
+  const W = "2026-W53", texts = text => ({ [W]: text });
+  start();
+  at(100, s => Object.assign(s, { logs: { [D]: { completed: [], note: "n" } }, reviews: { 2026: "here", "2026-12": "same" }, weeklyOutputs: texts("here"), weeklyReviews: texts("same"),
+    weeklyGoals: { [W]: [{ id: "a", text: "here", done: true }, { id: "gone", text: "x" }] }, dailyGoals: { [D]: [{ text: "here" }], "2026-12-30": [{ text: "same" }] }, longTermGoals: [{ id: "l", title: "x" }] }));
+  at(110, s => { s.weeklyGoals[W].pop(); s.longTermGoals = []; });
+  const before = clone(state());
+  const raw = { format: "life-ledger-backup", schemaVersion: 4, scope: "month", data: { habits: [], logs: {}, reviews: { 2026: "file", "2026-12": "same" }, weeklyOutputs: texts("file"), weeklyReviews: texts("same"),
+    weeklyGoals: { [W]: [{ id: "a", text: "file" }, { id: "gone", text: "x" }, "plain"] }, dailyGoals: { [D]: [{ text: "file" }], "2026-12-30": [{ text: "same" }] }, longTermGoals: [{ id: "l", title: "x" }] } };
+  const storage = { getItem: () => null, setItem() {}, removeItem() {} };
+  const { records, undoCopy } = restoredRecords({ picked: backup.importedPayload(raw), current: state(), storage, lang: "en", blank: {} });
+  const copy = readUndoCopy(JSON.stringify(undoCopy));
+  start(records); // as after the reload
+  const added = state().weeklyGoals[W][2].id;
+  assert.deepEqual([state().reviews[2026], state().weeklyGoals[W].map(goal => goal.id)], ["here\n\nfile", ["a", "gone", added]]);
+  const check = when => {
+    assert.deepEqual([note(), time("reviews", "2026-12"), time("weeklyReviews", W), time("weeklyGoals", W, "a"), time("dailyGoals", "2026-12-30")], [100, 100, 100, 100, 100], `${when}: untouched`);
+    assert.deepEqual([time("reviews", "2026"), time("weeklyOutputs", W), time("weeklyGoals", W, "gone"), time("dailyGoals", D), time("longTermGoals", "l")], Array(5).fill(undefined), `${when}: joined, or back from the file`);
+  };
+  check("restored");
+  assert.equal(time("weeklyGoals", W, added), undefined);
+  at(300, s => { s.weeklyGoals[W][2].done = true; });
+  check("after the next save");
+  assert.equal(time("weeklyGoals", W, added), 300, "a goal that got its id from the restore is noted like any other");
+
+  // Undo gives the content back. Whatever time is there is the one from before, never that of the undo.
+  start(undoneRecords({ copy, current: state(), storage }).records);
+  assert.deepEqual([state().reviews, state().weeklyGoals, state().longTermGoals], [before.reviews, before.weeklyGoals, before.longTermGoals]);
+  at(400, s => { s.logs[D].note = "later"; });
+  for (const path of [["reviews", "2026"], ["weeklyOutputs", W], ["weeklyGoals", W, "a"], ["dailyGoals", D]]) assert.ok([undefined, timeOf(before, path)].includes(time(...path)), path.join());
+});
 
 test("records that noting chokes on are saved all the same, and the next save is noted again", () => {
   start({ weeklyGoals: { w: [{ id: ODD, text: "odd" }] } });
