@@ -30,7 +30,7 @@ for (const [label, protect] of Object.entries({
 });
 
 both("what a restored day does to the same day is the same in a changed sample as in ordinary records", async page => {
-  // For goals, plans and reviews the file wins, in every workspace (core/backup.js mergeBackupData); texts of a day are joined.
+  // Goals already here stay as they are; different texts are both kept, in every workspace (core/backup.js mergeBackupData).
   const date = "2020-02-02", month = "2020-02", week = "2020-W05";
   const mine = { completed: [], note: "Mine" }, goal = text => [{ id: "g", text, done: false }];
   const file = { scope: "month", data: { habits: [], logs: { [date]: { completed: [], note: "File" } }, dailyGoals: { [date]: goal("File") }, weeklyGoals: { [week]: goal("File") }, weeklyOutputs: { [week]: "File" }, reviews: { [month]: "File" } } };
@@ -41,7 +41,7 @@ both("what a restored day does to the same day is the same in a changed sample a
     const seen = [];
     for (let round = 0; round < 2; round++) {
       await restoreFile(page, file);
-      seen.push(await page.evaluate(([date, month, week]) => { const data = LifeLedgerData.read(); return [data.logs[date].note, data.dailyGoals[date][0].text, data.weeklyGoals[week][0].text, data.weeklyOutputs[week], data.reviews[month]]; }, [date, month, week]));
+      seen.push(await page.evaluate(([date, month, week]) => { const data = LifeLedgerData.read(); return [data.logs[date].note, data.dailyGoals[date], data.weeklyGoals[week], data.weeklyOutputs[week], data.reviews[month]]; }, [date, month, week]));
       await forgetUndo(page);
     }
     return seen;
@@ -50,5 +50,5 @@ both("what a restored day does to the same day is the same in a changed sample a
   await open(page, `${base}?mode=local`);
   assert.equal((await read(page)).active, false);
   assert.deepEqual(inSample, await result());
-  assert.deepEqual(inSample, Array(2).fill(["Mine\n\nFile", "File", "File", "File", "File"]));
+  assert.deepEqual(inSample, Array(2).fill(["Mine\n\nFile", goal("Mine"), goal("Mine"), "Mine\n\nFile", "Mine\n\nFile"]));
 });

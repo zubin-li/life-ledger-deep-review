@@ -14,7 +14,7 @@ test("no generated review canvas: week and month reflections are only what you w
   assert.match(readFileSync(new URL("../ui/views/JournalFeed.jsx", import.meta.url), "utf8"), /entries = Object\.keys\(data\.weeklyOutputs \|\| \{\}\)/);
   assert.doesNotMatch(app, /text:state\.weeklyReviews/);
   // old drafts stay in backups and sync so nothing is lost
-  assert.match(app, /weeklyReviews: \{ \.\.\.\(current\.weeklyReviews/);
+  assert.match(app, /weeklyReviews: mergeTexts\(current\.weeklyReviews/);
 });
 
 test("daily reminder entry lives in Habit Settings instead of the global toolbar", () => {

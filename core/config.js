@@ -31,7 +31,7 @@ export const NAV_PAGES = ["today", "week", "longrange", "timeline", "insights", 
 
 export const cloneData = value => typeof structuredClone === "function"
   ? structuredClone(value)
-  : JSON.parse(JSON.stringify(value));
+  : value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 export const createId = () => globalThis.crypto?.randomUUID?.()
   || `ledger-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 
