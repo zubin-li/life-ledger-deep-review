@@ -37,7 +37,7 @@ test("the same holds for records replaced after Money was already open", () => {
 });
 
 // Two fixed items of 25.00 in one category. On this Wednesday "a" and "b" are due together and "month" was due the day before.
-const items = { a: { cadence: "weekly" }, b: { cadence: "weekly" }, month: { cadence: "monthly" }, second: { cadence: "monthly" }, later: { cadence: "monthly", dayOfMonth: 2 } };
+const items = { friday: { cadence: "weekly", weekday: 5 }, a: { cadence: "weekly" }, b: { cadence: "weekly" }, month: { cadence: "monthly" }, second: { cadence: "monthly" }, later: { cadence: "monthly", dayOfMonth: 2 }, month4: { cadence: "monthly", dayOfMonth: 4 } };
 function several(ids, { category = "other", dates = [TODAY], swap = false } = {}) {
   const ledger = oldImport(TODAY), [item] = ledger.recurring, [paid] = ledger.transactions;
   ledger.recurring = ids.map(id => ({ ...item, weekday: 3, ...items[id], id }));
@@ -70,6 +70,27 @@ for (const [name, due, posted] of [
 
 test("two old imports settle a monthly and a weekly item, whichever could have taken both", () => {
   for (const swap of [false, true]) assert.deepEqual(ids(moneyApp("2026-12-08", { ledger: several(["month", "a"], { dates: ["2026-12-02", "2026-12-07"], swap }) }).open()), ["paid-1", "paid-2"]);
+});
+
+// Which item an import settled stays with it, so an item that falls due later in the week or month is posted either way.
+for (const [name, due, friday] of [
+  ["two weekly items", ["a", "friday"], "auto-friday-2026-12-04"],
+  ["a weekly and a later monthly item", ["a", "month4"], "auto-month4-2026-12"],
+]) test(`opening Money on Wednesday and Friday gives what opening it on Friday gives: ${name}`, () => {
+  for (const swap of [false, true]) {
+    const old = several(due, { swap }), open = (today, ledger) => copy(moneyApp(today, { ledger: copy(ledger) }).open());
+    const wednesday = open(TODAY, old);
+    assert.deepEqual(ids(wednesday), ["paid-1"]);
+    assert.deepEqual(ids(open("2026-12-04", old)), [friday, "paid-1"], "Friday only");
+    assert.equal(wednesday.transactions[0].recurringId, "a");
+    const both = open("2026-12-04", wednesday);
+    assert.deepEqual(ids(both), [friday, "paid-1"], "Wednesday, then Friday");
+    assert.deepEqual(open("2026-12-04", both), both, "again");
+    const app = moneyApp("2026-12-04", { ledger: copy(both) });
+    app.open();
+    app.state = { ledger: copy(wednesday) };
+    assert.deepEqual(ids(app.open()), [friday, "paid-1"], "Wednesday's ledger restored on Friday");
+  }
 });
 
 // The rule for payments that were in the category all along is the one of before: nothing new appears in such a ledger.

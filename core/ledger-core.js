@@ -1464,7 +1464,8 @@
       .sort((a, b) => (b.rec.cadence === "weekly") - (a.rec.cadence === "weekly") || a.tx.date.localeCompare(b.tx.date) || a.rec.id.localeCompare(b.rec.id))
       .filter(({ tx, rec }) => {
         const at = moved.findIndex(paid => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid, rec, tx.date) : transactionFulfillsRecurring(paid, rec, tx.date.slice(0, 7)));
-        if (at >= 0) moved.splice(at, 1);
+        // The import keeps the item's id, like a bank row that replaces a posted entry: it settles no other one later.
+        if (at >= 0) moved.splice(at, 1)[0].recurringId = rec.id;
         return at < 0;
       }).map(({ tx }) => tx);
   }
@@ -1541,7 +1542,7 @@
       current = result.ledger;
       posted.push(entry || result.transaction);
     });
-    return posted.length ? { ledger: current, transactions: posted } : null;
+    return posted.length || before ? { ledger: current, transactions: posted } : null;
   }
 
   /** Compare average daily spend on great-mood vs low-mood days (mood values are canonical zh keys). */

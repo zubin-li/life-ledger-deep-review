@@ -1320,7 +1320,7 @@ var LifeLedgerCore = (() => {
       const moved = ledger.transactions.filter((tx) => was.has(tx.id) && was.get(tx.id) !== tx.categoryId).sort(inOrder);
       return (autoPostDueMonthlyRecurring(before, options)?.transactions || []).map((tx) => ({ tx, rec: ledger.recurring.find((rec) => rec.id === tx.recurringId) })).sort((a, b) => (b.rec.cadence === "weekly") - (a.rec.cadence === "weekly") || a.tx.date.localeCompare(b.tx.date) || a.rec.id.localeCompare(b.rec.id)).filter(({ tx, rec }) => {
         const at = moved.findIndex((paid) => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid, rec, tx.date) : transactionFulfillsRecurring(paid, rec, tx.date.slice(0, 7)));
-        if (at >= 0) moved.splice(at, 1);
+        if (at >= 0) moved.splice(at, 1)[0].recurringId = rec.id;
         return at < 0;
       }).map(({ tx }) => tx);
     }
@@ -1387,7 +1387,7 @@ var LifeLedgerCore = (() => {
         current = result.ledger;
         posted.push(entry || result.transaction);
       });
-      return posted.length ? { ledger: current, transactions: posted } : null;
+      return posted.length || before ? { ledger: current, transactions: posted } : null;
     }
     function moodSpendComparison(dailyRows, options = {}) {
       const greatMood = options.greatMood || "\u5F88\u597D";
