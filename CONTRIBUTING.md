@@ -38,7 +38,9 @@ Create a focused branch, add tests where practical, and open a pull request desc
 The maintainer works through an AI agent. One rule (proposed by @fangxiao-dev): **anything you post here is
 meant to be seen, and it gets a reply.** Form does not matter: issue, discussion, or a ready pull request
 (drafts are skipped). Keep work in progress in your fork. Say in the body what you need: an opinion, a decision,
-or just letting us know. Everything is picked up within about 30 minutes; there is no need to message anyone.
+or just letting us know. There is no need to message anyone. Response times (proposed by @fangxiao-dev):
+pull requests within about 30 minutes; issues and discussions in one daily batch, by 18:00 CET;
+anything that mentions `@zubin-li` or carries `needs-owner` within about 30 minutes, wherever it is posted.
 
 - Technical questions are settled in that automated reply. Only product or design decisions go to the maintainer himself.
 - `@zubin-li` (or `needs-owner`) in any later comment, review comment or discussion reply works the same way.
