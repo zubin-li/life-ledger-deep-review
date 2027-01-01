@@ -83,6 +83,15 @@ test("restoring a day, week or month merges it into the records", () => {
   assert.deepEqual([ids(d).sort(), d.records.logs, d.records.profile.name], [["new", "old"], { ...OLD.logs, ...NEW.logs }, "Example"]);
 });
 
+test("undo after a restore that added goals and reviews returns the records as they were", () => {
+  const texts = text => ({ reviews: { 2026: text }, weeklyOutputs: { "2026-W40": text }, weeklyGoals: { "2026-W40": [text] }, longTermGoals: [{ id: text }] });
+  const d = device({ ...OLD, ...texts("Here") });
+  d.restore(file(null, { scope: "month", data: { ...NEW, ...texts("File") } }));
+  assert.deepEqual([d.records.reviews, d.records.weeklyGoals, d.records.longTermGoals], [{ 2026: "Here\n\nFile" }, { "2026-W40": ["Here", "File"] }, [{ id: "Here" }, { id: "File" }]]);
+  d.undoRestore();
+  assert.deepEqual([d.records.reviews, d.records.weeklyOutputs, d.records.weeklyGoals, d.records.longTermGoals], Object.values(texts("Here")));
+});
+
 test("plans and ledger: from the file, else the current ones, never those of the sample", () => {
   const planning = { phases: [], currentPhaseId: "", note: "here", updatedAt: 12 }, ledger = { transactions: [{ id: "mine" }] };
   const inFile = { planning: { ...planning, note: "file" }, ledger: { transactions: [] } };
