@@ -133,15 +133,6 @@ export function stripDemoCalendarPhotos() {
 export function maybeApplyDemoWorkspace() {
   const api = demoWorkspaceApi();
   if (!api) return;
-  const params = new URLSearchParams(location.search);
-  if (pageState.previewName === api.DEMO_PREVIEW_ID && params.get("demo-reset") === "1") {
-    pageState.stateStorage.removeItem(pageState.STORAGE_KEY);
-    localStorage.removeItem(demoDismissedStorageKey());
-    const url = new URL(location.href);
-    url.searchParams.delete("demo-reset");
-    history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    store().replaceState(store().loadState());
-  }
   const showcase = Boolean(api.isPreviewShowcaseEligible?.(pageState.previewName));
   // No edition shows the fictional sample by itself any more (user 12/01: friends took the sample persona for the
   // owner's own leaked records). It is kept only behind ?local-preview=demo-showcase-v1, in its own storage key.

@@ -69,13 +69,13 @@ export function restoredRecords({ picked, current, storage, suffix = "", cloud =
   return { records: finished(records, current, { cloud, now, demo: sampleEnds ? undefined : current.meta?.demo }), undoCopy, settings };
 }
 
-// The undo copy as stored; throws when it cannot be used. Early versions kept the bare records, without settings or time.
+// The undo copy as stored; throws when its records cannot be read. Settings that cannot be read are left out. Early versions kept the bare records, without settings or time.
 export function readUndoCopy(text) {
   const copy = JSON.parse(text);
   if (!isRecord(copy)) throw new Error("invalid-restore-safety");
   const bare = Array.isArray(copy.habits) && isRecord(copy.logs);
-  const preferences = bare ? undefined : copy.preferences;
-  if (preferences !== undefined && (copy.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(preferences))) throw new Error("invalid-restore-safety-preferences");
+  const readable = !bare && copy.version === RESTORE_SAFETY_VERSION && decodeBackupPreferences(copy.preferences);
+  const preferences = readable ? copy.preferences : undefined;
   const stored = bare ? copy : copy.state;
   return { stored, data: importedPayload(stored).data, preferences, savedAt: bare ? undefined : copy.savedAt };
 }
@@ -87,7 +87,8 @@ export function undoneRecords({ copy, archive = [], current, storage, suffix = "
   const kept = [...archive.slice(-4), undoCopyOf(current, storage, { suffix, now })];
   if (copy.preferences) applyBackupPreferences(settings, copy.preferences, { suffix });
   const name = cloud ? current.profile && readProfile(current.profile) : storedName(storage);
-  const known = copy.savedAt !== undefined && (cloud || copy.preferences);
+  // Without readable settings only a name in the stored records says what was there before.
+  const known = copy.savedAt !== undefined && (copy.preferences || (cloud && copy.stored.profile));
   let after = name;
   if (known && !(profileUpdatedAt(name?.updatedAt) > copy.savedAt)) {
     const before = cloud && copy.stored.profile ? readProfile(copy.stored.profile) : copy.preferences ? storedName(settings) : undefined;

@@ -9573,8 +9573,8 @@ ${b}`;
     const copy = JSON.parse(text);
     if (!isRecord(copy)) throw new Error("invalid-restore-safety");
     const bare = Array.isArray(copy.habits) && isRecord(copy.logs);
-    const preferences = bare ? void 0 : copy.preferences;
-    if (preferences !== void 0 && (copy.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(preferences))) throw new Error("invalid-restore-safety-preferences");
+    const readable = !bare && copy.version === RESTORE_SAFETY_VERSION && decodeBackupPreferences(copy.preferences);
+    const preferences = readable ? copy.preferences : void 0;
     const stored = bare ? copy : copy.state;
     return { stored, data: importedPayload(stored).data, preferences, savedAt: bare ? void 0 : copy.savedAt };
   }
@@ -9584,7 +9584,7 @@ ${b}`;
     const kept = [...archive.slice(-4), undoCopyOf(current, storage2, { suffix, now })];
     if (copy.preferences) applyBackupPreferences(settings, copy.preferences, { suffix });
     const name = cloud ? current.profile && readProfile(current.profile) : storedName(storage2);
-    const known = copy.savedAt !== void 0 && (cloud || copy.preferences);
+    const known = copy.savedAt !== void 0 && (copy.preferences || cloud && copy.stored.profile);
     let after = name;
     if (known && !(profileUpdatedAt(name?.updatedAt) > copy.savedAt)) {
       const before = cloud && copy.stored.profile ? readProfile(copy.stored.profile) : copy.preferences ? storedName(settings) : void 0;

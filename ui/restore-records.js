@@ -83,8 +83,12 @@ export const undoLastRestore = () => askedOnce(async () => {
   const { readUndoCopy } = core().restore;
   const readCopy = () => readUndoCopy(stateStorage.getItem(RESTORE_SAFETY_KEY));
   try { readCopy(); } catch (error) {
-    stateStorage.removeItem(RESTORE_SAFETY_KEY);
     console.warn("Restore safety copy is unavailable", error);
+    if (!await window.appConfirm(languageText(
+      "恢复副本读不出来，无法撤销。要删除它吗？当前记录保持不变；删除后才能再次恢复。",
+      "The copy for Undo cannot be read. Remove it? Your current records stay as they are. You can restore again only after it is removed.",
+      "Die Kopie zum Rückgängigmachen ist nicht lesbar. Entfernen? Deine aktuellen Einträge bleiben, wie sie sind. Erst danach ist eine neue Wiederherstellung möglich."))) return;
+    stateStorage.removeItem(RESTORE_SAFETY_KEY);
     window.LifeLedgerViews.render("backupDialog");
     return;
   }
@@ -118,7 +122,7 @@ export const restoreLocalRecords = () => askedOnce(async () => {
       const next = keys && core().restore.earlierRecords({ ...place(), keys, recordKey: pageState.STORAGE_KEY });
       if (!next) throw new Error("no earlier records");
       settings = next.settings;
-      return { [pageState.RESTORE_SAFETY_KEY]: JSON.stringify(next.undoCopy), [pageState.STORAGE_KEY]: JSON.stringify(next.records), [pageState.LOCAL_BACKUP_KEY]: null };
+      return { [pageState.RESTORE_SAFETY_KEY]: JSON.stringify(next.undoCopy), [pageState.STORAGE_KEY]: JSON.stringify(next.records) };
     },
     after: () => { noticeAfterReload(tr("toast.restored")); settings.write(); },
   }));
