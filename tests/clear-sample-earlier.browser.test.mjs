@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { WRITE, base, both, moveToLocalEdition, noteOn, open, read, replaces, undoRestore } from "./helpers/sample-page.mjs";
 
-both("earlier records replace the current ones for good, whatever still saves before the restart, and Undo returns", async page => {
+both("earlier records replace the current ones and stay stored, whatever still saves before the restart, and Undo returns", async page => {
   await moveToLocalEdition(page, WRITE);
   await page.evaluate(async () => {
     const state = JSON.parse(LifeLedgerStateStore.getItem("life-ledger-v1")), blank = LifeLedgerDemoWorkspace.buildClearedWorkspace({ seedHabits: state.habits });
@@ -10,6 +10,8 @@ both("earlier records replace the current ones for good, whatever still saves be
     LifeLedgerStateStore.setItem("life-ledger-earlier-records", JSON.stringify({ savedAt: "2026-12-01T12:00:00Z", keys: { "life-ledger-v1": JSON.stringify(blank), "life-ledger-restore-safety-v1": "an older undo copy" } }));
     await LifeLedgerStateStore.flush();
   });
+  const earlier = () => page.evaluate(() => LifeLedgerStateStore.getItem("life-ledger-earlier-records"));
+  const stored = await earlier();
   await open(page, `${base}?mode=local`);
   await replaces(page, () => page.evaluate(() => {
     const { replaceAll } = LifeLedgerStateStore;
@@ -24,9 +26,10 @@ both("earlier records replace the current ones for good, whatever still saves be
     document.querySelector("#settingsRestoreLocal").click();
   }));
   assert.deepEqual([await noteOn(page, "2020-01-01"), await noteOn(page, "2020-05-05"), (await read(page)).active], ["Earlier", undefined, false]);
-  assert.equal(await page.evaluate(() => LifeLedgerStateStore.getItem("life-ledger-earlier-records")), null);
+  assert.equal(await earlier(), stored, "with the older undo copy in it");
   await undoRestore(page);
   assert.equal((await read(page)).mine, "My own example");
+  assert.equal(await earlier(), stored);
 });
 
 both("earlier records wait while a restore can still be undone, and say so", async page => {

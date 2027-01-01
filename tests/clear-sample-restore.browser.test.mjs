@@ -1,6 +1,6 @@
 // Restoring a day or a month while the sample is active. Everything here is fictional.
 import assert from "node:assert/strict";
-import { DAY_FILE, WRITE, assertKept, base, both, clear, forgetUndo, noteOn, open, putPhoto, read, refusePhotos, restoreFile, showcase, update } from "./helpers/sample-page.mjs";
+import { DAY_FILE, WRITE, assertKept, base, both, clear, forgetUndo, freshSample, noteOn, open, putPhoto, read, refusePhotos, restoreFile, update } from "./helpers/sample-page.mjs";
 
 both("restoring one day keeps what was added to the sample; an unchanged sample gives way", async page => {
   await update(page, WRITE);
@@ -12,7 +12,7 @@ both("restoring one day keeps what was added to the sample; an unchanged sample 
   await assertKept(page);
   assert.equal(await noteOn(page, "2020-01-01"), "My own example");
   await forgetUndo(page);
-  await page.goto(`${showcase}&demo-reset=1`);
+  await freshSample(page);
   await clear(page).waitFor({ state: "visible" });
   await restoreFile(page, DAY_FILE);
   assert.deepEqual([(await read(page)).logs, (await read(page)).active], [1, false]);

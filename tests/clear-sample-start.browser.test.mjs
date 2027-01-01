@@ -1,7 +1,7 @@
 // What the app does by itself with an active sample: at start, on a language switch, with a newer sample. It may only
 // touch an unchanged one. Everything here is fictional.
 import assert from "node:assert/strict";
-import { ADD_ENTRY, WRITE, assertKept, base, both, clear, ledgerNotes, moveToLocalEdition, open, putPhoto, read, records, refusePhotos, reload, showcase, update } from "./helpers/sample-page.mjs";
+import { ADD_ENTRY, WRITE, assertKept, base, both, clear, freshSample, ledgerNotes, moveToLocalEdition, open, putPhoto, read, records, refusePhotos, reload, update } from "./helpers/sample-page.mjs";
 
 both("a sample left in an ordinary local edition is not dropped at start; it can be cleared while it is unchanged and has its mark", async page => {
   await moveToLocalEdition(page);
@@ -42,7 +42,7 @@ both("an older sample without a mark, or with a photo of the user's own, is not 
   await makeOlder(page, "delete data.meta.demo.mark;");
   await reload(page);
   assert.equal(await persona(page), current - 1);
-  await page.goto(`${showcase}&demo-reset=1`);
+  await freshSample(page);
   await clear(page).waitFor({ state: "visible" });
   await makeOlder(page);
   await putPhoto(page, "life-ledger-photos-preview-demo-showcase-v1");
@@ -52,7 +52,7 @@ both("an older sample without a mark, or with a photo of the user's own, is not 
 
 both("starting again never clips or rewrites a changed or unmarked sample", async page => {
   for (const strip of ["", "delete data.meta.demo.mark;"]) {
-    await page.goto(`${showcase}&demo-reset=1`);
+    await freshSample(page);
     await clear(page).waitFor({ state: "visible" });
     // An entry dated tomorrow, as after a flight west, and moods and check-ins from before the sample's last realignment.
     await update(page, `${ADD_ENTRY("mine-1", "My own entry", 1)} delete data.meta.demo.insightAlign; for (const log of Object.values(data.logs)) { log.mood = "My mood"; log.completed = []; } ${strip}`);
@@ -83,7 +83,7 @@ const PROTECTED = {
 };
 for (const [label, protect] of Object.entries(PROTECTED)) both(`start and a language switch with ${label} added to the sample`, async page => {
   await page.clock.setFixedTime(new Date("2026-12-20T15:00:00"));
-  await open(page, `${showcase}&demo-reset=1`);
+  await freshSample(page);
   await protect?.(page);
   await page.clock.setFixedTime(new Date("2026-12-10T15:00:00")); // its last entries are dated in the future now
   const before = await records(page);

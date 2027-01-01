@@ -61,6 +61,27 @@ export async function reload(page) {
   await started(page);
   await page.waitForTimeout(200);
 }
+// A new sample: only its records and the "dismissed" flag go; copies for Undo, settings and photos stay. They are
+// removed from a page of the same origin without the app, so that no late save of the app can bring the records back.
+export async function freshSample(page) {
+  await page.evaluate(() => LifeLedgerStateStore.flush());
+  await page.goto(new URL("assets/demo-memories/run-park.jpg", base).href);
+  await page.evaluate(async key => {
+    localStorage.removeItem(key);
+    localStorage.removeItem(`${key}-dismissed`);
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open("life-ledger-store");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const tx = request.result.transaction("kv", "readwrite");
+        tx.objectStore("kv").delete(key);
+        tx.oncomplete = () => { request.result.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+    });
+  }, "life-ledger-preview-demo-showcase-v1");
+  await open(page, showcase);
+}
 export const clear = page => page.locator("#clearDemoWorkspace");
 export const notice = page => page.locator("#demoWorkspaceNoticeText");
 export const update = (page, change) => page.evaluate(source => LifeLedgerData.update(new Function("data", source)), change);

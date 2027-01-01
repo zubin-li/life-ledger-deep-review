@@ -2,7 +2,7 @@
 // clear-sample-ends. Everything is fictional.
 import assert from "node:assert/strict";
 import { BLANK, LOCAL, OWN, ending, onDevice, onDeviceNowAndLater, same } from "./helpers/sample-ends.mjs";
-import { DAY_FILE, WRITE, clear, moveToLocalEdition, noteOn, open, replaces, restoreFile, showcase, undoRestore } from "./helpers/sample-page.mjs";
+import { DAY_FILE, WRITE, clear, freshSample, moveToLocalEdition, noteOn, open, replaces, restoreFile, showcase, undoRestore } from "./helpers/sample-page.mjs";
 
 const yes = page => page.evaluate(() => { window.asked = []; window.appConfirm = async text => { window.asked.push(text); return true; }; });
 
@@ -55,7 +55,7 @@ ending("an Undo that puts records back in place of the sample ends it", async (p
   await replaces(page, () => clear(page).click());
   await page.evaluate(source => LifeLedgerData.update(new Function("data", source)), WRITE);
   await restoreFile(page, DAY_FILE);
-  await open(page, `${showcase}&demo-reset=1`);
+  await freshSample(page);
   await fill("-preview-demo-showcase-v1");
   await open(page, showcase);
   assert.deepEqual([(await onDevice(page)).sample, (await onDevice(page)).walls], [true, "1,1,1"]);

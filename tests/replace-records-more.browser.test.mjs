@@ -107,6 +107,29 @@ both("Undo asks and does nothing on no; when its write fails, the settings are b
   assert.deepEqual([await page.evaluate(() => localStorage.getItem("life-ledger-theme")), (await read(page)).mine], ["dark", "My own example"]);
 });
 
+both("an undo copy that cannot be read is removed only on yes", async page => {
+  await open(page, LOCAL);
+  await update(page, WRITE);
+  await page.evaluate(async () => {
+    LifeLedgerStateStore.setItem("life-ledger-restore-safety-v1", "{broken");
+    await LifeLedgerStateStore.flush();
+  });
+  const press = answer => page.evaluate(answer => {
+    window.asked = [];
+    window.appConfirm = async text => { asked.push(text); return answer; };
+    LifeLedgerPage.openBackupDialog("import");
+    document.querySelector("#undoRestore").click();
+  }, answer);
+  const copy = () => page.evaluate(() => LifeLedgerStateStore.getItem("life-ledger-restore-safety-v1"));
+  await press(false);
+  await page.waitForTimeout(300);
+  assert.match(await page.evaluate(() => asked.join()), /cannot be read.*current records stay.*restore again only after/);
+  assert.equal(await copy(), "{broken");
+  await press(true);
+  await page.locator("#undoRestore").waitFor({ state: "hidden" });
+  assert.deepEqual([await copy(), (await read(page)).mine], [null, "My own example"]);
+});
+
 both("a file is not restored while another window's restore can still be undone", async page => {
   await open(page, LOCAL);
   await update(page, WRITE);
