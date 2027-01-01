@@ -1314,12 +1314,23 @@ var LifeLedgerCore = (() => {
       });
       return transactions.length ? { ledger: current, transactions } : null;
     }
-    function autoPostDueMonthlyRecurring(ledger, options = {}) {
+    function dueBesidesMoved(before, ledger, options) {
+      const was = new Map(before.transactions.map((tx) => [tx.id, tx.categoryId]));
+      const inOrder = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+      const moved = ledger.transactions.filter((tx) => was.has(tx.id) && was.get(tx.id) !== tx.categoryId).sort(inOrder);
+      return (autoPostDueMonthlyRecurring(before, options)?.transactions || []).map((tx) => ({ tx, rec: ledger.recurring.find((rec) => rec.id === tx.recurringId) })).sort((a, b) => (b.rec.cadence === "weekly") - (a.rec.cadence === "weekly") || a.tx.date.localeCompare(b.tx.date) || a.rec.id.localeCompare(b.rec.id)).filter(({ tx, rec }) => {
+        const at = moved.findIndex((paid) => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid, rec, tx.date) : transactionFulfillsRecurring(paid, rec, tx.date.slice(0, 7)));
+        if (at >= 0) moved.splice(at, 1);
+        return at < 0;
+      }).map(({ tx }) => tx);
+    }
+    function autoPostDueMonthlyRecurring(ledger, { before, ...options } = {}) {
       const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(/* @__PURE__ */ new Date());
       const ym = monthKey2(today);
       const dayNum = Number(today.slice(8, 10));
       let current = normalize(ledger, options);
-      const posted = [];
+      const posted = before ? dueBesidesMoved(before, current, options) : [];
+      current.transactions.push(...posted);
       const postOne = (rec, date, stableId) => {
         const accountId = rec.accountId || current.accounts.find((a) => !a.archived)?.id;
         if (!accountId || !rec.categoryId) return;
