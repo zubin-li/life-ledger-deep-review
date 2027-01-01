@@ -69,24 +69,23 @@ test(
           return Boolean(open) && !inflight;
         }, null, { timeout: 20_000 });
       }
+      // Orbit and celebration are short pulses; a slow CI engine can render one after another has ended.
+      // Record each one as it appears, from the first click on: the last card can be a weekly habit, which does not count
+      // for the day, and then the celebration comes one click earlier.
+      await page.evaluate(() => {
+        const seen = (window.__allDoneSeen = { celebration: false, orbit: false, card: false });
+        const check = () => {
+          seen.celebration ||= Boolean(document.querySelector("#celebration.show"));
+          seen.orbit ||= Boolean(document.querySelector("#progressOrbit.is-all-complete-orbit"));
+          seen.card ||= Boolean(document.querySelector('[data-card="habits"].is-all-complete'));
+        };
+        new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+      });
       for (let i = 0; i < 24; i += 1) {
         const remaining = openHabits();
         const left = await remaining.count();
         if (left === 0) break;
         const habitId = await remaining.first().getAttribute("data-id");
-        if (left === 1) {
-          // Orbit and celebration are short pulses; a slow CI engine can render one after another has ended.
-          // Record each one as it appears instead of requiring all three in the same frame.
-          await page.evaluate(() => {
-            const seen = (window.__allDoneSeen = { celebration: false, orbit: false, card: false });
-            const check = () => {
-              seen.celebration ||= Boolean(document.querySelector("#celebration.show"));
-              seen.orbit ||= Boolean(document.querySelector("#progressOrbit.is-all-complete-orbit"));
-              seen.card ||= Boolean(document.querySelector('[data-card="habits"].is-all-complete'));
-            };
-            new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
-          });
-        }
         await remaining.first().click();
         // The celebration class only stays up for a short pulse. Settle every
         // earlier check, then assert as soon as the last scored habit is clicked.
