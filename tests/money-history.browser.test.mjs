@@ -80,6 +80,9 @@ test("two-file history: refunds, preview, holder input, compact history, Review 
           new Function(shell)();
           document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = shellCss; document.head.append(s); });
         }, { shell, shellCss });
+        // The history strip opens on the current calendar year; pin "today" inside the fixture's year
+        // so the suite does not depend on the real date (it broke on 2027-01-01).
+        await page.clock.setFixedTime(new Date("2026-12-31T12:00:00"));
         await openEmpty(page, "en");
         await importHistory(page);
         assert.equal(await page.locator("[data-history-month]").count(), 12);
