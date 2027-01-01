@@ -310,3 +310,60 @@ test("a full photo library says the device is full on the Mac only, and no recor
     native.close();
   }
 }));
+
+// Every pass over the picked file reads through the one open handle on the Mac, so two restores at once would mix.
+test("a second press while a Mac restore runs does nothing", t => withDir(async dir => {
+  quiet(t);
+  await exported(dir, t);
+  const right = sha(photoBytes(1000));
+  for (const delay of [0, 5, 20, 40, 80]) {
+    const native = fakeNative(dir), got = [];
+    const slow = async (photo, blob) => {
+      got.push([photo.id, sha(new Uint8Array(await blob.arrayBuffer())) === right]);
+      await new Promise(done => setTimeout(done, 30));
+    };
+    const app = page({ mac: macBridge(native.invoke), restorePhoto: slow });
+    await app.backup.chooseBackupFile(null);
+    const first = app.backup.restorePendingImport();
+    await new Promise(done => setTimeout(done, delay));
+    await Promise.all([first, app.backup.restorePendingImport()]);
+    assert.deepEqual(got, [["p0", true], ["p1", true], ["p2", true]], `after ${delay} ms`);
+    assert.deepEqual(app.seen.alerts, [], `after ${delay} ms`);
+    assert.deepEqual(app.seen.toasts, ["toast.restored"], `after ${delay} ms`);
+    assert.ok(app.seen.written);
+    native.close();
+  }
+}));
+
+test("a restore that failed can be started again", t => withDir(async dir => {
+  quiet(t);
+  await exported(dir, t);
+  const native = fakeNative(dir), app = page({ mac: macBridge(native.invoke) });
+  await app.backup.chooseBackupFile(null);
+  app.pageState.stateStorage.flush = async () => new Error("storage failed");
+  await assert.rejects(app.backup.restorePendingImport(), /storage failed/);
+  app.pageState.stateStorage.flush = undefined;
+  app.stored.clear();
+  await app.backup.restorePendingImport();
+  assert.deepEqual(app.seen.toasts, ["toast.restored"]);
+  native.close();
+}));
+
+test("choosing another file while a restore checks the first one leaves that restore alone", t => withDir(async dir => {
+  quiet(t);
+  await exported(dir, t);
+  const native = fakeNative(dir), restored = [];
+  let app, reselect = false;
+  const invoke = (command, ...rest) => {
+    if (reselect && command === "backup_read_chunk") { reselect = false; app.backup.clearImportSelection(); } // what choosing does first
+    return native.invoke(command, ...rest);
+  };
+  app = page({ mac: macBridge(invoke), restorePhoto: async photo => restored.push(photo.id) });
+  await app.backup.chooseBackupFile(null);
+  reselect = true;
+  await app.backup.restorePendingImport();
+  assert.deepEqual(restored, ["p0", "p1", "p2"]);
+  assert.deepEqual(app.seen.toasts, ["toast.restored"]);
+  assert.ok(app.seen.written);
+  native.close();
+}));

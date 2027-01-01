@@ -298,12 +298,20 @@ export function syncBackupPreferencesToRuntime() {
     pageState.coreStore.replaceState(Object.keys(nextPrefs).length ? { ...records, prefs: nextPrefs } : records);
   }
 }
+// One restore at a time, from the question to the end: on the Mac every read of the picked file shares one open handle.
+let restoring = false;
 export async function restorePendingImport() {
-  if (!pageState.pendingImport) return;
-  const isComplete = pageState.pendingImport.scope === "all";
+  if (restoring) return;
+  restoring = true;
+  try { await restorePicked(); } finally { restoring = false; }
+}
+async function restorePicked() {
+  // Its own picked file to the end: another one can be chosen in the dialog meanwhile.
+  const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
+  if (!picked) return;
+  const isComplete = picked.scope === "all";
   const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
   if (!(await window.appConfirm(warning))) return;
-  const media = pageState.pendingMediaImport;
   // Validate media first. A truncated/unreadable bundle must never replace the current records.
   try {
     if (media?.androidImport && media?.androidUri) {
@@ -330,8 +338,8 @@ export async function restorePendingImport() {
   const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
   const demoWasActive = isDemoWorkspaceActive();
   const restored = isComplete
-    ? pageState.cloneData(pageState.pendingImport.data)
-    : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : readData(), pageState.pendingImport.data);
+    ? pageState.cloneData(picked.data)
+    : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : readData(), picked.data);
   // Older full exports omitted planning. Absence is not a request to erase local phases.
   if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
     restored.planning = pageState.cloneData(readData().planning);
@@ -400,7 +408,7 @@ export async function restorePendingImport() {
     dismissDemoMetadataAfterRestore();
     stripDemoCalendarPhotos();
   }
-  if (isComplete && pageState.pendingImport.preferences && applyBackupPreferences(localStorage, pageState.pendingImport.preferences, { suffix })) {
+  if (isComplete && picked.preferences && applyBackupPreferences(localStorage, picked.preferences, { suffix })) {
     syncBackupPreferencesToRuntime();
   }
   replacementText = JSON.stringify(readData());

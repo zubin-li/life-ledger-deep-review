@@ -540,7 +540,7 @@ test("importedPayload discards unknown application data keys and keeps the known
 
 // A VM holding the real restore/undo functions from app.js with mocked DOM, storage and runtime state.
 const RESTORE_STUBS = `
-var state, pendingImport = null, pendingMediaImport = null, backupImportView = null, backupRestoring = "", selectedAnalyticsHabitIds = ["stale"];
+var state, pendingImport = null, pendingMediaImport = null, backupImportView = null, backupRestoring = "", restoring = false, selectedAnalyticsHabitIds = ["stale"];
 var cloudMode = false, currentLang = "en", themeChoice = "system", sidebarCollapsed = false, calendarViewMode = "mood";
 var reminderSettings = null, deviceProfileCache = null, voiceReflection = null, photoMemories = null;
 const supportedLanguages = ["en", "de", "zh"];
@@ -615,6 +615,7 @@ function loadRestoreHarness({ stored = {}, state, permission = "granted", suffix
     extractFunctionSource(app, "function mergeBackupData(current, incoming, lang)"),
     extractFunctionSource(app, "function syncBackupPreferencesToRuntime()"),
     extractFunctionSource(app, "async function restorePendingImport()"),
+    extractFunctionSource(app, "async function restorePicked()"),
     extractFunctionSource(app, "async function undoLastRestore()"),
   ].join("\n"), context);
   assert.equal(vm.runInContext("RESTORE_SAFETY_KEY", context), SAFETY_KEY);
