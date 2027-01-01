@@ -57,7 +57,7 @@ const ADDS = [
   ["the file contains this one: the longer", "reviews", { 2026: "Start" }, { 2026: "Start, and more" }, { 2026: "Start, and more" }],
   ["this one contains the file: the longer", "reviews", { 2026: "Start, and more" }, { 2026: "Start" }, { 2026: "Start, and more" }],
   ["blank gives way, other keys stay or arrive", "reviews", { 2024: "Only here", 2025: " ", 2026: "Here" }, { 2023: "Only file", 2025: "File", 2026: "" }, { 2023: "Only file", 2024: "Only here", 2025: "File", 2026: "Here" }],
-  ["an automatic month draft counts as empty", "reviews", { "2026-09": draft, "2026-10": "Mine", "2026-11": draft }, { "2026-09": "File", "2026-10": draft, "2026-11": "" }, { "2026-09": "File", "2026-10": "Mine", "2026-11": draft }],
+  ["an automatic month draft counts as empty", "reviews", { "2026-08": draft, "2026-09": draft, "2026-10": "Mine", "2026-11": draft }, { "2026-08": old, "2026-09": "File", "2026-10": draft, "2026-11": "" }, { "2026-08": old, "2026-09": "File", "2026-10": "Mine", "2026-11": draft }],
   ["only a month can be a draft", "reviews", { 2026: draft }, { 2026: "File" }, { 2026: `${draft}\n\nFile` }],
   ["week output", "weeklyOutputs", { "2026-W40": "Here", "2026-W41": draft }, { "2026-W40": "File", "2026-W41": "File", "2026-W42": "New" }, { "2026-W40": "Here\n\nFile", "2026-W41": `${draft}\n\nFile`, "2026-W42": "New" }],
   ["old weekly review", "weeklyReviews", { "2026-W40": "Here" }, { "2026-W40": "File" }, { "2026-W40": "Here\n\nFile" }],
