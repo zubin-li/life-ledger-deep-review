@@ -4,6 +4,7 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Habits: original starter habits with check-ins are no longer replaced by the current starter set at a start. This could still happen at the first start after an update, when a backup had been restored with an earlier version (#112).
 - Sample data: "Clear demo" and "Reset preview demo" are offered only while the sample is unchanged, and check again after the question. They used to replace every record, including your own. Once anything was changed or a photo added, and for samples stored by earlier versions, the notice points to a backup and Settings instead. The adjustments at start, the update to a newer sample, a language switch and restoring a part of a backup use the same check, and automatic tidying leaves the sample alone.
 - Sample data: a sample that is still on a device is no longer removed by itself at start. It stays, with the notice that says it is fictional, until you clear it. However it ends, nothing of it stays in sight; after a restore, "Undo last restore" brings all of it back.
 - Clearing, resetting, restoring and undoing now write everything in one step and then load the page again. A save, a sync or another part of the page could bring the replaced records back, or a write that had failed could take effect later. When the write fails, your records are as before and you are told. A restore is not started while a sync does not end, a photo wall is still uploading, or the Mac app's cloud window cannot reach its server.
