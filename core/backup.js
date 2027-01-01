@@ -102,7 +102,7 @@ export function createBackup(scope, options = {}) {
   const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
   const preferences = backupPreferencesForScope(scope, storage, { suffix });
   // The sample is fictional, but the name and photo next to it are the user's own: its file is made without them.
-  const sample = Boolean(suffix || options.state?.meta?.demo?.active);
+  const sample = suffix === "-preview-demo-showcase-v1" || Boolean(options.state?.meta?.demo?.active);
   if (sample) delete preferences?.values.deviceProfile;
   // A second device has the name and photo only in the synced record, not in its own settings (M2-37).
   const syncedProfile = backupPrefProfile(options.state?.profile);

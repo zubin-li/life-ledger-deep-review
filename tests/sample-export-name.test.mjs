@@ -21,9 +21,9 @@ for (const [way, [state, options]] of Object.entries(ways)) test(`the sample, ${
   assert.equal(JSON.parse(text).data.logs["2026-01-02"].note, "Example");
 });
 
-test("a complete export of the own workspace still has both, also after a sample has ended", () => {
-  for (const meta of [undefined, { demo: { version: 1, active: false } }]) {
-    const { name, avatar } = JSON.parse(exported({ ...RECORDS, meta })).preferences.values.deviceProfile;
+test("a complete export of the own workspace still has both, also after a sample has ended and in another preview", () => {
+  for (const [meta, suffix] of [[undefined, ""], [{ demo: { version: 1, active: false } }, ""], [undefined, "-preview-day-plan-calendar-v1"]]) {
+    const { name, avatar } = JSON.parse(exported({ ...RECORDS, meta }, { suffix })).preferences.values.deviceProfile;
     assert.deepEqual({ name, avatar }, OWN);
   }
 });

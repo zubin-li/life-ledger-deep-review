@@ -9216,7 +9216,7 @@ var LifeLedgerCore = (() => {
     const storage2 = options.storage || globalThis.localStorage;
     const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
     const preferences = backupPreferencesForScope(scope, storage2, { suffix });
-    const sample = Boolean(suffix || options.state?.meta?.demo?.active);
+    const sample = suffix === "-preview-demo-showcase-v1" || Boolean(options.state?.meta?.demo?.active);
     if (sample) delete preferences?.values.deviceProfile;
     const syncedProfile = backupPrefProfile(options.state?.profile);
     if (!sample && preferences?.values && !preferences.values.deviceProfile && syncedProfile) preferences.values.deviceProfile = syncedProfile;
