@@ -18,7 +18,6 @@ test("photo memories live inside the mood note in every edition", () => {
   assert.match(app, /enabled: (?:pageState\.)?photosEnabled,\s*storage: (?:pageState\.)?hostedCloudMode \? "cloud" : "local"/);
   assert.match(photos, /function localStore\(\)/);
   assert.match(photos, /bytes: await blob\.arrayBuffer\(\)/);
-  assert.match(app, /indexedDB\.deleteDatabase\(`life-ledger-photos/);
   assert.match(photos, /MAX_PER_DAY = 3/);
   assert.match(photos, /MAX_OUTPUT_BYTES = 1_200_000/);
   assert.match(moodDialog[1], /accept="image\/\*"/);

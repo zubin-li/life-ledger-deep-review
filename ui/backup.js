@@ -1,21 +1,14 @@
-// Moved from ui/legacy/18-backup.js (the old public/app.js). A restore replaces the records in the data core's
-// store (coreStore.replaceState), adjusts them (cloud wall list, demo flag, synced profile and prefs) and saves once.
+// Moved from ui/legacy/18-backup.js (the old public/app.js): export, picking and checking a file, conflict copies.
+// Restoring and undoing: ui/restore-records.js.
 import { readData } from "./data-store.js";
-import { tr, languageText } from "./i18n.js";
+import { tr } from "./i18n.js";
 import { $$, $ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
-import { renderDrawer } from "./views/DayDrawer.jsx";
-import { renderAll, pulseModalDialog } from "./page-render.js";
-import { stripDemoCalendarPhotos, dismissDemoMetadataAfterRestore, cleanStarterWorkspaceBase, isDemoWorkspaceActive } from "./demo.js";
-import { localPrefs, renderNavOrderSettings, renderDeviceProfile } from "./profile-settings.js";
-import { syncWeekCollapseState } from "./week-collapse.js";
-import { reloadReminders } from "./reminders.js";
-import { applyFont, applyTheme } from "./page-language.js";
+import { pulseModalDialog } from "./page-render.js";
 import { isoDate } from "../core/model.js";
 import { setSaveMode, pullCloudState, syncConflictRecordOptions } from "./data-bridge.js";
-import { readDeviceProfile } from "./profile-settings.js";
-let encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences, applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION, backupCore, importedPayload, isRecord;
+let backupCore, importedPayload;
 export function refreshConflictRecoveryVisibility() {
   window.LifeLedgerViews.render("backupDialog");
 }
@@ -68,10 +61,8 @@ export function openBackupDialog(tab = "export") {
 
 const createBackupFile = (scope, range = {}) => backupCore.createBackup(scope, { ...range, state: readData(), lang: pageState.currentLang });
 
-const mergeBackupData = (current, incoming) => backupCore.mergeBackupData(current, incoming, pageState.currentLang);
-
 // The chunked file bridge in use: the Mac app's, else Android's.
-const chunkBridge = () => pageState.desktopBridge?.chunks || window.LifeLedgerAndroidBackup;
+export const chunkBridge = () => pageState.desktopBridge?.chunks || window.LifeLedgerAndroidBackup;
 
 const androidReadSource = uri => backupCore.androidReadSource(chunkBridge(), uri);
 
@@ -161,11 +152,6 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
   }
 }
 
-// Backups never contain the cloud photo wall (its files live in R2, only the list is in the record), so a restore
-// or its Undo keeps the current list instead of silently emptying the wall on every device.
-export function keepCloudWallMedia(records, wallMedia) {
-  return pageState.cloudMode && isRecord(wallMedia) && !isRecord(records.wallMedia) ? { ...records, wallMedia: pageState.cloneData(wallMedia) } : records;
-}
 export function importStats(candidate) {
   const date = candidate.exportedAt && !Number.isNaN(Date.parse(candidate.exportedAt))
     ? new Intl.DateTimeFormat(pageState.i18n[pageState.currentLang].locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(candidate.exportedAt))
@@ -261,238 +247,6 @@ export async function previewAndroidImport() {
     showImportError(message.includes("too-large") ? tr("backup.tooLarge") : bundle ? tr("backup.mediaInvalid") : tr("backup.invalid"));
   }
 }
-export function syncBackupPreferencesToRuntime() {
-  const storedLang = localStorage.getItem(pageState.LANGUAGE_KEY);
-  const explicitLang = localStorage.getItem(pageState.LANGUAGE_PREFERENCE_KEY);
-  pageState.currentLang = explicitLang !== "false" && pageState.supportedLanguages.includes(storedLang)
-    ? storedLang
-    : pageState.supportedLanguages.includes(pageState.requestedLanguage)
-      ? pageState.requestedLanguage
-      : "en";
-  pageState.voiceReflection?.setLanguage?.(pageState.currentLang);
-  pageState.photoMemories?.setLanguage?.(pageState.currentLang);
-  const storedTheme = localStorage.getItem(pageState.THEME_KEY);
-  pageState.themeChoice = ["system", "light", "dark"].includes(storedTheme) ? storedTheme : "system";
-  applyTheme();
-  applyFont();
-  window.LifeLedgerShell?.reload();
-  pageState.calendarViewMode = localStorage.getItem(pageState.CALENDAR_VIEW_KEY) === "heatmap" ? "heatmap" : "mood";
-  reloadReminders();
-  pageState.deviceProfileCache = null;
-  if (pageState.cloudMode && readData()) {
-    const localProfile = readDeviceProfile(localStorage.getItem(pageState.PROFILE_KEY));
-    let frame = pageState.profileFrame();
-    try { frame = pageState.profileFrame(JSON.parse(localStorage.getItem(pageState.PROFILE_KEY) || "{}").frame); } catch { frame = pageState.profileFrame(); }
-    const { profile, ...records } = readData();
-    // A backup without a name or photo keeps the synced one instead of clearing it on every device (M2-25).
-    pageState.coreStore.replaceState(localProfile.name || localProfile.avatar ? { ...records, profile: { ...localProfile, frame } } : profile ? { ...records, profile } : records);
-  }
-  renderDeviceProfile();
-  renderNavOrderSettings();
-  syncWeekCollapseState();
-  window.LifeLedgerTodayCards?.reload?.();
-  window.LifeLedgerTodayWidgets?.reload?.();
-  if (pageState.cloudMode && readData() && !(window.LifeLedgerStorageSuffix || "")) {
-    const nextPrefs = localPrefs();
-    const { prefs, ...records } = readData();
-    pageState.coreStore.replaceState(Object.keys(nextPrefs).length ? { ...records, prefs: nextPrefs } : records);
-  }
-}
-// One restore at a time, from the question to the end: on the Mac every read of the picked file shares one open handle.
-let restoring = false;
-export async function restorePendingImport() {
-  if (restoring) return;
-  restoring = true;
-  try { await restorePicked(); } finally { restoring = false; }
-}
-async function restorePicked() {
-  // Its own picked file to the end: another one can be chosen in the dialog meanwhile.
-  const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
-  if (!picked) return;
-  const isComplete = picked.scope === "all";
-  const warning = `${tr(isComplete ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`;
-  if (!(await window.appConfirm(warning))) return;
-  // Validate media first. A truncated/unreadable bundle must never replace the current records.
-  try {
-    if (media?.androidImport && media?.androidUri) {
-      const source = await androidReadSource(media.androidUri);
-      try {
-        await window.LifeLedgerMediaBackup.parseBundlePreview(source, source.length);
-      } finally { await source.close(); }
-    }
-  } catch (error) {
-    console.warn("Media backup validation failed", error);
-    void window.appAlert(tr("backup.mediaInvalid"));
-    return;
-  }
-  const suffix = window.LifeLedgerStorageSuffix || "";
-  // Refuse to overwrite an outstanding undo point: undo or export it first.
-  if (pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY)) {
-    void window.appAlert(languageText("请先撤销上次恢复或导出当前记录，再处理恢复副本。", "Undo the previous restore before restoring again. Export current records first.", "Vor einer weiteren Wiederherstellung zuerst die letzte rückgängig machen. Aktuelle Einträge vorher exportieren."));
-    return;
-  }
-  pageState.stateStorage.setItem(pageState.RESTORE_SAFETY_KEY, JSON.stringify(createRestoreSafetySnapshot(readData(), localStorage, { suffix })));
-  const safetyError = await pageState.stateStorage.flush?.();
-  if (safetyError) throw safetyError;
-  const beforeRestore = pageState.cloneData(readData());
-  const beforePreferences = createRestoreSafetySnapshot(beforeRestore, localStorage, { suffix }).preferences;
-  const demoWasActive = isDemoWorkspaceActive();
-  const restored = isComplete
-    ? pageState.cloneData(picked.data)
-    : mergeBackupData(demoWasActive ? cleanStarterWorkspaceBase() : readData(), picked.data);
-  // Older full exports omitted planning. Absence is not a request to erase local phases.
-  if (isComplete && !demoWasActive && restored.planning === undefined && readData().planning !== undefined) {
-    restored.planning = pageState.cloneData(readData().planning);
-  }
-  // Backups from before the ledger existed have none: keep the current one rather than erasing it here while
-  // other devices put it back on the next sync (M2-15).
-  if (isComplete && !demoWasActive && restored.ledger === undefined && readData().ledger !== undefined) {
-    restored.ledger = pageState.cloneData(readData().ledger);
-  }
-  // Same for the synced name and photo: a backup never carries the record's copy, so keep it (M2-25).
-  if (isComplete && !demoWasActive && restored.profile === undefined && readData().profile !== undefined) {
-    restored.profile = pageState.cloneData(readData().profile);
-  }
-  // A day that already holds three photos must not stop the restore there and skip every later day: that one
-  // photo is left out and counted, the rest go on (M2-18). Any other failure still stops before the records are
-  // replaced; photos already written carry their backup id, so retrying does not add them twice.
-  let skippedPhotos = 0;
-  const restoreOnePhoto = async (photo, blob) => {
-    try { await pageState.photoMemories.restorePhoto(photo, blob); return 0; } catch (error) {
-      if (error?.code === "PHOTO_DAY_LIMIT") return 1;
-      throw error;
-    }
-  };
-  if (media?.androidImport && media?.androidUri) {
-    pageState.backupRestoring = tr("backup.mediaRestoring");
-    window.LifeLedgerViews.render("backupDialog");
-    let source;
-    try {
-      source = await androidReadSource(media.androidUri);
-      const parsed = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
-      for (const entry of parsed.entries) skippedPhotos += await restoreOnePhoto(entry.photo, await entry.readBlob());
-      await source.close(); // surfaces a native checksum mismatch; the finally below only cleans up
-    } catch (error) {
-      console.warn("Photo restore failed", error);
-      // Mac: the file is fine when it is this device's photo library that is full; no record has been written yet.
-      const full = pageState.desktopBridge && error?.code === "PHOTO_LOCAL_FULL";
-      void window.appAlert(tr(full ? "backup.deviceFull" : "backup.mediaInvalid"));
-      pageState.backupRestoring = "";
-      pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
-      return;
-    } finally {
-      await source?.close().catch(() => {});
-    }
-  } else if (media?.entries?.length) {
-    pageState.backupRestoring = tr("backup.mediaRestoring");
-    window.LifeLedgerViews.render("backupDialog");
-    try {
-      for (const entry of media.entries) skippedPhotos += await restoreOnePhoto(entry.photo, entry.blob);
-    } catch (error) {
-      console.warn("Photo restore failed", error);
-      void window.appAlert(tr("backup.mediaInvalid"));
-      pageState.backupRestoring = "";
-      pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
-      return;
-    }
-  }
-  if (JSON.stringify(readData()) !== JSON.stringify(beforeRestore)) {
-    pageState.backupRestoring = "";
-    pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY); // nothing was replaced
-    throw new Error("records-changed-during-restore");
-  }
-  let replacementText;
-  try {
-  pageState.coreStore.replaceState(keepCloudWallMedia(restored, readData().wallMedia));
-  if (demoWasActive) {
-    dismissDemoMetadataAfterRestore();
-    stripDemoCalendarPhotos();
-  }
-  if (isComplete && picked.preferences && applyBackupPreferences(localStorage, picked.preferences, { suffix })) {
-    syncBackupPreferencesToRuntime();
-  }
-  replacementText = JSON.stringify(readData());
-  pageState.coreStore.writeLocal();
-  const persistenceError = await pageState.stateStorage.flush?.();
-  if (persistenceError) throw persistenceError;
-  pageState.coreStore.save();
-  } catch (error) {
-    if (JSON.stringify(readData()) === replacementText) {
-      pageState.coreStore.replaceState(beforeRestore);
-      restoreBackupPreferences(localStorage, beforePreferences, { suffix });
-      syncBackupPreferencesToRuntime();
-    }
-    pageState.coreStore.writeLocal();
-    pageState.backupRestoring = "";
-    throw error;
-  }
-  pageState.selectedAnalyticsHabitIds = [];
-  pageState.backupRestoring = "";
-  if (skippedPhotos) void window.appAlert(tr("backup.mediaDayFull").replace("{n}", String(skippedPhotos)));
-  clearImportSelection();
-  $("#exportDialog")?.close();
-  renderAll();
-  if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
-  showToast(tr("toast.restored"));
-}
-export async function undoLastRestore() {
-  let validated = false, undoApplied = false, undoReplacementText, beforeUndoState, beforePreferences;
-  const suffix = window.LifeLedgerStorageSuffix || "";
-  try {
-    const safety = JSON.parse(pageState.stateStorage.getItem(pageState.RESTORE_SAFETY_KEY));
-    if (!isRecord(safety)) throw new Error("invalid-restore-safety");
-    // Historical snapshots stored the raw application state (habits/logs at top level); they carry no preferences.
-    const legacyRawState = Array.isArray(safety.habits) && isRecord(safety.logs);
-    const hasPreferences = !legacyRawState && safety.preferences !== undefined;
-    if (hasPreferences && (safety.version !== RESTORE_SAFETY_VERSION || !decodeBackupPreferences(safety.preferences))) {
-      throw new Error("invalid-restore-safety-preferences");
-    }
-    const previous = importedPayload(legacyRawState ? safety : safety.state).data;
-    validated = true;
-    // Keep the post-restore edits recoverable even though undo replaces the workspace.
-    const historyKey = `${pageState.RESTORE_SAFETY_KEY}-history`;
-    const beforeUndo = JSON.stringify(readData());
-    const history = JSON.parse(pageState.stateStorage.getItem(historyKey) || "[]");
-    if (!Array.isArray(history)) throw new Error("invalid-restore-history");
-    // Keep the five newest archives; refusing here left the safety copy behind and blocked every later restore.
-    if (history.length >= 5) history.splice(0, history.length - 4);
-    beforeUndoState = JSON.parse(beforeUndo);
-    beforePreferences = createRestoreSafetySnapshot(readData(), localStorage, { suffix }).preferences;
-    history.push(createRestoreSafetySnapshot(readData(), localStorage, { suffix }));
-    pageState.stateStorage.setItem(historyKey, JSON.stringify(history));
-    const historyError = await pageState.stateStorage.flush?.();
-    if (historyError) throw historyError;
-    if (JSON.stringify(readData()) !== beforeUndo) throw new Error("records-changed-during-undo");
-    undoApplied = true;
-    pageState.coreStore.replaceState(keepCloudWallMedia(previous, readData().wallMedia));
-    if (hasPreferences && restoreBackupPreferences(localStorage, safety.preferences, { suffix })) {
-      syncBackupPreferencesToRuntime();
-    }
-    undoReplacementText = JSON.stringify(readData());
-    pageState.coreStore.writeLocal();
-    const persistenceError = await pageState.stateStorage.flush?.();
-    if (persistenceError) throw persistenceError;
-    pageState.coreStore.save();
-    // Undo is single-use: drop the safety copy so no redo toggle is created.
-    pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
-    window.LifeLedgerViews.render("backupDialog");
-    pageState.selectedAnalyticsHabitIds = [];
-    renderAll();
-    if ($("#dayDrawer")?.classList.contains("open")) renderDrawer();
-    showToast(tr("toast.restoreUndone"));
-  } catch (error) {
-    if (!validated) pageState.coreStore.removeRestoreSafety(pageState.RESTORE_SAFETY_KEY);
-    if (undoApplied && beforeUndoState && JSON.stringify(readData()) === undoReplacementText) {
-      pageState.coreStore.replaceState(beforeUndoState);
-      if (beforePreferences) restoreBackupPreferences(localStorage, beforePreferences, { suffix });
-      try { pageState.coreStore.writeLocal(); } catch { /* safety copy remains */ }
-    }
-    if (validated) showToast(languageText("未能撤销恢复；当前记录和恢复副本已保留，请先导出备份。", "Restore could not be undone; current records and the recovery copy are kept. Export a backup first.", "Wiederherstellung nicht rückgängig gemacht; Einträge und Wiederherstellungskopie bleiben. Bitte zuerst exportieren."));
-    console.warn("Restore safety copy is unavailable", error);
-    window.LifeLedgerViews.render("backupDialog");
-  }
-}
-
 export async function installApp() {
   if (!pageState.deferredInstallPrompt) {
     showToast(tr("pwa.manual"));
@@ -508,8 +262,6 @@ export async function installApp() {
 }
 
 export function init() {
-  ({ encodeBackupPreferences, decodeBackupPreferences, backupPreferencesForScope, importedBackupPreferences,
-    applyBackupPreferences, restoreBackupPreferences, createRestoreSafetySnapshot, RESTORE_SAFETY_VERSION } = window.LifeLedgerCore.preferences);
   backupCore = window.LifeLedgerCore.backup;
-  ({ importedPayload, isRecord } = backupCore);
+  ({ importedPayload } = backupCore);
 }

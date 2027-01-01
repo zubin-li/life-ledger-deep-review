@@ -8,7 +8,8 @@ import { shell, shellActions } from "../shell-store.js";
 import { dataReady, readData, useViewTick } from "../data-store.js";
 import { L, T } from "../kit/T.jsx";
 import { installApp, openBackupDialog } from "../backup.js";
-import { cancelProfileUpload, checkForUpdates, chooseProfilePhoto, clearLocalRecords, getDeviceProfile, loadSampleWorkspace, moveNavPage, openEdition, openModeSwitch, restoreLocalRecords, saveDeviceProfile, saveQuoteSettings, setFontChoice, setThemeChoice } from "../profile-settings.js";
+import { cancelProfileUpload, checkForUpdates, chooseProfilePhoto, clearLocalRecords, getDeviceProfile, loadSampleWorkspace, moveNavPage, openEdition, openModeSwitch, saveDeviceProfile, saveQuoteSettings, setFontChoice, setThemeChoice } from "../profile-settings.js";
+import { restoreLocalRecords } from "../restore-records.js";
 import { showToast } from "../toast-store.js";
 
 const pick = (lang, zh, en, de) => (lang === "zh" ? zh : lang === "de" ? de : en);
@@ -185,7 +186,8 @@ export function SettingsDialog() {
           {" "}
           <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => clearLocalRecords()}>
             <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
-            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、照片和示例数据；外观设置保留" en="Removes records, photos and sample data on this device; appearance stays" de="Löscht Einträge, Fotos und Beispieldaten auf diesem Gerät; Darstellung bleibt">{"删除这台设备上的所有记录、照片和示例数据"}</L></small>
+            <small id="settingsClearHelp">{s.sampleLink ? <L zh="删除示例数据和你在示例里写的内容；名字头像、日期照片、照片墙、洞察原图和外观设置保留" en="Removes the sample data and what you wrote in it; name and picture, day photos, photo walls, insight originals and appearance stay" de="Löscht die Beispieldaten und was du darin erfasst hast; Name und Bild, Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben" />
+              : <L zh="删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留" en="Removes records, name and picture, and sample data on this device; day photos, photo walls, insight originals and appearance stay" de="Löscht Einträge, Name und Bild sowie Beispieldaten auf diesem Gerät; Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben">{"删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留"}</L>}</small>
           </button>
         </section>
         <p className="settings-version" id="settingsVersion">{s.version || ""}</p>

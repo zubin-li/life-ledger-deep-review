@@ -5,6 +5,8 @@ import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed
 import { backupPreferencesForScope, importedBackupPreferences, backupPrefProfile } from "./preferences.js";
 import { validPlanning } from "./planning.js";
 import { merge as mergeInsights, safeUrl } from "./insights.js";
+import { canonicalJson } from "./parts.js";
+import { writtenReview } from "./reviews.js";
 
 const pad = value => String(value).padStart(2, "0");
 const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -206,6 +208,37 @@ export function mergeBackupData(current, incoming, lang) {
     for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
     return out;
   }
+  // Goals, plans and reviews are only added to (#134).
+  function mergeTexts(here = {}, backup = {}) {
+    const out = cloneData(here);
+    for (const [key, value] of Object.entries(backup)) {
+      const mine = out[key], own = text => /^\d{4}-\d{2}$/.test(key) ? writtenReview(text) : text; // a month's automatic draft is no text
+      if (typeof mine === "string" && typeof value === "string") {
+        if (own(value).trim()) out[key] = mergeText(own(mine), value);
+      } else if (!String(own(mine) ?? "").trim()) out[key] = cloneData(value);
+    }
+    return out;
+  }
+  // Hand-made files can hold goals without id, also as plain text. Theirs comes from the content, so the same file
+  // restored again finds them, whatever was done to them since.
+  const goalId = goal => {
+    const text = canonicalJson(goal);
+    return String(goal?.id || `restored-${text.length}-${crc32(new TextEncoder().encode(text))}`);
+  };
+  // The pages show, tick and delete a goal by its id. No page shows daily goals: they are added as they are.
+  const shownGoal = goal => goal?.id ? goal : { ...(typeof goal === "string" ? { text: goal, done: false } : goal), id: goalId(goal) };
+  function addGoals(here, backup, added = shownGoal) {
+    // Daily goals are not validated on import: what is no list stays as it is here.
+    if (!Array.isArray(backup) || (here !== undefined && !Array.isArray(here))) return cloneData(here ?? backup);
+    const out = cloneData(here || []), seen = new Set(out.map(goalId));
+    for (const goal of backup) if (!seen.has(goalId(goal))) { seen.add(goalId(goal)); out.push(cloneData(added(goal))); }
+    return out;
+  }
+  function addGoalLists(here = {}, backup = {}, added) {
+    const out = cloneData(here);
+    for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
+    return out;
+  }
   const habits = new Map((current.habits || []).map(habit => [habit.id, cloneData(habit)]));
   (incoming.habits || []).forEach(habit => {
     const existing = habits.get(habit.id);
@@ -226,12 +259,12 @@ export function mergeBackupData(current, incoming, lang) {
     ...cloneData(current),
     habits: [...habits.values()],
     logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
-    reviews: { ...(current.reviews || {}), ...(incoming.reviews || {}) },
-    dailyGoals: { ...(current.dailyGoals || {}), ...(incoming.dailyGoals || {}) },
-    weeklyGoals: { ...(current.weeklyGoals || {}), ...(incoming.weeklyGoals || {}) },
-    longTermGoals: [...new Map([...(current.longTermGoals || []), ...(incoming.longTermGoals || [])].map(goal => [goal.id, cloneData(goal)])).values()],
-    weeklyOutputs: { ...(current.weeklyOutputs || {}), ...(incoming.weeklyOutputs || {}) },
-    weeklyReviews: { ...(current.weeklyReviews || {}), ...(incoming.weeklyReviews || {}) },
+    reviews: mergeTexts(current.reviews, incoming.reviews),
+    dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, goal => goal),
+    weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
+    longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
+    weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),
+    weeklyReviews: mergeTexts(current.weeklyReviews, incoming.weeklyReviews),
     focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
     focusSettings: { ...(current.focusSettings || seed.focusSettings) },
     ...(ledger ? { ledger } : {}),

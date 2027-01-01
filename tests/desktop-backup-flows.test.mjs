@@ -1,4 +1,4 @@
-// The Mac and Android backup flows of ui/backup.js, run as they are against the real Mac
+// The Mac and Android backup flows of ui/backup.js and ui/restore-records.js, run as they are against the real Mac
 // bridge script. Only the page around them and the native commands are stood in for.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -18,11 +18,11 @@ const source = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 // The flows with every other module of the page replaced by `__stubs`.
 const flows = (await build({
   absWorkingDir: root, bundle: true, format: "iife", globalName: "flows", write: false,
-  stdin: { resolveDir: root, contents: `export * as backup from "./ui/backup.js";` },
+  stdin: { resolveDir: root, contents: `export * as backup from "./ui/backup.js"; export * as restore from "./ui/restore-records.js";` },
   plugins: [{
     name: "stubs",
     setup(b) {
-      b.onResolve({ filter: /^\.\.?\// }, args => args.importer.includes("ui") && !/\/backup\.js$/.test(args.path) ? { path: "stubs", namespace: "stubs" } : undefined);
+      b.onResolve({ filter: /^\.\.?\// }, args => args.importer.includes("ui") && !/\/(backup|restore-records)\.js$/.test(args.path) ? { path: "stubs", namespace: "stubs" } : undefined);
       b.onLoad({ filter: /./, namespace: "stubs" }, () => ({ contents: "module.exports = __stubs;" }));
     },
   }],
@@ -63,7 +63,7 @@ function fakeNative(dir, { failWrite, pick, asArray } = {}) {
       return null;
     }
     if (command === "backup_pick_import") {
-      const path = pick || target;
+      const path = pick?.() || target;
       handles.set(++last, { fd: openSync(path, "r"), name: path.split(/[\\/]/).pop() });
       return { cancelled: false, uri: last, displayName: handles.get(last).name, length: statSync(path).size };
     }
@@ -103,37 +103,37 @@ const photoBytes = size => { const bytes = new Uint8Array(size); for (let i = 0;
 const photoResponse = bytes => async () => ({ ok: true, headers: { get: () => "image/jpeg" }, blob: async () => new Blob([bytes], { type: "image/jpeg" }) });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const photos = count => Array.from({ length: count }, (_, i) => ({ id: `p${i}`, date: "2026-03-01", url: `blob:${i}` }));
-const backupFile = () => ({
+const backupFile = (note = "A") => ({
   format: "life-ledger-backup", schemaVersion: 3, scope: "month", range: { start: "2026-03-01", end: "2026-03-31" },
-  data: { habits: [], logs: {}, exportMeta: { scope: "month" } },
+  data: { habits: [], logs: { "2026-03-01": { completed: [], note } }, exportMeta: { scope: "month" } },
 });
 
 // One page: the flows, a Mac (or Android) bridge, and what the user would see.
-function page({ mac, android, restorePhoto, photoCount = 3, saveBackupJson } = {}) {
-  const seen = { alerts: [], toasts: [], written: null };
+function page({ mac, android, restorePhoto, photoCount = 3, saveBackupJson, note, confirm = async () => true } = {}) {
+  const seen = { alerts: [], toasts: [], notices: [], written: null };
   if (mac && saveBackupJson) mac.saveBackupJson = saveBackupJson;
-  const records = { habits: [], logs: {} }, stored = new Map();
   const pageState = {
     desktopBridge: mac || null, desktopNativeBackup: Boolean(mac), androidNativeBackup: Boolean(android),
     photosEnabled: true, currentLang: "en", i18n: { en: { locale: "en" } }, MAX_IMPORT_BYTES: 50 * MIB,
-    stateStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
-    RESTORE_SAFETY_KEY: "safety", cloneData: structuredClone,
-    coreStore: { replaceState: next => seen.written = next, writeLocal() {}, save() {}, removeRestoreSafety: key => stored.delete(key) },
+    stateStorage: { getItem: () => null }, RESTORE_SAFETY_KEY: "safety", STORAGE_KEY: "records",
     photoMemories: { listRange: async () => photos(photoCount), restorePhoto: restorePhoto || (async () => {}) },
   };
   const window = {
     LifeLedgerViews: { render() {} }, LifeLedgerMediaBackup: mediaBackup(), LifeLedgerAndroidBackup: android,
-    LifeLedgerCore: { backup: { ...core, createBackup: () => backupFile() }, preferences: { createRestoreSafetySnapshot: () => ({}) } },
-    appAlert: async message => seen.alerts.push(message), appConfirm: async () => true,
+    LifeLedgerCore: { backup: { ...core, createBackup: () => backupFile(note) }, restore: { restoredRecords: ({ picked }) => ({ settings: {}, undoCopy: {}, records: picked.data }) } },
+    appAlert: async message => seen.alerts.push(message), appConfirm: confirm,
   };
   const stubs = {
-    pageState, tr: key => key, languageText: zh => zh, $: () => null, $$: () => [], readData: () => records,
+    pageState, tr: key => key, languageText: zh => zh, $: () => null, $$: () => [], readData: () => ({}),
     showToast: message => seen.toasts.push(message), isoDate: () => "2026-04-01",
-    isDemoWorkspaceActive: () => false, cleanStarterWorkspaceBase: () => records, renderAll() {},
+    checkSampleUnchanged: async () => true, sampleRecordsUnchanged: () => true, isDemoWorkspaceActive: () => false, cleanStarterWorkspaceBase: () => ({}),
+    orSayWhy: work => work.catch(error => seen.notices.push(error.notice)),
+    replaceAndReload: async ({ prepare, build: records }) => { seen.written = records(await prepare()); },
   };
+  globalThis.LifeLedgerCore = window.LifeLedgerCore;
   const loaded = new Function("window", "__stubs", "localStorage", `${flows}\nreturn flows;`)(window, stubs, {});
   loaded.backup.init();
-  return { ...loaded, pageState, seen, stored };
+  return { ...loaded, pageState, seen };
 }
 
 async function withDir(work) {
@@ -222,10 +222,10 @@ test("an Android export that fails still closes the handle, once", async t => {
   assert.deepEqual(seen.alerts, ["backup.mediaInvalid"]);
 });
 
-async function exported(dir, t) {
-  withPhotos(t, photoBytes(1000));
+async function exported(dir, t, { size = 1000, note } = {}) {
+  withPhotos(t, photoBytes(size));
   const native = fakeNative(dir);
-  await page({ mac: macBridge(native.invoke) }).backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  await page({ mac: macBridge(native.invoke), note }).backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
   native.close();
   assert.ok(existsSync(native.target));
   return native.target;
@@ -237,11 +237,9 @@ test("the Mac app previews and restores a media backup from the one file it open
   const app = page({ mac: macBridge(native.invoke), restorePhoto: async (photo, blob) => restored.push([photo.id, blob.size]) });
   await app.backup.chooseBackupFile(null);
   assert.equal(app.pageState.backupImportView.badge, "MEDIA");
-  await app.backup.restorePendingImport();
+  await app.restore.restorePendingImport();
   assert.deepEqual(restored, [["p0", 1000], ["p1", 1000], ["p2", 1000]]);
   assert.ok(app.seen.written);
-  assert.deepEqual(app.seen.toasts, ["toast.restored"]);
-  assert.deepEqual(app.seen.alerts, []);
   assert.equal(native.calls.filter(c => c === "backup_pick_import").length, 1);
   native.close();
 }));
@@ -281,6 +279,8 @@ test("an Android document without an extension still opens as JSON", async t => 
   assert.equal(app.pageState.backupImportView.badge, "JSON");
 });
 
+const noteWritten = app => JSON.parse(app.seen.written.records).logs["2026-03-01"].note;
+
 test("a file damaged after the preview is found before the first photo is written", t => withDir(async dir => {
   quiet(t);
   const target = await exported(dir, t);
@@ -288,10 +288,8 @@ test("a file damaged after the preview is found before the first photo is writte
   const app = page({ mac: macBridge(native.invoke), restorePhoto: async photo => restored.push(photo.id) });
   await app.backup.chooseBackupFile(null);
   writeFileSync(target, readFileSync(target).subarray(0, -1)); // in place: the open file is cut off too
-  await app.backup.restorePendingImport();
-  assert.deepEqual(restored, []);
-  assert.deepEqual(app.seen.alerts, ["backup.mediaInvalid"]);
-  assert.equal(app.seen.written, null);
+  await app.restore.restorePendingImport();
+  assert.deepEqual([restored, app.seen.notices, app.seen.written], [[], ["backup.mediaInvalid"], null]);
   native.close();
 }));
 
@@ -303,34 +301,34 @@ test("a full photo library says the device is full on the Mac only, and no recor
     const native = fakeNative(dir), bridge = macBridge(native.invoke);
     const app = page({ restorePhoto, ...(platform === "mac" ? { mac: bridge } : { android: bridge.chunks }) });
     await (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport());
-    await app.backup.restorePendingImport();
-    assert.deepEqual(app.seen.alerts, [shown]);
-    assert.equal(app.seen.written, null);
-    assert.equal(app.stored.has("safety"), false, "no undo copy of a restore that did not happen");
+    await app.restore.restorePendingImport();
+    assert.deepEqual([app.seen.notices, app.seen.written], [[shown], null], platform);
     native.close();
   }
 }));
 
 // Every pass over the picked file reads through the one open handle on the Mac, so two restores at once would mix.
-test("a second press while a Mac restore runs does nothing", t => withDir(async dir => {
+test("a second press while the question is open or a Mac restore runs does nothing", t => withDir(async dir => {
   quiet(t);
   await exported(dir, t);
   const right = sha(photoBytes(1000));
   for (const delay of [0, 5, 20, 40, 80]) {
     const native = fakeNative(dir), got = [];
-    const slow = async (photo, blob) => {
-      got.push([photo.id, sha(new Uint8Array(await blob.arrayBuffer())) === right]);
-      await new Promise(done => setTimeout(done, 30));
-    };
-    const app = page({ mac: macBridge(native.invoke), restorePhoto: slow });
+    let asked = 0;
+    const app = page({
+      mac: macBridge(native.invoke),
+      confirm: async () => { asked += 1; await new Promise(done => setTimeout(done, 10)); return true; },
+      restorePhoto: async (photo, blob) => {
+        got.push([photo.id, sha(new Uint8Array(await blob.arrayBuffer())) === right]);
+        await new Promise(done => setTimeout(done, 30));
+      },
+    });
     await app.backup.chooseBackupFile(null);
-    const first = app.backup.restorePendingImport();
+    const first = app.restore.restorePendingImport();
     await new Promise(done => setTimeout(done, delay));
-    await Promise.all([first, app.backup.restorePendingImport()]);
-    assert.deepEqual(got, [["p0", true], ["p1", true], ["p2", true]], `after ${delay} ms`);
-    assert.deepEqual(app.seen.alerts, [], `after ${delay} ms`);
-    assert.deepEqual(app.seen.toasts, ["toast.restored"], `after ${delay} ms`);
-    assert.ok(app.seen.written);
+    await Promise.all([first, app.restore.restorePendingImport()]);
+    assert.deepEqual([asked, got, app.seen.notices], [1, [["p0", true], ["p1", true], ["p2", true]], []], `after ${delay} ms`);
+    assert.equal(noteWritten(app), "A");
     native.close();
   }
 }));
@@ -338,32 +336,42 @@ test("a second press while a Mac restore runs does nothing", t => withDir(async 
 test("a restore that failed can be started again", t => withDir(async dir => {
   quiet(t);
   await exported(dir, t);
-  const native = fakeNative(dir), app = page({ mac: macBridge(native.invoke) });
+  const native = fakeNative(dir), restored = [];
+  let full = true;
+  const app = page({ mac: macBridge(native.invoke), restorePhoto: async photo => {
+    if (full) throw Object.assign(new Error("full"), { code: "PHOTO_LOCAL_FULL" });
+    restored.push(photo.id);
+  } });
   await app.backup.chooseBackupFile(null);
-  app.pageState.stateStorage.flush = async () => new Error("storage failed");
-  await assert.rejects(app.backup.restorePendingImport(), /storage failed/);
-  app.pageState.stateStorage.flush = undefined;
-  app.stored.clear();
-  await app.backup.restorePendingImport();
-  assert.deepEqual(app.seen.toasts, ["toast.restored"]);
+  await app.restore.restorePendingImport();
+  assert.equal(app.seen.written, null);
+  full = false;
+  await app.restore.restorePendingImport();
+  assert.deepEqual([restored, noteWritten(app)], [["p0", "p1", "p2"], "A"]);
   native.close();
 }));
 
-test("choosing another file while a restore checks the first one leaves that restore alone", t => withDir(async dir => {
+// The other file has other records and other photos, and is opened while the confirmed one is being read.
+test("choosing another file while a restore reads the confirmed one changes neither its records nor its photos", t => withDir(async dir => {
   quiet(t);
+  const other = join(dir, "other.llmedia");
+  renameSync(await exported(dir, t, { size: 2000, note: "B" }), other);
   await exported(dir, t);
-  const native = fakeNative(dir), restored = [];
-  let app, reselect = false;
-  const invoke = (command, ...rest) => {
-    if (reselect && command === "backup_read_chunk") { reselect = false; app.backup.clearImportSelection(); } // what choosing does first
+  let choose = 0, pick = null, app;
+  const native = fakeNative(dir, { pick: () => pick }), restored = [];
+  const invoke = async (command, ...rest) => {
+    if (choose && command === "backup_read_chunk" && --choose === 0) { pick = other; await app.backup.chooseBackupFile(null); }
     return native.invoke(command, ...rest);
   };
-  app = page({ mac: macBridge(invoke), restorePhoto: async photo => restored.push(photo.id) });
-  await app.backup.chooseBackupFile(null);
-  reselect = true;
-  await app.backup.restorePendingImport();
-  assert.deepEqual(restored, ["p0", "p1", "p2"]);
-  assert.deepEqual(app.seen.toasts, ["toast.restored"]);
-  assert.ok(app.seen.written);
+  app = page({ mac: macBridge(invoke), restorePhoto: async (photo, blob) => restored.push(blob.size) });
+  for (const read of [1, 3, 6]) { // while the file is checked, and while its photos are written
+    pick = null; restored.length = 0; app.seen.written = null;
+    await app.backup.chooseBackupFile(null);
+    choose = read;
+    await app.restore.restorePendingImport();
+    assert.equal(pick, other, "the other file was chosen meanwhile");
+    assert.deepEqual([restored, noteWritten(app), app.seen.notices], [[1000, 1000, 1000], "A", []], `read ${read}`);
+    assert.equal(app.pageState.pendingImport.data.logs["2026-03-01"].note, "B");
+  }
   native.close();
 }));
