@@ -357,20 +357,24 @@ test("choosing another file while a restore reads the confirmed one changes neit
   const other = join(dir, "other.llmedia");
   renameSync(await exported(dir, t, { size: 2000, note: "B" }), other);
   await exported(dir, t);
-  let choose = 0, pick = null, app;
+  let choose = "", pick = null, app;
   const native = fakeNative(dir, { pick: () => pick }), restored = [];
   const invoke = async (command, ...rest) => {
-    if (choose && command === "backup_read_chunk" && --choose === 0) { pick = other; await app.backup.chooseBackupFile(null); }
+    if (choose === "check" && command === "backup_read_chunk") await chooseOther();
     return native.invoke(command, ...rest);
   };
-  app = page({ mac: macBridge(invoke), restorePhoto: async (photo, blob) => restored.push(blob.size) });
-  for (const read of [1, 3, 6]) { // while the file is checked, and while its photos are written
+  const chooseOther = () => { choose = ""; pick = other; return app.backup.chooseBackupFile(null); };
+  app = page({ mac: macBridge(invoke), restorePhoto: async (photo, blob) => {
+    restored.push(blob.size);
+    if (choose === "first photo written") await chooseOther();
+  } });
+  for (const moment of ["check", "first photo written"]) {
     pick = null; restored.length = 0; app.seen.written = null;
     await app.backup.chooseBackupFile(null);
-    choose = read;
+    choose = moment;
     await app.restore.restorePendingImport();
     assert.equal(pick, other, "the other file was chosen meanwhile");
-    assert.deepEqual([restored, noteWritten(app), app.seen.notices], [[1000, 1000, 1000], "A", []], `read ${read}`);
+    assert.deepEqual([restored, noteWritten(app), app.seen.notices], [[1000, 1000, 1000], "A", []], moment);
     assert.equal(app.pageState.pendingImport.data.logs["2026-03-01"].note, "B");
   }
   native.close();
