@@ -2820,7 +2820,9 @@
       });
     };
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
-      && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
+      && !(base.meta.importBatches || []).length
+      // Money starts from emptyLedger(), without fixed categories. Twice: normalize settles on the second pass.
+      && [null, emptyLedger()].some(raw => shape(base) === shape(normalize(normalize(raw, options), options)));
     // A part of the ledger never brings fixed items: they post money by themselves.
     if (!current || pristine) return { ...add, recurring: [] };
     // Restoring a day, week or month only adds: the missing entries, and what they need of accounts and categories.
@@ -2828,8 +2830,9 @@
     const added = add.transactions.filter(tx => !known.has(tx.id));
     const accountIds = new Set(added.flatMap(tx => [tx.accountId, tx.transferAccountId]));
     const categoryIds = new Set(added.map(tx => tx.categoryId));
-    // Groups have no parent of their own, so one step is enough.
-    for (const category of add.categories) if (categoryIds.has(category.id)) categoryIds.add(category.parentId);
+    // A group comes along only with a category that is missing here. Groups have no parent, so one step is enough.
+    const mine = new Set(base.categories.map(c => c.id));
+    for (const c of add.categories) if (categoryIds.has(c.id) && !mine.has(c.id)) categoryIds.add(c.parentId);
     return {
       ...base,
       accounts: addMissing(base.accounts, add.accounts.filter(a => accountIds.has(a.id))),

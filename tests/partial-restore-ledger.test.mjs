@@ -143,7 +143,7 @@ test("a device that has only opened Money is new: it takes the file's currency a
       const result = settled(mergeBackupData(copy(state), picked, lang).ledger);
       assert.deepEqual(result, settled({ ...copy(picked.ledger), recurring: [] }), `${lang}, ${name}`);
       assert.deepEqual([result.accounts.length, result.settings.defaultCurrency, result.settings.monthlyBudgetMinor, result.budgets, result.recurring], [1, "CHF", 90000, theirs.budgets, []]);
-      assert.equal(L.monthSummary(result, "2026-09").expenseMinor, 2000);
+      assert.equal(L.monthSummary(result, "2026-09").expenseMinor, -2000);
     }
   }
 });

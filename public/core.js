@@ -2556,13 +2556,14 @@ var LifeLedgerCore = (() => {
           return `#${seen.get(v)}`;
         });
       };
-      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options));
+      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && [null, emptyLedger()].some((raw) => shape(base) === shape(normalize(normalize(raw, options), options)));
       if (!current || pristine) return { ...add, recurring: [] };
       const known = new Set(base.transactions.map((tx) => tx.id));
       const added = add.transactions.filter((tx) => !known.has(tx.id));
       const accountIds = new Set(added.flatMap((tx) => [tx.accountId, tx.transferAccountId]));
       const categoryIds = new Set(added.map((tx) => tx.categoryId));
-      for (const category of add.categories) if (categoryIds.has(category.id)) categoryIds.add(category.parentId);
+      const mine = new Set(base.categories.map((c) => c.id));
+      for (const c of add.categories) if (categoryIds.has(c.id) && !mine.has(c.id)) categoryIds.add(c.parentId);
       return {
         ...base,
         accounts: addMissing(base.accounts, add.accounts.filter((a) => accountIds.has(a.id))),
