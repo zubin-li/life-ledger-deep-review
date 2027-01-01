@@ -354,6 +354,7 @@ dialog form > footer { justify-content: flex-end; gap: 8px; }
 .reminder-status-dot.ready { background: var(--sage); box-shadow: 0 0 0 5px color-mix(in srgb, var(--sage) 15%, transparent); }
 .reminder-status-dot.blocked { background: var(--coral); box-shadow: 0 0 0 5px color-mix(in srgb, var(--coral) 13%, transparent); }
 .reminder-caveat { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.page-cover { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; text-align: center; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font: 700 14px var(--font-body); cursor: progress; }
 .toast { position: fixed; z-index: 60; left: 50%; bottom: 28px; max-width: min(520px, calc(100vw - 24px)); display: flex; align-items: center; gap: 9px; background: var(--ink); color: white; padding: 11px 15px; border-radius: 999px; opacity: 0; transform: translate3d(-50%,8px,0); pointer-events: none; transition: opacity 180ms var(--ease-enter), transform 180ms var(--ease-enter); }
 .toast.show { opacity: 1; transform: translate3d(-50%,0,0); }
 .toast.show.has-action, .toast.show .toast-action { pointer-events: auto; }
