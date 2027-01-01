@@ -9,14 +9,14 @@ import { hasPlaywright, playwrightRoot, openView } from "./playwright-resolve.mj
 
 const shell = readFileSync(new URL("../desktop/mac/shell.js", import.meta.url), "utf8");
 const shellCss = readFileSync(new URL("../desktop/mac/shell.css", import.meta.url), "utf8");
-const base = "http://127.0.0.1:5347/index.html";
+const base = "http://127.0.0.1:5361/index.html";
 const FIRST_WEDNESDAY = "2026-12-02T12:00:00"; // the first one of the month, so a weekly item is due once
 const PAID = [["imported", "education"]];
 
 let server;
 const browsers = {};
 before(async () => {
-  server = spawn("python3", ["-m", "http.server", "5347", "--bind", "127.0.0.1"], { cwd: new URL("../public", import.meta.url), stdio: "ignore" });
+  server = spawn("python3", ["-m", "http.server", "5361", "--bind", "127.0.0.1"], { cwd: new URL("../public", import.meta.url), stdio: "ignore" });
   for (let i = 0; i < 100; i++) {
     if (await fetch(base).then(r => r.ok, () => false)) return;
     await new Promise(resolve => setTimeout(resolve, 100));
