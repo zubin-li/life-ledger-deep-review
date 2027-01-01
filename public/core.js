@@ -9319,19 +9319,23 @@ ${b}`;
       }
       return out;
     }
-    function addGoals(here, backup) {
+    const goalId = (goal) => {
+      const text = canonicalJson(goal);
+      return String(goal?.id || `restored-${text.length}-${crc32(new TextEncoder().encode(text))}`);
+    };
+    const shownGoal = (goal) => goal?.id ? goal : { ...typeof goal === "string" ? { text: goal, done: false } : goal, id: goalId(goal) };
+    function addGoals(here, backup, added = shownGoal) {
       if (!Array.isArray(backup) || here !== void 0 && !Array.isArray(here)) return cloneData(here ?? backup);
-      const id = (goal) => goal?.id ? `#${goal.id}` : canonicalJson(goal);
-      const out = cloneData(here || []), seen = new Set(out.map(id));
-      for (const goal of backup) if (!seen.has(id(goal))) {
-        seen.add(id(goal));
-        out.push(cloneData(goal));
+      const out = cloneData(here || []), seen = new Set(out.map(goalId));
+      for (const goal of backup) if (!seen.has(goalId(goal))) {
+        seen.add(goalId(goal));
+        out.push(cloneData(added(goal)));
       }
       return out;
     }
-    function addGoalLists(here = {}, backup = {}) {
+    function addGoalLists(here = {}, backup = {}, added) {
       const out = cloneData(here);
-      for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals);
+      for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
       return out;
     }
     const habits = new Map((current.habits || []).map((habit) => [habit.id, cloneData(habit)]));
@@ -9353,7 +9357,7 @@ ${b}`;
       habits: [...habits.values()],
       logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
       reviews: mergeTexts(current.reviews, incoming.reviews),
-      dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals),
+      dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, (goal) => goal),
       weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
       longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
       weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),

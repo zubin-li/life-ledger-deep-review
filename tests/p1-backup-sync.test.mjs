@@ -67,10 +67,8 @@ const ADDS = [
     { "2026-10-01": [goal("a", "Renamed", true), goal("b", "Same name")], "2026-10-02": [goal("c", "Only here")] },
     { "2026-10-01": [goal("x", "New"), goal("a", "Before"), goal("y", "Same name")], "2026-10-03": [goal("d", "Only file")] },
     { "2026-10-01": [goal("a", "Renamed", true), goal("b", "Same name"), goal("x", "New"), goal("y", "Same name")], "2026-10-02": [goal("c", "Only here")], "2026-10-03": [goal("d", "Only file")] }],
-  ["weekly goals: plain text and records without id, by content", "weeklyGoals",
-    { "2026-W40": ["Run", "Run", { text: "No id", done: false }, { text: "Other", done: false }] },
-    { "2026-W40": ["Read", { done: false, text: "No id" }, "Run", { text: "No id", done: true }, "Read", { text: "Third", done: false }] },
-    { "2026-W40": ["Run", "Run", { text: "No id", done: false }, { text: "Other", done: false }, "Read", { text: "No id", done: true }, { text: "Third", done: false }] }],
+  ["daily goals without id, which no page shows, are added as they are", "dailyGoals",
+    { "2026-10-01": ["Run", { text: "No id" }] }, { "2026-10-01": ["Read", { text: "No id" }, "Run", { text: "Third" }] }, { "2026-10-01": ["Run", { text: "No id" }, "Read", { text: "Third" }] }],
   ["long-term goals: this device's order and values", "longTermGoals",
     [goal("b", "Here B", true), goal("a", "Here A"), goal("a", "Here A twice")],
     [goal("c", "File C"), goal("a", "File A"), goal("d", "File D"), goal("b", "File B")],
@@ -93,10 +91,34 @@ for (const [name, part, here, file, expected] of ADDS) test(`#134 partial restor
   assert.deepEqual([mine, backup], [here, file], "both inputs stay as they were");
 });
 
+// The pages tell goals apart by their id: two without one were ticked and deleted together, and plain text showed blank.
+test("#134: goals without id get one when they are added, the same one every time", () => {
+  const here = { weeklyGoals: { "2026-W40": ["Run", "Run", { text: "No id", done: false }] }, longTermGoals: [{ name: "Here" }] };
+  const file = {
+    weeklyGoals: { "2026-W40": ["Read", { done: false, text: "No id" }, "Run", { text: "No id", done: true }, "Read", { text: "Third", done: false }], "2026-W41": ["Read"] },
+    longTermGoals: [{ name: "Here" }, { name: "One", area: "work" }, { name: "Two", area: "work" }],
+  };
+  const inputs = structuredClone([here, file]), once = restore(here, file), week = once.weeklyGoals["2026-W40"];
+  const bare = goals => goals.map(({ id, ...goal }) => goal), ids = goals => goals.map(goal => goal.id);
+  assert.deepEqual(week.slice(0, 3), here.weeklyGoals["2026-W40"], "this device's stay as they are");
+  assert.deepEqual(bare(week.slice(3)), [{ text: "Read", done: false }, { text: "No id", done: true }, { text: "Third", done: false }]);
+  assert.deepEqual(bare(once.weeklyGoals["2026-W41"]), [{ text: "Read", done: false }]);
+  assert.deepEqual(bare(once.longTermGoals), [{ name: "Here" }, { name: "One", area: "work" }, { name: "Two", area: "work" }]);
+  for (const added of [week.slice(3), once.longTermGoals.slice(1)]) {
+    assert.ok(ids(added).every(id => typeof id === "string" && id), "each has an id");
+    assert.equal(new Set(ids(added)).size, added.length, "of its own");
+  }
+  assert.deepEqual(restore(once, file), once, "the same file again adds nothing");
+  const changed = structuredClone(once);
+  Object.assign(changed.weeklyGoals["2026-W40"][3], { done: true, text: "Read more" });
+  assert.deepEqual(restore(changed, file).weeklyGoals, changed.weeklyGoals, "also after one was ticked or renamed");
+  assert.deepEqual([here, file], inputs, "both inputs stay as they were");
+});
+
 test("#134: restoring file A, then B, then A keeps every text and goal once", () => {
   const file = text => ({ reviews: { 2026: text }, weeklyGoals: { "2026-W40": [text] } });
   const out = [file("A"), file("B"), file("A")].reduce(restore, file("Here"));
-  assert.deepEqual([out.reviews, out.weeklyGoals], [{ 2026: "Here\n\nA\n\nB" }, { "2026-W40": ["Here", "A", "B"] }]);
+  assert.deepEqual([out.reviews, out.weeklyGoals["2026-W40"].map(goal => goal.text ?? goal)], [{ 2026: "Here\n\nA\n\nB" }, ["Here", "A", "B"]]);
 });
 
 const exported = (scope, date, state) => importedPayload(JSON.parse(JSON.stringify(createBackup(scope, { state: { habits: [], logs: {}, ...state }, date, storage: { getItem: () => null } })))).data;

@@ -219,17 +219,24 @@ export function mergeBackupData(current, incoming, lang) {
     }
     return out;
   }
-  function addGoals(here, backup) {
+  // Hand-made files can hold goals without id, also as plain text. Theirs comes from the content, so the same file
+  // restored again finds them, whatever was done to them since.
+  const goalId = goal => {
+    const text = canonicalJson(goal);
+    return String(goal?.id || `restored-${text.length}-${crc32(new TextEncoder().encode(text))}`);
+  };
+  // The pages show, tick and delete a goal by its id. No page shows daily goals: they are added as they are.
+  const shownGoal = goal => goal?.id ? goal : { ...(typeof goal === "string" ? { text: goal, done: false } : goal), id: goalId(goal) };
+  function addGoals(here, backup, added = shownGoal) {
     // Daily goals are not validated on import: what is no list stays as it is here.
     if (!Array.isArray(backup) || (here !== undefined && !Array.isArray(here))) return cloneData(here ?? backup);
-    const id = goal => goal?.id ? `#${goal.id}` : canonicalJson(goal);
-    const out = cloneData(here || []), seen = new Set(out.map(id));
-    for (const goal of backup) if (!seen.has(id(goal))) { seen.add(id(goal)); out.push(cloneData(goal)); }
+    const out = cloneData(here || []), seen = new Set(out.map(goalId));
+    for (const goal of backup) if (!seen.has(goalId(goal))) { seen.add(goalId(goal)); out.push(cloneData(added(goal))); }
     return out;
   }
-  function addGoalLists(here = {}, backup = {}) {
+  function addGoalLists(here = {}, backup = {}, added) {
     const out = cloneData(here);
-    for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals);
+    for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
     return out;
   }
   const habits = new Map((current.habits || []).map(habit => [habit.id, cloneData(habit)]));
@@ -253,7 +260,7 @@ export function mergeBackupData(current, incoming, lang) {
     habits: [...habits.values()],
     logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
     reviews: mergeTexts(current.reviews, incoming.reviews),
-    dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals),
+    dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, goal => goal),
     weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
     longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
     weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),
