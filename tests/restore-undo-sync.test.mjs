@@ -93,7 +93,7 @@ function device(cloud) {
   return d;
 }
 
-const goal = (id, text, completed = false) => ({ id, text, completed });
+const goal = (id, text, done = false) => ({ id, text, done });
 // What the file adds to: a text or list this device has, and one it does not have yet.
 const MINE = {
   habits: [{ id: "h", name: "Walk", versions: [{ effectiveDate: "2026-01-01" }] }],
@@ -101,7 +101,7 @@ const MINE = {
   reviews: { 2026: "my year", "2026-03": "my month" },
   weeklyOutputs: { "2026-W10": "my week" },
   weeklyReviews: { "2026-W10": "my old week" },
-  weeklyGoals: { "2026-W10": [goal("w1", "mine")] },
+  weeklyGoals: { "2026-W10": [goal("w1", "mine", true)] },
   dailyGoals: { "2026-03-02": [goal("d1", "mine")] },
   longTermGoals: [goal("l1", "mine")],
 };
@@ -111,10 +111,20 @@ const THEIRS = {
   reviews: { 2026: "file year", "2026-03": "file month" },
   weeklyOutputs: { "2026-W10": "file week", "2026-W11": "file only week" },
   weeklyReviews: { "2026-W10": "file old week", "2026-W11": "file only old week" },
-  weeklyGoals: { "2026-W10": [goal("w2", "file")], "2026-W11": [goal("w3", "file only")] },
+  weeklyGoals: { "2026-W10": [goal("w1", "file"), goal("w2", "file")], "2026-W11": [goal("w3", "file only")] },
   dailyGoals: { "2026-03-02": [goal("d2", "file")], "2026-03-20": [goal("d3", "file only")] },
   // A month export of today carries none; very early files do.
   longTermGoals: [goal("l2", "file")],
+};
+// Both together: what the restore must have brought to every copy before the undo is worth a test.
+const BOTH = {
+  logs: { "2026-03-02": { completed: [], moodReason: "", note: "my day\n\nfile day" }, "2026-03-20": THEIRS.logs["2026-03-20"] },
+  reviews: { 2026: "my year\n\nfile year", "2026-03": "my month\n\nfile month" },
+  weeklyOutputs: { "2026-W10": "my week\n\nfile week", "2026-W11": "file only week" },
+  weeklyReviews: { "2026-W10": "my old week\n\nfile old week", "2026-W11": "file only old week" },
+  weeklyGoals: { "2026-W10": [goal("w1", "mine", true), goal("w2", "file")], "2026-W11": [goal("w3", "file only")] },
+  dailyGoals: { "2026-03-02": [goal("d1", "mine"), goal("d2", "file")], "2026-03-20": [goal("d3", "file only")] },
+  longTermGoals: [goal("l1", "mine"), goal("l2", "file")],
 };
 const FILE = { format: "life-ledger-backup", schemaVersion: 4, scope: "month", data: THEIRS };
 const PARTS = ["logs", "reviews", "weeklyOutputs", "weeklyReviews", "weeklyGoals", "dailyGoals", "longTermGoals"];
@@ -130,8 +140,7 @@ async function restoredAndReceived(cloud) {
   await a.restore(FILE);
   await a.sync();
   await b.sync();
-  assert.deepEqual(b.read().weeklyGoals["2026-W11"], THEIRS.weeklyGoals["2026-W11"]);
-  assert.equal(b.read().reviews["2026-03"], "my month\n\nfile month");
+  await everywhere(cloud, a, b, BOTH);
   return [a, b];
 }
 const everywhere = async (cloud, a, b, expected) => assert.deepEqual(
