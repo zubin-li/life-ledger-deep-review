@@ -25,6 +25,7 @@ first.push('2026-02-20,2026-02-20,American Express Europe,,Direct Debit,Card bil
 second.push("20/02/2026;ZAHLUNG/ÜBERWEISUNG ERHALTEN BESTEN DANK;-200,00;;");
 
 async function openEmpty(page, lang) {
+  await page.clock.install({ time: new Date("2026-12-15T12:00:00") }); // the data is from 2025 and 2026; the page opens on the current year
   await page.addInitScript(lang => {
     localStorage.setItem("life-ledger-language", lang);
     localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
