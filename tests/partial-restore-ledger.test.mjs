@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { importedPayload, mergeBackupData } from "../core/backup.js";
 import { L, copy, dayFile, devices, entry, settled, slug } from "./helpers/partial-ledger.mjs";
+import { moneyApp } from "./helpers/money-render.mjs";
 
 function restore(current, file) {
   const picked = importedPayload(copy(file)).data;
@@ -121,4 +122,52 @@ test("a new device takes the file's ledger, but no fixed item, so nothing is pos
       assert.equal(L.autoPostDueMonthlyRecurring(result, { today: "2026-10-15" }), null);
     }
   }
+});
+
+// A file of someone who uses francs, and what a device that has only opened Money holds, as the page itself makes it.
+function francs() {
+  const theirs = copy(devices().before);
+  Object.assign(theirs.settings, { defaultCurrency: "CHF", monthlyBudgetMinor: 90000 });
+  theirs.accounts[0].currency = "CHF";
+  for (const item of [...theirs.transactions, ...theirs.budgets, ...theirs.recurring]) item.currency = "CHF";
+  return settled(theirs);
+}
+const openedMoney = (lang, state = { habits: [], logs: {} }) => { const app = moneyApp("2026-10-15", state, lang); app.open(); return app.state; };
+
+test("a device that has only opened Money is new: it takes the file's currency and budgets, no fixed item", () => {
+  const theirs = francs(), file = dayFile(theirs), picked = importedPayload(copy(file)).data;
+  for (const lang of ["en", "zh", "de"]) {
+    const opened = openedMoney(lang);
+    const reloaded = openedMoney(lang, copy(opened));
+    for (const [name, state] of Object.entries({ opened, reloaded })) {
+      const result = settled(mergeBackupData(copy(state), picked, lang).ledger);
+      assert.deepEqual(result, settled({ ...copy(picked.ledger), recurring: [] }), `${lang}, ${name}`);
+      assert.deepEqual([result.accounts.length, result.settings.defaultCurrency, result.settings.monthlyBudgetMinor, result.budgets, result.recurring], [1, "CHF", 90000, theirs.budgets, []]);
+      assert.equal(L.monthSummary(result, "2026-09").expenseMinor, 2000);
+    }
+  }
+});
+
+test("after Money was opened, one renamed account or changed setting makes the ledger its own", () => {
+  const file = dayFile(francs());
+  for (const current of [openedMoney("en").ledger, settled(null)]) {
+    for (const change of [l => { l.accounts[0].name = "Mine"; }, l => { l.settings.monthlyBudgetMinor = 100; }]) {
+      const mine = copy(current);
+      change(mine);
+      const result = restore(mine, file);
+      assert.deepEqual([result.settings, result.budgets], [settled(mine).settings, []]);
+    }
+  }
+  // Clearing the fixed categories and nothing else leaves what Money itself makes: taken as new.
+  const cleared = settled(null);
+  cleared.settings.fixedCategoryIds = [];
+  assert.equal(restore(cleared, file).settings.defaultCurrency, "CHF");
+});
+
+test("a category that is here already does not bring its old group back", () => {
+  const { before } = devices();
+  const group = { id: "old-group", name: "Old", nameZh: "", nameDe: "", kind: "expense", icon: "more", color: "sage", parentId: "", archived: false, defaultSlug: "", isGroup: true };
+  const theirs = only(before, { categories: [...before.categories.map(c => c.id === slug(before, "dining") ? { ...c, parentId: group.id } : c), group] });
+  const mine = only(before, { transactions: [] });
+  assert.deepEqual(restore(mine, dayFile(theirs)), only(mine, { transactions: theirs.transactions }));
 });

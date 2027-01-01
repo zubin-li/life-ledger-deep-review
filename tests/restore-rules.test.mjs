@@ -271,7 +271,8 @@ test("the ledger: undo of a partial restore gives it back exactly, and a complet
   const { before, mine, file: day } = devices();
   const d = device({ ...OLD, ledger: mine });
   d.restore(day);
-  assert.notDeepEqual(d.records.ledger.transactions, mine.transactions);
+  const byId = ledger => Object.fromEntries(ledger.transactions.map(tx => [tx.id, tx]));
+  assert.deepEqual(byId(d.records.ledger), { ...byId(mine), lunch: byId(before).lunch });
   d.undoRestore();
   assert.equal(JSON.stringify(d.records.ledger), JSON.stringify(mine));
   d.restore(file(undefined, { data: { ...NEW, ledger: before } }));

@@ -11,18 +11,19 @@ async function money(page) {
   return page.evaluate(() => {
     const ledger = LifeLedgerLedger.normalize(LifeLedgerData.read().ledger, { lang: "en" });
     const { accounts, categories, budgets, recurring, settings } = ledger;
-    return { kept: { accounts, categories, budgets, recurring, settings }, entries: ledger.transactions.map(t => t.id).sort() };
+    return { kept: { accounts, categories, budgets, recurring, settings }, entries: Object.fromEntries(ledger.transactions.map(t => [t.id, t])) };
   });
 }
 
 both("an old day file only adds its entries to the ledger, and Undo takes them back", async page => {
-  const { mine, file } = devices();
+  const { before, mine, file } = devices();
   await open(page, `${base}?mode=local`);
   await update(page, `data.ledger = ${JSON.stringify(mine)}`);
   const start = await money(page);
-  assert.deepEqual(start.entries, ["auto-rent-2026-10", "coffee"]);
+  assert.deepEqual(Object.keys(start.entries).sort(), ["auto-rent-2026-10", "coffee"]);
   await restoreFile(page, file);
-  assert.deepEqual(await money(page), { kept: start.kept, entries: ["auto-rent-2026-10", "coffee", "lunch"] });
+  const lunch = before.transactions.find(t => t.id === "lunch");
+  assert.deepEqual(await money(page), { kept: start.kept, entries: { ...start.entries, lunch } });
   await undoRestore(page);
   assert.deepEqual(await money(page), start);
 }, async page => {
