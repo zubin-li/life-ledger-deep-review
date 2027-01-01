@@ -72,7 +72,8 @@ export function Week({ bridge, store, targets }) {
       <button ref={voice} type="button" className="field-voice-button" aria-label={L("语音输入", "Dictate", "Diktieren")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg><span>{L("语音输入", "Dictate", "Diktieren")}</span></button>
       <div className="week-review-footer"><span className="inspector-week-autosave" id="inspectorWeekAutosave">{tr("review.autosaved")}</span><button type="button" className="text-button" id="weekArchiveLink" onClick={bridge.archive}>{L("在时间轴中回看 →", "View in Timeline →", "In der Zeitleiste ansehen →")}</button><span className="inspector-week-status" id="weeklyOutputStatus" hidden>{data.output.trim() ? tr("week.outputStatus", { count: data.output.trim().length }) : tr("week.outputEmpty")}</span></div>
     </>)}
-    {portal("title", tr("week.goalsTitleProgress", { done, total: data.goals.length }))}
+    {/* A goals card held on another week than the page header says which (#113). The reflection card always shows its own. */}
+    {portal("title", <>{tr("week.goalsTitleProgress", { done, total: data.goals.length })}{data.goalWeek !== data.key && <> <small className="inspector-week-range">{bridge.range(data.goalWeek)}</small></>}</>)}
     {portal("reviewHeading", L("本周复盘", "This week’s reflection", "Rückblick dieser Woche"))}
     {portal("progress", progress)}{portal("range", tr("week.range", { range }))}{portal("relative", bridge.relative(data.key))}
     {portal("basket", range)}{portal("number", range)}
