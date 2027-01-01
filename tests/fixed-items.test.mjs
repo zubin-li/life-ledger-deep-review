@@ -37,7 +37,7 @@ test("the same holds for records replaced after Money was already open", () => {
 });
 
 // Two fixed items of 25.00 in one category. On this Wednesday "a" and "b" are due together and "month" was due the day before.
-const items = { a: { cadence: "weekly" }, b: { cadence: "weekly" }, month: { cadence: "monthly" }, second: { cadence: "monthly" } };
+const items = { a: { cadence: "weekly" }, b: { cadence: "weekly" }, month: { cadence: "monthly" }, second: { cadence: "monthly" }, later: { cadence: "monthly", dayOfMonth: 2 } };
 function several(ids, { category = "other", dates = [TODAY], swap = false } = {}) {
   const ledger = oldImport(TODAY), [item] = ledger.recurring, [paid] = ledger.transactions;
   ledger.recurring = ids.map(id => ({ ...item, weekday: 3, ...items[id], id }));
@@ -53,6 +53,7 @@ for (const [name, due, posted] of [
   ["two weekly items due the same day", ["a", "b"], "auto-b-2026-12-02"],
   ["a monthly and a weekly item", ["month", "a"], "auto-month-2026-12"],
   ["two monthly items due the same day", ["month", "second"], "auto-second-2026-12"],
+  ["two monthly items due one after the other", ["month", "later"], "auto-later-2026-12"],
 ]) test(`one old import settles one of ${name}`, () => {
   for (const swap of [false, true]) {
     const old = several(due, { swap }), app = moneyApp(TODAY, { ledger: copy(old) });
