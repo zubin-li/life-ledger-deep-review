@@ -4895,7 +4895,8 @@ var LifeLedgerCore = (() => {
     const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter((id) => ids.has(id)).length;
     const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some((id) => id !== "strength" && ids.has(id));
     const meta = { ...stored.meta || {}, starterPackVersion: STARTER_PACK_VERSION };
-    if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+    const used = Object.values(stored.logs || {}).some((log) => Array.isArray(log?.completed) && log.completed.some((id) => LEGACY_STARTER_HABIT_IDS.has(id)));
+    if (legacyCount < 3 || alreadyCurrent || used) return { ...stored, meta };
     const customHabits = habits.filter((habit) => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
     return {
       ...stored,
@@ -9225,6 +9226,8 @@ var LifeLedgerCore = (() => {
       preferences: modern ? importedBackupPreferences(raw) : null,
       data: {
         ...cloneData(seed),
+        // Without it the next launch takes restored habits for an old untouched starter set and replaces them (#112).
+        meta: { starterPackVersion: STARTER_PACK_VERSION },
         ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
         habits: cloneData(payload.habits),
         logs: cloneData(payload.logs),

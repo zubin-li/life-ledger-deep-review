@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Restore: restored habits from the original starter set are no longer replaced by the current starter habits on the next launch, which left their check-ins without a habit (#112).
+
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
 - Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".
