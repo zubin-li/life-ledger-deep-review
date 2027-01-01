@@ -1,7 +1,7 @@
 // Life Ledger data core: backup files. Builds an export (whole workspace or one month/week/day), validates and
 // normalises an imported file, merges a partial restore into the current data, and reads/writes the native file
 // bridges (Mac: Tauri frame, Android: chunked document handles). No page code; the backup dialog calls these.
-import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, STARTER_PACK_VERSION, cloneData, seed } from "./config.js";
+import { BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_IMPORT_BYTES, cloneData, seed } from "./config.js";
 import { backupPreferencesForScope, importedBackupPreferences, backupPrefProfile } from "./preferences.js";
 import { validPlanning } from "./planning.js";
 import { merge as mergeInsights, safeUrl } from "./insights.js";
@@ -154,8 +154,6 @@ export function importedPayload(raw) {
     preferences: modern ? importedBackupPreferences(raw) : null,
     data: {
       ...cloneData(seed),
-      // Without it the next launch takes restored habits for an old untouched starter set and replaces them (#112).
-      meta: { starterPackVersion: STARTER_PACK_VERSION },
       ...(scope === "all" && payload.planning !== undefined ? { planning: cloneData(payload.planning) } : {}),
       habits: cloneData(payload.habits),
       logs: cloneData(payload.logs),

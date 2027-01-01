@@ -10,7 +10,8 @@ import { T, useLang } from "../kit/T.jsx";
 import { tr, languageText } from "../i18n.js";
 import { isoDate } from "../../core/model.js";
 import { pulseBackupTabSwitch } from "../page-render.js";
-import { undoLastRestore, restorePendingImport, clearImportSelection, chooseBackupFile, previewImportFile, dismissStoredConflictRecovery, downloadStoredConflictRecovery, exportBackup } from "../backup.js";
+import { undoLastRestore, restorePendingImport } from "../restore-records.js";
+import { clearImportSelection, chooseBackupFile, previewImportFile, dismissStoredConflictRecovery, downloadStoredConflictRecovery, exportBackup } from "../backup.js";
 import { syncConflictRecordOptions } from "../data-bridge.js";
 import { Tabs } from "../kit/Tabs.jsx";
 
@@ -193,8 +194,8 @@ export function BackupDialog() {
                 if (!pageState.desktopNativeBackup && !pageState.androidNativeBackup) fileInput.current.click();
               }}>{text("backup.reselect", "重新选择")}</button>
               {" "}
-              <button className="primary-button" id="restoreImport" type="button" disabled={live && pageState.backupRestoring ? true : undefined}
-                onClick={() => restorePendingImport()}>{live && pageState.backupRestoring ? pageState.backupRestoring : text("backup.restore", "恢复此备份")}</button>
+              <button className="primary-button" id="restoreImport" type="button"
+                onClick={() => restorePendingImport()}>{text("backup.restore", "恢复此备份")}</button>
             </div>
             <p id="importSafetyNote"><T k="backup.safety">{"恢复前会在本机保留一份安全副本。完整备份将替换当前记录，部分备份将合并到现有记录。"}</T></p>
           </div>

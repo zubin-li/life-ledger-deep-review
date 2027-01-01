@@ -68,6 +68,7 @@
   };
   const closeDialogs = () => document.querySelectorAll("dialog[open]").forEach(d => d.close());
   function handle(action) {
+    if (document.body.inert) return; // the records are being replaced (ui/replace-records.js)
     window.dispatchEvent(new CustomEvent("ll-mac-action", { detail: action }));
     if (action.startsWith("view:")) {
       closeDialogs();

@@ -65,10 +65,13 @@ test("menu commands go to one window and the shell listens as that window only",
     dispatchEvent: event => actions.push(event.detail),
   };
   window.top = window;
-  const document = { documentElement: { classList: { add() {} } }, readyState: "loading", addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+  const document = { documentElement: { classList: { add() {} } }, body: { inert: true }, readyState: "loading", addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
   runInNewContext(readFileSync(new URL("../desktop/mac/shell.js", import.meta.url), "utf8"),
     { window, document, addEventListener() {}, CustomEvent: class { constructor(type, init) { this.detail = init.detail; } } });
   assert.deepEqual(listened.map(([name]) => name), ["menu://action"]);
+  listened[0][1]({ payload: "settings" });
+  assert.deepEqual(actions, [], "nothing while the records are being replaced");
+  document.body.inert = false;
   listened[0][1]({ payload: "settings" });
   assert.deepEqual(actions, ["settings"]);
 });
