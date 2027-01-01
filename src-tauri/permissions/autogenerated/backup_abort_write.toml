@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-abort-write"
+description = "Enables the backup_abort_write command without any pre-configured scope."
+commands.allow = ["backup_abort_write"]
+
+[[permission]]
+identifier = "deny-backup-abort-write"
+description = "Denies the backup_abort_write command without any pre-configured scope."
+commands.deny = ["backup_abort_write"]

@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 use tauri::{
-    ipc::{InvokeBody, Request, Response},
     menu::{AboutMetadata, MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
@@ -16,12 +15,6 @@ use tauri::{
 use url::Url;
 
 const MAX_JSON_IMPORT_BYTES: u64 = 50 * 1024 * 1024; // = web MAX_IMPORT_BYTES (ARCH-7)
-const MAX_BINARY_IMPORT_BYTES: u64 = 160 * 1024 * 1024;
-const BACKUP_FILENAME_HEADER: &str = "x-life-ledger-filename";
-const BACKUP_CANCELLED_ERROR: &str = "backup-cancelled";
-const UNSUPPORTED_FILE_TYPE_ERROR: &str = "unsupported-file-type";
-const OPEN_FILE_FRAME_VERSION: u8 = 1;
-const DEFAULT_LLMEDIA_FILENAME: &str = "life-ledger-media-backup.llmedia";
 const LAST_WORKSPACE_FILE: &str = "last-workspace.txt";
 const MENU_EVENT: &str = "menu://action";
 /// The cloud window says it is Safari: Google refuses OAuth sign-in in embedded web views it does not recognise,
@@ -166,6 +159,9 @@ fn watch_window_lifecycle(app: &AppHandle, window: &WebviewWindow, restore_launc
             queue_window_state_write(&app_handle, &label, &pending, geometry);
         }
         WindowEvent::Destroyed => {
+            if label == "local" {
+                backup_io::reset();
+            }
             if let Some(geometry) = take_pending_geometry(&pending) {
                 flush_window_state(&app_handle, &label, geometry);
             }
@@ -578,9 +574,11 @@ fn forget_workspace(app: AppHandle) -> Result<(), String> {
     last_workspace_path(&app).map_or(Ok(()), |path| forget_cloud(&path))
 }
 
+mod backup_io;
 #[cfg(all(feature = "qa", target_os = "macos"))]
 mod qa;
 mod updates;
+use backup_io::write_backup_atomic;
 
 pub(crate) fn current_menu_language() -> String {
     MENU_LANG.lock().unwrap().clone()
@@ -632,6 +630,10 @@ fn mac_window<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
                 let line = format!("{:?} {}://{}{}\n", payload.event(), u.scheme(), u.host_str().unwrap_or(""), u.path());
                 let _ = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
             }
+            // a page that loads again holds none of the earlier handles
+            if window.label() == "local" && payload.event() == tauri::webview::PageLoadEvent::Started {
+                backup_io::reset();
+            }
             // after "Sign Out of Cloud": back to the deployment, which now asks for the email code
             if window.label() == "cloud"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -677,20 +679,7 @@ fn open_local_window(app: AppHandle) -> Result<(), String> {
     ))
     .title("Life Ledger")
     .min_inner_size(980.0, 700.0)
-    .initialization_script(
-        r#"
-window.LifeLedgerDesktopBridge = {
-  saveBackupJson: (payload) => window.__TAURI__.core.invoke("save_backup_json", { payload }),
-  openBackupJson: () => window.__TAURI__.core.invoke("open_backup_json"),
-  saveBackupBinary: (bytes, filename) => window.__TAURI__.core.invoke(
-    "save_backup_binary",
-    bytes,
-    { headers: { "X-Life-Ledger-Filename": filename } },
-  ),
-  openBackupFile: () => window.__TAURI__.core.invoke("open_backup_file"),
-};
-"#,
-    );
+    .initialization_script(include_str!("../../desktop/mac/backup-bridge.js"));
 
     builder = match load_window_state(&app, "local") {
         Some((x, y, width, height)) => builder.position(x, y).inner_size(width.max(980.0), height.max(700.0)),
@@ -873,24 +862,6 @@ fn validate_json_export_length(length: usize) -> Result<(), String> {
     Ok(())
 }
 
-// Keep an existing backup intact until the replacement is fully written on the same filesystem.
-fn write_backup_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
-    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?.as_nanos();
-    let temporary = path.with_file_name(format!(".life-ledger-backup-{}-{}.tmp", std::process::id(), nonce));
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)
-        .map_err(|e| e.to_string())?;
-    let result = (|| {
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temporary, path)
-    })();
-    if result.is_err() { let _ = fs::remove_file(&temporary); }
-    result.map_err(|e: std::io::Error| e.to_string())
-}
-
 #[tauri::command]
 fn save_backup_json(payload: SaveBackupRequest) -> Result<SaveBackupResponse, String> {
     validate_json_export_length(payload.contents.len())?;
@@ -906,105 +877,6 @@ fn save_backup_json(payload: SaveBackupRequest) -> Result<SaveBackupResponse, St
         }),
         Some(path) => {
             write_backup_atomic(&path, payload.contents.as_bytes())?;
-            Ok(SaveBackupResponse {
-                cancelled: false,
-                path: Some(path.to_string_lossy().to_string()),
-            })
-        }
-    }
-}
-
-fn sanitize_llmedia_filename(raw: &str) -> String {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') {
-        return DEFAULT_LLMEDIA_FILENAME.to_string();
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    if !lower.ends_with(".llmedia") {
-        return DEFAULT_LLMEDIA_FILENAME.to_string();
-    }
-    let stem = &trimmed[..trimmed.len() - ".llmedia".len()];
-    let candidate = format!("{stem}.llmedia");
-    let valid = !stem.is_empty()
-        && candidate.len() <= 120
-        && candidate
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_'));
-    if valid { candidate } else { DEFAULT_LLMEDIA_FILENAME.to_string() }
-}
-
-fn validate_binary_export_length(length: usize) -> Result<(), String> {
-    if length == 0 {
-        return Err("invalid-body".to_string());
-    }
-    if length as u64 > MAX_BINARY_IMPORT_BYTES {
-        return Err("file-too-large".to_string());
-    }
-    Ok(())
-}
-
-fn validate_binary_export_body(bytes: &[u8]) -> Result<(), String> {
-    validate_binary_export_length(bytes.len())
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BackupImportKind {
-    Json,
-    Llmedia,
-}
-
-fn backup_import_kind(extension: Option<&str>) -> Result<BackupImportKind, String> {
-    match extension.map(|value| value.to_ascii_lowercase()) {
-        Some(ext) if ext == "json" => Ok(BackupImportKind::Json),
-        Some(ext) if ext == "llmedia" => Ok(BackupImportKind::Llmedia),
-        _ => Err(UNSUPPORTED_FILE_TYPE_ERROR.to_string()),
-    }
-}
-
-fn import_limit_for_kind(kind: BackupImportKind) -> u64 {
-    match kind {
-        BackupImportKind::Json => MAX_JSON_IMPORT_BYTES,
-        BackupImportKind::Llmedia => MAX_BINARY_IMPORT_BYTES,
-    }
-}
-
-fn encode_open_file_payload(name: &str, data: &[u8]) -> Result<Vec<u8>, String> {
-    let name_bytes = name.as_bytes();
-    if name_bytes.is_empty() || name_bytes.len() > u16::MAX as usize {
-        return Err("invalid-filename".to_string());
-    }
-    let mut framed = Vec::with_capacity(3 + name_bytes.len() + data.len());
-    framed.push(OPEN_FILE_FRAME_VERSION);
-    framed.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-    framed.extend_from_slice(name_bytes);
-    framed.extend_from_slice(data);
-    Ok(framed)
-}
-
-#[tauri::command]
-fn save_backup_binary(request: Request<'_>) -> Result<SaveBackupResponse, String> {
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
-        InvokeBody::Json(_) => return Err("invalid-body".to_string()),
-    };
-    validate_binary_export_body(&bytes)?;
-    let filename = request
-        .headers()
-        .get(BACKUP_FILENAME_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .map(sanitize_llmedia_filename)
-        .unwrap_or_else(|| DEFAULT_LLMEDIA_FILENAME.to_string());
-    let maybe_path = rfd::FileDialog::new()
-        .set_file_name(&filename)
-        .add_filter("Life Ledger media backup", &["llmedia"])
-        .save_file();
-    match maybe_path {
-        None => Ok(SaveBackupResponse {
-            cancelled: true,
-            path: None,
-        }),
-        Some(path) => {
-            write_backup_atomic(&path, &bytes)?;
             Ok(SaveBackupResponse {
                 cancelled: false,
                 path: Some(path.to_string_lossy().to_string()),
@@ -1105,31 +977,6 @@ fn open_backup_json() -> Result<OpenBackupResponse, String> {
     }
 }
 
-#[tauri::command]
-fn open_backup_file() -> Result<Response, String> {
-    let maybe_path = rfd::FileDialog::new()
-        .add_filter("Life Ledger backup", &["json", "llmedia"])
-        .pick_file();
-    let path = match maybe_path {
-        None => return Err(BACKUP_CANCELLED_ERROR.to_string()),
-        Some(path) => path,
-    };
-    let metadata = fs::metadata(&path).map_err(|e| e.to_string())?;
-    let extension = path.extension().and_then(|value| value.to_str());
-    let kind = backup_import_kind(extension)?;
-    let limit = import_limit_for_kind(kind);
-    if metadata.len() > limit {
-        return Err("file-too-large".to_string());
-    }
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-    let name = path
-        .file_name()
-        .map(|value| value.to_string_lossy().to_string())
-        .unwrap_or_else(|| "life-ledger-backup.json".to_string());
-    let framed = encode_open_file_payload(&name, &bytes)?;
-    Ok(Response::new(framed))
-}
-
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(all(feature = "qa", target_os = "macos"))]
@@ -1140,8 +987,14 @@ pub fn run() {
             switch_workspace,
         save_backup_json,
         open_backup_json,
-        save_backup_binary,
-        open_backup_file,
+        backup_io::backup_pick_import,
+        backup_io::backup_pick_export,
+        backup_io::backup_write_chunk,
+        backup_io::backup_close_write,
+        backup_io::backup_abort_write,
+        backup_io::backup_open_read,
+        backup_io::backup_read_chunk,
+        backup_io::backup_close_read,
         ask_confirm,
         show_alert,
         set_menu_language,
@@ -1159,8 +1012,14 @@ pub fn run() {
             switch_workspace,
             save_backup_json,
             open_backup_json,
-            save_backup_binary,
-            open_backup_file,
+            backup_io::backup_pick_import,
+            backup_io::backup_pick_export,
+            backup_io::backup_write_chunk,
+            backup_io::backup_close_write,
+            backup_io::backup_abort_write,
+            backup_io::backup_open_read,
+            backup_io::backup_read_chunk,
+            backup_io::backup_close_read,
             ask_confirm,
             show_alert,
             set_menu_language,
@@ -1206,6 +1065,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // quitting does not promise to drop anything: delete unfinished exports here
+            if matches!(event, tauri::RunEvent::Exit) {
+                backup_io::reset();
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
                 reopen_main_window(app);
@@ -1218,13 +1081,9 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_workspace, commit_if_current, encode_open_file_payload, backup_import_kind,
-        import_limit_for_kind, menu_action_for_id, parse_window_state, physical_to_logical,
-        sanitize_llmedia_filename, take_pending_geometry, validate_binary_export_body,
-        validate_binary_export_length, validate_cloud_url, validate_json_export_length,
-        with_desktop_cloud_flag, BackupImportKind, PendingWindowState, PhysicalPosition, PhysicalSize,
-        Workspace, BACKUP_CANCELLED_ERROR, DEFAULT_LLMEDIA_FILENAME, MAX_BINARY_IMPORT_BYTES,
-        MAX_JSON_IMPORT_BYTES, OPEN_FILE_FRAME_VERSION, UNSUPPORTED_FILE_TYPE_ERROR,
+        classify_workspace, commit_if_current, menu_action_for_id, parse_window_state, physical_to_logical,
+        take_pending_geometry, validate_cloud_url, validate_json_export_length, with_desktop_cloud_flag,
+        PendingWindowState, PhysicalPosition, PhysicalSize, Workspace, MAX_JSON_IMPORT_BYTES,
     };
     use std::sync::Mutex;
     use url::Url;
@@ -1486,94 +1345,12 @@ mod tests {
     }
 
     #[test]
-    fn sanitize_llmedia_filename_accepts_safe_names_and_rejects_paths() {
-        assert_eq!(
-            sanitize_llmedia_filename("life-ledger-media-2026-10.llmedia"),
-            "life-ledger-media-2026-10.llmedia"
-        );
-        assert_eq!(
-            sanitize_llmedia_filename("life-ledger-media-2026-10.LLMEDIA"),
-            "life-ledger-media-2026-10.llmedia"
-        );
-        assert_eq!(
-            sanitize_llmedia_filename("/tmp/evil/secret.llmedia"),
-            DEFAULT_LLMEDIA_FILENAME
-        );
-        assert_eq!(
-            sanitize_llmedia_filename("subdir\\secret.llmedia"),
-            DEFAULT_LLMEDIA_FILENAME
-        );
-        assert_eq!(sanitize_llmedia_filename("notes.json"), DEFAULT_LLMEDIA_FILENAME);
-    }
-
-    #[test]
-    fn open_file_frame_round_trips_name_and_bytes() {
-        let payload = b"{\"ok\":true}";
-        let name = "backup.json";
-        let framed = encode_open_file_payload(name, payload).unwrap();
-        assert_eq!(framed[0], OPEN_FILE_FRAME_VERSION);
-        let name_len = u16::from_le_bytes([framed[1], framed[2]]) as usize;
-        let name_end = 3 + name_len;
-        assert_eq!(&framed[3..name_end], name.as_bytes());
-        assert_eq!(&framed[name_end..], payload);
-    }
-
-    #[test]
-    fn import_limits_follow_backup_kind() {
-        assert_eq!(import_limit_for_kind(BackupImportKind::Json), MAX_JSON_IMPORT_BYTES);
-        assert_eq!(import_limit_for_kind(BackupImportKind::Llmedia), MAX_BINARY_IMPORT_BYTES);
-    }
-
-    #[test]
-    fn binary_export_rejects_empty_and_oversized_bodies_before_dialog() {
-        assert_eq!(validate_binary_export_body(b""), Err("invalid-body".to_string()));
-        assert_eq!(
-            validate_binary_export_length(MAX_BINARY_IMPORT_BYTES as usize + 1),
-            Err("file-too-large".to_string())
-        );
-        assert!(validate_binary_export_body(&[1]).is_ok());
-    }
-
-    #[test]
     fn json_export_uses_the_same_limit_as_json_import() {
         assert!(validate_json_export_length(MAX_JSON_IMPORT_BYTES as usize).is_ok());
         assert_eq!(
             validate_json_export_length(MAX_JSON_IMPORT_BYTES as usize + 1),
             Err("file-too-large".to_string())
         );
-    }
-
-    #[test]
-    fn backup_import_kind_accepts_json_and_llmedia_only() {
-        assert_eq!(backup_import_kind(Some("json")), Ok(BackupImportKind::Json));
-        assert_eq!(backup_import_kind(Some("JSON")), Ok(BackupImportKind::Json));
-        assert_eq!(backup_import_kind(Some("llmedia")), Ok(BackupImportKind::Llmedia));
-        assert_eq!(backup_import_kind(Some("LLMedia")), Ok(BackupImportKind::Llmedia));
-        assert_eq!(backup_import_kind(None), Err(UNSUPPORTED_FILE_TYPE_ERROR.to_string()));
-        assert_eq!(backup_import_kind(Some("txt")), Err(UNSUPPORTED_FILE_TYPE_ERROR.to_string()));
-    }
-
-    #[test]
-    fn backup_cancelled_error_is_stable() {
-        assert_eq!(BACKUP_CANCELLED_ERROR, "backup-cancelled");
-    }
-
-    #[test]
-    fn backup_atomic_replacement_keeps_original_when_rename_fails() {
-        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("ll-backup-test-{}-{}", std::process::id(), nonce));
-        std::fs::create_dir(&dir).unwrap();
-        let file = dir.join("backup.json");
-        std::fs::write(&file, b"old").unwrap();
-        super::write_backup_atomic(&file, b"new").unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"new");
-        let blocked = dir.join("blocked.json");
-        std::fs::create_dir(&blocked).unwrap();
-        std::fs::write(blocked.join("original"), b"keep").unwrap();
-        assert!(super::write_backup_atomic(&blocked, b"replacement").is_err());
-        assert_eq!(std::fs::read(blocked.join("original")).unwrap(), b"keep");
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "temporary file is cleaned up");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 }

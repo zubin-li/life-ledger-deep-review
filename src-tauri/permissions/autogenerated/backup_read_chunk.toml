@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-read-chunk"
+description = "Enables the backup_read_chunk command without any pre-configured scope."
+commands.allow = ["backup_read_chunk"]
+
+[[permission]]
+identifier = "deny-backup-read-chunk"
+description = "Denies the backup_read_chunk command without any pre-configured scope."
+commands.deny = ["backup_read_chunk"]

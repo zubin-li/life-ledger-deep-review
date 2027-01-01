@@ -133,8 +133,7 @@ export function initRuntime() {
   pageState.desktopNativeBackup = Boolean(
     desktopBridge?.saveBackupJson
     && desktopBridge?.openBackupJson
-    && desktopBridge?.saveBackupBinary
-    && desktopBridge?.openBackupFile,
+    && desktopBridge?.chunks,
   );
   pageState.androidNativeBackup = Boolean(
     !desktopBridge

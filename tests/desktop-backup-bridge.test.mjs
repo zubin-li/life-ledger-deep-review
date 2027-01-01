@@ -2,76 +2,67 @@ import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodeNativeOpenBackupPayload } from "../core/backup.js";
 
 const appJs = appSource();
-const libRs = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const libRs = read("src-tauri/src/lib.rs");
+const backupIo = read("src-tauri/src/desktop/backup_io.rs");
+const buildRs = read("src-tauri/build.rs");
+const bridgeJs = read("desktop/mac/backup-bridge.js");
+const localCapability = JSON.parse(read("src-tauri/capabilities/local-only.json"));
+const defaultCapability = JSON.parse(read("src-tauri/capabilities/default.json"));
+const COMMANDS = ["pick_import", "pick_export", "write_chunk", "close_write", "abort_write", "open_read", "read_chunk", "close_read"]
+  .map(name => `backup_${name}`);
 
 test("desktop backup bridge is progressive enhancement", () => {
-  assert.match(appJs, /desktopNativeBackup = Boolean\([\s\S]*saveBackupBinary[\s\S]*openBackupFile/);
-  assert.match(appJs, /filename\.endsWith\("\.llmedia"\)/);
-  assert.match(appJs, /desktopBridge\.saveBackupBinary/);
-  assert.match(appJs, /desktopBridge\.openBackupFile/);
-  assert.match(appJs, /if \(!(?:pageState\.)?desktopNativeBackup\) \{\s*input\.click\(\);/);
-  assert.match(appJs, /backup-cancelled/);
+  assert.match(appJs, /desktopNativeBackup = Boolean\([\s\S]*desktopBridge\?\.chunks/);
+  assert.match(appJs, /if \(pageState\.androidNativeBackup \|\| pageState\.desktopNativeBackup\) \{\s*await previewAndroidImport\(\);\s*return;\s*\}\s*input\.click\(\);/);
 });
 
-test("native open payload framing round-trips filename and bytes", () => {
-  const name = "life-ledger-media-2026-10.llmedia";
-  const payload = new Uint8Array([1, name.length & 255, name.length >> 8, ...new TextEncoder().encode(name), 0x4c, 0x46]);
-  const decoded = decodeNativeOpenBackupPayload(payload.buffer);
-  assert.equal(decoded.name, name);
-  assert.equal(decoded.file.name, name);
-  assert.equal(decoded.file.type, "application/x-life-ledger-media");
+test("only the local window gets the bridge and may call its commands", () => {
+  assert.equal(libRs.match(/backup-bridge\.js/g).length, 1);
+  assert.match(libRs.slice(libRs.indexOf("fn open_local_window"), libRs.indexOf("fn validate_cloud_url")), /backup-bridge\.js/);
+  const cloud = libRs.slice(libRs.indexOf("fn add_cloud_capability"), libRs.indexOf("fn remember_cloud"));
+  assert.doesNotMatch(cloud, /backup/);
+  for (const command of COMMANDS) {
+    const permission = `allow-${command.replaceAll("_", "-")}`;
+    assert.ok(localCapability.permissions.includes(permission), permission);
+    assert.ok(!defaultCapability.permissions.includes(permission), permission);
+    assert.ok(buildRs.includes(`"${command}"`), command);
+    assert.equal(libRs.split(`backup_io::${command},`).length, 3, `${command} is registered in both handler lists`);
+    assert.ok(bridgeJs.includes(`"${command}"`), command);
+  }
 });
 
-test("local bridge exposes json and binary backup commands", () => {
-  assert.match(libRs, /save_backup_binary/);
-  assert.match(libRs, /open_backup_file/);
-  assert.match(libRs, /saveBackupBinary:/);
-  assert.match(libRs, /openBackupFile:/);
+test("the page passes numbers and a suggested name, never a path", () => {
+  const signatures = backupIo.split("#[tauri::command]").slice(1).map(part => part.slice(0, part.indexOf("{")));
+  assert.equal(signatures.length, COMMANDS.length);
+  for (const signature of signatures) {
+    const args = signature.slice(signature.indexOf("(") + 1, signature.indexOf(")"));
+    for (const arg of args.split(",").filter(Boolean)) {
+      assert.match(arg.trim(), /^(file_name: String|request: Request<'_>|(handle|uri|max_bytes): u64|crc: u32)$/, signature);
+    }
+  }
 });
 
-test("binary backup commands stay on the local capability only", () => {
-  const localCapability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/local-only.json", import.meta.url), "utf8"));
-  const defaultCapability = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/default.json", import.meta.url), "utf8"));
-  assert.ok(localCapability.permissions.includes("allow-save-backup-binary"));
-  assert.ok(localCapability.permissions.includes("allow-open-backup-file"));
-  assert.ok(!defaultCapability.permissions?.includes("allow-save-backup-binary"));
-});
-
-test("rust backup validation rejects oversize export and unknown import extensions in source", () => {
-  const jsonSaveStart = libRs.indexOf("fn save_backup_json");
-  const jsonSaveBlock = libRs.slice(jsonSaveStart, libRs.indexOf("fn sanitize_llmedia_filename", jsonSaveStart));
-  assert.match(jsonSaveBlock, /validate_json_export_length\(payload\.contents\.len\(\)\)\?;/);
-  assert.match(jsonSaveBlock, /validate_json_export_length[\s\S]*rfd::FileDialog::new\(\)/);
-  const saveStart = libRs.indexOf("fn save_backup_binary");
-  const saveBlock = libRs.slice(saveStart, libRs.indexOf("#[derive(serde::Serialize)]", saveStart));
-  assert.match(saveBlock, /validate_binary_export_body\(&bytes\)\?;/);
-  assert.match(saveBlock, /validate_binary_export_body\(&bytes\)\?[\s\S]*rfd::FileDialog::new\(\)/);
-  assert.match(libRs, /fn validate_binary_export_body\(bytes: &\[u8\]\)/);
-  assert.match(libRs, /Err\("file-too-large"\.to_string\(\)\)/);
-  assert.match(libRs, /fn backup_import_kind\(extension: Option<&str>\)/);
-  assert.match(libRs, /UNSUPPORTED_FILE_TYPE_ERROR/);
-  const openStart = libRs.indexOf("fn open_backup_file");
-  const openBlock = libRs.slice(openStart, openStart + 700);
-  assert.match(openBlock, /backup_import_kind\(extension\)\?;/);
-  assert.doesNotMatch(openBlock, /import_limit_for_extension/);
-});
-
-test("llmedia filename sanitization rejects path separators instead of stripping basenames", () => {
-  const sanitizeStart = libRs.indexOf("fn sanitize_llmedia_filename");
-  const sanitizeBlock = libRs.slice(sanitizeStart, libRs.indexOf("fn validate_binary_export_body", sanitizeStart));
-  assert.match(sanitizeBlock, /trimmed\.contains\('\/'\)/);
-  assert.match(sanitizeBlock, /trimmed\.contains\('\\\\'\)/);
-  assert.doesNotMatch(sanitizeBlock, /rsplit\(\['\/', '\\\\'\]\)/);
+test("the whole-file commands and their size cap are gone", () => {
+  for (const text of [libRs, buildRs, bridgeJs, JSON.stringify(localCapability)]) {
+    assert.doesNotMatch(text, /save.backup.binary|open.backup.file|saveBackupBinary|openBackupFile|MAX_BINARY_IMPORT_BYTES|160 \* 1024/i);
+  }
 });
 
 test("P0 M7-2: both Mac backup exports use synced same-directory atomic replacement", () => {
   assert.match(libRs, /write_backup_atomic\(&path, payload\.contents\.as_bytes\(\)\)\?/);
-  assert.match(libRs, /write_backup_atomic\(&path, &bytes\)\?/);
-  const helper = libRs.slice(libRs.indexOf("fn write_backup_atomic"), libRs.indexOf("#[tauri::command]", libRs.indexOf("fn write_backup_atomic")));
-  assert.match(helper, /path\.with_file_name/);
-  assert.match(helper, /create_new\(true\)/);
-  assert.match(helper, /file\.write_all\(bytes\)\?[\s\S]*file\.sync_all\(\)\?[\s\S]*fs::rename\(&temporary, path\)/);
+  assert.match(backupIo, /target\.with_file_name/);
+  assert.match(backupIo, /create_new\(true\)/);
+  assert.match(backupIo, /sync\(&self\.file\)\.and_then\(\|\(\)\| fs::rename\(&self\.temporary, &self\.target\)\)/);
+  assert.equal(backupIo.match(/pending\.commit\(File::sync_all\)/g).length, 2, "JSON and chunked exports");
+  assert.equal(backupIo.match(/fs::rename/g).length, 1);
+});
+
+test("unfinished exports are dropped when the local window goes or reloads, and when the app quits", () => {
+  assert.equal(libRs.match(/backup_io::reset\(\)/g).length, 3);
+  assert.match(libRs, /WindowEvent::Destroyed => \{\s*if label == "local" \{\s*backup_io::reset\(\);/);
+  assert.match(libRs, /window\.label\(\) == "local" && payload\.event\(\) == tauri::webview::PageLoadEvent::Started \{\s*backup_io::reset\(\);/);
+  assert.match(libRs, /RunEvent::Exit\) \{\s*backup_io::reset\(\);/);
 });

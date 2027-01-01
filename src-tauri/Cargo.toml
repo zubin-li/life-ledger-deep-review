@@ -19,6 +19,7 @@ serde_json = "1"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 url = "2"
 rfd = "0.15"
+crc32fast = "1"
 tauri-plugin-updater = "2"
 
 [features]

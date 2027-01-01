@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-pick-import"
+description = "Enables the backup_pick_import command without any pre-configured scope."
+commands.allow = ["backup_pick_import"]
+
+[[permission]]
+identifier = "deny-backup-pick-import"
+description = "Denies the backup_pick_import command without any pre-configured scope."
+commands.deny = ["backup_pick_import"]

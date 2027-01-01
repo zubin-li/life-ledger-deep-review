@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Mac app, local workspace: photo backups (`.llmedia`) no longer have the 160 MB limit. They are saved and opened in small pieces, a failed or interrupted save leaves the file it was replacing as it was, a full disk or full device is reported as such, and a damaged file is reported as a bad photo backup. The file format is unchanged; JSON imports stay limited to 50 MB.
+
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
 - Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".
