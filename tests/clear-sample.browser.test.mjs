@@ -79,8 +79,9 @@ both("records changed while the question is open: nothing is cleared", async pag
 
 both("Clear this device in Settings asks first behind the sample link too", async page => {
   await update(page, WRITE);
-  await page.evaluate(() => { window.asked = []; window.appConfirm = async text => { asked.push(text); return false; }; });
+  await page.evaluate(() => { localStorage.setItem("life-ledger-device-profile", '{"name":"Example"}'); window.asked = []; window.appConfirm = async text => { asked.push(text); return false; }; });
   await page.locator("#settingsButton").click();
+  assert.match(await page.locator("#settingsClearHelp").textContent(), /^Removes the sample data .*; name and picture, .* stay$/);
   await page.locator("#settingsClearLocal").click();
   await page.waitForTimeout(300);
   assert.equal((await read(page)).mine, "My own example");
@@ -89,6 +90,7 @@ both("Clear this device in Settings asks first behind the sample link too", asyn
   await Promise.all([page.waitForEvent("load"), page.locator("#settingsClearLocal").click()]);
   await page.waitForFunction(() => window.LifeLedgerData?.read());
   assert.deepEqual(await read(page), { active: false, logs: 0, mine: undefined });
+  assert.equal(await page.evaluate(() => localStorage.getItem("life-ledger-device-profile")), '{"name":"Example"}');
 });
 
 both("a synced workspace is never cleared, with either cloud provider", async page => {

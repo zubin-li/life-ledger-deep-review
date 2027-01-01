@@ -186,7 +186,8 @@ export function SettingsDialog() {
           {" "}
           <button type="button" className="settings-action danger" id="settingsClearLocal" hidden={s.live ? !s.canClear : undefined} onClick={() => clearLocalRecords()}>
             <span id="settingsClearLabel"><L zh="清除本机数据，从空白开始" en="Clear this device and start fresh" de="Gerät leeren und neu beginnen">{"清除本机数据，从空白开始"}</L></span>
-            <small id="settingsClearHelp"><L zh="删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留" en="Removes records, name and picture, and sample data on this device; day photos, photo walls, insight originals and appearance stay" de="Löscht Einträge, Name und Bild sowie Beispieldaten auf diesem Gerät; Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben">{"删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留"}</L></small>
+            <small id="settingsClearHelp">{s.sampleLink ? <L zh="删除示例数据和你在示例里写的内容；名字头像、日期照片、照片墙、洞察原图和外观设置保留" en="Removes the sample data and what you wrote in it; name and picture, day photos, photo walls, insight originals and appearance stay" de="Löscht die Beispieldaten und was du darin erfasst hast; Name und Bild, Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben" />
+              : <L zh="删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留" en="Removes records, name and picture, and sample data on this device; day photos, photo walls, insight originals and appearance stay" de="Löscht Einträge, Name und Bild sowie Beispieldaten auf diesem Gerät; Tagesfotos, Fotowände, Originale der Einblicke und Darstellung bleiben">{"删除这台设备上的记录、名字头像和示例数据；日期照片、照片墙、洞察原图和外观设置保留"}</L>}</small>
           </button>
         </section>
         <p className="settings-version" id="settingsVersion">{s.version || ""}</p>

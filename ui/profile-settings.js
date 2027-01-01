@@ -126,6 +126,7 @@ export function settingsFacts() {
     version: settingsVersionText,
     canUpdate: Boolean(macUpdater),
     mac: Boolean(window.__TAURI__?.core?.invoke) && document.documentElement.classList.contains("ll-mac"),
+    sampleLink: pageState.previewName === "demo-showcase-v1",
   };
 }
 export function currentFont() {
