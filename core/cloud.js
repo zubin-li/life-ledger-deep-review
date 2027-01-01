@@ -118,6 +118,22 @@ let retryTimer = null;
 let pullPromise = null;
 let reconnectPromise = null;
 
+// Holds the sync while the whole records are replaced: no new upload or download starts, and those on their way are
+// waited for. An upload that lands unnoticed would count as another device's edit and undo part of the replacement.
+// False when they did not end within `limit` ms. resume() catches up on what was held.
+let paused = false;
+export async function pause(limit = 10000) {
+  paused = true;
+  runtime.clearPendingPushTimer();
+  clearTimeout(retryTimer);
+  const ended = Promise.allSettled([push.inflight, pullPromise, reconnectPromise]).then(() => true);
+  return Promise.race([ended, new Promise(resolve => setTimeout(resolve, limit, false))]);
+}
+export function resume() {
+  paused = false;
+  void reconnect();
+}
+
 export function markAuthExpired() {
   if (!authExpired) hooks.toast("save.authExpired");
   authExpired = true;
@@ -173,6 +189,7 @@ export async function push(options = {}) {
   // One upload at a time; a second call while one runs marks "dirty" and waits for it (M2-31). Kept on the
   // function itself so the body stays self-contained.
   if (!options.queued && !options.mergeAttempt) {
+    if (paused && !options.allowDuringPull) { runtime.state.dirty = true; return false; }
     if (push.inflight) { runtime.state.dirty = true; return push.inflight; }
     push.inflight = push({ ...options, queued: true }).finally(() => { push.inflight = null; });
     return push.inflight;
@@ -294,6 +311,7 @@ export async function push(options = {}) {
 }
 
 export async function pull() {
+  if (paused) return { outcome: "paused" };
   if (cloudProvider === "cloudflare" && storageBlockPaused()) {
     hooks.status("", "save.conflictStorageFailed");
     return { outcome: "storage_blocked" };

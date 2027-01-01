@@ -56,8 +56,8 @@ test("M6-9: repeated insight ids become distinct", () => {
 });
 
 test("M2-18: a day with three photos is skipped and reported, the restore goes on", () => {
-  const src = read("ui/backup.js");
-  assert.match(src, /if \(error\?\.code === "PHOTO_DAY_LIMIT"\) return 1;/);
+  const src = read("ui/restore-records.js");
+  assert.match(src, /if \(error\?\.code !== "PHOTO_DAY_LIMIT"\) throw error;/);
   assert.match(src, /tr\("backup\.mediaDayFull"\)/);
   assert.equal((read("core/i18n.js").match(/mediaDayFull:/g) || []).length, 3);
 });
