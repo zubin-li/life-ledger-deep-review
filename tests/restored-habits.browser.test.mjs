@@ -70,8 +70,7 @@ async function reload(page) {
   await ready(page);
 }
 
-both("restored starter habits survive a reload", async page => {
-  const logs = { "2026-01-08": { completed: LEGACY } };
+for (const [label, logs] of [["with check-ins", { "2026-01-08": { completed: LEGACY } }], ["without check-ins", {}]]) both(`restored starter habits ${label} survive a reload`, async page => {
   await restore(page, LEGACY, logs);
   assert.deepEqual(await records(page), { habits: LEGACY, logs });
   await reload(page);
