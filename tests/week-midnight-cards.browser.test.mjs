@@ -114,3 +114,32 @@ both("typing right after opening a week from the Journal goes to that week", "20
   assert.deepEqual(await outputs(page), { "2026-W51": "Last week, more", "2026-W52": "This week" });
   assert.equal(await shownWeek(page), "2026-W51");
 });
+
+// A card that stays behind names its week. For the goals that is part of the heading, so a screen reader gets it there.
+both("a goals card that stays on last week names that week in its heading", "2026-12-27T23:58:30", async page => {
+  const named = week => page.getByRole("heading", { level: 3, name: week }).count();
+  const header = () => page.locator("#weekPageTitle").textContent();
+  await openView(page, "week");
+  const sunday = await header();
+  await page.locator("#weeklyGoalInput").click();
+  await page.keyboard.type("Half a");
+  assert.equal(await named(sunday), 0, "the same week as the header");
+  await page.clock.fastForward("02:00");
+  assert.notEqual(await header(), sunday);
+  assert.equal(await named(sunday), 1);
+  await page.keyboard.type(" goal");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await goals(page), { "2026-W52": ["Half a goal"] });
+  await page.keyboard.type("M"); // the next goal is started in the new week
+  assert.deepEqual([await named(sunday), await named(await header())], [0, 0]);
+});
+
+both("a reflection card that stays on last week names that week above its text", "2026-12-27T23:58:30", async page => {
+  const header = () => page.locator("#weekPageTitle").textContent();
+  await openView(page, "week");
+  const sunday = await header();
+  await write(page, "Sunday");
+  await page.clock.fastForward("02:00");
+  assert.notEqual(await header(), sunday);
+  assert.equal(await page.locator("#inspectorWeekRange").textContent(), sunday);
+});
