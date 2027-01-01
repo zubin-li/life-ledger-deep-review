@@ -6023,6 +6023,7 @@ var LifeLedgerCore = (() => {
     const baseline = readSyncBase() || (JSON.stringify(state2.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : void 0);
     const merged = mergeCloudStates(baseline, state2, remoteState);
     const remoteText = JSON.stringify(remoteState);
+    parts.noteUnchanged(remoteState, merged);
     if (merged !== state2) {
       replaceState(merged);
       writeLocal();
@@ -6299,15 +6300,15 @@ var LifeLedgerCore = (() => {
       { base: readSyncBase(), localState: getState() }
     );
     if (pendingResolved) {
+      const remoteText = JSON.stringify(pendingResolved.remoteState);
+      parts.noteUnchanged(pendingResolved.remoteState, pendingResolved.adoptedState);
       replaceState(pendingResolved.adoptedState);
       writeLocal();
       const persistenceError = await stateStorage.flush?.();
       if (persistenceError) throw persistenceError;
-      const remoteText = JSON.stringify(pendingResolved.remoteState);
       writeSyncBase(remoteText);
       if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
       revisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
-      parts.noteUnchanged(pendingResolved.remoteState, getState());
       hooks.adoptRemote(remote?.payload, { full: true });
       hooks.remoteApplied();
       hooks.conflictChanged();
@@ -6319,7 +6320,6 @@ var LifeLedgerCore = (() => {
     if (remoteState) {
       const before = getState();
       if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
-      parts.noteUnchanged(remoteState, getState());
     }
     hooks.adoptRemote(remote?.payload, { full: true });
     authExpired = false;
