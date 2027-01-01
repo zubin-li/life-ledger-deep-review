@@ -201,9 +201,9 @@ export function localStore() {
       const tx = db.transaction("photos", mode);
       const request = work(tx.objectStore("photos"));
       tx.oncomplete = () => { db.close(); resolve(request?.result); };
-      tx.onerror = tx.onabort = () => {
+      tx.onerror = tx.onabort = event => {
         db.close();
-        const error = tx.error || new Error("Local photo storage failed");
+        const error = event.target.error || tx.error || new Error("Local photo storage failed");
         reject(error?.name === "QuotaExceededError" ? Object.assign(new Error("Device storage full"), { code: "PHOTO_LOCAL_FULL" }) : error);
       };
     });
