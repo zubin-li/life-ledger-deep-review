@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { importedPayload } from "../core/backup.js";
 import { draftStorage, earlierRecords, readUndoCopy, restoredRecords, undoneRecords } from "../core/restore.js";
+import { devices } from "./helpers/partial-ledger.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
 const RECORD = "life-ledger-v1", NAME = "life-ledger-device-profile", CITY = "life-ledger-weather-city";
@@ -264,4 +265,15 @@ test("settings are only noted down until they are written, and can be put back",
   assert.deepEqual(d.settings(), { a: "3", c: "4" });
   draft.putBack();
   assert.deepEqual(d.settings(), { a: "1", b: "2" });
+});
+
+test("the ledger: undo of a partial restore gives it back exactly, and a complete restore takes the file's", () => {
+  const { before, mine, file: day } = devices();
+  const d = device({ ...OLD, ledger: mine });
+  d.restore(day);
+  assert.notDeepEqual(d.records.ledger.transactions, mine.transactions);
+  d.undoRestore();
+  assert.equal(JSON.stringify(d.records.ledger), JSON.stringify(mine));
+  d.restore(file(undefined, { data: { ...NEW, ledger: before } }));
+  assert.equal(JSON.stringify(d.records.ledger), JSON.stringify(before));
 });
