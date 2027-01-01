@@ -221,12 +221,11 @@ export function timeOf(state, path) {
 }
 
 // The records were replaced or put together from `sources`: of the times those bring, each record takes the latest
-// that fits what is there now. Names are sorted, so the same records get the same text on every device.
+// that fits what is there now, and only from a source that holds the same: content a merge happens upon may be what an
+// older time was left behind by. Names are sorted, so the same records get the same text on every device.
 export function follow(result, sources) {
-  const content = contentOf(result);
+  const content = contentOf(result), theirs = sources.map(source => contentOf(source ?? {}));
   const pick = (found, path) => {
-    // All sources say the same: nothing to choose. timeOf() still checks it against the content.
-    if (found.every(value => value === found[0])) return found[0];
     const boxes = found.filter(isObject);
     if (boxes.length) {
       const out = {};
@@ -236,9 +235,11 @@ export function follow(result, sources) {
       }
       return out;
     }
-    const tick = isTick(path), now = content(path);
+    const tick = isTick(path), now = content(path), held = found.filter((_, i) => theirs[i](path) === now);
+    // All say the same: nothing to choose. timeOf() still checks it against the content.
+    if (held.length && found.every(value => value === found[0])) return found[0];
     let latest;
-    for (const entry of found) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
+    for (const entry of held) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
     return latest;
   };
   return pick(sources.map(source => source?.times), []);

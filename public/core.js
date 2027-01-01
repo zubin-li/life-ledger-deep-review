@@ -5175,9 +5175,8 @@ var LifeLedgerCore = (() => {
     return fits(entry, contentOf(state2)(path), isTick(path)) ? minuteOf(entry) : void 0;
   }
   function follow(result, sources) {
-    const content = contentOf(result);
+    const content = contentOf(result), theirs = sources.map((source) => contentOf(source ?? {}));
     const pick2 = (found, path) => {
-      if (found.every((value) => value === found[0])) return found[0];
       const boxes = found.filter(isObject);
       if (boxes.length) {
         const out = {};
@@ -5187,9 +5186,10 @@ var LifeLedgerCore = (() => {
         }
         return out;
       }
-      const tick = isTick(path), now = content(path);
+      const tick = isTick(path), now = content(path), held = found.filter((_, i) => theirs[i](path) === now);
+      if (held.length && found.every((value) => value === found[0])) return found[0];
       let latest;
-      for (const entry of found) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
+      for (const entry of held) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
       return latest;
     };
     return pick2(sources.map((source) => source?.times), []);

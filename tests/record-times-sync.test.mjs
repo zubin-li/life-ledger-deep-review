@@ -99,6 +99,29 @@ test("two changes to one habit that are both kept have no time until the next ch
   assert.equal(timeOf(merged, ["habits", "walk"]), undefined);
 });
 
+test("a merge that happens upon content neither device holds any more does not bring back its old time", () => {
+  const base = on({ habits: [{ ...clone(habit), active: true }], logs: {}, meta: {} }, 1, s => { s.logs[D] = { completed: [], note: "x" }; });
+  const time = records => timeOf(records, ["habits", "walk"]);
+  const a = on(base, 600, s => { Object.assign(s.habits[0], { name: "Run", active: false }); });
+  assert.equal(time(a), 600);
+  // A device that is not updated resumes it and leaves the time of the paused one behind.
+  const cloud = clone(a);
+  cloud.habits[0].active = true;
+  cloud.meta.updatedAt = 620 * 60_000;
+  // Another one, still at the baseline, pauses it under its old name. Or it carries the same left-over time.
+  const b = on(base, 660, s => { s.habits[0].active = false; }), same = { ...clone(b), times: clone(cloud.times) };
+  for (const other of [b, same]) {
+    const merged = merge(base, cloud, other);
+    assert.deepEqual([merged.habits[0].name, merged.habits[0].active], ["Run", false]);
+    assert.equal(time(merged), undefined);
+    for (const [from, copy] of [[cloud, cloud], [base, cloud], [undefined, cloud], [other, other]]) {
+      const next = merge(from, merged, copy);
+      assert.deepEqual([next.habits[0].name, next.habits[0].active], ["Run", false]);
+      assert.equal(time(next), undefined, "nor does the next sync");
+    }
+  }
+});
+
 test("the same content on both devices takes the later time that fits, also when one copy is returned early", () => {
   const base = start();
   const a = on(base, 600, note("same")), b = on(base, 660, note("same"));
