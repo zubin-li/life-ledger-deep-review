@@ -1,26 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { createPartCodec, canonicalJson as clientCanonicalJson } from "../core/parts.js";
 import { canonicalJson, readStateRow, writeStateRow, compareAndSwapState, sha256Hex } from "../src/state-store.js";
+import { sqliteD1 } from "./helpers/sqlite-d1.mjs";
 
-// Real SQLite with the real migrations, wrapped in the D1 calls the store uses.
-function sqliteD1() {
-  const raw = new DatabaseSync(":memory:");
-  const dir = new URL("../migrations/", import.meta.url);
-  for (const name of fs.readdirSync(dir).filter(n => n.endsWith(".sql")).sort()) raw.exec(fs.readFileSync(new URL(name, dir), "utf8"));
-  return {
-    raw,
-    prepare(sql) {
-      const statement = raw.prepare(sql);
-      return { bind: (...args) => ({
-        first: async () => statement.get(...args) ?? null,
-        run: async () => ({ success: true, meta: { changes: statement.run(...args).changes } }),
-      }) };
-    },
-  };
-}
 const KEY = "k1";
 const ledger = { transactions: Array.from({ length: 2200 }, (_, i) => ({ id: `tx-${i}`, note: `REWE ${i} `.repeat(40), amountMinor: -i - 1 })) };
 const insights = { weeks: { "2026-W50": { items: Array.from({ length: 300 }, (_, i) => ({ id: `i${i}`, text: "洞见".repeat(200) })) } } };

@@ -17,9 +17,10 @@ import { reloadAfterSave, $, $$ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { openGoogleCalendarSettings, initializeGoogleCalendar } from "./google-calendar.js";
 import { renderLedger, renderInsights, renderLongRange } from "./journal.js";
-import { maybeClipDemoLedgerFuture, maybeRealignDemoInsights, maybeApplyDemoWorkspace } from "./demo.js";
+import { checkSampleUnchanged, maybeClipDemoLedgerFuture, maybeRealignDemoInsights, maybeApplyDemoWorkspace } from "./demo.js";
 import { initDeviceProfile } from "./profile-settings.js";
 import { afterRender } from "./motion.js";
+import { showNoticeAfterReload } from "./replace-records.js";
 let isLocalPreview;
 let lastShownView = "";
 
@@ -71,7 +72,9 @@ export function bootApplication() {
   initPhotoMemories();
   bindPointerMotion();
   renderAll();
+  void checkSampleUnchanged();
   reloadReminders();
+  showNoticeAfterReload();
   initializeCloudSync();
 }
 export async function initializeCloudSync() {

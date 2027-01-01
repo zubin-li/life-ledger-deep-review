@@ -116,7 +116,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
   /** After import and once per session: AI fills short names and categories the rules could not, in one cheap pass; each merchant is asked once ever. */
   async function autoTidy() {
     const key = aiKey(), provider = aiProvider(); // one pair for all batches, even if another tab changes it
-    if (!key || aiBusy || !aiAutoEnabled()) return;
+    if (!key || aiBusy || !aiAutoEnabled() || ctx.state().meta?.demo?.active) return; // the sample stays as it is
     const ledger = ledgerState();
     let deviceName = "";
     try { deviceName = JSON.parse(root.localStorage.getItem("life-ledger-device-profile") || "null")?.name || ""; } catch { /* not configured */ }

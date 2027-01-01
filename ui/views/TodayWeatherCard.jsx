@@ -40,9 +40,13 @@ function regionCity() {
   const hit = by[region] || (tag.startsWith("zh") ? by.cn : null) || { de: by.de, zh: by.cn, en: by.gb }[lang] || by.gb;
   return { name: hit[0] === "北京" && lang !== "zh" ? "Beijing" : hit[0], latitude: hit[1], longitude: hit[2] };
 }
-function demoCity() {
-  if (city) return;
-  city = globalThis.LifeLedgerDemoWorkspace?.isDemoActive?.(readData()) ? { name: "Berlin", latitude: 52.52, longitude: 13.405 } : regionCity();
+// No city chosen: the sample has its own, otherwise the region's. Asked again when the sample ends or comes back.
+let guessedInSample = null;
+function guessCity() {
+  const sample = Boolean(globalThis.LifeLedgerDemoWorkspace?.isDemoActive?.(readData()));
+  if (city && (guessedInSample === null || guessedInSample === sample)) return;
+  guessedInSample = sample; forecast = null;
+  city = sample ? { name: "Berlin", latitude: 52.52, longitude: 13.405 } : regionCity();
   emit();
 }
 // The offline Android build has no network (and no weather addresses): every request fails and the card shows its cache.
@@ -55,7 +59,7 @@ const json = __LL_OFFLINE__ ? async () => { throw new Error("offline"); } : asyn
   finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }
 };
 async function loadWeather(force = false) {
-  demoCity();
+  guessCity();
   if (!city || busy) return;
   const key = `${city.latitude},${city.longitude},31-16`, cache = readPref(CACHE);
   if (!forecast && cache?.city === key && valid(cache.data)) { forecast = cache.data; fid += 1; stamp = cache.stamp; emit(); }
@@ -75,14 +79,14 @@ async function loadWeather(force = false) {
   finally { busy = false; if (city !== asked) void loadWeather(true); }
 }
 function setCity(place) {
-  city = { name: place.name, latitude: place.latitude, longitude: place.longitude };
+  city = { name: place.name, latitude: place.latitude, longitude: place.longitude }; guessedInSample = null;
   savePref(CITY, city); saved = JSON.stringify(city); forecast = null; emit(); void loadWeather(true);
 }
 // Another device or a restored backup changed the saved city: use it.
 function reloadCity() {
   const next = readPref(CITY);
   if (JSON.stringify(next) === saved) return;
-  saved = JSON.stringify(next); city = validCity(next); forecast = null; emit(); void loadWeather(true);
+  saved = JSON.stringify(next); city = validCity(next); guessedInSample = null; forecast = null; emit(); void loadWeather(true);
 }
 
 // ---- drawing model (weather-widget.js) ----
