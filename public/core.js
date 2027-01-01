@@ -4826,7 +4826,7 @@ var LifeLedgerCore = (() => {
   var CLOUD_API = "./api/state";
   var CLOUD_PARTS = ["ledger", "insights"];
   var NAV_PAGES = ["today", "week", "longrange", "timeline", "insights", "ledger", "review"];
-  var cloneData = (value) => typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+  var cloneData = (value) => typeof structuredClone === "function" ? structuredClone(value) : value === void 0 ? void 0 : JSON.parse(JSON.stringify(value));
   var createId = () => globalThis.crypto?.randomUUID?.() || `ledger-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
   var seedEffectiveDate = (() => {
     const date = /* @__PURE__ */ new Date();
@@ -4896,7 +4896,8 @@ var LifeLedgerCore = (() => {
     const legacyCount = [...LEGACY_STARTER_HABIT_IDS].filter((id) => ids.has(id)).length;
     const alreadyCurrent = [...CURRENT_STARTER_HABIT_IDS].some((id) => id !== "strength" && ids.has(id));
     const meta = { ...stored.meta || {}, starterPackVersion: STARTER_PACK_VERSION };
-    if (legacyCount < 3 || alreadyCurrent) return { ...stored, meta };
+    const used = Object.values(stored.logs || {}).some((log) => Array.isArray(log?.completed) && log.completed.some((id) => LEGACY_STARTER_HABIT_IDS.has(id)));
+    if (legacyCount < 3 || alreadyCurrent || used) return { ...stored, meta };
     const customHabits = habits.filter((habit) => !LEGACY_STARTER_HABIT_IDS.has(habit.id));
     return {
       ...stored,
@@ -9105,6 +9106,23 @@ var LifeLedgerCore = (() => {
     state2.insights = { weeks: d.weeks, marks: { ...d.marks, [id]: { ...d.marks[id] || { mark: "" }, kept: true, updatedAt: now } }, deleted: d.deleted };
   }
 
+  // core/reviews.js
+  var reviews_exports = {};
+  __export(reviews_exports, {
+    writtenReview: () => writtenReview
+  });
+  var GENERATED_REVIEW_TAILS = [
+    "## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?",
+    "## \u6211\u7684\u7406\u89E3\n\u8FD9\u4E2A\u6708\u54EA\u4E9B\u505A\u6CD5\u503C\u5F97\u4FDD\u7559\uFF1F\u54EA\u4E9B\u76EE\u6807\u9700\u8981\u8C03\u6574\uFF1F\n\n## \u4E0B\u4E2A\u6708\u7684\u4E00\u4E2A\u5173\u952E\u6539\u53D8",
+    "## My Understanding\nWhat should I keep? Which goals need to evolve?\n\n## One key change for next month",
+    "## Meine Einordnung\nWas sollte bleiben? Welche Ziele d\xFCrfen wachsen?\n\n## Eine zentrale Ver\xE4nderung f\xFCr den n\xE4chsten Monat"
+  ];
+  function writtenReview(text) {
+    const value = String(text || "");
+    const trimmed = value.trim();
+    return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
+  }
+
   // core/backup.js
   var pad = (value) => String(value).padStart(2, "0");
   var dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -9291,6 +9309,35 @@ ${b}`;
       for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
       return out;
     }
+    function mergeTexts(here = {}, backup = {}) {
+      const out = cloneData(here);
+      for (const [key, value] of Object.entries(backup)) {
+        const mine = out[key], own = (text) => /^\d{4}-\d{2}$/.test(key) ? writtenReview(text) : text;
+        if (typeof mine === "string" && typeof value === "string") {
+          if (own(value).trim()) out[key] = mergeText(own(mine), value);
+        } else if (!String(own(mine) ?? "").trim()) out[key] = cloneData(value);
+      }
+      return out;
+    }
+    const goalId = (goal) => {
+      const text = canonicalJson(goal);
+      return String(goal?.id || `restored-${text.length}-${crc32(new TextEncoder().encode(text))}`);
+    };
+    const shownGoal = (goal) => goal?.id ? goal : { ...typeof goal === "string" ? { text: goal, done: false } : goal, id: goalId(goal) };
+    function addGoals(here, backup, added = shownGoal) {
+      if (!Array.isArray(backup) || here !== void 0 && !Array.isArray(here)) return cloneData(here ?? backup);
+      const out = cloneData(here || []), seen = new Set(out.map(goalId));
+      for (const goal of backup) if (!seen.has(goalId(goal))) {
+        seen.add(goalId(goal));
+        out.push(cloneData(added(goal)));
+      }
+      return out;
+    }
+    function addGoalLists(here = {}, backup = {}, added) {
+      const out = cloneData(here);
+      for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
+      return out;
+    }
     const habits = new Map((current.habits || []).map((habit) => [habit.id, cloneData(habit)]));
     (incoming.habits || []).forEach((habit) => {
       const existing = habits.get(habit.id);
@@ -9309,12 +9356,12 @@ ${b}`;
       ...cloneData(current),
       habits: [...habits.values()],
       logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
-      reviews: { ...current.reviews || {}, ...incoming.reviews || {} },
-      dailyGoals: { ...current.dailyGoals || {}, ...incoming.dailyGoals || {} },
-      weeklyGoals: { ...current.weeklyGoals || {}, ...incoming.weeklyGoals || {} },
-      longTermGoals: [...new Map([...current.longTermGoals || [], ...incoming.longTermGoals || []].map((goal) => [goal.id, cloneData(goal)])).values()],
-      weeklyOutputs: { ...current.weeklyOutputs || {}, ...incoming.weeklyOutputs || {} },
-      weeklyReviews: { ...current.weeklyReviews || {}, ...incoming.weeklyReviews || {} },
+      reviews: mergeTexts(current.reviews, incoming.reviews),
+      dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, (goal) => goal),
+      weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
+      longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
+      weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),
+      weeklyReviews: mergeTexts(current.weeklyReviews, incoming.weeklyReviews),
       focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
       focusSettings: { ...current.focusSettings || seed.focusSettings },
       ...ledger ? { ledger } : {},
@@ -9709,23 +9756,6 @@ ${b}`;
       }
     }
     return changed;
-  }
-
-  // core/reviews.js
-  var reviews_exports = {};
-  __export(reviews_exports, {
-    writtenReview: () => writtenReview
-  });
-  var GENERATED_REVIEW_TAILS = [
-    "## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?",
-    "## \u6211\u7684\u7406\u89E3\n\u8FD9\u4E2A\u6708\u54EA\u4E9B\u505A\u6CD5\u503C\u5F97\u4FDD\u7559\uFF1F\u54EA\u4E9B\u76EE\u6807\u9700\u8981\u8C03\u6574\uFF1F\n\n## \u4E0B\u4E2A\u6708\u7684\u4E00\u4E2A\u5173\u952E\u6539\u53D8",
-    "## My Understanding\nWhat should I keep? Which goals need to evolve?\n\n## One key change for next month",
-    "## Meine Einordnung\nWas sollte bleiben? Welche Ziele d\xFCrfen wachsen?\n\n## Eine zentrale Ver\xE4nderung f\xFCr den n\xE4chsten Monat"
-  ];
-  function writtenReview(text) {
-    const value = String(text || "");
-    const trimmed = value.trim();
-    return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
   }
 
   // core/model.js
