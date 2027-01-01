@@ -10,7 +10,7 @@ import { encodeBackupPreferences } from "./preferences.js";
 import { createPartCodec } from "./parts.js";
 import {
   createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeSyncObject, mergeRemoteCloudPayload,
-  shouldBackfillCloudLedger, planCloudStateConflict, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
+  shouldBackfillCloudLedger, planCloudStateConflict, withoutTimes, withTimes, commitCloudConflictPlan, resolvePendingConflictOnRemoteGet,
   readSyncConflictRecord, writeSyncConflictRecord, syncConflictRecordPendingRemote, activateSyncConflictStorageBlock,
   cloudSyncStorageBlockPaused, cloudStateRevision,
 } from "./sync.js";
@@ -259,19 +259,21 @@ export async function push(options = {}) {
         const adoptedPlan = commit.plan;
         // Changes made after this conflict was planned are newer than the plan, even with clock skew.
         const latest = getState();
-        const adopted = mergeSyncObject(losingState, latest, adoptedPlan.adoptedState, "always");
-        adopted.meta = { ...adopted.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
-        replaceState(adopted);
+        const records = mergeSyncObject(withoutTimes(losingState), withoutTimes(latest), withoutTimes(adoptedPlan.adoptedState), "always");
+        records.meta = { ...records.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
+        // Taken before the records can be the cloud's copy itself, which an edit made from here on would change.
+        const remoteText = JSON.stringify(adoptedPlan.remoteState);
+        replaceState(withTimes(records, [latest, adoptedPlan.adoptedState], adoptedPlan.remoteState));
         writeLocal();
         const persistenceError = await stateStorage.flush?.();
         if (persistenceError) throw persistenceError;
-        writeSyncBase(JSON.stringify(adoptedPlan.remoteState));
+        writeSyncBase(remoteText);
         revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
         hooks.adoptRemote(conflictBody?.payload, { full: true });
         hooks.remoteApplied();
         authExpired = false;
         runtime.afterPushSuccess();
-        if (JSON.stringify(getState()) === JSON.stringify(adoptedPlan.remoteState)) {
+        if (JSON.stringify(getState()) === remoteText) {
           hooks.status("cloud", "save.cloudSaved");
           return true;
         }

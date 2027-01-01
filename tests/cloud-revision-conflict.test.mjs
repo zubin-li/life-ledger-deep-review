@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { withoutTimes, withTimes } from "../core/sync.js";
 
 const app = appSource();
 const indexHtml = renderedIndex();
@@ -40,6 +41,7 @@ const prefsBlock = extractBlock("/* life-ledger-backup-preferences-start */", "/
 
 function loadRevisionApi() {
   const context = {
+    withoutTimes, withTimes, // defined outside the block
     window: { LifeLedgerStorageSuffix: "" },
     localStorage: null,
     seed: { habits: [], logs: {}, focusSettings: {} },

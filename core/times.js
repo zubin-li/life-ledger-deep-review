@@ -1,0 +1,245 @@
+// When each record last changed, kept beside the records in `state.times` (core/store.js writes it, core/sync.js keeps
+// it through a merge). An entry is "<minute since 1970>.<fingerprint of the content it belongs to>", "<minute>." for
+// something deleted; a check-in needs no fingerprint: +minute ticked, -minute unticked. An entry that does not fit
+// the content (an older version wrote or mixed it) says nothing: the time is unknown, never guessed.
+import { canonicalJson } from "./parts.js";
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const keysOf = value => (isObject(value) ? Object.keys(value) : []);
+// Names may come from an imported file: only own ones are read, and "__proto__" is stored as a name like any other.
+const own = (object, key) => (isObject(object) && Object.hasOwn(object, key) ? object[key] : undefined);
+const put = (object, key, value) => Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+const at = (object, path) => path.reduce(own, object);
+
+// ---- What has a time of its own in `times`.
+
+// A record as text, the same on every device. Nothing there, or empty, is no record.
+const text = value => (value === undefined || value === null || value === "" ? undefined
+  : typeof value === "string" ? value : canonicalJson(value));
+// In place of the text of a record that carries its own time: only that it is gone is noted.
+const OWN_TIME = null;
+
+const each = (object, item) => Object.fromEntries(keysOf(object).map(key => [key, item(object[key])]));
+// A restored file is stored as it is: whatever has the wrong shape holds no record, and must not fail the save.
+const listOf = list => (Array.isArray(list) ? list : []);
+const byId = (list, item = text) => Object.fromEntries(listOf(list).filter(record => record?.id != null).map(record => [record.id, item(record)]));
+const ownTimes = list => byId(list, () => OWN_TIME);
+const texts = object => each(object, text);
+
+// How the parts of the state that hold several records are split. Any other part, also one added later, is one record.
+const SPLIT = {
+  habits: byId,
+  weeklyGoals: weeks => each(weeks, byId),
+  dailyGoals: texts,
+  weeklyOutputs: texts,
+  weeklyReviews: texts,
+  reviews: texts,
+  longTermGoals: ownTimes,
+  focusSessions: ownTimes,
+  planning: planning => ownTimes(planning?.phases),
+  ledger: ledger => ({
+    accounts: byId(ledger?.accounts),
+    categories: byId(ledger?.categories),
+    recurring: byId(ledger?.recurring),
+    // By month and category: an old budget may have no id.
+    budgets: Object.fromEntries(listOf(ledger?.budgets).filter(isObject).map(({ id, ...budget }) => [`${budget.month}/${budget.categoryId}`, text(budget)])),
+    transactions: ownTimes(ledger?.transactions),
+    settings: text(ledger?.settings),
+  }),
+};
+// Not records, or with times of their own throughout.
+const NOT_TIMED = new Set(["meta", "times", "health", "insights", "profile"]);
+const itemsOf = (part, value) => (Object.hasOwn(SPLIT, part) ? SPLIT[part](value) : text(value));
+
+// A day: each field (note, mood, reason) is a record, and so is each habit's check-in.
+const fieldsOf = log => { const { completed, ...fields } = isObject(log) ? log : {}; return texts(fields); };
+const ticksOf = log => new Set(Array.isArray(log?.completed) ? log.completed : []);
+// Days are filed by month, so that typing today rewrites little of `times`: "2026-12-31" is "2026-12", "-31".
+const monthAndDay = day => [day.slice(0, 7), day.slice(7)];
+
+// ---- The saved text in pieces (each part, each day), which is also what the next save is compared with.
+
+// Boxes of `times` are never changed in place (stamp copies what it writes), so the text of each is made once.
+const madeText = new WeakMap();
+function timesText(times) {
+  if (!isObject(times)) return JSON.stringify(times);
+  let made = madeText.get(times);
+  if (made === undefined) {
+    made = "{";
+    for (const key of Object.keys(times)) {
+      const inner = timesText(times[key]);
+      if (inner !== undefined) made += `${made.length > 1 ? "," : ""}${JSON.stringify(key)}:${inner}`;
+    }
+    madeText.set(times, made += "}");
+  }
+  return made;
+}
+
+export function snapshot(state) {
+  const parts = new Map(), days = new Map();
+  for (const key of Object.keys(state)) {
+    const value = state[key];
+    if (key === "logs" && isObject(value)) {
+      for (const day of Object.keys(value)) days.set(day, JSON.stringify(value[day]));
+      parts.set(key, days);
+    } else parts.set(key, key === "times" ? timesText(value) : JSON.stringify(value));
+  }
+  return { parts, days };
+}
+
+// Exactly JSON.stringify(state). Adding up is several times faster here than join().
+export function joined({ parts }) {
+  let out = "{";
+  for (const [key, piece] of parts) {
+    if (piece === undefined) continue;
+    out += `${out.length > 1 ? "," : ""}${JSON.stringify(key)}:`;
+    if (typeof piece === "string") { out += piece; continue; }
+    let logs = "{"; // the days
+    for (const [day, log] of piece) if (log !== undefined) logs += `${logs.length > 1 ? "," : ""}${JSON.stringify(day)}:${log}`;
+    out += `${logs}}`;
+  }
+  return `${out}}`;
+}
+
+// What differs between two snapshots, record by record: [path in `times`, content before, content after].
+function changes(before, after) {
+  const found = [];
+  const compare = (was, is, path) => {
+    if (isObject(was) || isObject(is)) {
+      for (const key of new Set([...keysOf(was), ...keysOf(is)])) compare(own(was, key), own(is, key), [...path, key]);
+    } else if (was !== is) found.push([path, was, is]);
+  };
+  const parse = piece => (piece === undefined ? undefined : JSON.parse(piece));
+  for (const day of new Set([...before.days.keys(), ...after.days.keys()])) {
+    if (before.days.get(day) === after.days.get(day)) continue;
+    const was = parse(before.days.get(day)), is = parse(after.days.get(day));
+    compare(fieldsOf(was), fieldsOf(is), ["logs", ...monthAndDay(day)]);
+    const had = ticksOf(was), has = ticksOf(is);
+    for (const habit of new Set([...had, ...has])) {
+      if (had.has(habit) !== has.has(habit)) found.push([["done", habit, ...monthAndDay(day)], had.has(habit), has.has(habit)]);
+    }
+  }
+  for (const part of new Set([...before.parts.keys(), ...after.parts.keys()])) {
+    if (part === "logs" || NOT_TIMED.has(part) || before.parts.get(part) === after.parts.get(part)) continue;
+    compare(itemsOf(part, parse(before.parts.get(part))), itemsOf(part, parse(after.parts.get(part))), [part]);
+  }
+  return found;
+}
+
+// ---- Entries.
+
+const isTick = path => path[0] === "done";
+// 24 bits of FNV-1a. "+" stands for a record with its own time, which no entry fits.
+function fingerprint(content) {
+  if (content === undefined) return "";
+  if (content === OWN_TIME) return "+";
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 0x01000193);
+  return (((hash ^ (hash >>> 15)) >>> 0) & 0xffffff).toString(36);
+}
+const entryFor = (minute, content, tick) => (tick ? (content ? minute : -minute) : `${minute}.${fingerprint(content)}`);
+// 0 for what is no entry: a file may hold anything.
+function minuteOf(entry) {
+  const minute = typeof entry === "number" ? Math.abs(entry)
+    : typeof entry === "string" && /^[1-9]\d*\.[0-9a-z]*$/.test(entry) ? parseInt(entry, 10) : 0;
+  return Number.isSafeInteger(minute) && minute < 2 ** 31 ? minute : 0;
+}
+function fits(entry, content, tick) {
+  if (!minuteOf(entry)) return false;
+  if (tick) return typeof entry === "number" && entry > 0 === Boolean(content);
+  return typeof entry === "string" && entry.slice(entry.indexOf(".") + 1) === fingerprint(content);
+}
+
+// The times after the records changed from `before` to `after`. minute: when the user changed them. null: the app
+// tidied them itself, so a time stays with its content.
+function newTimes(before, after, times, minute) {
+  const copies = new WeakSet(); // each box on the way is copied once, however many of its records changed
+  const copy = box => {
+    if (copies.has(box)) return box;
+    const made = isObject(box) ? { ...box } : {};
+    copies.add(made);
+    return made;
+  };
+  let out = times;
+  for (const [path, was, is] of changes(before, after)) {
+    const tick = isTick(path), old = at(times, path);
+    // A time that does not fit what was there has no say, so one made up in a file does not come back.
+    const known = fits(old, was, tick) ? minuteOf(old) : 0;
+    let entry; // stays undefined when the record is there and speaks for itself
+    if (minute === null) {
+      if (!known) continue;
+      entry = entryFor(known, is, tick);
+    } else if (is !== OWN_TIME) entry = entryFor(Math.max(minute, known), is, tick);
+    if (entry === old) continue;
+    let box = out = copy(out);
+    for (const key of path.slice(0, -1)) {
+      const inner = copy(own(box, key));
+      put(box, key, inner);
+      box = inner;
+    }
+    if (entry === undefined) delete box[path.at(-1)];
+    else put(box, path.at(-1), entry);
+  }
+  return out;
+}
+
+// Notes in state.times what changed since `before` (undefined minute: nothing to note) and returns the snapshot of
+// the state as it is then. With `part` (not "logs"), only that part is looked at: the rest stays as in `before`.
+export function stamp(state, before, minute, part) {
+  const after = part === undefined ? snapshot(state)
+    : { parts: new Map(before.parts).set(part, JSON.stringify(state[part])), days: before.days };
+  if (minute === undefined) return after;
+  const times = newTimes(before, after, state.times, minute);
+  if (times !== state.times) {
+    state.times = times;
+    after.parts.set("times", timesText(times));
+  }
+  return after;
+}
+
+// The content an entry at `path` belongs to.
+function contentOf(state) {
+  const split = new Map();
+  return ([part, ...path]) => {
+    if (part === "done") {
+      const [habit, month, day] = path, completed = own(state.logs, month + day)?.completed;
+      return Array.isArray(completed) && completed.includes(habit);
+    }
+    if (part === "logs") {
+      const [month, day, field] = path;
+      return text(own(own(state.logs, month + day), field));
+    }
+    if (!split.has(part)) split.set(part, itemsOf(part, own(state, part)));
+    return at(split.get(part), path);
+  };
+}
+
+// The minute the record at `path` (as in state.times) last changed, or undefined when that is unknown.
+export function timeOf(state, path) {
+  const entry = at(state.times, path);
+  return fits(entry, contentOf(state)(path), isTick(path)) ? minuteOf(entry) : undefined;
+}
+
+// The records were replaced or put together from `sources`: of the times those bring, each record takes the latest
+// that fits what is there now. Names are sorted, so the same records get the same text on every device.
+export function follow(result, sources) {
+  const content = contentOf(result);
+  const pick = (found, path) => {
+    // All sources say the same: nothing to choose. timeOf() still checks it against the content.
+    if (found.every(value => value === found[0])) return found[0];
+    const boxes = found.filter(isObject);
+    if (boxes.length) {
+      const out = {};
+      for (const key of [...new Set(boxes.flatMap(Object.keys))].sort()) {
+        const value = pick(found.map(box => own(box, key)), [...path, key]);
+        if (value !== undefined) put(out, key, value);
+      }
+      return out;
+    }
+    const tick = isTick(path), now = content(path);
+    let latest;
+    for (const entry of found) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
+    return latest;
+  };
+  return pick(sources.map(source => source?.times), []);
+}
