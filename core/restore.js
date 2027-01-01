@@ -69,7 +69,8 @@ export function restoredRecords({ picked, current, storage, suffix = "", cloud =
   return { records: finished(records, current, { cloud, now, demo: sampleEnds ? undefined : current.meta?.demo }), undoCopy, settings };
 }
 
-// The undo copy as stored; throws when its records cannot be read. Settings that cannot be read are left out. Early versions kept the bare records, without settings or time.
+// The undo copy as stored; throws when its records cannot be read. Settings that cannot be read are left out. Early
+// versions kept the bare records, without settings or time.
 export function readUndoCopy(text) {
   const copy = JSON.parse(text);
   if (!isRecord(copy)) throw new Error("invalid-restore-safety");

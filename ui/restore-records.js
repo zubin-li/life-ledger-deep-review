@@ -20,6 +20,8 @@ async function askedOnce(work) {
   try { await work(); } finally { asking = false; }
 }
 
+// Kept after a failed try: the photos that try added are the file's, not the user's additions to the sample.
+let sampleWasUnchanged = false;
 export const restorePendingImport = () => askedOnce(async () => {
   const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
   if (!picked) return;
@@ -29,7 +31,7 @@ export const restorePendingImport = () => askedOnce(async () => {
   await orSayWhy(replaceAndReload({
     // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are
     // only added: when the records cannot be written nothing is lost, and trying again adds none twice.
-    prepare: async () => ({ unchanged: await checkSampleUnchanged(), skipped: await restorePhotos(media) }),
+    prepare: async () => ({ unchanged: sampleWasUnchanged ||= await checkSampleUnchanged(), skipped: await restorePhotos(media) }),
     build: ({ unchanged, skipped }) => {
       if (undoCopyWaits()) throw Object.assign(new Error("undo copy waits"), { notice: undoFirst() }); // another window restored
       // A complete restore replaces everything, as its question says. A part starts from blank records only instead of
