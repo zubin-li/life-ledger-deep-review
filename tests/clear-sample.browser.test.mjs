@@ -16,6 +16,7 @@ both("one entry within a minute of loading: no button, and the entry survives re
 
 both("a changed sample opened with demo-reset=1 is still there", async page => {
   await update(page, WRITE);
+  await page.evaluate(() => LifeLedgerStateStore.flush());
   await open(page, `${showcase}&demo-reset=1`);
   assert.deepEqual([(await read(page)).active, (await read(page)).mine], [true, "My own example"]);
 });
