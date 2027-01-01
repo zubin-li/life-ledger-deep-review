@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Sync (hosted edition): a money entry added in the moment a download was being written is uploaded. It used to stay on this device only, and a later download removed it here as well, without a message.
+
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
 - Review: focus time removed (headline card, focus review, focus vs spending chart and insight; Today keeps its focus card); the monthly reflection box removed (saved texts stay in the data); detailed metrics always expanded; weekly and monthly habits moved under "which weekday is steadiest".
