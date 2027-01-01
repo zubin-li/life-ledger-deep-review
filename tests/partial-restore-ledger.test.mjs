@@ -76,19 +76,22 @@ test("accepted: an expense here stays one when the file brings the confirmed oth
 // Money looks at every imported entry again when it opens. What a person had decided about one stands in the file's
 // import history and rules, which are not taken: the added entry has to carry it itself.
 test("an older file: a confirmed card repayment and a saved category stay what they were when Money opens", () => {
-  const { before, mine: later } = devices();
-  const mine = only(later, { settings: { ...later.settings, defaultCurrency: "EUR" } }); // the month below counts euros
+  const { before, mine: device } = devices();
+  const mine = only(device, { settings: { ...device.settings, defaultCurrency: "EUR" } }); // the month below counts euros
   const theirs = copy(before), bank = before.accounts[0].id, card = { ...before.accounts[0], id: "card", name: "American Express", kind: "credit" };
   theirs.accounts.push(card);
   const bill = (id, more) => entry(before, id, "2026-09-01", -45000, "dining", { note: "American Express", source: "import", transfer: true, transferAccountId: "card", categoryId: "", categoryReason: "issuer: card repayment transfer", ...more });
   theirs.transactions = [
-    bill("confirmed"), bill("automatic", { amountMinor: -7000 }),
+    bill("confirmed", { importBatchId: "batch" }), bill("automatic", { amountMinor: -7000 }),
     entry(before, "ruled", "2026-09-01", -2500, "other", { note: "Example Fahrschule", source: "import" }),
     entry(before, "manual", "2026-09-02", -2700, "other", { note: "Example Fahrschule", source: "import", categorySource: "manual" }),
+    // Waiting for a decision when the file was made: the rule came later and says nothing about these two.
+    entry(before, "waiting", "2026-09-02", -2800, "other", { note: "Example Quux", source: "import", categoryReason: "fallback: no matching category rule" }),
+    bill("missing", { amountMinor: -9000, transfer: false, transferAccountId: "", categoryId: slug(before, "credit-card"), categoryReason: "issuer: card statement missing" }),
     entry(before, "unruled", "2026-09-01", -2600, "other", { note: "Example Musikschule Fahrschule", source: "import" }),
   ];
   theirs.meta.importBatches = [{ id: "batch", accountId: bank, createdAt: 1, newTxIds: ["confirmed"], merges: [], transferLinks: [{ txIds: ["confirmed", "card-side"], hadTransfer: {} }], createdAccountIds: [] }];
-  theirs.meta.noteCategoryHints = { "example fahrschule": slug(before, "other") };
+  theirs.meta.noteCategoryHints = { "example fahrschule": slug(before, "other"), "example quux": slug(before, "other"), "american express": slug(before, "credit-card") };
   const file = importedPayload(copy(olderFile(settled(theirs)))), storage = { getItem: () => null };
   const here = { habits: [], logs: {}, ledger: mine };
   const restoredOnce = restoredRecords({ picked: file, current: here, storage, lang: "en" });
@@ -101,12 +104,22 @@ test("an older file: a confirmed card repayment and a saved category stay what t
   assert.deepEqual(["ruled", "manual"].map(id => [by(once, id)[0].categoryId, by(once, id)[0].categoryReason || ""]),
     [[slug(before, "other"), "saved category rule"], [slug(before, "other"), ""]]);
   assert.equal(by(once, "unruled")[0].categoryId, slug(before, "education"), "without a rule in the file today's rules decide");
-  assert.equal(L.monthSummary(once, "2026-09").expenseMinor, L.monthSummary(mine, "2026-09").expenseMinor - 7000 - 2500 - 2600 - 2700);
+  assert.equal(L.monthSummary(once, "2026-09").expenseMinor, L.monthSummary(mine, "2026-09").expenseMinor - 7000 - 2500 - 2600 - 2700 - 2800 - 9000);
 
   assert.deepEqual([once.meta.importBatches ?? [], once.meta.noteCategoryHints], [mine.meta.importBatches ?? [], mine.meta.noteCategoryHints], "no history and no rule of the file");
   for (const tx of mine.transactions) assert.deepEqual(by(once, tx.id), [tx]);
   const twice = opened(restoredRecords({ picked: file, current: { ...here, ledger: once }, storage, lang: "en" }).records);
   assert.deepEqual(twice.transactions, once.transactions, "the same file again changes nothing");
+  assert.deepEqual(["waiting", "missing"].map(id => by(once, id)[0].categoryReason), ["fallback: no matching category rule", "issuer: card statement missing"]);
+
+  // The card's side of the confirmed repayment comes later, with every suggested pair accepted, as the preview does.
+  const B = globalThis.LifeLedgerBankImport, spending = L.monthSummary(once, "2026-09").expenseMinor;
+  const plan = B.planImport(copy(once), "card", [{ accountId: "card", sourceId: "statement", date: "2026-09-02", amountMinor: 45000, currency: "EUR", payee: "Zahlung erhalten", text: "", purpose: "" }]);
+  const pairs = plan.transfers.filter(item => item.kind === "ledger").map(item => ({ rowIndex: item.rowIndex, ledgerTxId: item.txId }));
+  const own = plan.transfers.filter(item => item.kind === "possible-own" && !item.txId).map(item => item.index);
+  const later = copy(B.commitImport(copy(once), plan, { accountId: "card", includeNew: true, transfers: pairs, possibleOwnIndices: own }).ledger);
+  assert.equal(by(later, "confirmed")[0].transfer, true);
+  assert.equal(L.monthSummary(later, "2026-09").expenseMinor, spending);
   const undone = undoneRecords({ copy: readUndoCopy(JSON.stringify(restoredOnce.undoCopy)), current: { ...here, ledger: once }, storage });
   assert.deepEqual(copy(undone.records.ledger), mine);
 });
