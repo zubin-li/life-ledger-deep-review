@@ -29,6 +29,7 @@ test(
     const browser = await webkit.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
+      await page.clock.install({ time: new Date("2026-12-31T12:00:00") }); // the sample differs from day to day: on 1 January the pulse was over too soon
       await page.addInitScript(() => {
         localStorage.setItem("life-ledger-language", "en");
         localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
