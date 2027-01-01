@@ -2798,6 +2798,19 @@
     return [...map.values()];
   }
 
+  // Opening Money looks at every imported entry again. Where a person had decided, that stood in the file's import
+  // history or rules, which stay out of this ledger; the entry says it itself instead.
+  function keepsDecision(meta) {
+    const confirmed = new Set((meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
+    const rule = note => [normalizeNoteHintKey, reviewMerchantKey, merchantKey].map(key => meta.noteCategoryHints[key(note)]).find(Boolean);
+    return tx => {
+      if (tx.source !== "import" || tx.categorySource === "manual") return tx;
+      // The card rule only looks again at transfers that name it as their reason (repairCardRepayments in bank-import.js).
+      if (tx.transfer) return confirmed.has(tx.id) ? { ...tx, categoryReason: "" } : tx;
+      return tx.categoryId && rule(tx.note) === tx.categoryId ? { ...tx, categoryReason: "saved category rule" } : tx;
+    };
+  }
+
   function mergeLedgerForBackup(current, incoming, options = {}) {
     if (!incoming && !current) return undefined;
     const base = normalize(current || null, options);
@@ -2827,7 +2840,7 @@
     if (!current || pristine) return { ...add, recurring: [] };
     // Restoring a day, week or month only adds: the missing entries, and what they need of accounts and categories.
     const known = new Set(base.transactions.map(tx => tx.id));
-    const added = add.transactions.filter(tx => !known.has(tx.id));
+    const added = add.transactions.filter(tx => !known.has(tx.id)).map(keepsDecision(add.meta));
     const accountIds = new Set(added.flatMap(tx => [tx.accountId, tx.transferAccountId]));
     const categoryIds = new Set(added.map(tx => tx.categoryId));
     // A group comes along only with a category that is missing here. Groups have no parent, so one step is enough.

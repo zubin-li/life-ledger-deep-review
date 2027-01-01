@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { importedPayload, mergeBackupData } from "../core/backup.js";
+import { readUndoCopy, restoredRecords, undoneRecords } from "../core/restore.js";
 import { L, copy, dayFile, devices, entry, settled, slug } from "./helpers/partial-ledger.mjs";
 import { moneyApp } from "./helpers/money-render.mjs";
 
@@ -70,6 +71,44 @@ test("accepted: an expense here stays one when the file brings the confirmed oth
   const result = restore(mine, dayFile(theirs));
   assert.deepEqual(result, only(mine, { accounts: [...mine.accounts, theirs.accounts.find(a => a.id === "savings")], transactions: sorted([...mine.transactions, theirs.transactions.find(t => t.id === "in")]) }));
   assert.equal(result.transactions.find(t => t.id === "out").transfer, undefined);
+});
+
+// Money looks at every imported entry again when it opens. What a person had decided about one stands in the file's
+// import history and rules, which are not taken: the added entry has to carry it itself.
+test("an older file: a confirmed card repayment and a saved category stay what they were when Money opens", () => {
+  const { before, mine: later } = devices();
+  const mine = only(later, { settings: { ...later.settings, defaultCurrency: "EUR" } }); // the month below counts euros
+  const theirs = copy(before), bank = before.accounts[0].id, card = { ...before.accounts[0], id: "card", name: "American Express", kind: "credit" };
+  theirs.accounts.push(card);
+  const bill = (id, more) => entry(before, id, "2026-09-01", -45000, "dining", { note: "American Express", source: "import", transfer: true, transferAccountId: "card", categoryId: "", categoryReason: "issuer: card repayment transfer", ...more });
+  theirs.transactions = [
+    bill("confirmed"), bill("automatic", { amountMinor: -7000 }),
+    entry(before, "ruled", "2026-09-01", -2500, "other", { note: "Example Fahrschule", source: "import" }),
+    entry(before, "manual", "2026-09-02", -2700, "other", { note: "Example Fahrschule", source: "import", categorySource: "manual" }),
+    entry(before, "unruled", "2026-09-01", -2600, "other", { note: "Example Musikschule Fahrschule", source: "import" }),
+  ];
+  theirs.meta.importBatches = [{ id: "batch", accountId: bank, createdAt: 1, newTxIds: ["confirmed"], merges: [], transferLinks: [{ txIds: ["confirmed", "card-side"], hadTransfer: {} }], createdAccountIds: [] }];
+  theirs.meta.noteCategoryHints = { "example fahrschule": slug(before, "other") };
+  const file = importedPayload(copy(olderFile(settled(theirs)))), storage = { getItem: () => null };
+  const here = { habits: [], logs: {}, ledger: mine };
+  const restoredOnce = restoredRecords({ picked: file, current: here, storage, lang: "en" });
+  const opened = records => copy(moneyApp("2026-10-15", copy(records)).open());
+  const once = opened(restoredOnce.records), by = (ledger, id) => ledger.transactions.filter(tx => tx.id === id);
+
+  const [repayment] = by(once, "confirmed");
+  assert.deepEqual([repayment.transfer, repayment.transferAccountId, repayment.categoryId, repayment.amountMinor], [true, "card", "", -45000]);
+  assert.equal(by(once, "automatic")[0].transfer, false, "a repayment nobody confirmed still follows the rule");
+  assert.deepEqual(["ruled", "manual"].map(id => [by(once, id)[0].categoryId, by(once, id)[0].categoryReason || ""]),
+    [[slug(before, "other"), "saved category rule"], [slug(before, "other"), ""]]);
+  assert.equal(by(once, "unruled")[0].categoryId, slug(before, "education"), "without a rule in the file today's rules decide");
+  assert.equal(L.monthSummary(once, "2026-09").expenseMinor, L.monthSummary(mine, "2026-09").expenseMinor - 7000 - 2500 - 2600 - 2700);
+
+  assert.deepEqual([once.meta.importBatches ?? [], once.meta.noteCategoryHints], [mine.meta.importBatches ?? [], mine.meta.noteCategoryHints], "no history and no rule of the file");
+  for (const tx of mine.transactions) assert.deepEqual(by(once, tx.id), [tx]);
+  const twice = opened(restoredRecords({ picked: file, current: { ...here, ledger: once }, storage, lang: "en" }).records);
+  assert.deepEqual(twice.transactions, once.transactions, "the same file again changes nothing");
+  const undone = undoneRecords({ copy: readUndoCopy(JSON.stringify(restoredOnce.undoCopy)), current: { ...here, ledger: once }, storage });
+  assert.deepEqual(copy(undone.records.ledger), mine);
 });
 
 test("only the accounts and categories that an added entry uses come along, as the file has them", () => {
