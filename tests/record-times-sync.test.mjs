@@ -248,6 +248,36 @@ test("a download whose times cannot be followed still arrives", async () => {
   console.warn = () => {};
   try { await pull(); } finally { console.warn = warn; }
   assert.equal(store.getState().logs[D].note, "from the other device");
+  assert.equal(store.getState().times, undefined, "what cannot be checked is not kept");
+});
+
+test("an account the app removed on its own is no deletion for another device, whichever merges", () => {
+  const book = ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" });
+  const base = on(start(), 2, s => { s.ledger = clone(book); s.ledger.accounts.push({ ...clone(book.accounts[0]), id: "twin", name: "Twin" }); });
+  const there = on(base, 600, s => { s.ledger = clone(s.ledger); s.ledger.accounts[1].color = "sand"; });
+  const time = records => timeOf(records, ["ledger", "accounts", "twin"]);
+  assert.equal(time(there), 600);
+  minute = 700;
+  store.replaceState(clone(there));
+  store.tidy("ledger", s => { s.ledger = { ...s.ledger, accounts: s.ledger.accounts.slice(0, 1) }; });
+  const here = on(store.getState(), 710, note("here"));
+  const merged = merge(there, here, there);
+  assert.deepEqual([merged.ledger.accounts.length, time(merged)], [1, undefined]);
+});
+
+test("a cloud copy is checked before its ledger is tidied: a left-over removal stays unknown", async () => {
+  const book = ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" }), [cash] = book.accounts;
+  const row = { date: "2026-12-01", amountMinor: -300, currency: "EUR", categoryId: book.categories.find(c => !c.isGroup).id, note: "Bakery", source: "import", bankId: "1", createdAt: 1, updatedAt: 1 };
+  const copy = on(start(), 2, s => {
+    s.ledger = { ...clone(book), accounts: [clone(cash), { ...clone(cash), id: "bank", name: "Bank" }], transactions: [{ ...row, id: "t1", accountId: cash.id }, { ...row, id: "t2", accountId: "bank" }] };
+  });
+  copy.times = { ...copy.times, ledger: { accounts: { [cash.id]: "100." } } };
+  store.replaceState(start());
+  cloud.writeSyncBase("");
+  server([{ body: { revision: 2, payload: copy } }]);
+  await pull();
+  assert.deepEqual(store.getState().ledger.accounts.map(account => account.id), ["bank"]);
+  assert.equal(timeOf(store.getState(), ["ledger", "accounts", cash.id]), undefined);
 });
 
 const server = replies => {
@@ -316,4 +346,33 @@ test("a conflict that waited for the next download is merged the same way", asyn
   server([{ body: { revision: 5, payload: other } }]);
   await pull();
   assert.equal(tickTime(store.getState()), 660);
+});
+
+test("a copy the cloud refuses as too large goes up without the times; only then is it said to be full", async () => {
+  const records = on(start(), 600, note("n"));
+  store.replaceState(clone(records));
+  cloud.writeSyncBase(JSON.stringify(records));
+  const said = [];
+  cloud.connect({ status: (_mode, key) => said.push(key) });
+  // Too large, then another device was first, then stored.
+  const other = on(records, 660, s => { s.prefs = { a: 1 }; });
+  on(records, 700, note("m"));
+  const sent = server([{ status: 413, body: {} }, { status: 409, body: { revision: 5, payload: other } }, { body: { revision: 6 } }, { body: { revision: 7 } }]);
+  assert.equal(await cloud.push({ force: true }), true);
+  assert.deepEqual(sent.map(payload => "times" in payload), [true, false, false]);
+  assert.deepEqual([sent[2].logs[D].note, sent[2].prefs, said.at(-1)], ["m", { a: 1 }, "save.cloudSaved"]);
+  assert.equal(noteTime(store.getState()), 700, "this device keeps them");
+  // Until the app is opened again they stay out.
+  minute = 710;
+  store.update(check(false));
+  cloud.runtime.clearPendingPushTimer();
+  await cloud.push();
+  assert.equal("times" in sent[3], false);
+
+  server([{ status: 413, body: {} }]);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { assert.equal(await cloud.push({ force: true }), false); } finally { console.warn = warn; }
+  assert.equal(said.at(-1), "save.cloudTooLarge");
+  cloud.runtime.clearPendingPushTimer();
 });

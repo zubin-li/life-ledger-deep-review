@@ -150,8 +150,17 @@ function fits(entry, content, tick) {
   return typeof entry === "string" && entry.slice(entry.indexOf(".") + 1) === fingerprint(content);
 }
 
-// The times after the records changed from `before` to `after`. minute: when the user changed them. null: the app
-// tidied them itself, so a time stays with its content.
+// Whether `is` is the record `was` with nothing but fields added to it.
+function onlyFilledIn(was, is) {
+  const within = (a, b) => a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object"
+    && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length)
+    && Object.keys(a).every(key => Object.hasOwn(b, key) && within(a[key], b[key])));
+  try { return within(JSON.parse(was), JSON.parse(is)); } catch { return false; } // gone, new, or a plain text
+}
+
+// The times after the records changed from `before` to `after`. minute: when the user changed them. null: they did not.
+// The one rule: an entry says that a save wrote this content in this minute. Only a save makes one. Nothing else may
+// hand a time on to other content, such as to the removal of a record; filling in fields leaves the content the same.
 function newTimes(before, after, times, minute) {
   const copies = new WeakSet(); // each box on the way is copied once, however many of its records changed
   const copy = box => {
@@ -167,8 +176,7 @@ function newTimes(before, after, times, minute) {
     const known = fits(old, was, tick) ? minuteOf(old) : 0;
     let entry; // stays undefined when the record is there and speaks for itself
     if (minute === null) {
-      if (!known) continue;
-      entry = entryFor(known, is, tick);
+      if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
     } else if (is !== OWN_TIME) entry = entryFor(Math.max(minute, known), is, tick);
     if (entry === old) continue;
     let box = out = copy(out);
@@ -183,12 +191,11 @@ function newTimes(before, after, times, minute) {
   return out;
 }
 
-// Notes in state.times what changed since `before` (undefined minute: nothing to note) and returns the snapshot of
-// the state as it is then. With `part` (not "logs"), only that part is looked at: the rest stays as in `before`.
+// Notes in state.times what changed since `before` (minute as in newTimes) and returns the snapshot of the state as it
+// is then. With `part` (not "logs"), only that part is looked at: the rest stays as in `before`.
 export function stamp(state, before, minute, part) {
   const after = part === undefined ? snapshot(state)
     : { parts: new Map(before.parts).set(part, JSON.stringify(state[part])), days: before.days };
-  if (minute === undefined) return after;
   const times = newTimes(before, after, state.times, minute);
   if (times !== state.times) {
     state.times = times;
@@ -224,7 +231,7 @@ export function timeOf(state, path) {
 // that fits what is there now, and only from a source that holds the same: content a merge happens upon may be what an
 // older time was left behind by. Names are sorted, so the same records get the same text on every device.
 export function follow(result, sources) {
-  const content = contentOf(result), theirs = sources.map(source => contentOf(source ?? {}));
+  const content = contentOf(result), theirs = sources.map(source => (source === result ? content : contentOf(source ?? {})));
   const pick = (found, path) => {
     const boxes = found.filter(isObject);
     if (boxes.length) {
@@ -233,14 +240,27 @@ export function follow(result, sources) {
         const value = pick(found.map(box => own(box, key)), [...path, key]);
         if (value !== undefined) put(out, key, value);
       }
-      return out;
+      return Object.keys(out).length ? out : undefined;
     }
     const tick = isTick(path), now = content(path), held = found.filter((_, i) => theirs[i](path) === now);
-    // All say the same: nothing to choose. timeOf() still checks it against the content.
-    if (held.length && found.every(value => value === found[0])) return found[0];
     let latest;
     for (const entry of held) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
     return latest;
   };
   return pick(sources.map(source => source?.times), []);
+}
+
+// The records with only those times that fit them. Everything that comes in as a whole passes here once (core/store.js,
+// a cloud copy before it is tidied), so no left-over time waits for its old content to turn up again. Times that
+// cannot be checked are left out: they never keep the records from being used.
+export function withOwnTimes(records) {
+  if (records?.times === undefined) return records;
+  const { times: _, ...rest } = records;
+  try {
+    const times = follow(records, [records]);
+    return times === undefined ? rest : { ...records, times };
+  } catch (error) {
+    console.warn("Life Ledger: change times were not checked", error);
+    return rest;
+  }
 }

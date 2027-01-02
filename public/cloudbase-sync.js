@@ -3,6 +3,7 @@
 
   const SDK_URL = "./vendor/cloudbase-sdk.js";
   const COLLECTION = "life_ledger_states";
+  const MAX_STATE_CHARS = 2_000_000;
   const CAPABILITIES = Object.freeze({ compareAndSwap: false, protocol: "timestamp" });
 
   class CloudBaseAuthRequiredError extends Error {
@@ -136,7 +137,7 @@
       const session = await requireLogin();
       const ownerId = session.user.id || session.user.uid;
       const serialized = JSON.stringify(payload);
-      if (serialized.length > 2_000_000) throw new Error("State is too large");
+      if (serialized.length > MAX_STATE_CHARS) throw new Error("State is too large");
       const updatedAt = Number(payload?.meta?.updatedAt) || Date.now();
       if (!documentId) await findStateDocument();
 
@@ -152,6 +153,7 @@
 
     return {
       config,
+      maxStateChars: MAX_STATE_CHARS,
       capabilities: CAPABILITIES,
       initialize,
       loginState,

@@ -121,6 +121,57 @@ test("opening Money writes nothing, and keeps the time of what it fills in", () 
   assert.equal(time("ledger", "accounts", id), 210);
 });
 
+// The first import went into the account the app makes, the same statement later into the real one: Money removes the
+// first account on its own.
+function twoAccounts() {
+  const book = clone(ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" })), [cash] = book.accounts;
+  book.accounts.push({ ...cash, id: "bank", name: "Bank" });
+  const row = { date: "2026-12-01", amountMinor: -300, currency: "EUR", categoryId: book.categories.find(c => !c.isGroup).id, note: "Bakery", source: "import", bankId: "1", createdAt: 1, updatedAt: 1 };
+  book.transactions = [{ ...row, id: "t1", accountId: cash.id }, { ...row, id: "t2", accountId: "bank" }];
+  return { book, cash: cash.id };
+}
+test("an account that Money removes on its own has no time, also after the next save", () => {
+  const { book, cash } = twoAccounts();
+  start({ ledger: book });
+  at(600, s => { s.ledger = clone(s.ledger); for (const account of s.ledger.accounts) account.color = "sand"; });
+  assert.equal(time("ledger", "accounts", cash), 600);
+  minute = 700;
+  assert.deepEqual(Array.from(openMoney()().accounts, account => account.id), ["bank"]);
+  at(710, s => { s.logs[D] = { completed: [], note: "n" }; });
+  assert.deepEqual([time("ledger", "accounts", cash), time("ledger", "accounts", "bank")], [undefined, 600]);
+  assert.ok(!(cash in state().times.ledger.accounts), "nothing is left that could count as its removal");
+});
+
+test("records that come in whole leave behind the times that do not fit them", () => {
+  start();
+  at(600, s => { s.logs[D] = { completed: [], note: "A" }; s.reviews = { 2026: "r" }; });
+  const stale = clone(state());
+  stale.logs[D].note = "B"; // as an older version leaves it
+  for (const load of [() => store.replaceState(clone(stale)), () => { values.set(STORAGE_KEY, JSON.stringify(stale)); store.replaceState(store.loadState()); }]) {
+    load();
+    assert.deepEqual(Object.keys(state().times), ["reviews"]);
+    // The old content comes back by other means than an edit: its old time does not.
+    minute = 700;
+    store.update(s => { s.logs[D].note = "A"; }, { preserveUpdatedAt: true });
+    assert.equal(note(), undefined);
+  }
+});
+
+test("where there is no room for the times, the records are saved without them", () => {
+  start();
+  const plain = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = (key, value) => { if (value.includes('"times"')) throw new Error("full"); plain(key, value); };
+  try {
+    minute = 600;
+    store.update(s => { s.logs[D] = { completed: [], note: "n" }; });
+    assert.equal(store.lastSaveSucceeded(), true);
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).logs[D].note, "n");
+    assert.equal(note(), 600);
+  } finally { globalThis.localStorage.setItem = plain; }
+  at(610, s => { s.reviews = { 2026: "r" }; });
+  assert.equal(timeOf(JSON.parse(values.get(STORAGE_KEY)), ["logs", "2026-12", "-31", "note"]), 600, "the next save has room again");
+});
+
 // The quick entry (ui/ledger-ui.jsx) with its own ledgerState(), before the Money page was ever drawn.
 function quickEntry() {
   const page = { LifeLedgerData: { tidy: store.tidy, update: store.update, read: state }, LifeLedgerLedger: ledger, console, setTimeout,

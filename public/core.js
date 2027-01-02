@@ -4900,7 +4900,8 @@ var LifeLedgerCore = (() => {
     joined: () => joined,
     snapshot: () => snapshot,
     stamp: () => stamp,
-    timeOf: () => timeOf
+    timeOf: () => timeOf,
+    withOwnTimes: () => withOwnTimes
   });
 
   // core/parts.js
@@ -5116,6 +5117,14 @@ var LifeLedgerCore = (() => {
     if (tick) return typeof entry === "number" && entry > 0 === Boolean(content);
     return typeof entry === "string" && entry.slice(entry.indexOf(".") + 1) === fingerprint(content);
   }
+  function onlyFilledIn(was, is) {
+    const within = (a, b) => a === b || a !== null && b !== null && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length) && Object.keys(a).every((key) => Object.hasOwn(b, key) && within(a[key], b[key]));
+    try {
+      return within(JSON.parse(was), JSON.parse(is));
+    } catch {
+      return false;
+    }
+  }
   function newTimes(before, after, times, minute) {
     const copies = /* @__PURE__ */ new WeakSet();
     const copy = (box) => {
@@ -5130,8 +5139,7 @@ var LifeLedgerCore = (() => {
       const known = fits(old, was, tick) ? minuteOf(old) : 0;
       let entry;
       if (minute === null) {
-        if (!known) continue;
-        entry = entryFor(known, is, tick);
+        if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
       } else if (is !== OWN_TIME) entry = entryFor(Math.max(minute, known), is, tick);
       if (entry === old) continue;
       let box = out = copy(out);
@@ -5147,7 +5155,6 @@ var LifeLedgerCore = (() => {
   }
   function stamp(state2, before, minute, part) {
     const after = part === void 0 ? snapshot(state2) : { parts: new Map(before.parts).set(part, JSON.stringify(state2[part])), days: before.days };
-    if (minute === void 0) return after;
     const times = newTimes(before, after, state2.times, minute);
     if (times !== state2.times) {
       state2.times = times;
@@ -5175,7 +5182,7 @@ var LifeLedgerCore = (() => {
     return fits(entry, contentOf(state2)(path), isTick(path)) ? minuteOf(entry) : void 0;
   }
   function follow(result, sources) {
-    const content = contentOf(result), theirs = sources.map((source) => contentOf(source ?? {}));
+    const content = contentOf(result), theirs = sources.map((source) => source === result ? content : contentOf(source ?? {}));
     const pick2 = (found, path) => {
       const boxes = found.filter(isObject);
       if (boxes.length) {
@@ -5184,15 +5191,25 @@ var LifeLedgerCore = (() => {
           const value = pick2(found.map((box) => own(box, key)), [...path, key]);
           if (value !== void 0) put(out, key, value);
         }
-        return out;
+        return Object.keys(out).length ? out : void 0;
       }
       const tick = isTick(path), now = content(path), held = found.filter((_, i) => theirs[i](path) === now);
-      if (held.length && found.every((value) => value === found[0])) return found[0];
       let latest;
       for (const entry of held) if (fits(entry, now, tick) && minuteOf(entry) > minuteOf(latest)) latest = entry;
       return latest;
     };
     return pick2(sources.map((source) => source?.times), []);
+  }
+  function withOwnTimes(records) {
+    if (records?.times === void 0) return records;
+    const { times: _, ...rest } = records;
+    try {
+      const times = follow(records, [records]);
+      return times === void 0 ? rest : { ...records, times };
+    } catch (error) {
+      console.warn("Life Ledger: change times were not checked", error);
+      return rest;
+    }
   }
 
   // core/store.js
@@ -5231,7 +5248,7 @@ var LifeLedgerCore = (() => {
       return { ...cloneData(seed), meta: { updatedAt: 0, starterPackVersion: STARTER_PACK_VERSION } };
     }
   }
-  var state = loadState();
+  var state = withOwnTimes(loadState());
   var seen = snapshot(state);
   var revision = 0;
   var listeners = /* @__PURE__ */ new Set();
@@ -5245,7 +5262,7 @@ var LifeLedgerCore = (() => {
     return revision;
   }
   function replaceState(next) {
-    state = next;
+    state = withOwnTimes(next);
     seen = snapshot(state);
   }
   function tidy(part, change) {
@@ -5258,9 +5275,18 @@ var LifeLedgerCore = (() => {
       console.warn("Life Ledger: change times were not noted", error);
     }
   }
-  var sameData = (a, b) => a === b || a !== null && b !== null && typeof a === "object" && typeof b === "object" && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => sameData(a[key], b[key]));
+  var sameData = (a, b) => a === b || a !== null && b !== null && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]));
+  function write(text2) {
+    try {
+      stateStorage.setItem(STORAGE_KEY, text2);
+    } catch (error) {
+      if (state.times === void 0) throw error;
+      const { times, ...rest } = state;
+      stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+    }
+  }
   function writeLocal() {
-    stateStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    write(JSON.stringify(state));
   }
   function writeNoted(minute) {
     let text2;
@@ -5272,7 +5298,7 @@ var LifeLedgerCore = (() => {
       text2 = JSON.stringify(state);
       seen = snapshot(state);
     }
-    stateStorage.setItem(STORAGE_KEY, text2);
+    write(text2);
   }
   function subscribe(listener) {
     listeners.add(listener);
@@ -5310,7 +5336,7 @@ var LifeLedgerCore = (() => {
     state.meta = { ...state.meta || {}, updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
     lastSaveOk = true;
     try {
-      writeNoted(options.preserveUpdatedAt ? void 0 : Math.floor(Date.now() / 6e4));
+      writeNoted(options.preserveUpdatedAt ? null : Math.floor(Date.now() / 6e4));
     } catch (error) {
       lastSaveOk = false;
       onSaveError(error);
@@ -5784,16 +5810,15 @@ var LifeLedgerCore = (() => {
     const { times, ...rest } = records;
     return rest;
   }
-  function withTimes(records, sources, cloudCopy) {
-    let times = records.times;
+  function withTimes(records, sources) {
+    let times;
     try {
       times = follow(records, sources);
     } catch (error) {
       console.warn("Life Ledger: change times were not followed", error);
     }
-    const result = canonicalJson(times) === canonicalJson(records.times) ? records : { ...records, times };
-    const orderOnly = JSON.stringify(result) !== JSON.stringify(cloudCopy) && JSON.stringify(withoutTimes(result)) === JSON.stringify(withoutTimes(cloudCopy)) && canonicalJson(result.times) === canonicalJson(cloudCopy.times);
-    return orderOnly ? cloudCopy : result;
+    if (canonicalJson(times) === canonicalJson(records.times)) return records;
+    return times === void 0 ? withoutTimes(records) : { ...records, times };
   }
   var SYNC_CONFLICT_STORAGE_KEY = "life-ledger-sync-conflict-v1";
   var SYNC_CONFLICT_RECORD_VERSION = 1;
@@ -5826,6 +5851,7 @@ var LifeLedgerCore = (() => {
   }
   function mergeRemoteCloudPayload(remotePayload, seed2, cloneDataFn, localLedger) {
     if (!validCloudApplicationPayload(remotePayload)) return null;
+    if (remotePayload.times !== void 0) remotePayload = withOwnTimes(remotePayload);
     const merged = {
       ...cloneDataFn(seed2),
       ...remotePayload,
@@ -5924,7 +5950,7 @@ var LifeLedgerCore = (() => {
     if (!syncIsObject(remote)) return local;
     const here = withoutTimes(local), there = withoutTimes(remote);
     const merged = mergeRecords(withoutTimes(base), here, there);
-    return withTimes(merged === here ? local : merged === there ? remote : merged, [local, remote], remote);
+    return withTimes(merged === here ? local : merged === there ? remote : merged, [local, remote]);
   }
   function mergeRecords(base, local, remote) {
     const [l, r] = [JSON.stringify(local), JSON.stringify(remote)];
@@ -6284,11 +6310,17 @@ var LifeLedgerCore = (() => {
       console.warn("Sync base was not saved", error);
     }
   }
+  var textOf = (records) => JSON.stringify(withoutTimes(records));
+  var roomForTimes = true;
+  function forUpload(records) {
+    const tooLong = cloudBaseAdapter && JSON.stringify(records).length > cloudBaseAdapter.maxStateChars;
+    return roomForTimes && !tooLong ? records : withoutTimes(records);
+  }
   function mergeRemoteIntoLocal(remoteState) {
     const state2 = getState();
     const baseline = readSyncBase() || (JSON.stringify(state2.habits) === JSON.stringify(seed.habits) ? { habits: seed.habits } : void 0);
     const merged = mergeCloudStates(baseline, state2, remoteState);
-    const remoteText = JSON.stringify(remoteState);
+    const remoteText = textOf(remoteState);
     parts.noteUnchanged(remoteState, merged);
     if (merged !== state2) {
       replaceState(merged);
@@ -6297,7 +6329,7 @@ var LifeLedgerCore = (() => {
     return Promise.resolve(stateStorage.flush?.()).then((error) => {
       if (error) throw error;
       writeSyncBase(remoteText);
-      if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+      if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
       return merged;
     });
   }
@@ -6370,7 +6402,7 @@ var LifeLedgerCore = (() => {
     retryDelay = 0;
     clearTimeout(retryTimer);
     runtime.afterPushSuccess();
-    if (JSON.stringify(getState()) === sentText) {
+    if (textOf(getState()) === sentText) {
       hooks.status("cloud", "save.cloudSaved");
       return;
     }
@@ -6403,16 +6435,16 @@ var LifeLedgerCore = (() => {
     try {
       if (cloudProvider === "cloudbase") {
         const state2 = getState();
-        const sentText2 = JSON.stringify(state2);
-        await cloudBaseAdapter.putState(state2);
+        const sentText2 = textOf(state2);
+        await cloudBaseAdapter.putState(forUpload(state2));
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);
         return true;
       }
       const baseRevision = revisionTracker.baseRevisionForPut();
-      const sentState = getState();
-      const sentText = JSON.stringify(sentState);
+      const sentState = forUpload(getState());
+      const sentText = textOf(sentState);
       const texts2 = parts.texts(sentState);
       const core = parts.core(sentState, texts2);
       const hashes = await parts.hashes(texts2);
@@ -6426,6 +6458,10 @@ var LifeLedgerCore = (() => {
       if (isAuthFailure(response)) {
         markAuthExpired();
         return false;
+      }
+      if (response.status === 413 && sentState.times !== void 0) {
+        roomForTimes = false;
+        return push({ ...options, queued: true });
       }
       if (response.status === 409) {
         let conflictBody = null;
@@ -6464,8 +6500,8 @@ var LifeLedgerCore = (() => {
           const latest = getState();
           const records = mergeSyncObject(withoutTimes(losingState), withoutTimes(latest), withoutTimes(adoptedPlan.adoptedState), "always");
           records.meta = { ...records.meta, updatedAt: Math.max(Number(latest.meta?.updatedAt) || 0, Number(adoptedPlan.adoptedState.meta?.updatedAt) || 0) };
-          const remoteText = JSON.stringify(adoptedPlan.remoteState);
-          replaceState(withTimes(records, [latest, adoptedPlan.adoptedState], adoptedPlan.remoteState));
+          const remoteText = textOf(adoptedPlan.remoteState);
+          replaceState(withTimes(records, [latest, adoptedPlan.adoptedState]));
           writeLocal();
           const persistenceError = await stateStorage.flush?.();
           if (persistenceError) throw persistenceError;
@@ -6475,7 +6511,7 @@ var LifeLedgerCore = (() => {
           hooks.remoteApplied();
           authExpired = false;
           runtime.afterPushSuccess();
-          if (JSON.stringify(getState()) === remoteText) {
+          if (textOf(getState()) === remoteText) {
             hooks.status("cloud", "save.cloudSaved");
             return true;
           }
@@ -6567,14 +6603,14 @@ var LifeLedgerCore = (() => {
       { base: readSyncBase(), localState: getState() }
     );
     if (pendingResolved) {
-      const remoteText = JSON.stringify(pendingResolved.remoteState);
+      const remoteText = textOf(pendingResolved.remoteState);
       parts.noteUnchanged(pendingResolved.remoteState, pendingResolved.adoptedState);
       replaceState(pendingResolved.adoptedState);
       writeLocal();
       const persistenceError = await stateStorage.flush?.();
       if (persistenceError) throw persistenceError;
       writeSyncBase(remoteText);
-      if (JSON.stringify(getState()) !== remoteText) runtime.state.dirty = true;
+      if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
       revisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
       hooks.adoptRemote(remote?.payload, { full: true });
       hooks.remoteApplied();

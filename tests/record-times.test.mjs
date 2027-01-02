@@ -153,6 +153,14 @@ test("the app's own tidying keeps the time with the content and gives none to wh
   assert.deepEqual(Object.keys(state.times.ledger.accounts), ["a"]);
 });
 
+test("the app's own tidying hands no time on to other content", () => {
+  const state = { logs: {}, ledger: { accounts: ["a", "b", "c"].map(id => ({ id, name: id, tags: [{ x: 1 }] })) } };
+  edit(state, 210, s => { for (const account of s.ledger.accounts) account.name += "!"; });
+  edit(state, null, s => { const [a, b] = s.ledger.accounts; a.name = "changed"; b.tags[0].y = 2; s.ledger.accounts.pop(); });
+  assert.deepEqual(["a", "b", "c"].map(id => timeOf(state, ["ledger", "accounts", id])), [undefined, 210, undefined]);
+  assert.deepEqual(Object.keys(state.times.ledger.accounts), ["b"]);
+});
+
 test("anything else a file may hold is no time", () => {
   const state = fresh();
   edit(state, 600, s => { s.logs["2026-12-31"].note = "t"; s.logs["2026-12-31"].completed = ["walk"]; });

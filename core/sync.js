@@ -2,7 +2,7 @@
 // DOM access; the store (core/store.js) and the cloud transport (core/cloud.js) drive it.
 import { backupPrefIsRecord, decodeBackupPreferences } from "./preferences.js";
 import { canonicalJson } from "./parts.js";
-import { follow } from "./times.js";
+import { follow, withOwnTimes } from "./times.js";
 
 /* life-ledger-cloud-sync-gate-start */
 export function createCloudSyncRuntime(deps) {
@@ -156,18 +156,13 @@ export function withoutTimes(records) {
   return rest;
 }
 // `records` itself when its times already say so: a caller can tell that nothing is to be written or uploaded.
-// `cloudCopy` itself when the records differ from it in the order of names only: each device would otherwise keep its
-// own order and upload it again after every download, without anyone editing.
-export function withTimes(records, sources, cloudCopy) {
-  let times = records.times;
-  // Times that cannot be followed must not stop the records from arriving.
+export function withTimes(records, sources) {
+  let times;
+  // Times that cannot be followed are left out: they must not stop the records from arriving.
   try { times = follow(records, sources); }
   catch (error) { console.warn("Life Ledger: change times were not followed", error); }
-  const result = canonicalJson(times) === canonicalJson(records.times) ? records : { ...records, times };
-  const orderOnly = JSON.stringify(result) !== JSON.stringify(cloudCopy)
-    && JSON.stringify(withoutTimes(result)) === JSON.stringify(withoutTimes(cloudCopy))
-    && canonicalJson(result.times) === canonicalJson(cloudCopy.times);
-  return orderOnly ? cloudCopy : result;
+  if (canonicalJson(times) === canonicalJson(records.times)) return records;
+  return times === undefined ? withoutTimes(records) : { ...records, times };
 }
 /* life-ledger-cloud-revision-start */
 export const SYNC_CONFLICT_STORAGE_KEY = "life-ledger-sync-conflict-v1";
@@ -195,6 +190,8 @@ export function createCloudRevisionTracker(initialRevision = 0) {
 }
 export function mergeRemoteCloudPayload(remotePayload, seed, cloneDataFn, localLedger) {
   if (!validCloudApplicationPayload(remotePayload)) return null;
+  // Checked as it arrived: tidying the ledger below may remove what a left-over time would then fit.
+  if (remotePayload.times !== undefined) remotePayload = withOwnTimes(remotePayload);
   const merged = {
     ...cloneDataFn(seed),
     ...remotePayload,
@@ -307,7 +304,7 @@ export function mergeCloudStates(base, local, remote) {
   if (!syncIsObject(remote)) return local;
   const here = withoutTimes(local), there = withoutTimes(remote);
   const merged = mergeRecords(withoutTimes(base), here, there);
-  return withTimes(merged === here ? local : merged === there ? remote : merged, [local, remote], remote);
+  return withTimes(merged === here ? local : merged === there ? remote : merged, [local, remote]);
 }
 function mergeRecords(base, local, remote) {
   const [l, r] = [JSON.stringify(local), JSON.stringify(remote)];
