@@ -87,10 +87,8 @@ async function onDisk() {
 async function keepSyncBase(text) {
   writeSyncBase(text);
   if (await stateStorage.flush?.()) {
-    const marked = markSyncBase(text) !== false;
-    syncBaseStored = false;
-    await onDisk();
-    syncBaseStored = marked; // or the whole one would be tried, and its failure shown, at every sync
+    syncBaseStored = markSyncBase(text) !== false; // true: the whole one is not tried again, and its failure shown, at every sync
+    await onDisk().catch(error => { syncBaseStored = false; throw error; });
   }
   else if (!syncBaseStored && textOf(getState()) === text) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
 }
