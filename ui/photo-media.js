@@ -183,6 +183,8 @@ async function responseJson(response) {
   return data;
 }
 
+const byDayThenTime = (a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
+
 // Local editions (web local + Mac app): photos live in this browser's IndexedDB, never on a server.
 // Same shape as the cloud API rows ({ id, date, url, width, height, contentType, createdAt }); url is an object URL.
 export const LOCAL_DB = "life-ledger-photos";
@@ -209,14 +211,41 @@ export function localStore() {
     });
   };
   // Bytes, not Blobs: WebKit refuses Blobs in IndexedDB in some modes (private windows), ArrayBuffers always work.
-  const row = record => {
-    if (!objectUrls.has(record.id)) objectUrls.set(record.id, URL.createObjectURL(new Blob([record.bytes], { type: record.type })));
-    return { id: record.id, backupId: record.backupId, date: record.date, url: objectUrls.get(record.id), width: record.width, height: record.height, contentType: record.type, createdAt: record.createdAt };
-  };
+  // The URL is made when first read: a URL keeps its bytes until the page goes, and a restore saves many photos that
+  // nobody looks at (copying a row with a spread would read it).
+  const row = ({ id, backupId, date, bytes, width, height, type, createdAt }) => ({
+    id, backupId, date, width, height, contentType: type, createdAt,
+    get url() {
+      if (!objectUrls.has(id)) objectUrls.set(id, URL.createObjectURL(new Blob([bytes], { type })));
+      bytes = null; // the URL holds them now
+      return objectUrls.get(id);
+    },
+  });
   return {
     async list(from, to) {
       const records = await run("readonly", store => store.index("date").getAll(IDBKeyRange.bound(from, to)));
-      return (records || []).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map(row);
+      return (records || []).sort(byDayThenTime).map(row);
+    },
+    // The photos of a range without their bytes: one record at a time, only its size is kept.
+    async entries(from, to) {
+      const found = [];
+      await run("readonly", store => {
+        const request = store.index("date").openCursor(IDBKeyRange.bound(from, to));
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const { id, backupId, date, width, height, type, createdAt, bytes } = cursor.value;
+          found.push({ id, backupId, date, width, height, contentType: type, size: bytes?.byteLength, createdAt });
+          cursor.continue();
+        };
+        return request;
+      });
+      return found.sort(byDayThenTime);
+    },
+    // A Blob, or null when there is no such photo; any other failure throws.
+    async read(id) {
+      const record = await run("readonly", store => store.get(id));
+      return record?.bytes ? new Blob([record.bytes], { type: record.type }) : null;
     },
     async save(date, blob, width, height, backupId = "") {
       const record = { id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, backupId: backupId || "", date, bytes: await blob.arrayBuffer(), type: blob.type || "image/jpeg", width: width || 0, height: height || 0, createdAt: Date.now() };

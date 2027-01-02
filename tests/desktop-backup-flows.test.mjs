@@ -10,6 +10,8 @@ import { crc32 } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import * as core from "../core/backup.js";
+import { create as createPhotoMemories } from "../ui/photo-memories.js";
+import { fakeIndexedDB } from "./helpers/fake-idb.mjs";
 
 const KIB = 1024, MIB = 1024 * 1024;
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -108,15 +110,34 @@ const backupFile = (note = "A") => ({
   data: { habits: [], logs: { "2026-03-01": { completed: [], note } }, exportMeta: { scope: "month" } },
 });
 
+const storedPhoto = async () => (await fetch("blob:stored")).blob();
+
+// The app's own photo library over the stand-in IndexedDB.
+function library() {
+  const idb = fakeIndexedDB();
+  globalThis.document ||= { addEventListener() {}, getElementById: () => null };
+  const memories = createPhotoMemories({ enabled: true, storage: "local", language: "en" });
+  return { idb, memories, rows: () => [...idb.rows("life-ledger-photos", "photos").values()] };
+}
+const hashes = rows => rows.map(row => [row.backupId, sha(new Uint8Array(row.bytes))]).sort();
+
 // One page: the flows, a Mac (or Android) bridge, and what the user would see.
-function page({ mac, android, restorePhoto, photoCount = 3, saveBackupJson, note, confirm = async () => true } = {}) {
+function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackupJson, note, confirm = async () => true } = {}) {
   const seen = { alerts: [], toasts: [], notices: [], written: null };
   if (mac && saveBackupJson) mac.saveBackupJson = saveBackupJson;
   const pageState = {
     desktopBridge: mac || null, desktopNativeBackup: Boolean(mac), androidNativeBackup: Boolean(android),
     photosEnabled: true, currentLang: "en", i18n: { en: { locale: "en" } }, MAX_IMPORT_BYTES: 50 * MIB,
     stateStorage: { getItem: () => null }, RESTORE_SAFETY_KEY: "safety", STORAGE_KEY: "records",
-    photoMemories: { listRange: async () => photos(photoCount), restorePhoto: restorePhoto || (async () => {}) },
+    photoMemories: memories || {
+      // Every photo is what the mocked fetch() answers.
+      listEntries: async () => {
+        const { size } = await storedPhoto();
+        return photos(photoCount).map(({ url, ...photo }) => ({ ...photo, contentType: "image/jpeg", size }));
+      },
+      readPhoto: storedPhoto,
+      restorePhoto: restorePhoto || (async () => {}),
+    },
   };
   const window = {
     LifeLedgerViews: { render() {} }, LifeLedgerMediaBackup: mediaBackup(), LifeLedgerAndroidBackup: android,
@@ -141,7 +162,8 @@ async function withDir(work) {
   try { await work(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 const quiet = t => t.mock.method(console, "warn", () => {});
-const withPhotos = (t, bytes) => t.mock.method(globalThis, "fetch", photoResponse(bytes));
+// A second mock on top of a first one would leave the first in place after the test.
+const withPhotos = (t, bytes) => { globalThis.fetch.mock?.restore(); return t.mock.method(globalThis, "fetch", photoResponse(bytes)); };
 
 test("over 160 MiB goes through the Mac bridge in small pieces and comes back unchanged", () => withDir(async dir => {
   const native = fakeNative(dir), bridge = macBridge(native.invoke).chunks, media = mediaBackup();
@@ -379,3 +401,50 @@ test("choosing another file while a restore reads the confirmed one changes neit
   }
   native.close();
 }));
+
+// A media backup holds one month and a day three photos of at most 1.2 MB: 93 of them, about 106 MiB, is the most.
+test("the largest month goes out of the photo library and back one photo at a time", t => withDir(async dir => {
+  const SIZE = 1_200_000, { idb, memories, rows } = library(), bytes = photoBytes(SIZE);
+  for (let i = 0; i < 93; i++) {
+    bytes[0] = i;
+    await memories.restorePhoto({ date: `2026-03-${String(1 + Math.floor(i / 3)).padStart(2, "0")}`, backupId: `p${i}` }, new Blob([bytes], { type: "image/jpeg" }));
+  }
+  const saved = hashes(rows());
+  let most = 0;
+  idb.handed = result => { most = Math.max(most, [result].flat().reduce((sum, row) => sum + (row?.bytes?.byteLength || 0), 0)); };
+  const urls = t.mock.method(URL, "createObjectURL");
+  const native = fakeNative(dir), app = page({ mac: macBridge(native.invoke), memories });
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([app.seen.toasts, app.seen.alerts], [["toast.exported"], []]);
+  assert.ok(statSync(native.target).size > 93 * SIZE);
+  idb.clear();
+  await memories.load("2026-03-02"); // the day that is open while the restore runs
+  await app.backup.chooseBackupFile(null);
+  await app.restore.restorePendingImport();
+  assert.deepEqual(app.seen.notices, []);
+  assert.deepEqual(hashes(rows()), saved);
+  assert.ok(most > 0 && most <= 3 * SIZE, `${most} bytes handed out at once`);
+  assert.equal(urls.mock.callCount(), 0);
+  const open = memories.photos();
+  assert.equal(open.length, 3);
+  for (const photo of open) assert.equal((await (await fetch(photo.url)).blob()).size, SIZE);
+  assert.equal(urls.mock.callCount(), 3);
+  native.close();
+}));
+
+// The Mac and Android export lists without bytes and reads one photo at a time; the web page hands over URLs.
+test("photos read one by one give the same file, byte for byte, as photos from URLs", async t => {
+  const { idb, memories } = library(), media = mediaBackup();
+  t.mock.timers.enable({ apis: ["Date"], now: 1_780_000_000_000 }); // photos of the same moment, and one file date
+  for (const [i, day] of [9, 2, 2, 30, 2].entries()) {
+    await memories.restorePhoto({ date: `2026-03-${String(day).padStart(2, "0")}`, backupId: `p${i}`, width: i, height: 7 }, new Blob([photoBytes(100 + i)], { type: i % 2 ? "image/webp" : "image/jpeg" }));
+  }
+  const fromUrls = await media.createBundle(backupFile(), await memories.listRange("2026-03-01", "2026-03-31"));
+  const entries = await memories.listEntries("2026-03-01", "2026-03-31");
+  assert.ok(entries.every(entry => !("url" in entry) && !("bytes" in entry)));
+  const oneByOne = await media.createBundle(backupFile(), entries.map(entry => ({ ...entry, read: () => memories.readPhoto(entry.id) })));
+  assert.deepEqual(new Uint8Array(await oneByOne.arrayBuffer()), new Uint8Array(await fromUrls.arrayBuffer()));
+  // A photo that went, or changed its size, after it was listed stops the export.
+  idb.clear();
+  await assert.rejects(media.createBundle(backupFile(), entries.map(entry => ({ ...entry, read: () => memories.readPhoto(entry.id) }))), /Invalid media record/);
+});

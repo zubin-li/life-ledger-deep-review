@@ -4201,14 +4201,14 @@ var LifeLedgerCore = (() => {
         throw new Error("Unsupported media backup");
       }
     }
-    function photoManifestEntry(photo, blob) {
-      if (blob.size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+    function photoManifestEntry(photo, size, type) {
+      if (!Number.isInteger(size) || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
       return {
         id: photo.id,
         backupId: photo.backupId || photo.id,
         date: photo.date,
-        contentType: photo.contentType || blob.type || "application/octet-stream",
-        size: blob.size,
+        contentType: photo.contentType || type || "application/octet-stream",
+        size,
         width: photo.width || 0,
         height: photo.height || 0,
         createdAt: photo.createdAt || 0
@@ -4222,13 +4222,14 @@ var LifeLedgerCore = (() => {
       if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
       return blob;
     }
-    async function inspectPhoto(photo, fetcher = fetch) {
-      return photoManifestEntry(photo, await readPhoto(photo, fetcher));
-    }
     async function writeBundle(sink, backup, photos, fetcher = fetch) {
       const photoMeta = [];
       for (const photo of photos) {
-        photoMeta.push(await inspectPhoto(photo, fetcher));
+        if (photo.read) photoMeta.push(photoManifestEntry(photo, photo.size));
+        else {
+          const blob = await readPhoto(photo, fetcher);
+          photoMeta.push(photoManifestEntry(photo, blob.size, blob.type));
+        }
       }
       const manifest = {
         format: FORMAT,
@@ -4244,9 +4245,9 @@ var LifeLedgerCore = (() => {
       await sink.write(manifestBytes);
       for (let index = 0; index < photos.length; index += 1) {
         const photo = photos[index];
-        const blob = await readPhoto(photo, fetcher);
+        const blob = photo.read ? await photo.read() : await readPhoto(photo, fetcher);
         try {
-          if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
+          if (blob?.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
           await copyBlobInChunks(blob, sink);
         } finally {
         }

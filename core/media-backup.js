@@ -42,14 +42,15 @@
     }
   }
 
-  function photoManifestEntry(photo, blob) {
-    if (blob.size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+  function photoManifestEntry(photo, size, type) {
+    // A size that is not a number would only be noticed after the header is written.
+    if (!Number.isInteger(size) || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
     return {
       id: photo.id,
       backupId: photo.backupId || photo.id,
       date: photo.date,
-      contentType: photo.contentType || blob.type || "application/octet-stream",
-      size: blob.size,
+      contentType: photo.contentType || type || "application/octet-stream",
+      size,
       width: photo.width || 0,
       height: photo.height || 0,
       createdAt: photo.createdAt || 0,
@@ -67,14 +68,15 @@
     return blob;
   }
 
-  async function inspectPhoto(photo, fetcher = fetch) {
-    return photoManifestEntry(photo, await readPhoto(photo, fetcher));
-  }
-
   async function writeBundle(sink, backup, photos, fetcher = fetch) {
     const photoMeta = [];
+    // An entry brings either `read()` (a Blob) with its `size` known beforehand, or a `url`.
     for (const photo of photos) {
-      photoMeta.push(await inspectPhoto(photo, fetcher));
+      if (photo.read) photoMeta.push(photoManifestEntry(photo, photo.size));
+      else {
+        const blob = await readPhoto(photo, fetcher);
+        photoMeta.push(photoManifestEntry(photo, blob.size, blob.type));
+      }
     }
     const manifest = {
       format: FORMAT,
@@ -90,9 +92,9 @@
     await sink.write(manifestBytes);
     for (let index = 0; index < photos.length; index += 1) {
       const photo = photos[index];
-      const blob = await readPhoto(photo, fetcher);
+      const blob = photo.read ? await photo.read() : await readPhoto(photo, fetcher);
       try {
-        if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
+        if (blob?.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
         await copyBlobInChunks(blob, sink);
       } finally {
         // Each photo blob is scoped to one loop iteration so export stays bounded.

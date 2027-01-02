@@ -127,10 +127,13 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
     backup = createBackupFile(scope, { month, date });
     if (includePhotos) {
       if (scope !== "month") throw new Error("photo-backup-month-only");
-      const photos = await pageState.photoMemories?.listRange(backup.range.start, backup.range.end) || [];
+      const { start, end } = backup.range;
       if (pageState.androidNativeBackup || pageState.desktopNativeBackup) {
-        await exportAndroidMediaBackup(backup, photos);
+        // Listed without their bytes, then read one at a time: a month does not have to fit in memory.
+        const entries = await pageState.photoMemories?.listEntries(start, end) || [];
+        await exportAndroidMediaBackup(backup, entries.map(entry => ({ ...entry, read: () => pageState.photoMemories.readPhoto(entry.id) })));
       } else {
+        const photos = await pageState.photoMemories?.listRange(start, end) || [];
         const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos);
         await saveBackupBlob(blob, `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`);
       }
