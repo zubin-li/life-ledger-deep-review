@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Records: the app now remembers the minute each entry was last changed, such as a day's note, a single check-in or a habit. Nothing looks or syncs differently, and backup files do not carry these times yet.
+- Sync (hosted and CloudBase editions): in a browser without IndexedDB whose storage was almost full, "saved" could be shown although the app had not stored what it last synced. Later, text cleared or rewritten on another device could be replaced by older text. A sync now counts as done only once that is stored, and a device whose storage fails says so instead of "saved".
 - Backup: restoring a day, week or month only adds to the ledger. It brings the missing entries with the accounts and categories they need, and leaves the ones here as they are: it no longer puts back old balances, names, budgets, fixed items, currency or monthly budget, and never adds a fixed item. A transfer you had confirmed stays one. A complete backup works as before.
 - Money: a fixed item that an old import had already paid is no longer posted a second time because the import was still in its old category; one such import settles one fixed item, and entries already posted twice stay (#114).
 - Today: a word an input method had not finished when the day changed is no longer saved after switching back to that day (#132).

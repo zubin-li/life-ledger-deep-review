@@ -37,7 +37,7 @@ export function connectData() {
   });
   // The one write path for new code: read the state, or change it inside update() (saved, queued for sync,
   // subscribers notified).
-  globalThis.LifeLedgerData = { read: store.getState, update: store.update, save: store.save, subscribe: store.subscribe, saved: store.lastSaveSucceeded };
+  globalThis.LifeLedgerData = { read: store.getState, update: store.update, tidy: store.tidy, save: store.save, subscribe: store.subscribe, saved: store.lastSaveSucceeded };
   store.subscribe(() => globalThis.LifeLedgerUI?.notify());
   cloud.connect({
     status: (mode, key) => setSaveMode(mode, tr(key)),

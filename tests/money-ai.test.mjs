@@ -166,10 +166,10 @@ test('device key stays outside actual Cloudflare and CloudBase sync payloads and
       getState: () => state, cloudProvider, authExpired: false, paused: false,
       localStorage: { getItem: () => 'synthetic-device-secret' },
       storageBlockPaused: () => false, runtime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
-      hooks: { status() {} }, writeSyncBase() {}, afterPushSuccess() {}, revisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
+      hooks: { status() {} }, async keepSyncBase() {}, afterPushSuccess() {}, revisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
       fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
       cloudBaseAdapter: { putState: async data => { payload = data; } },
-      parts: createPartCodec(),
+      parts: createPartCodec(), textOf: JSON.stringify, forUpload: records => records,
     };
     vm.createContext(context); vm.runInContext(app.slice(start, end), context);
     assert.equal(await context.push(), true);

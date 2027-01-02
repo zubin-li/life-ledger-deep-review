@@ -38,7 +38,7 @@ function cloudbase() {
     doc: () => ({ update: async update => { document = { ...document, ...plain(update) }; } }),
     add: async added => { document = { _id: "1", ...plain(added) }; return { id: "1" }; },
   };
-  const sdk = { init: () => ({ auth: { getSession: async () => ({ data: { user: { id: "u" } } }) }, database: () => ({ collection: () => collection }) }) };
+  const sdk = { init: () => ({ auth: { getSession: async () => ({ data: { user: { id: "u" } } }) }, database: () => ({ command: { set: value => value, remove: () => undefined }, collection: () => collection }) }) };
   return { globals: {}, search: "", sdk, stored: async () => document.payload };
 }
 

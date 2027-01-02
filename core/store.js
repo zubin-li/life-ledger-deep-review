@@ -4,6 +4,7 @@ import {
   STORAGE_KEY, STARTER_PACK_VERSION, LEGACY_STARTER_HABIT_IDS, CURRENT_STARTER_HABIT_IDS,
   cloneData, seed, requestedMode, cloudBaseConfigured,
 } from "./config.js";
+import { snapshot, joined, stamp, withOwnTimes } from "./times.js";
 
 // The state and other full-copy keys live in IndexedDB via state-store.js (no ~5 MB cap); small prefs stay in localStorage.
 export const stateStorage = globalThis.LifeLedgerStateStore || globalThis.localStorage;
@@ -48,7 +49,9 @@ export function loadState() {
   }
 }
 
-let state = loadState();
+let state = withOwnTimes(loadState());
+// The records as of the last save, in pieces: what the next save is compared with (core/times.js).
+let seen = snapshot(state);
 let revision = 0;
 const listeners = new Set();
 // Set by core/cloud.js: decides whether a save counts as a new edit and queues the upload.
@@ -58,8 +61,48 @@ let onSaveError = error => console.error("Life Ledger: saving on this device fai
 export function getState() { return state; }
 export function getRevision() { return revision; }
 // Replaces the whole state without saving (loading, merging a cloud copy, restoring a backup).
-export function replaceState(next) { state = next; }
-export function writeLocal() { stateStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+export function replaceState(next) { state = withOwnTimes(next); seen = snapshot(state); }
+// The app tidying one part of the records in memory is no edit of the user's: nothing is saved, and a time
+// stays only with a record that merely got missing fields. `change` puts a new value in state[part]; it must not edit
+// the old one in place.
+export function tidy(part, change) {
+  const was = state[part];
+  change(state);
+  // Money tidies at every drawing and mostly changes nothing: comparing costs a fraction of noting.
+  if (sameData(was, state[part])) return;
+  // Only the tidied part: a change of anything else that is not saved yet is still noted by its save.
+  try { seen = stamp(state, seen, null, part); }
+  catch (error) { console.warn("Life Ledger: change times were not noted", error); }
+}
+const sameData = (a, b) => a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object"
+  && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length
+  && Object.keys(a).every(key => Object.hasOwn(b, key) && sameData(a[key], b[key])));
+// The times are an extra: where the storage has no room for them, the records are written without.
+function write(text) {
+  try { stateStorage.setItem(STORAGE_KEY, text); }
+  catch (error) {
+    if (state.times === undefined) throw error;
+    const { times, ...rest } = state;
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+  }
+}
+export function writeLocal() { write(JSON.stringify(state)); }
+// A save: notes when the records changed (minute; null: the changes are not the user's) and writes the same text
+// as writeLocal(), put together from the pieces that noting already made.
+function writeNoted(minute) {
+  let text;
+  try {
+    seen = stamp(state, seen, minute);
+    text = joined(seen);
+  } catch (error) {
+    // Noting must never keep the records from being saved: they are written without it, and the next save is
+    // compared with them.
+    console.warn("Life Ledger: change times were not noted", error);
+    text = JSON.stringify(state);
+    seen = snapshot(state);
+  }
+  write(text);
+}
 export function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 export function notify() { revision++; listeners.forEach(listener => listener(state)); }
 export function connectSyncGate(gate) { syncGate = gate; }
@@ -88,7 +131,7 @@ export function save(options = {}) {
   const touchUpdatedAt = syncGate.shouldTouchUpdatedAt(options);
   state.meta = { ...(state.meta || {}), updatedAt: touchUpdatedAt ? Date.now() : priorUpdatedAt };
   lastSaveOk = true;
-  try { writeLocal(); }
+  try { writeNoted(options.preserveUpdatedAt ? null : Math.floor(Date.now() / 60_000)); }
   catch (error) { lastSaveOk = false; onSaveError(error); }
   requestPersistentStorage();
   syncGate.afterLocalSave(options);

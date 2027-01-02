@@ -2,7 +2,7 @@
 // Was public/ledger-ui.js; the page itself is ui/money-ui.js (globalThis.LifeLedgerMoneyUI) once its scripts load.
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { updateData } from "./data-store.js";
+import { updateData, tidyData } from "./data-store.js";
 import { renderLedger } from "./journal.js";
 import { openImportWizard, ingestImportFiles } from "./money-ui.js";
 
@@ -95,12 +95,16 @@ const t = (zh, en, de) => ctx.text(zh, en, de);
 
 function ledgerState() {
   const data = ctx.state();
-  if (!data.ledger) data.ledger = core().emptyLedger();
-  data.ledger = core().normalize(data.ledger, { lang: ctx.lang?.() || "en" });
+  tidyData("ledger", () => {
+    if (!data.ledger) data.ledger = core().emptyLedger();
+    data.ledger = core().normalize(data.ledger, { lang: ctx.lang?.() || "en" });
+  });
   return data.ledger;
 }
 
-function commit(ledger) {
+// byApp: sorting old imports or posting what is due is the app's own doing and no edit, but is stored all the same.
+function commit(ledger, { byApp = false } = {}) {
+  if (byApp) tidyData("ledger", () => { ctx.state().ledger = ledger; });
   updateData(data => { data.ledger = ledger; });
   ctx.changed?.();
 }
@@ -363,13 +367,13 @@ function render() {
     const fix = globalThis.LifeLedgerBankImport?.refreshImportedRows?.(ledger);
     if (fix?.changed) {
       const before = ledger;
-      commit(fix.ledger);
+      commit(fix.ledger, { byApp: true });
       ledger = ledgerState();
       autoPosted = due(before);
     }
   }
   if (autoPosted) {
-    commit(autoPosted.ledger);
+    commit(autoPosted.ledger, { byApp: true });
     ledger = ledgerState();
   }
   if (listDayFilter && !listDayFilter.startsWith(`${viewMonth}-`)) {

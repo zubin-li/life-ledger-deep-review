@@ -23,7 +23,7 @@ function fixture() {
   const context = {
     state, window: root, globalThis: root, currentLang: 'en', pageState: { currentLang: 'en', cursor: new Date(2026, 10, 15, 12) },
     syncGate: { shouldTouchUpdatedAt: () => false, afterLocalSave() {} },
-    writeLocal() {}, requestPersistentStorage() {}, onSaveError(e) { throw e; }, notify() {},
+    writeNoted() {}, requestPersistentStorage() {}, onSaveError(e) { throw e; }, notify() {},
   };
   vm.createContext(context);
   // The data core's save (core/store.js), run against this fixture's state.

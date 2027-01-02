@@ -23,9 +23,10 @@ export function isDemoWorkspaceActive() {
 }
 
 // Is the sample still exactly as the app wrote it? The app leaves a mark over every part of the records except
-// `meta`; any difference, or no mark (samples from earlier versions), counts as the user's own change.
+// `meta` and `times` (when records changed, not what they hold); any difference, or no mark (samples from earlier
+// versions), counts as the user's own change.
 function recordsMark(workspace) {
-  const { meta, ...records } = workspace;
+  const { meta, times, ...records } = workspace;
   // Opening Money normalises the ledger in place; that is not an edit.
   if (records.ledger) records.ledger = window.LifeLedgerLedger.normalize(records.ledger);
   const text = globalThis.LifeLedgerCore.parts.canonicalJson(records);

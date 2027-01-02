@@ -252,6 +252,9 @@
       icon: "wallet",
       color: "sage",
       archived: false,
+      // As normalize() would add them next time, which would then count as an edit of this account.
+      openingBalanceMinor: 0,
+      openingDate: "",
     });
     return ledger;
   }

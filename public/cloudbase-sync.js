@@ -3,6 +3,7 @@
 
   const SDK_URL = "./vendor/cloudbase-sdk.js";
   const COLLECTION = "life_ledger_states";
+  const MAX_STATE_CHARS = 2_000_000;
   const CAPABILITIES = Object.freeze({ compareAndSwap: false, protocol: "timestamp" });
 
   class CloudBaseAuthRequiredError extends Error {
@@ -136,13 +137,17 @@
       const session = await requireLogin();
       const ownerId = session.user.id || session.user.uid;
       const serialized = JSON.stringify(payload);
-      if (serialized.length > 2_000_000) throw new Error("State is too large");
+      if (serialized.length > MAX_STATE_CHARS) throw new Error("State is too large");
       const updatedAt = Number(payload?.meta?.updatedAt) || Date.now();
       if (!documentId) await findStateDocument();
 
       const collection = database.collection(COLLECTION);
       if (documentId) {
-        await collection.doc(documentId).update({ payload, updatedAt });
+        // update() writes field by field and leaves what the payload lacks. The times of each record's last change
+        // (core/times.js) are replaced as one, or an old one would stay and could fit again later.
+        const { set, remove } = database.command;
+        const times = payload.times === undefined ? remove() : set(payload.times);
+        await collection.doc(documentId).update({ payload: { ...payload, times }, updatedAt });
       } else {
         const result = await collection.add({ ownerId, payload, updatedAt });
         documentId = result?.id || result?._id || "";
@@ -152,6 +157,7 @@
 
     return {
       config,
+      maxStateChars: MAX_STATE_CHARS,
       capabilities: CAPABILITIES,
       initialize,
       loginState,

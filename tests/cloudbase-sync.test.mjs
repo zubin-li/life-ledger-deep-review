@@ -66,7 +66,7 @@ test("CloudBase adapter signs in and stores one private state per account", asyn
     signOut: async () => ({ data: {}, error: null }),
   };
   const cloudbase = {
-    init: () => ({ auth, database: () => ({ collection: () => collection }) }),
+    init: () => ({ auth, database: () => ({ command: { set: value => value, remove: () => undefined }, collection: () => collection }) }),
   };
   const adapter = createAdapter({
     config: { configured: true, envId: "example-env", accessKey: "public-key", region: "ap-shanghai" },
