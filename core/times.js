@@ -16,14 +16,18 @@ const at = (object, path) => path.reduce(own, object);
 // A record as text, the same on every device. Nothing there, or empty, is no record.
 const text = value => (value === undefined || value === null || value === "" ? undefined
   : typeof value === "string" ? value : canonicalJson(value));
-// In place of the text of a record that carries its own time: only that it is gone is noted.
-const OWN_TIME = null;
+// In place of the text of a record that carries its own time: that time's minute, 0 when it has none. `times` only adds
+// what the record cannot say: that it is gone, or a later time than its own.
+function ownMinute(record) {
+  const minute = Math.floor(new Date(record?.updatedAt ?? NaN).getTime() / 60_000);
+  return minute > 0 && minute < 2 ** 31 ? minute : 0;
+}
 
 const each = (object, item) => Object.fromEntries(keysOf(object).map(key => [key, item(object[key])]));
 // A restored file is stored as it is: whatever has the wrong shape holds no record, and must not fail the save.
 const listOf = list => (Array.isArray(list) ? list : []);
 const byId = (list, item = text) => Object.fromEntries(listOf(list).filter(record => record?.id != null).map(record => [record.id, item(record)]));
-const ownTimes = list => byId(list, () => OWN_TIME);
+const ownTimes = list => byId(list, ownMinute);
 const texts = object => each(object, text);
 
 // How the parts of the state that hold several records are split. Any other part, also one added later, is one record.
@@ -36,7 +40,7 @@ const SPLIT = {
   reviews: texts,
   longTermGoals: ownTimes,
   focusSessions: ownTimes,
-  planning: planning => ownTimes(planning?.phases),
+  planning: planning => ({ ...(isObject(planning) && { "": ownMinute(planning) }), ...ownTimes(planning?.phases) }), // "": the plan as a whole
   ledger: ledger => ({
     accounts: byId(ledger?.accounts),
     categories: byId(ledger?.categories),
@@ -129,10 +133,10 @@ function changes(before, after) {
 // ---- Entries.
 
 const isTick = path => path[0] === "done";
-// 24 bits of FNV-1a. "+" stands for a record with its own time, which no entry fits.
+// 24 bits of FNV-1a; for a record with its own time, that time.
 function fingerprint(content) {
   if (content === undefined) return "";
-  if (content === OWN_TIME) return "+";
+  if (typeof content === "number") return `o${content.toString(36)}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 0x01000193);
   return (((hash ^ (hash >>> 15)) >>> 0) & 0xffffff).toString(36);
@@ -175,11 +179,14 @@ function newTimes(before, after, times, minute) {
   for (const [path, was, is] of changes(before, after)) {
     const tick = isTick(path), old = at(times, path);
     // A time that does not fit what was there has no say, so one made up in a file does not come back.
-    const known = fits(old, was, tick) ? minuteOf(old) : 0;
-    let entry; // stays undefined when the record is there and speaks for itself
+    const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, typeof was === "number" ? was : 0);
+    let entry; // stays undefined when nothing is known or the record itself says it
     if (minute === null) {
       if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
-    } else if (is !== OWN_TIME) entry = entryFor(Math.max(minute, known), is, tick);
+    } else {
+      const time = Math.max(minute, known);
+      if (typeof is !== "number" || (known && time > is)) entry = entryFor(time, is, tick);
+    }
     if (entry === old) continue;
     let box = out = copy(out);
     for (const key of path.slice(0, -1)) {
@@ -223,7 +230,8 @@ function contentOf(state) {
   };
 }
 
-// The minute the record at `path` (as in state.times) last changed, or undefined when that is unknown.
+// The minute the record at `path` (as in state.times) last changed, or undefined when that is unknown or only the
+// record's own time says it.
 export function timeOf(state, path) {
   const entry = at(state.times, path);
   return fits(entry, contentOf(state)(path), isTick(path)) ? minuteOf(entry) : undefined;

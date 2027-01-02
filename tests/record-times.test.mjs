@@ -2,7 +2,7 @@
 // it, and that the text written from the pieces is the text of the whole state.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshot, joined, stamp, timeOf, follow } from "../core/times.js";
+import { snapshot, joined, stamp, timeOf, follow, withOwnTimes } from "../core/times.js";
 import { mergeCloudStates as oldMerge } from "./fixtures/sync-merge-2.3.10.mjs";
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -83,7 +83,7 @@ test("habits, weekly goals, daily goals and reviews are timed one by one", () =>
   assert.equal(timeOf(state, ["habits", "h2"]), 110);
 });
 
-test("records with a time of their own: only that they are gone is noted", () => {
+test("records with a time of their own: only that they are gone, and then that they came back, is noted", () => {
   const state = { logs: {}, longTermGoals: [], focusSessions: [], planning: { phases: [], note: "" }, ledger: { transactions: [] } };
   edit(state, 100, s => {
     s.longTermGoals = [{ id: "g", updatedAt: 1 }]; s.focusSessions = [{ id: "f" }];
@@ -97,8 +97,9 @@ test("records with a time of their own: only that they are gone is noted", () =>
   edit(state, 120, s => { s.longTermGoals = []; s.focusSessions = []; s.planning.phases = []; s.ledger.transactions = []; });
   assert.deepEqual(paths.map(path => timeOf(state, path)), [120, 120, 120, 120]);
   edit(state, 130, s => { Object.assign(s, { longTermGoals: kept.longTermGoals, focusSessions: kept.focusSessions, planning: kept.planning, ledger: kept.ledger }); });
-  assert.deepEqual(paths.map(path => timeOf(state, path)), [undefined, undefined, undefined, undefined], "brought back");
-  assert.ok(!state.times.ledger.transactions.t && !state.times.planning.p, "no deletion is left behind");
+  assert.deepEqual(paths.map(path => timeOf(state, path)), [130, 130, 130, 130], "brought back: their own times are from before");
+  edit(state, 140, s => { s.longTermGoals = [{ id: "g", updatedAt: 140 * 60_000 }]; });
+  assert.equal(timeOf(state, ["longTermGoals", "g"]), undefined, "changed again, it says so itself");
 });
 
 test("ledger accounts, categories, fixed items and budgets are timed one by one, its settings as one", () => {
@@ -129,17 +130,65 @@ test("names from a file: a habit called note or __proto__", () => {
   assert.equal(timeOf(clone(state), ["done", "__proto__", "2026-12", "-31"]), 77);
 });
 
-test("on a clock that runs behind, a change, a deletion and a cancelled check-in are not older than what they replaced", () => {
-  const first = fresh(), habit = ["habits", "walk"];
-  edit(first, 110, s => { s.logs["2026-12-31"] = { completed: ["walk"], note: "a" }; s.habits = [{ id: "walk", name: "Run" }]; });
-  for (const [path, change] of [
-    [note, s => { s.logs["2026-12-31"].note = "a2"; }],
-    [habit, s => { s.habits = []; }],
-    [tick, s => { s.logs["2026-12-31"].completed = []; }],
-  ]) {
-    const state = clone(first);
-    edit(state, 105, change);
-    assert.equal(timeOf(state, path), 110, path.join());
+// Every kind of record: where its time is, and how it is written (value undefined: deleted; minute: the page's clock).
+const inList = (list, fields) => (s, value, minute) => {
+  const box = list(s), at = box.findIndex(item => item.id === "x");
+  if (at >= 0) box.splice(at, 1);
+  if (value !== undefined) box.push({ id: "x", ...fields(value, minute) });
+};
+const inBox = (box, key) => (s, value) => { if (value === undefined) delete box(s)[key]; else box(s)[key] = value; };
+const named = value => ({ name: value });
+const own = (value, minute) => ({ name: value, updatedAt: minute * 60_000 });
+const DAY = "2026-12-31", KINDS = {
+  note: [note, inBox(s => s.logs[DAY], "note")],
+  mood: [["logs", "2026-12", "-31", "mood"], inBox(s => s.logs[DAY], "mood")],
+  habit: [["habits", "x"], inList(s => s.habits, named)],
+  "weekly goal": [["weeklyGoals", "w", "x"], inList(s => s.weeklyGoals.w, named)],
+  "daily goals": [["dailyGoals", DAY], inBox(s => s.dailyGoals, DAY)],
+  "weekly output": [["weeklyOutputs", "w"], inBox(s => s.weeklyOutputs, "w")],
+  "weekly review": [["weeklyReviews", "w"], inBox(s => s.weeklyReviews, "w")],
+  review: [["reviews", "2026"], inBox(s => s.reviews, "2026")],
+  account: [["ledger", "accounts", "x"], inList(s => s.ledger.accounts, named)],
+  category: [["ledger", "categories", "x"], inList(s => s.ledger.categories, named)],
+  "fixed item": [["ledger", "recurring", "x"], inList(s => s.ledger.recurring, named)],
+  budget: [["ledger", "budgets", "2026-12/c"], inList(s => s.ledger.budgets, value => ({ month: "2026-12", categoryId: "c", limitMinor: value }))],
+  "ledger settings": [["ledger", "settings"], inBox(s => s.ledger, "settings")],
+  "any other part": [["prefs"], inBox(s => s, "prefs")],
+  // These carry a time of their own, written by the page with the same clock.
+  entry: [["ledger", "transactions", "x"], inList(s => s.ledger.transactions, own), s => s.ledger.transactions[0]],
+  "long-term goal": [["longTermGoals", "x"], inList(s => s.longTermGoals, own), s => s.longTermGoals[0]],
+  phase: [["planning", "x"], inList(s => s.planning.phases, (value, minute) => ({ name: value, updatedAt: new Date(minute * 60_000).toISOString() })), s => s.planning.phases[0]],
+};
+const CLOCKS = { right: [100, 110, 120, 130], "behind at every step": [100, 90, 80, 70], "behind for the change": [100, 90, 120, 130], "behind for the deletion": [100, 110, 105, 130], "behind for the undo": [100, 110, 120, 115] };
+
+for (const [kind, [path, write, record]] of Object.entries(KINDS)) {
+  test(`${kind}: made, changed, deleted and brought back, its time never goes back, whichever clock is behind`, () => {
+    for (const [name, clock] of Object.entries(CLOCKS)) {
+      let state = { habits: [], logs: { [DAY]: { completed: [] } }, weeklyGoals: { w: [] }, dailyGoals: {}, weeklyOutputs: {}, weeklyReviews: {}, reviews: {}, longTermGoals: [],
+        planning: { phases: [] }, ledger: { accounts: [], categories: [], recurring: [], budgets: [], transactions: [] }, meta: {} };
+      // The undo puts back the record as it was deleted, with the time it had then.
+      for (const [step, value, from] of [[0, "a"], [1, "b"], [2, undefined], [3, "b", 1]]) {
+        edit(state, clock[step], s => write(s, value, clock[from ?? step]));
+        state = clone(withOwnTimes(clone(state))); // saved and loaded
+        const time = Math.max(timeOf(state, path) ?? 0, new Date(record?.(state)?.updatedAt ?? 0).getTime() / 60_000);
+        assert.equal(time, Math.max(...clock.slice(0, step + 1)), `clock ${name}, step ${step + 1}`);
+      }
+    }
+  });
+}
+
+test("a check-in and the plan as a whole: their time never goes back either", () => {
+  for (const [name, clock] of Object.entries(CLOCKS)) {
+    const state = { ...fresh(), planning: { phases: [], note: "", updatedAt: 0 } };
+    clock.forEach((minute, step) => {
+      edit(state, minute, s => {
+        s.logs[DAY].completed = step % 2 ? [] : ["walk"];
+        s.planning = { ...s.planning, note: `n${step}`, updatedAt: minute * 60_000 };
+      });
+      const expected = Math.max(...clock.slice(0, step + 1));
+      assert.equal(timeOf(state, tick), expected, `check-in, clock ${name}`);
+      assert.equal(Math.max(timeOf(state, ["planning", ""]) ?? 0, state.planning.updatedAt / 60_000), expected, `plan, clock ${name}`);
+    });
   }
 });
 

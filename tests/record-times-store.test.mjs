@@ -255,8 +255,27 @@ test("deleting and undoing notes the moment of the undo", () => {
   assert.deepEqual([time("habits", "walk"), tick(), time("weeklyGoals", "w", "g"), time("longTermGoals", "l")], [100, 100, 101, 101]);
   at(200, s => habits.restoreHabit(s, snapshot));
   at(201, s => { s.weeklyGoals.w = [goal]; s.longTermGoals = [long]; });
-  assert.deepEqual([time("habits", "walk"), tick(), time("weeklyGoals", "w", "g"), time("longTermGoals", "l")], [200, 200, 201, undefined]);
-  assert.equal(state().times.longTermGoals.l, undefined);
+  assert.deepEqual([time("habits", "walk"), tick(), time("weeklyGoals", "w", "g"), time("longTermGoals", "l")], [200, 200, 201, 201]);
+});
+
+test("an entry deleted on a device whose clock is behind, and brought back: saved and loaded, neither looks older than its last edit", () => {
+  start({ ledger: ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" }) });
+  const reload = () => store.replaceState(store.loadState()), path = id => ["ledger", "transactions", id];
+  minute = 600;
+  const book = state().ledger, added = ledger.addTransaction(book, { accountId: book.accounts[0].id, categoryId: book.categories.find(c => !c.isGroup).id, amountMinor: -300, currency: "EUR", date: D, note: "Bakery", source: "manual" }, { lang: "en" });
+  const { id } = added.transaction;
+  at(600, s => { s.ledger = added.ledger; });
+  at(610, s => { s.ledger = ledger.updateTransaction(s.ledger, id, { note: "Bakery, corrected" }, { lang: "en" }).ledger; });
+  assert.equal(state().ledger.transactions[0].updatedAt, 610 * 60_000);
+  assert.equal(time(...path(id)), undefined, "the entry says it itself");
+  const { ledger: without, removed, index } = ledger.removeTransaction(state().ledger, id);
+  at(605, s => { s.ledger = without; });
+  reload();
+  assert.equal(time(...path(id)), 610);
+  at(620, s => { s.ledger = ledger.restoreTransaction(s.ledger, removed, index); });
+  reload();
+  assert.equal(state().ledger.transactions[0].updatedAt, 610 * 60_000);
+  assert.equal(time(...path(id)), 620);
 });
 
 test("a save that failed keeps the times for the next one", () => {

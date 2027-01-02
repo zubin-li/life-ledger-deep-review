@@ -5002,11 +5002,14 @@ var LifeLedgerCore = (() => {
   var put = (object, key, value) => Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
   var at = (object, path) => path.reduce(own, object);
   var text = (value) => value === void 0 || value === null || value === "" ? void 0 : typeof value === "string" ? value : canonicalJson(value);
-  var OWN_TIME = null;
+  function ownMinute(record) {
+    const minute = Math.floor(new Date(record?.updatedAt ?? NaN).getTime() / 6e4);
+    return minute > 0 && minute < 2 ** 31 ? minute : 0;
+  }
   var each = (object, item) => Object.fromEntries(keysOf(object).map((key) => [key, item(object[key])]));
   var listOf = (list) => Array.isArray(list) ? list : [];
   var byId = (list, item = text) => Object.fromEntries(listOf(list).filter((record) => record?.id != null).map((record) => [record.id, item(record)]));
-  var ownTimes = (list) => byId(list, () => OWN_TIME);
+  var ownTimes = (list) => byId(list, ownMinute);
   var texts = (object) => each(object, text);
   var SPLIT = {
     habits: byId,
@@ -5017,7 +5020,8 @@ var LifeLedgerCore = (() => {
     reviews: texts,
     longTermGoals: ownTimes,
     focusSessions: ownTimes,
-    planning: (planning) => ownTimes(planning?.phases),
+    planning: (planning) => ({ ...isObject(planning) && { "": ownMinute(planning) }, ...ownTimes(planning?.phases) }),
+    // "": the plan as a whole
     ledger: (ledger) => ({
       accounts: byId(ledger?.accounts),
       categories: byId(ledger?.categories),
@@ -5102,7 +5106,7 @@ var LifeLedgerCore = (() => {
   var isTick = (path) => path[0] === "done";
   function fingerprint(content) {
     if (content === void 0) return "";
-    if (content === OWN_TIME) return "+";
+    if (typeof content === "number") return `o${content.toString(36)}`;
     let hash = 2166136261;
     for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619);
     return ((hash ^ hash >>> 15) >>> 0 & 16777215).toString(36);
@@ -5136,11 +5140,14 @@ var LifeLedgerCore = (() => {
     let out = times;
     for (const [path, was, is] of changes(before, after)) {
       const tick = isTick(path), old = at(times, path);
-      const known = fits(old, was, tick) ? minuteOf(old) : 0;
+      const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, typeof was === "number" ? was : 0);
       let entry;
       if (minute === null) {
         if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
-      } else if (is !== OWN_TIME) entry = entryFor(Math.max(minute, known), is, tick);
+      } else {
+        const time2 = Math.max(minute, known);
+        if (typeof is !== "number" || known && time2 > is) entry = entryFor(time2, is, tick);
+      }
       if (entry === old) continue;
       let box = out = copy(out);
       for (const key of path.slice(0, -1)) {
