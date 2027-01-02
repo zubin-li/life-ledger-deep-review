@@ -4213,8 +4213,9 @@ var LifeLedgerCore = (() => {
         throw new Error("Unsupported media backup");
       }
     }
+    const isPicture = (type) => !type || /^(image\/|application\/octet-stream)/i.test(type);
     function photoManifestEntry(photo, size, type) {
-      if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+      if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES || !isPicture(photo.contentType)) throw new Error("Invalid media record");
       return {
         id: photo.id,
         backupId: photo.backupId || photo.id,
@@ -4231,15 +4232,14 @@ var LifeLedgerCore = (() => {
       if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
       if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
       const blob = await response.blob();
-      const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
-      if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+      if (!isPicture(response.headers?.get?.("content-type") || blob.type)) throw new Error(`Unable to read photo ${photo.id}`);
       return blob;
     }
-    async function writeBundle(sink, backup, listed, fetcher = fetch, empty2 = []) {
+    async function writeBundle(sink, backup, listed, fetcher = fetch, empty2) {
       const photoMeta = [], photos = [];
       for (const photo of listed) {
         const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
-        if (!size && !photo.read) {
+        if (!size && !photo.read && empty2) {
           empty2.push(photo);
           continue;
         }
@@ -4277,7 +4277,7 @@ var LifeLedgerCore = (() => {
         offset += bytes.byteLength;
       }
     }
-    async function createBundle(backup, photos, fetcher = fetch, empty2 = []) {
+    async function createBundle(backup, photos, fetcher = fetch, empty2) {
       const chunks = [];
       await writeBundle({ write: async (chunk) => chunks.push(chunk) }, backup, photos, fetcher, empty2);
       return new Blob(chunks, { type: "application/x-life-ledger-media" });

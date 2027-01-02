@@ -42,9 +42,11 @@
     }
   }
 
+  const isPicture = type => !type || /^(image\/|application\/octet-stream)/i.test(type);
+
   function photoManifestEntry(photo, size, type) {
     // Nothing the reader would refuse: it would refuse the whole file.
-    if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+    if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES || !isPicture(photo.contentType)) throw new Error("Invalid media record");
     return {
       id: photo.id,
       backupId: photo.backupId || photo.id,
@@ -65,18 +67,18 @@
     if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
     if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
     const blob = await response.blob();
-    const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
-    if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+    if (!isPicture(response.headers?.get?.("content-type") || blob.type)) throw new Error(`Unable to read photo ${photo.id}`);
     return blob;
   }
 
-  // A photo whose url turns out to have no content stays out and is added to `empty`, for the caller to ask about.
-  async function writeBundle(sink, backup, listed, fetcher = fetch, empty = []) {
+  // A photo whose url turns out to have no content stays out and is added to `empty`, for the caller to ask about. A
+  // caller without `empty` cannot ask (an older page from a cache): it gets an error and no file.
+  async function writeBundle(sink, backup, listed, fetcher = fetch, empty) {
     const photoMeta = [], photos = [];
     // An entry brings either `read()` (a Blob) with its `size` known beforehand, or a `url`.
     for (const photo of listed) {
       const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
-      if (!size && !photo.read) { empty.push(photo); continue; }
+      if (!size && !photo.read && empty) { empty.push(photo); continue; }
       photoMeta.push(photoManifestEntry(photo, size, type));
       photos.push(photo);
     }
@@ -114,7 +116,7 @@
     }
   }
 
-  async function createBundle(backup, photos, fetcher = fetch, empty = []) {
+  async function createBundle(backup, photos, fetcher = fetch, empty) {
     const chunks = [];
     await writeBundle({ write: async chunk => chunks.push(chunk) }, backup, photos, fetcher, empty);
     return new Blob(chunks, { type: "application/x-life-ledger-media" });

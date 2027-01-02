@@ -359,6 +359,38 @@ test("no other failure in the cloud counts as a photo that is gone, nor a sign-i
   }
 });
 
+// Right after an update a cached older page can run with the new core. It cannot ask about a photo that is missing.
+test("a caller that does not ask about missing photos gets no file without them", async () => {
+  const media = mediaBackup(), entry = id => ({ id, date: "2026-03-01", url: id });
+  const fetcher = async id => id === "gone" ? Response.json({ code: "PHOTO_OBJECT_MISSING" }, { status: 404 })
+    : new Response(photoBytes(id === "empty" ? 0 : 1000), { headers: { "content-type": "image/jpeg" } });
+  for (const lost of ["gone", "empty"]) {
+    const photos = [entry("good"), entry(lost)], chunks = [], missing = [];
+    await assert.rejects(media.createBundle(backupFile(), photos, fetcher), lost);
+    await assert.rejects(media.writeBundle({ write: async chunk => chunks.push(chunk) }, backupFile(), photos, fetcher), lost);
+    assert.equal(chunks.length, 0, "nothing is written");
+    const { entries } = await media.parseBundle(await media.createBundle(backupFile(), photos, fetcher, missing));
+    assert.deepEqual([entries.map(({ photo }) => photo.id), missing.map(photo => photo.id)], [["good"], [lost]], "one that asks is told");
+  }
+});
+
+// The app stores pictures only; a backup made or changed by other means can bring such a record.
+test("a stored photo that is not a picture never replaces a backup", t => withDir(async dir => {
+  quiet(t);
+  const { memories, rows } = library(), native = fakeNative(dir);
+  const app = page({ memories, mac: macBridge(native.invoke) });
+  const exportMonth = () => app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  for (const i of [1, 2]) await memories.restorePhoto({ date: `2026-03-0${i}`, backupId: `p${i}` }, new Blob([photoBytes(1000)], { type: "image/jpeg" }));
+  for (const type of ["image/webp", "IMAGE/PNG", "application/octet-stream", ""]) { rows()[1].type = type; await exportMonth(); }
+  assert.deepEqual([app.seen.toasts.length, app.seen.alerts], [4, []], "every type that is stored today goes as before");
+  const old = readFileSync(native.target);
+  for (const type of ["text/html", "video/mp4", "text/image/png"]) { rows()[1].type = type; await exportMonth(); }
+  assert.deepEqual([app.seen.toasts.length, app.seen.alerts], [4, Array(3).fill("backup.mediaInvalid")]);
+  assert.ok(readFileSync(native.target).equals(old));
+  assert.deepEqual(readdirSync(dir), ["backup.llmedia"]);
+  native.close();
+}));
+
 test("an export with photos never goes on without the photo library", t => withDir(async dir => {
   quiet(t);
   const target = await exported(dir, t), old = readFileSync(target), native = fakeNative(dir);
