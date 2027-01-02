@@ -244,7 +244,7 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     if (!repaired && root.LifeLedgerBankImport?.refreshImportedRows) {
       repaired = true; // once per session: old imports get today's category and card-repayment rules
       const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
-      if (fix.changed) { updateData(data => { data.ledger = fix.ledger; }); st.ledger = fix.ledger; }
+      if (fix.changed) { tidyData("ledger", () => { st.ledger = fix.ledger; }); updateData(() => {}); } // the app's own doing, no edit
     }
     if (!autoTidyQueued && st.ledger.transactions.length) { autoTidyQueued = true; Promise.resolve().then(autoTidy); }
     return st.ledger;

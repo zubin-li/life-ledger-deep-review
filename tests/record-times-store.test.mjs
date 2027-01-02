@@ -89,8 +89,8 @@ test("records put in place, as a sample is, are noted only once the user changes
 });
 
 // The real Money page's ledgerState(), which fills in what an older ledger lacks in memory on every opening.
-function openMoney() {
-  const page = { LifeLedgerData: { tidy: store.tidy, update: store.update, read: state }, LifeLedgerLedger: ledger, localStorage, console };
+function openMoney(more) {
+  const page = { ...more, LifeLedgerData: { tidy: store.tidy, update: store.update, read: state }, LifeLedgerLedger: ledger, localStorage, console };
   page.globalThis = page;
   vm.runInNewContext(moneySource(), page);
   page.LifeLedgerMoneyModule.setContext({ state, lang: () => "en" });
@@ -221,12 +221,42 @@ test("imported bills and a renamed account: the account has a time, the entries 
   const imported = ledger.importGermanBankCsv("Datum;Verwendungszweck;Betrag\n02.12.2026;Bakery;-3,00", state().ledger);
   at(100, s => { s.ledger = imported.ledger; });
   const [tx] = state().ledger.transactions, account = state().ledger.accounts[0].id;
-  assert.equal(time("ledger", "transactions", tx.id), undefined);
+  assert.equal(state().times?.ledger?.transactions, undefined, "nothing but the entry's own time");
   assert.equal(time("ledger", "accounts", account), undefined);
   at(110, s => { const next = clone(s.ledger); next.accounts[0].name = "Cash box"; s.ledger = next; });
   assert.equal(time("ledger", "accounts", account), 110);
   at(120, s => { s.ledger = ledger.removeTransaction(s.ledger, tx.id).ledger; });
   assert.equal(time("ledger", "transactions", tx.id), 120);
+});
+
+test("a transfer confirmed during an import, and the import undone, are noted although the entries keep their old own time", () => {
+  const { bank } = quickEntry(), book = clone(ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" })), [cash] = book.accounts;
+  book.accounts.push({ ...cash, id: "b", name: "Savings", icon: "bank" });
+  const row = (id, accountId, amountMinor) => ({ id, accountId, amountMinor, categoryId: book.categories.find(c => !c.isGroup).id, currency: "EUR", date: "2026-12-01", note: `Moved ${id}`, source: "manual", createdAt: 1, updatedAt: 500 * 60_000 });
+  book.transactions = [row("out", cash.id, -5000), row("in", "b", 5000)];
+  start({ ledger: ledger.normalize(book, { lang: "en" }) });
+  const reload = () => store.replaceState(store.loadState()), both = () => ["out", "in"].map(id => time("ledger", "transactions", id));
+  const own = () => state().ledger.transactions.map(tx => [tx.transfer === true, tx.updatedAt / 60_000]);
+  const linked = bank.commitImport(state().ledger, { transfers: [], new: [], matched: [], possibleDuplicates: [], skipped: [] }, { accountId: cash.id, transfers: [{ txIds: ["out", "in"] }], linkTransfersOnly: true });
+  at(700, s => { s.ledger = clone(linked.ledger); });
+  reload();
+  assert.deepEqual([own(), both()], [[[true, 500], [true, 500]], [700, 700]]);
+  at(720, s => { s.ledger = clone(bank.undoImport(s.ledger, linked.batchId).ledger); });
+  reload();
+  assert.deepEqual([own(), both()], [[[false, 500], [false, 500]], [720, 720]]);
+});
+
+test("Money sorting old imports again by its own rules is no edit", () => {
+  const book = clone(ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" }));
+  book.transactions = [{ id: "shop", accountId: book.accounts[0].id, categoryId: book.categories.find(c => c.defaultSlug === "other").id, categoryReason: "fallback: no matching category rule", amountMinor: -900, currency: "EUR",
+    date: "2026-12-01", note: "REWE SAGT DANKE", source: "import", createdAt: 1, updatedAt: 500 * 60_000 }];
+  start({ ledger: ledger.normalize(book, { lang: "en" }) });
+  minute = 800;
+  openMoney({ LifeLedgerBankImport: quickEntry().bank })();
+  written();
+  assert.equal(state().ledger.categories.find(c => c.id === state().ledger.transactions[0].categoryId).defaultSlug, "groceries");
+  assert.equal(time("ledger", "transactions", "shop"), 500);
+  assert.equal(state().times, undefined);
 });
 
 test("health and insights carry their own times", () => {
@@ -267,7 +297,8 @@ test("an entry deleted on a device whose clock is behind, and brought back: save
   at(600, s => { s.ledger = added.ledger; });
   at(610, s => { s.ledger = ledger.updateTransaction(s.ledger, id, { note: "Bakery, corrected" }, { lang: "en" }).ledger; });
   assert.equal(state().ledger.transactions[0].updatedAt, 610 * 60_000);
-  assert.equal(time(...path(id)), undefined, "the entry says it itself");
+  assert.equal(time(...path(id)), 610);
+  assert.equal(state().times?.ledger?.transactions, undefined, "the entry says it itself");
   const { ledger: without, removed, index } = ledger.removeTransaction(state().ledger, id);
   at(605, s => { s.ledger = without; });
   reload();
@@ -384,7 +415,7 @@ test("tidying the ledger does not take an unsaved change of something else with 
 });
 
 // How each part of the state changes. A part that appears in the records must be listed here, or on the short list.
-const OWN_TIMES = ["meta", "times", "health", "insights", "profile"];
+const OWN_TIMES = ["meta", "times", "health", "insights", "profile", "focusSessions"]; // a session is only ever added, with its start
 const CHANGE = {
   habits: s => { s.habits[0].name = "Run"; },
   logs: s => { s.logs[D] = { completed: [], note: "changed" }; },
@@ -394,7 +425,6 @@ const CHANGE = {
   longTermGoals: s => { s.longTermGoals = []; },
   weeklyOutputs: s => { s.weeklyOutputs.w = "changed"; },
   weeklyReviews: s => { s.weeklyReviews.w = { text: "changed" }; },
-  focusSessions: s => { s.focusSessions = []; },
   focusSettings: s => { s.focusSettings.preset = "changed"; },
   quoteSettings: s => { s.quoteSettings = { mode: "custom", items: ["changed"] }; },
   planning: s => { s.planning.phases = []; },

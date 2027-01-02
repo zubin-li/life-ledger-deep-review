@@ -2,8 +2,6 @@
 // it through a merge). An entry is "<minute since 1970>.<fingerprint of the content it belongs to>", "<minute>." for
 // something deleted; a check-in needs no fingerprint: +minute ticked, -minute unticked. An entry that does not fit
 // the content (an older version wrote or mixed it) says nothing: the time is unknown, never guessed.
-import { canonicalJson } from "./parts.js";
-
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const keysOf = value => (isObject(value) ? Object.keys(value) : []);
 // Names may come from an imported file: only own ones are read, and "__proto__" is stored as a name like any other.
@@ -13,13 +11,17 @@ const at = (object, path) => path.reduce(own, object);
 
 // ---- What has a time of its own in `times`.
 
+// JSON with the names in order, as canonicalJson() (core/parts.js) but several times as fast: a ledger has thousands of records.
+const sorted = value => (Array.isArray(value) ? `[${value.map(item => sorted(item) ?? "null").join()}]`
+  : isObject(value) ? `{${Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => `${JSON.stringify(key)}:${sorted(value[key])}`).join()}}` : JSON.stringify(value));
 // A record as text, the same on every device. Nothing there, or empty, is no record.
-const text = value => (value === undefined || value === null || value === "" ? undefined
-  : typeof value === "string" ? value : canonicalJson(value));
-// In place of the text of a record that carries its own time: that time's minute, 0 when it has none. `times` only adds
-// what the record cannot say: that it is gone, or a later time than its own.
-function ownMinute(record) {
-  const at = record?.updatedAt; // a file may hold anything
+const text = value => (value === undefined || value === null || value === "" ? undefined : sorted(value));
+// The minute some records carry themselves, such as ledger entries; 0 for the others. Pages do not always keep it up to
+// date, so what counts is the content, as for any record. It only is the earliest a later change can have, and it stands
+// where `times` has nothing later to add.
+function ownMinute(content) {
+  if (typeof content !== "string" || !content.includes('"updatedAt"')) return 0;
+  const at = JSON.parse(content).updatedAt; // a file may hold anything
   const minute = typeof at === "number" || typeof at === "string" ? Math.floor(new Date(at).getTime() / 60_000) : 0;
   return minute > 0 && minute < 2 ** 31 ? minute : 0;
 }
@@ -28,7 +30,6 @@ const each = (object, item) => Object.fromEntries(keysOf(object).map(key => [key
 // A restored file is stored as it is: whatever has the wrong shape holds no record, and must not fail the save.
 const listOf = list => (Array.isArray(list) ? list : []);
 const byId = (list, item = text) => Object.fromEntries(listOf(list).filter(record => record?.id != null).map(record => [record.id, item(record)]));
-const ownTimes = list => byId(list, ownMinute);
 const texts = object => each(object, text);
 
 // How the parts of the state that hold several records are split. Any other part, also one added later, is one record.
@@ -39,21 +40,20 @@ const SPLIT = {
   weeklyOutputs: texts,
   weeklyReviews: texts,
   reviews: texts,
-  longTermGoals: ownTimes,
-  focusSessions: ownTimes,
-  planning: planning => ({ ...(isObject(planning) && { "": ownMinute(planning) }), ...ownTimes(planning?.phases) }), // "": the plan as a whole
+  longTermGoals: byId,
+  planning: planning => { const { phases, ...plan } = isObject(planning) ? planning : {}; return { "": planning ? text(plan) : undefined, ...byId(phases) }; }, // "": the plan as a whole
   ledger: ledger => ({
     accounts: byId(ledger?.accounts),
     categories: byId(ledger?.categories),
     recurring: byId(ledger?.recurring),
     // By month and category: an old budget may have no id.
     budgets: Object.fromEntries(listOf(ledger?.budgets).filter(isObject).map(({ id, ...budget }) => [`${budget.month}/${budget.categoryId}`, text(budget)])),
-    transactions: ownTimes(ledger?.transactions),
+    transactions: byId(ledger?.transactions),
     settings: text(ledger?.settings),
   }),
 };
 // Not records, or with times of their own throughout.
-const NOT_TIMED = new Set(["meta", "times", "health", "insights", "profile"]);
+const NOT_TIMED = new Set(["meta", "times", "health", "insights", "profile", "focusSessions"]);
 const itemsOf = (part, value) => (Object.hasOwn(SPLIT, part) ? SPLIT[part](value) : text(value));
 
 // A day: each field (note, mood, reason) is a record, and so is each habit's check-in.
@@ -106,6 +106,14 @@ export function joined({ parts }) {
   return `${out}}`;
 }
 
+// Takes the records out of both lists that are plainly the same: of thousands of entries a save changes one or two.
+function leaveOutSame(was, is, name) {
+  if (!Array.isArray(was?.[name]) || !Array.isArray(is?.[name])) return;
+  const [a, b] = [was, is].map(box => box[name].map(record => JSON.stringify(record))), [inA, inB] = [new Set(a), new Set(b)];
+  was[name] = was[name].filter((_, i) => !inB.has(a[i]));
+  is[name] = is[name].filter((_, i) => !inA.has(b[i]));
+}
+
 // What differs between two snapshots, record by record: [path in `times`, content before, content after].
 function changes(before, after) {
   const found = [];
@@ -126,7 +134,9 @@ function changes(before, after) {
   }
   for (const part of new Set([...before.parts.keys(), ...after.parts.keys()])) {
     if (part === "logs" || NOT_TIMED.has(part) || before.parts.get(part) === after.parts.get(part)) continue;
-    compare(itemsOf(part, parse(before.parts.get(part))), itemsOf(part, parse(after.parts.get(part))), [part]);
+    const was = parse(before.parts.get(part)), is = parse(after.parts.get(part));
+    if (part === "ledger") leaveOutSame(was, is, "transactions");
+    compare(itemsOf(part, was), itemsOf(part, is), [part]);
   }
   return found;
 }
@@ -134,10 +144,9 @@ function changes(before, after) {
 // ---- Entries.
 
 const isTick = path => path[0] === "done";
-// 24 bits of FNV-1a; for a record with its own time, that time.
+// 24 bits of FNV-1a.
 function fingerprint(content) {
   if (content === undefined) return "";
-  if (typeof content === "number") return `o${content.toString(36)}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 0x01000193);
   return (((hash ^ (hash >>> 15)) >>> 0) & 0xffffff).toString(36);
@@ -180,13 +189,13 @@ function newTimes(before, after, times, minute) {
   for (const [path, was, is] of changes(before, after)) {
     const tick = isTick(path), old = at(times, path);
     // A time that does not fit what was there has no say, so one made up in a file does not come back.
-    const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, typeof was === "number" ? was : 0);
+    const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, ownMinute(was));
     let entry; // stays undefined when nothing is known or the record itself says it
     if (minute === null) {
       if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
     } else {
       const time = Math.max(minute, known);
-      if (typeof is !== "number" || (known && time > is)) entry = entryFor(time, is, tick);
+      if (time > ownMinute(is)) entry = entryFor(time, is, tick);
     }
     if (entry === old) continue;
     let box = out = copy(out);
@@ -217,6 +226,7 @@ export function stamp(state, before, minute, part) {
 // The content an entry at `path` belongs to.
 function contentOf(state) {
   const split = new Map();
+  let entries;
   return ([part, ...path]) => {
     if (part === "done") {
       const [habit, month, day] = path, completed = own(state.logs, month + day)?.completed;
@@ -226,16 +236,20 @@ function contentOf(state) {
       const [month, day, field] = path;
       return text(own(own(state.logs, month + day), field));
     }
-    if (!split.has(part)) split.set(part, itemsOf(part, own(state, part)));
+    if (part === "ledger" && path[0] === "transactions") { // thousands, and few are asked for: one by one
+      entries ??= new Map(listOf(own(state, part)?.transactions).filter(record => record?.id != null).map(record => [String(record.id), record]));
+      return text(entries.get(path[1]));
+    }
+    if (!split.has(part)) split.set(part, itemsOf(part, part === "ledger" ? { ...own(state, part), transactions: [] } : own(state, part)));
     return at(split.get(part), path);
   };
 }
 
-// The minute the record at `path` (as in state.times) last changed, or undefined when that is unknown or only the
-// record's own time says it.
+// The minute the record at `path` (as in state.times) last changed, or undefined when that is unknown.
 export function timeOf(state, path) {
   const entry = at(state.times, path);
-  return fits(entry, contentOf(state)(path), isTick(path)) ? minuteOf(entry) : undefined;
+  const content = contentOf(state)(path);
+  return fits(entry, content, isTick(path)) ? minuteOf(entry) : ownMinute(content) || undefined;
 }
 
 // The records were replaced or put together from `sources`: of the times those bring, each record takes the latest

@@ -1763,10 +1763,10 @@ var LifeLedgerCore = (() => {
       const minSpend = options.minSpendMinor || 1;
       const rows = (dailyRows || []).filter((row) => (row?.spendMinor || 0) >= minSpend && Number.isFinite(row.completionPercent));
       if (rows.length < 4) return null;
-      const sorted = [...rows].sort((a, b) => b.completionPercent - a.completionPercent);
-      const bucket = Math.max(1, Math.ceil(sorted.length / 3));
-      const high = sorted.slice(0, bucket);
-      const low = sorted.slice(-bucket);
+      const sorted2 = [...rows].sort((a, b) => b.completionPercent - a.completionPercent);
+      const bucket = Math.max(1, Math.ceil(sorted2.length / 3));
+      const high = sorted2.slice(0, bucket);
+      const low = sorted2.slice(-bucket);
       if (high.at(-1).completionPercent <= low[0].completionPercent) return null;
       const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
       const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
@@ -1782,10 +1782,10 @@ var LifeLedgerCore = (() => {
       const minSpend = options.minSpendMinor || 1;
       const rows = (dailyRows || []).filter((row) => (row?.spendMinor || 0) >= minSpend && Number.isFinite(row.focusMinutes));
       if (rows.length < 4) return null;
-      const sorted = [...rows].sort((a, b) => b.focusMinutes - a.focusMinutes);
-      const bucket = Math.max(1, Math.ceil(sorted.length / 3));
-      const high = sorted.slice(0, bucket);
-      const low = sorted.slice(-bucket);
+      const sorted2 = [...rows].sort((a, b) => b.focusMinutes - a.focusMinutes);
+      const bucket = Math.max(1, Math.ceil(sorted2.length / 3));
+      const high = sorted2.slice(0, bucket);
+      const low = sorted2.slice(-bucket);
       if (high.at(-1).focusMinutes <= low[0].focusMinutes) return null;
       const highAvg = Math.round(high.reduce((s, r) => s + r.spendMinor, 0) / high.length);
       const lowAvg = Math.round(low.reduce((s, r) => s + r.spendMinor, 0) / low.length);
@@ -2464,9 +2464,9 @@ var LifeLedgerCore = (() => {
       });
       const dates2 = [...spendByDate.keys()].sort();
       if (dates2.length < 4) return logs;
-      const sorted = [...dates2].sort((a, b) => spendByDate.get(a) - spendByDate.get(b));
-      const lowSpend = sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 3)));
-      const highSpend = sorted.slice(-Math.max(1, Math.ceil(sorted.length / 3)));
+      const sorted2 = [...dates2].sort((a, b) => spendByDate.get(a) - spendByDate.get(b));
+      const lowSpend = sorted2.slice(0, Math.max(1, Math.ceil(sorted2.length / 3)));
+      const highSpend = sorted2.slice(-Math.max(1, Math.ceil(sorted2.length / 3)));
       const allIds = habitIds.filter(Boolean);
       lowSpend.forEach((date) => {
         const base = logs[date] || { completed: [], mood: "\u5E73\u9759", note: "", moodReason: "" };
@@ -2644,9 +2644,9 @@ var LifeLedgerCore = (() => {
       });
       const dates2 = [...spendByDate.keys()].sort();
       if (dates2.length < 4) return focusSessions || [];
-      const sorted = [...dates2].sort((a, b) => spendByDate.get(a) - spendByDate.get(b));
-      const lowSpend = sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 3)));
-      const highSpend = sorted.slice(-Math.max(1, Math.ceil(sorted.length / 3)));
+      const sorted2 = [...dates2].sort((a, b) => spendByDate.get(a) - spendByDate.get(b));
+      const lowSpend = sorted2.slice(0, Math.max(1, Math.ceil(sorted2.length / 3)));
+      const highSpend = sorted2.slice(-Math.max(1, Math.ceil(sorted2.length / 3)));
       const sessions = (focusSessions || []).filter((s) => !String(s?.id || "").startsWith("demo-focus-align-"));
       const pushSession = (date, minutes) => {
         const startedAt = Date.parse(`${date}T10:00:00`);
@@ -3160,26 +3160,26 @@ var LifeLedgerCore = (() => {
       });
       const out = [];
       byKey.forEach((list) => {
-        let sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
-        const monthSet = new Set(sorted.map((tx) => tx.date.slice(0, 7)));
-        const variableEssential = recurringGroup(base, { ...sorted.at(-1), transactionIds: sorted.map((tx) => tx.id) }) === "fixed";
-        const slug = base.categories.find((c) => c.id === sorted[0].categoryId)?.defaultSlug || "";
-        const singleKnown = sorted.length === 1 && (variableEssential || knownSubscription(sorted[0]) || ["housing", "utilities"].includes(slug) || /insurance/.test(slug) || base.settings.fixedCategoryIds.includes(sorted[0].categoryId));
+        let sorted2 = [...list].sort((a, b) => a.date.localeCompare(b.date));
+        const monthSet = new Set(sorted2.map((tx) => tx.date.slice(0, 7)));
+        const variableEssential = recurringGroup(base, { ...sorted2.at(-1), transactionIds: sorted2.map((tx) => tx.id) }) === "fixed";
+        const slug = base.categories.find((c) => c.id === sorted2[0].categoryId)?.defaultSlug || "";
+        const singleKnown = sorted2.length === 1 && (variableEssential || knownSubscription(sorted2[0]) || ["housing", "utilities"].includes(slug) || /insurance/.test(slug) || base.settings.fixedCategoryIds.includes(sorted2[0].categoryId));
         if (monthSet.size < 2 && !singleKnown) return;
-        while (sorted.length >= 2 || singleKnown && sorted.length) {
-          let pair = singleKnown ? sorted[0] : null;
-          for (let i = 0; i < sorted.length && !pair; i += 1) {
-            for (let j = i + 1; j < sorted.length && !pair; j += 1) {
-              const days = Math.round((/* @__PURE__ */ new Date(`${sorted[j].date}T12:00:00`) - /* @__PURE__ */ new Date(`${sorted[i].date}T12:00:00`)) / 864e5);
+        while (sorted2.length >= 2 || singleKnown && sorted2.length) {
+          let pair = singleKnown ? sorted2[0] : null;
+          for (let i = 0; i < sorted2.length && !pair; i += 1) {
+            for (let j = i + 1; j < sorted2.length && !pair; j += 1) {
+              const days = Math.round((/* @__PURE__ */ new Date(`${sorted2[j].date}T12:00:00`) - /* @__PURE__ */ new Date(`${sorted2[i].date}T12:00:00`)) / 864e5);
               if (days < 25 || days > 35) continue;
-              const a0 = Math.abs(sorted[i].amountMinor);
-              const ratio = a0 ? Math.abs(sorted[j].amountMinor) / a0 : 0;
-              if (variableEssential || ratio >= 0.9 && ratio <= 1.1) pair = sorted[i];
+              const a0 = Math.abs(sorted2[i].amountMinor);
+              const ratio = a0 ? Math.abs(sorted2[j].amountMinor) / a0 : 0;
+              if (variableEssential || ratio >= 0.9 && ratio <= 1.1) pair = sorted2[i];
             }
           }
           if (!pair) return;
-          const matching = sorted.filter((tx) => variableEssential || Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
-          sorted = sorted.filter((tx) => !matching.includes(tx));
+          const matching = sorted2.filter((tx) => variableEssential || Math.abs(Math.abs(tx.amountMinor) / Math.abs(pair.amountMinor) - 1) <= 0.1);
+          sorted2 = sorted2.filter((tx) => !matching.includes(tx));
           if (matching.length > new Set(matching.map((tx) => tx.date.slice(0, 7))).size + 1) continue;
           const last = matching[matching.length - 1];
           const avg = Math.abs(matching.reduce((s, tx) => s + tx.amountMinor, 0) / matching.length);
@@ -4903,114 +4903,22 @@ var LifeLedgerCore = (() => {
     timeOf: () => timeOf,
     withOwnTimes: () => withOwnTimes
   });
-
-  // core/parts.js
-  var parts_exports = {};
-  __export(parts_exports, {
-    canonicalJson: () => canonicalJson,
-    createPartCodec: () => createPartCodec
-  });
-  var canonicalJson = (value) => JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
-  function createPartCodec(options = {}) {
-    const subtle = "subtle" in options ? options.subtle : globalThis.crypto?.subtle;
-    let known = {};
-    const hashCache = {};
-    const codec = {
-      get known() {
-        return known;
-      },
-      set known(value) {
-        known = value;
-      },
-      // The ledger/insights JSON of this moment (taken synchronously, before any await).
-      texts(source) {
-        const texts2 = {};
-        for (const name of CLOUD_PARTS) if (source[name] !== void 0) texts2[name] = JSON.stringify(source[name]);
-        return texts2;
-      },
-      async hashes(texts2) {
-        const hashes = {};
-        if (!subtle) return hashes;
-        for (const [name, text2] of Object.entries(texts2)) {
-          const cached = hashCache[name];
-          if (cached?.text === text2) {
-            hashes[name] = cached.hash;
-            continue;
-          }
-          const digest = await subtle.digest("SHA-256", new TextEncoder().encode(canonicalJson(JSON.parse(text2))));
-          const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-          hashCache[name] = { text: text2, hash };
-          hashes[name] = hash;
-        }
-        return hashes;
-      },
-      url(hashes) {
-        const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
-        return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
-      },
-      // What the cloud holds now; a reply without parts means it holds none, so older hashes are forgotten.
-      remember(body) {
-        if (!body || typeof body !== "object" || !("revision" in body)) return;
-        known = body.parts && typeof body.parts === "object" ? { ...body.parts } : {};
-      },
-      // After a pull: a part this device took over from the cloud is the cloud's part, even when tidying it on
-      // arrival (ledger normalize fills defaults) changed its text. Until this device edits it, only the reference is sent.
-      noteUnchanged(remoteState, localState) {
-        for (const name of CLOUD_PARTS) {
-          const hash = known[name];
-          if (typeof hash !== "string" || remoteState?.[name] === void 0) continue;
-          const text2 = JSON.stringify(localState[name]);
-          if (text2 === JSON.stringify(remoteState[name])) hashCache[name] = { text: text2, hash };
-        }
-      },
-      // The cloud left out the parts this device said it has: put this device's copy back.
-      unpack(body, texts2, hashes) {
-        codec.remember(body);
-        const payload = body?.payload;
-        if (!payload || typeof payload !== "object") return body;
-        for (const name of CLOUD_PARTS) {
-          const ref = payload[name];
-          if (!ref || typeof ref !== "object" || typeof ref.$part !== "string") continue;
-          if (hashes[name] !== ref.$part) throw new Error(`Cloud left out ${name} this device does not have`);
-          payload[name] = JSON.parse(texts2[name]);
-        }
-        return body;
-      },
-      // Everything except ledger/insights, taken in the same instant as the part texts.
-      core(source, texts2) {
-        return JSON.stringify(source, function(key, value) {
-          return this === source && key in texts2 ? void 0 : value;
-        });
-      },
-      // Whole state as JSON, with the parts the cloud already has replaced by their hash.
-      pack(core, texts2, hashes) {
-        let out = core.slice(0, -1);
-        for (const [name, text2] of Object.entries(texts2)) {
-          const value = typeof hashes[name] === "string" && known[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text2;
-          out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
-        }
-        return `${out}}`;
-      }
-    };
-    return codec;
-  }
-
-  // core/times.js
   var isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   var keysOf = (value) => isObject(value) ? Object.keys(value) : [];
   var own = (object, key) => isObject(object) && Object.hasOwn(object, key) ? object[key] : void 0;
   var put = (object, key, value) => Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
   var at = (object, path) => path.reduce(own, object);
-  var text = (value) => value === void 0 || value === null || value === "" ? void 0 : typeof value === "string" ? value : canonicalJson(value);
-  function ownMinute(record) {
-    const at2 = record?.updatedAt;
+  var sorted = (value) => Array.isArray(value) ? `[${value.map((item) => sorted(item) ?? "null").join()}]` : isObject(value) ? `{${Object.keys(value).sort().filter((key) => value[key] !== void 0).map((key) => `${JSON.stringify(key)}:${sorted(value[key])}`).join()}}` : JSON.stringify(value);
+  var text = (value) => value === void 0 || value === null || value === "" ? void 0 : sorted(value);
+  function ownMinute(content) {
+    if (typeof content !== "string" || !content.includes('"updatedAt"')) return 0;
+    const at2 = JSON.parse(content).updatedAt;
     const minute = typeof at2 === "number" || typeof at2 === "string" ? Math.floor(new Date(at2).getTime() / 6e4) : 0;
     return minute > 0 && minute < 2 ** 31 ? minute : 0;
   }
   var each = (object, item) => Object.fromEntries(keysOf(object).map((key) => [key, item(object[key])]));
   var listOf = (list) => Array.isArray(list) ? list : [];
   var byId = (list, item = text) => Object.fromEntries(listOf(list).filter((record) => record?.id != null).map((record) => [record.id, item(record)]));
-  var ownTimes = (list) => byId(list, ownMinute);
   var texts = (object) => each(object, text);
   var SPLIT = {
     habits: byId,
@@ -5019,9 +4927,11 @@ var LifeLedgerCore = (() => {
     weeklyOutputs: texts,
     weeklyReviews: texts,
     reviews: texts,
-    longTermGoals: ownTimes,
-    focusSessions: ownTimes,
-    planning: (planning) => ({ ...isObject(planning) && { "": ownMinute(planning) }, ...ownTimes(planning?.phases) }),
+    longTermGoals: byId,
+    planning: (planning) => {
+      const { phases, ...plan } = isObject(planning) ? planning : {};
+      return { "": planning ? text(plan) : void 0, ...byId(phases) };
+    },
     // "": the plan as a whole
     ledger: (ledger) => ({
       accounts: byId(ledger?.accounts),
@@ -5029,11 +4939,11 @@ var LifeLedgerCore = (() => {
       recurring: byId(ledger?.recurring),
       // By month and category: an old budget may have no id.
       budgets: Object.fromEntries(listOf(ledger?.budgets).filter(isObject).map(({ id, ...budget }) => [`${budget.month}/${budget.categoryId}`, text(budget)])),
-      transactions: ownTimes(ledger?.transactions),
+      transactions: byId(ledger?.transactions),
       settings: text(ledger?.settings)
     })
   };
-  var NOT_TIMED = /* @__PURE__ */ new Set(["meta", "times", "health", "insights", "profile"]);
+  var NOT_TIMED = /* @__PURE__ */ new Set(["meta", "times", "health", "insights", "profile", "focusSessions"]);
   var itemsOf = (part, value) => Object.hasOwn(SPLIT, part) ? SPLIT[part](value) : text(value);
   var fieldsOf = (log) => {
     const { completed, ...fields } = isObject(log) ? log : {};
@@ -5081,6 +4991,12 @@ var LifeLedgerCore = (() => {
     }
     return `${out}}`;
   }
+  function leaveOutSame(was, is, name) {
+    if (!Array.isArray(was?.[name]) || !Array.isArray(is?.[name])) return;
+    const [a, b] = [was, is].map((box) => box[name].map((record) => JSON.stringify(record))), [inA, inB] = [new Set(a), new Set(b)];
+    was[name] = was[name].filter((_, i) => !inB.has(a[i]));
+    is[name] = is[name].filter((_, i) => !inA.has(b[i]));
+  }
   function changes(before, after) {
     const found = [];
     const compare2 = (was, is, path) => {
@@ -5100,14 +5016,15 @@ var LifeLedgerCore = (() => {
     }
     for (const part of /* @__PURE__ */ new Set([...before.parts.keys(), ...after.parts.keys()])) {
       if (part === "logs" || NOT_TIMED.has(part) || before.parts.get(part) === after.parts.get(part)) continue;
-      compare2(itemsOf(part, parse2(before.parts.get(part))), itemsOf(part, parse2(after.parts.get(part))), [part]);
+      const was = parse2(before.parts.get(part)), is = parse2(after.parts.get(part));
+      if (part === "ledger") leaveOutSame(was, is, "transactions");
+      compare2(itemsOf(part, was), itemsOf(part, is), [part]);
     }
     return found;
   }
   var isTick = (path) => path[0] === "done";
   function fingerprint(content) {
     if (content === void 0) return "";
-    if (typeof content === "number") return `o${content.toString(36)}`;
     let hash = 2166136261;
     for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619);
     return ((hash ^ hash >>> 15) >>> 0 & 16777215).toString(36);
@@ -5141,13 +5058,13 @@ var LifeLedgerCore = (() => {
     let out = times;
     for (const [path, was, is] of changes(before, after)) {
       const tick = isTick(path), old = at(times, path);
-      const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, typeof was === "number" ? was : 0);
+      const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, ownMinute(was));
       let entry;
       if (minute === null) {
         if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
       } else {
         const time2 = Math.max(minute, known);
-        if (typeof is !== "number" || known && time2 > is) entry = entryFor(time2, is, tick);
+        if (time2 > ownMinute(is)) entry = entryFor(time2, is, tick);
       }
       if (entry === old) continue;
       let box = out = copy(out);
@@ -5172,6 +5089,7 @@ var LifeLedgerCore = (() => {
   }
   function contentOf(state2) {
     const split = /* @__PURE__ */ new Map();
+    let entries;
     return ([part, ...path]) => {
       if (part === "done") {
         const [habit, month, day] = path, completed = own(state2.logs, month + day)?.completed;
@@ -5181,13 +5099,18 @@ var LifeLedgerCore = (() => {
         const [month, day, field] = path;
         return text(own(own(state2.logs, month + day), field));
       }
-      if (!split.has(part)) split.set(part, itemsOf(part, own(state2, part)));
+      if (part === "ledger" && path[0] === "transactions") {
+        entries ??= new Map(listOf(own(state2, part)?.transactions).filter((record) => record?.id != null).map((record) => [String(record.id), record]));
+        return text(entries.get(path[1]));
+      }
+      if (!split.has(part)) split.set(part, itemsOf(part, part === "ledger" ? { ...own(state2, part), transactions: [] } : own(state2, part)));
       return at(split.get(part), path);
     };
   }
   function timeOf(state2, path) {
     const entry = at(state2.times, path);
-    return fits(entry, contentOf(state2)(path), isTick(path)) ? minuteOf(entry) : void 0;
+    const content = contentOf(state2)(path);
+    return fits(entry, content, isTick(path)) ? minuteOf(entry) : ownMinute(content) || void 0;
   }
   function follow(result, sources) {
     const content = contentOf(result), theirs = sources.map((source) => source === result ? content : contentOf(source ?? {}));
@@ -5683,6 +5606,97 @@ var LifeLedgerCore = (() => {
       state: cloneData(currentState),
       preferences: encodeBackupPreferences(storage2, { suffix })
     };
+  }
+
+  // core/parts.js
+  var parts_exports = {};
+  __export(parts_exports, {
+    canonicalJson: () => canonicalJson,
+    createPartCodec: () => createPartCodec
+  });
+  var canonicalJson = (value) => JSON.stringify(value, (_key, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
+  function createPartCodec(options = {}) {
+    const subtle = "subtle" in options ? options.subtle : globalThis.crypto?.subtle;
+    let known = {};
+    const hashCache = {};
+    const codec = {
+      get known() {
+        return known;
+      },
+      set known(value) {
+        known = value;
+      },
+      // The ledger/insights JSON of this moment (taken synchronously, before any await).
+      texts(source) {
+        const texts2 = {};
+        for (const name of CLOUD_PARTS) if (source[name] !== void 0) texts2[name] = JSON.stringify(source[name]);
+        return texts2;
+      },
+      async hashes(texts2) {
+        const hashes = {};
+        if (!subtle) return hashes;
+        for (const [name, text2] of Object.entries(texts2)) {
+          const cached = hashCache[name];
+          if (cached?.text === text2) {
+            hashes[name] = cached.hash;
+            continue;
+          }
+          const digest = await subtle.digest("SHA-256", new TextEncoder().encode(canonicalJson(JSON.parse(text2))));
+          const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          hashCache[name] = { text: text2, hash };
+          hashes[name] = hash;
+        }
+        return hashes;
+      },
+      url(hashes) {
+        const have = Object.entries(hashes).map(([name, hash]) => `${name}:${hash}`).join(",");
+        return have ? `${CLOUD_API}?have=${have}` : CLOUD_API;
+      },
+      // What the cloud holds now; a reply without parts means it holds none, so older hashes are forgotten.
+      remember(body) {
+        if (!body || typeof body !== "object" || !("revision" in body)) return;
+        known = body.parts && typeof body.parts === "object" ? { ...body.parts } : {};
+      },
+      // After a pull: a part this device took over from the cloud is the cloud's part, even when tidying it on
+      // arrival (ledger normalize fills defaults) changed its text. Until this device edits it, only the reference is sent.
+      noteUnchanged(remoteState, localState) {
+        for (const name of CLOUD_PARTS) {
+          const hash = known[name];
+          if (typeof hash !== "string" || remoteState?.[name] === void 0) continue;
+          const text2 = JSON.stringify(localState[name]);
+          if (text2 === JSON.stringify(remoteState[name])) hashCache[name] = { text: text2, hash };
+        }
+      },
+      // The cloud left out the parts this device said it has: put this device's copy back.
+      unpack(body, texts2, hashes) {
+        codec.remember(body);
+        const payload = body?.payload;
+        if (!payload || typeof payload !== "object") return body;
+        for (const name of CLOUD_PARTS) {
+          const ref = payload[name];
+          if (!ref || typeof ref !== "object" || typeof ref.$part !== "string") continue;
+          if (hashes[name] !== ref.$part) throw new Error(`Cloud left out ${name} this device does not have`);
+          payload[name] = JSON.parse(texts2[name]);
+        }
+        return body;
+      },
+      // Everything except ledger/insights, taken in the same instant as the part texts.
+      core(source, texts2) {
+        return JSON.stringify(source, function(key, value) {
+          return this === source && key in texts2 ? void 0 : value;
+        });
+      },
+      // Whole state as JSON, with the parts the cloud already has replaced by their hash.
+      pack(core, texts2, hashes) {
+        let out = core.slice(0, -1);
+        for (const [name, text2] of Object.entries(texts2)) {
+          const value = typeof hashes[name] === "string" && known[name] === hashes[name] ? JSON.stringify({ $part: hashes[name] }) : text2;
+          out += `${out.length > 1 ? "," : ""}${JSON.stringify(name)}:${value}`;
+        }
+        return `${out}}`;
+      }
+    };
+    return codec;
   }
 
   // core/sync.js

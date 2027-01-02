@@ -122,6 +122,18 @@ test("a merge that happens upon content neither device holds any more does not b
   }
 });
 
+test("an entry put together from both devices does not take the time at which one of them brought its own back", () => {
+  const entry = { id: "t", amountMinor: -300, note: "Bakery", updatedAt: 500 * 60_000 }, time = records => timeOf(records, ["ledger", "transactions", "t"]);
+  const base = on({ habits: [], logs: {}, meta: {}, ledger: { transactions: [entry] } }, 501, () => {});
+  const set = change => s => { s.ledger = { transactions: s.ledger.transactions.map(tx => ({ ...tx, ...change })) }; };
+  const edited = on(base, 610, set({ amountMinor: -400, updatedAt: 610 * 60_000 }));
+  const back = on(on(edited, 620, s => { s.ledger = { transactions: [] }; }), 630, s => { s.ledger = clone(edited.ledger); });
+  assert.equal(time(back), 630);
+  const merged = merge(base, back, on(base, 605, set({ note: "Bakery, corner", updatedAt: 605 * 60_000 })));
+  assert.deepEqual(merged.ledger.transactions.map(tx => [tx.amountMinor, tx.note]), [[-400, "Bakery, corner"]]);
+  assert.equal(time(merged), 610, "only the entry's own time is left");
+});
+
 test("the same content on both devices takes the later time that fits, also when one copy is returned early", () => {
   const base = start();
   const a = on(base, 600, note("same")), b = on(base, 660, note("same"));

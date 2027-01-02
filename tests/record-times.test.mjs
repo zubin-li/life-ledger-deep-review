@@ -83,23 +83,21 @@ test("habits, weekly goals, daily goals and reviews are timed one by one", () =>
   assert.equal(timeOf(state, ["habits", "h2"]), 110);
 });
 
-test("records with a time of their own: only that they are gone, and then that they came back, is noted", () => {
-  const state = { logs: {}, longTermGoals: [], focusSessions: [], planning: { phases: [], note: "" }, ledger: { transactions: [] } };
-  edit(state, 100, s => {
-    s.longTermGoals = [{ id: "g", updatedAt: 1 }]; s.focusSessions = [{ id: "f" }];
-    s.planning.phases = [{ id: "p" }]; s.ledger.transactions = [{ id: "t" }];
-  });
-  const paths = [["longTermGoals", "g"], ["focusSessions", "f"], ["planning", "p"], ["ledger", "transactions", "t"]];
-  assert.deepEqual(paths.map(path => timeOf(state, path)), [undefined, undefined, undefined, undefined]);
-  edit(state, 110, s => { s.longTermGoals[0].updatedAt = 2; s.ledger.transactions[0].note = "n"; });
-  assert.deepEqual(paths.map(path => timeOf(state, path)), [undefined, undefined, undefined, undefined]);
-  const kept = clone(state);
-  edit(state, 120, s => { s.longTermGoals = []; s.focusSessions = []; s.planning.phases = []; s.ledger.transactions = []; });
-  assert.deepEqual(paths.map(path => timeOf(state, path)), [120, 120, 120, 120]);
-  edit(state, 130, s => { Object.assign(s, { longTermGoals: kept.longTermGoals, focusSessions: kept.focusSessions, planning: kept.planning, ledger: kept.ledger }); });
-  assert.deepEqual(paths.map(path => timeOf(state, path)), [130, 130, 130, 130], "brought back: their own times are from before");
+test("records with a time of their own follow the same rule: theirs stands until `times` has a later one", () => {
+  const state = { logs: {}, longTermGoals: [], planning: { phases: [], note: "" }, ledger: { transactions: [] } }, at = 100 * 60_000;
+  const write = s => { s.longTermGoals = [{ id: "g", updatedAt: at }]; s.planning.phases = [{ id: "p", updatedAt: new Date(at).toISOString() }]; s.ledger.transactions = [{ id: "t", updatedAt: at }]; };
+  const times = () => [["longTermGoals", "g"], ["planning", "p"], ["ledger", "transactions", "t"]].map(path => timeOf(state, path));
+  edit(state, 100, write);
+  assert.deepEqual(times(), [100, 100, 100]);
+  assert.ok(!state.times?.longTermGoals && !state.times?.ledger && !state.times?.planning?.p, "nothing is written down twice");
+  edit(state, 110, s => { s.longTermGoals[0].title = "x"; s.planning.phases[0].name = "x"; s.ledger.transactions[0].transfer = true; });
+  assert.deepEqual(times(), [110, 110, 110], "changed by a page that left their own time as it was");
+  edit(state, 120, s => { s.longTermGoals = []; s.planning.phases = []; s.ledger.transactions = []; });
+  assert.deepEqual(times(), [120, 120, 120]);
+  edit(state, 130, write);
+  assert.deepEqual(times(), [130, 130, 130], "brought back");
   edit(state, 140, s => { s.longTermGoals = [{ id: "g", updatedAt: 140 * 60_000 }]; });
-  assert.equal(timeOf(state, ["longTermGoals", "g"]), undefined, "changed again, it says so itself");
+  assert.deepEqual([timeOf(state, ["longTermGoals", "g"]), state.times.longTermGoals.g], [140, undefined], "changed again, it says so itself");
 });
 
 test("ledger accounts, categories, fixed items and budgets are timed one by one, its settings as one", () => {
