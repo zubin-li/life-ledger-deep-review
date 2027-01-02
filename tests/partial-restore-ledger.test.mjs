@@ -88,13 +88,12 @@ test("an older file: entries stay what they are on the device they came from, wh
     old("confirmed", -45000, "other", repaid),
     old("automatic", -7000, "other", repaid),
     old("fee", -3000, "fees"), // a card fee under the saved rule, from before entries gave a reason
-    old("other-fee", -3300, "other", { note: "American Express Travel" }), // the same under Other, which opening Money looks at again
     old("missing", -9000, "credit-card", { categoryReason: "issuer: card statement missing" }),
     old("waiting", -2800, "other", { note: "Example Quux", categoryReason: "fallback: no matching category rule" }),
     old("by-hand", -2700, "other", { note: "Example Fahrschule", categorySource: "manual" }),
   ];
   theirs.meta.importBatches = [{ id: "batch", accountId: bank, createdAt: 1, newTxIds: theirs.transactions.map(tx => tx.id), merges: [], transferLinks: [{ txIds: ["confirmed", "card-side"], hadTransfer: {} }], createdAccountIds: [] }];
-  theirs.meta.noteCategoryHints = { "american express": slug(before, "fees"), "american express travel": slug(before, "other") };
+  theirs.meta.noteCategoryHints = { "american express": slug(before, "fees") };
   const source = settled(theirs), file = importedPayload(copy(olderFile(source))), storage = { getItem: () => null };
   const here = { habits: [], logs: {}, ledger: mine };
   const restored = restoredRecords({ picked: file, current: here, storage, lang: "en" });
@@ -136,6 +135,30 @@ test("accepted: an old entry without a reason is sorted by today's rules when on
   const merged = restore(mine, olderFile(settled(theirs)));
   const opened = moneyApp("2026-10-15", { habits: [], logs: {}, ledger: copy(merged) }).open().transactions.find(tx => tx.id === "ruled");
   assert.deepEqual([opened.categoryId, opened.amountMinor, !!opened.transfer], [slug(before, "education"), -2500, false]);
+});
+
+// The price of taking no rule: a real card fee under Other looks like a repayment. Changing its category does not undo
+// that, as on main; deleting it and entering it by hand does, and nothing looks at that entry again.
+test("accepted: an old card fee that only a rule of the file kept under Other becomes a transfer; entered by hand it stays an expense", () => {
+  const { before, mine: device } = devices(), theirs = copy(before), card = { ...before.accounts[0], id: "card", name: "American Express", kind: "credit" };
+  const mine = only(device, { settings: { ...device.settings, defaultCurrency: "EUR" }, accounts: [...device.accounts, card],
+    transactions: [...device.transactions, entry(before, "shop", "2026-09-01", -2300, "groceries", { accountId: "card", source: "import", categorySource: "manual" })] });
+  theirs.transactions = [entry(before, "card-fee", "2026-09-10", -3000, "other", { note: "American Express", source: "import", importBatchId: "batch" })];
+  theirs.meta.noteCategoryHints = { "american express": slug(before, "other") };
+  const spending = ledger => L.monthSummary(ledger, "2026-09").expenseMinor, was = spending(mine);
+  const money = moneyApp("2026-10-15", { habits: [], logs: {}, ledger: copy(restore(mine, olderFile(settled(theirs)))) });
+  money.open();
+  assert.equal(money.state.ledger.transactions.find(tx => tx.id === "card-fee").transfer, true);
+  assert.equal(spending(money.state.ledger), was);
+
+  const again = L.addTransaction(L.removeTransaction(money.state.ledger, "card-fee").ledger, { accountId: before.accounts[0].id, categoryId: slug(before, "fees"), amountMinor: -3000, currency: "EUR", date: "2026-09-10", note: "American Express" });
+  money.state.ledger = again.ledger;
+  for (const step of [() => {}, () => money.importStatement("card", [["12.09.2026", "Zahlung erhalten", "30,00"]])]) {
+    step(); money.open();
+    const entered = money.state.ledger.transactions.find(tx => tx.id === again.transaction.id);
+    assert.deepEqual([!!entered.transfer, entered.categoryId, entered.amountMinor], [false, slug(before, "fees"), -3000]);
+    assert.equal(spending(money.state.ledger), was - 3000);
+  }
 });
 
 test("only the accounts and categories that an added entry uses come along, as the file has them", () => {

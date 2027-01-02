@@ -2541,12 +2541,9 @@ var LifeLedgerCore = (() => {
       for (const item of theirs) if (!map.has(item.id)) map.set(item.id, item);
       return [...map.values()];
     }
-    function keepsDecision({ categories, meta }) {
+    function keepsConfirmation(meta) {
       const confirmed = new Set((meta.importBatches || []).flatMap((b) => b.transferLinks.flatMap((link) => link?.txIds || [])));
-      const other = new Set(categories.filter((c) => c.defaultSlug === "other").map((c) => c.id));
-      const ruled = (tx) => [normalizeNoteHintKey, reviewMerchantKey, merchantKey].some((key) => meta.noteCategoryHints[key(tx.note)] === tx.categoryId);
-      const cardFee = (tx) => tx.source === "import" && !tx.categoryReason && tx.amountMinor < 0 && other.has(tx.categoryId) && isCreditCardBill(tx.note) && ruled(tx);
-      return (tx) => (tx.transfer ? confirmed.has(tx.id) : cardFee(tx)) ? { ...tx, categorySource: "manual" } : tx;
+      return (tx) => tx.transfer && confirmed.has(tx.id) ? { ...tx, categorySource: "manual" } : tx;
     }
     function mergeLedgerForBackup(current, incoming, options = {}) {
       if (!incoming && !current) return void 0;
@@ -2566,7 +2563,7 @@ var LifeLedgerCore = (() => {
       const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && [null, emptyLedger()].some((raw) => shape(base) === shape(normalize(normalize(raw, options), options)));
       if (!current || pristine) return { ...add, recurring: [] };
       const known = new Set(base.transactions.map((tx) => tx.id));
-      const added = add.transactions.filter((tx) => !known.has(tx.id)).map(keepsDecision(add));
+      const added = add.transactions.filter((tx) => !known.has(tx.id)).map(keepsConfirmation(add.meta));
       const accountIds = new Set(added.flatMap((tx) => [tx.accountId, tx.transferAccountId]));
       const categoryIds = new Set(added.map((tx) => tx.categoryId));
       const mine = new Set(base.categories.map((c) => c.id));
