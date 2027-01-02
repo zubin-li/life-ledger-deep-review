@@ -93,21 +93,25 @@ for (const [name, due, friday] of [
   }
 });
 
-// Tuesday's copy has the import in its category, but nothing was due yet. Merged with Wednesday's, the item it settled stays.
-test("merging an earlier backup keeps which item an import settled, and a change made by hand", () => {
+// Tuesday's copy has the import in its category, but nothing was due yet. Restoring a dated file never changes an entry
+// that is here already: Wednesday's device keeps which item the import settled, and Tuesday's goes on as without the file.
+test("merging a backup keeps which item an import settled here, and a change made by hand here", () => {
   const L = globalThis.LifeLedgerLedger, old = several(["a", "friday"], { dates: ["2026-12-01"] });
   Object.assign(old.transactions[0], { createdAt: 1000, updatedAt: 1000 });
   const open = (today, ledger) => copy(moneyApp(today, { ledger: copy(ledger) }).open()), merge = (into, file) => copy(L.mergeLedgerForBackup(copy(into), copy(file)));
   const tuesday = open("2026-12-01", old), wednesday = open(TODAY, old);
   assert.deepEqual([tuesday, wednesday].map(ledger => ledger.transactions[0].recurringId), [undefined, "a"]);
-  for (const merged of [merge(wednesday, tuesday), merge(tuesday, wednesday), merge(merge(wednesday, tuesday), tuesday), merge(merge(tuesday, wednesday), tuesday)]) {
-    const friday = open("2026-12-04", merged);
-    assert.deepEqual(ids(friday), ["auto-friday-2026-12-04", "paid-1"]);
-    assert.deepEqual(open("2026-12-04", friday), friday, "again");
-  }
   const edited = copy(tuesday);
   Object.assign(edited.transactions[0], { note: "my note", updatedAt: 2000 });
-  for (const merged of [merge(wednesday, edited), merge(edited, wednesday)]) assert.equal(merged.transactions[0].note, "my note");
+  for (const [here, file] of [[wednesday, tuesday], [tuesday, wednesday], [wednesday, edited], [edited, wednesday]]) {
+    const merged = merge(here, file);
+    assert.deepEqual(merged.transactions, here.transactions);
+    assert.deepEqual(merge(merged, file).transactions, here.transactions, "the same file again");
+    const friday = open("2026-12-04", merged);
+    assert.deepEqual(ids(friday), ids(open("2026-12-04", here)));
+    assert.deepEqual(ids(friday).includes("auto-friday-2026-12-04"), here === wednesday);
+    assert.deepEqual(open("2026-12-04", friday), friday, "again");
+  }
 });
 
 // The rule for payments that were in the category all along is the one of before: nothing new appears in such a ledger.

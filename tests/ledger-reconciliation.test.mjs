@@ -74,7 +74,7 @@ test('missing statements name only repayment months without imported card rows a
   assert.equal(L.moneyMonth(repaired, '2026-03').expenseMinor, 800);
 });
 
-test('merchant icons share the remembered-name key and survive reload, backup scope and merge', () => {
+test('merchant icons share the remembered-name key and survive reload, backup scope and a partial restore', () => {
   const { ledger, row } = fixture();
   const note = 'Example Store — invoice 123';
   ledger.transactions = [row('2026-04-01', 'shopping', -100, note)];
@@ -82,7 +82,7 @@ test('merchant icons share the remembered-name key and survive reload, backup sc
   ledger.meta.merchantNames[key] = 'Example Store';
   let saved = L.setMerchantIcon(ledger, note, 'brand:bosch');
   saved = L.normalize(JSON.parse(JSON.stringify(L.scopeLedgerForBackup(saved))));
-  saved = L.mergeLedgerForBackup(ledger, saved);
+  saved = L.mergeLedgerForBackup(saved, ledger); // an older file without the icon, restored here
   assert.equal(saved.meta.merchantIcons[key], 'brand:bosch');
   assert.equal(L.rememberedName(saved, { note: 'Example Store — invoice 456' }), 'Example Store');
   assert.equal(L.rememberedIcon(saved, { note: 'Example Store — invoice 456' }), 'brand:bosch');

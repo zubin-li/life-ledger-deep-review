@@ -27,7 +27,7 @@ Keep `.llmedia` files private. They are portable and intentionally readable by L
 4. Check the preview: backup type, number of habits, recorded days, and export time.
 5. Choose **Restore this backup** and confirm.
 
-A complete backup replaces the records in the current browser. A day, week, or month backup merges its records into the current history. Before either operation, Life Ledger keeps the previous state as a safety copy in the same browser; **Undo last restore** restores it. It asks first: changes made since the restore that you can see on this device are undone too, except a name or photo you changed since then. Restoring, undoing and clearing load the page again when they are done.
+A complete backup replaces the records in the current browser. A day, week, or month backup merges its records into the current history. In the ledger it only adds the missing entries, with the accounts and categories they need; it brings back no budgets, fixed items or ledger settings (a device without a ledger of its own takes all but the fixed items from the file). Before either operation, Life Ledger keeps the previous state as a safety copy in the same browser; **Undo last restore** restores it. It asks first: changes made since the restore that you can see on this device are undone too, except a name or photo you changed since then. Restoring, undoing and clearing load the page again when they are done.
 
 In a synced edition a restore waits for a running sync and is not carried out when the sync does not end within ten seconds. The Mac app's cloud window also needs its server for it.
 

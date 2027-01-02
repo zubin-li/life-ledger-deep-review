@@ -45,15 +45,17 @@ test("partial ledger export excludes out-of-range undo data, personal hints and 
   assert.equal(all.meta.importBatches[0].merges[0].before.note, "PRIVATE");
   assert.equal(all.accounts[0].iban, "PRIVATE");
   assert.equal(all.transactions[0].ownerName, "PRIVATE");
+  const name = ledger.accounts[0].name;
   partial.accounts[0].name = "Updated name";
   partial.accounts[0].openingBalanceMinor = 100;
   const merged = globalThis.LifeLedgerLedger.mergeLedgerForBackup(ledger, partial);
   assert.equal(merged.accounts[0].iban, "PRIVATE");
-  assert.equal(merged.accounts[0].name, "Updated name");
-  assert.equal(merged.accounts[0].openingBalanceMinor, 100);
+  assert.equal(merged.accounts[0].name, name);
+  assert.equal(merged.accounts[0].openingBalanceMinor, 0);
   const fromOlderExport = globalThis.LifeLedgerLedger.mergeLedgerForBackup(partial, ledger);
-  assert.deepEqual(fromOlderExport.settings.ownerNames, ["PRIVATE"]);
-  assert.equal(fromOlderExport.accounts[0].iban, "PRIVATE");
+  // An older file that carries more changes nothing either.
+  assert.deepEqual(Array.from(fromOlderExport.settings.ownerNames), []);
+  assert.equal(fromOlderExport.accounts[0].iban, undefined);
   assert.deepEqual(merged.settings.ownerNames, ["PRIVATE"]);
   assert.equal(ledger.transactions.length, 2);
 });
