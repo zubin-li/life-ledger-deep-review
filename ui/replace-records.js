@@ -121,7 +121,8 @@ export function clearDevice() {
       // The record keys also when this window has never seen them: another window may have written them since, and then
       // the write is refused instead of leaving them behind.
       const { STORAGE_KEY, RESTORE_SAFETY_KEY, LOCAL_BACKUP_KEY } = pageState;
-      const records = [STORAGE_KEY, RESTORE_SAFETY_KEY, `${RESTORE_SAFETY_KEY}-history`, ...(scope === "own" ? [LOCAL_BACKUP_KEY, "life-ledger-sync-base-v1", "life-ledger-sync-base-v1-local"] : [])];
+      const records = [STORAGE_KEY, RESTORE_SAFETY_KEY, `${RESTORE_SAFETY_KEY}-history`, ...(scope === "own" ? [LOCAL_BACKUP_KEY, "life-ledger-sync-base-v1", "life-ledger-sync-base-v1-local"] : []),
+        ...(stateStorage.recordKeys || []).filter(key => goes(scope, key))]; // e.g. the sample opened in another window (#139)
       return { ...Object.fromEntries([...records, ...keys.filter(key => goes(scope, key))].map(key => [key, null])), [marks[scope]]: "1" };
     },
   });
