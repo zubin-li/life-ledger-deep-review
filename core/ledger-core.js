@@ -2809,6 +2809,8 @@
     return [...map.values()];
   }
 
+  const confirmedTransfers = ledger => new Set((ledger.meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
+
   function mergeLedgerForBackup(current, incoming, options = {}) {
     if (!incoming && !current) return undefined;
     const base = normalize(current || null, options);
@@ -2833,6 +2835,10 @@
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
       && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
     if (!current || pristine) return add;
+    // A dated file marks confirmed transfers. Where the import that confirmed one is here too, the mark would only make
+    // that import impossible to undo.
+    const here = confirmedTransfers(base), byHand = new Set(base.transactions.filter(tx => tx.categorySource === "manual").map(tx => tx.id));
+    for (const tx of add.transactions) if (tx.transfer && here.has(tx.id) && !byHand.has(tx.id)) delete tx.categorySource;
     // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
     const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
     for (const account of add.accounts) {
@@ -2883,7 +2889,7 @@
     if (options.partial) {
       // Import undo snapshots contain whole transactions, even outside the requested range. A confirmed transfer is
       // noted there only, so the entry says it itself: decided by hand, which the card rule and the pairing leave alone.
-      const confirmed = new Set((base.meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
+      const confirmed = confirmedTransfers(base);
       copy.meta = {};
       copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
       for (const account of copy.accounts) delete account.iban;
