@@ -82,14 +82,11 @@ function write(text) {
   try { stateStorage.setItem(STORAGE_KEY, text); }
   catch (error) {
     if (state.times === undefined) throw error;
-    writeLocal({ times: false });
+    const { times, ...rest } = state;
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
   }
 }
-export function writeLocal({ times = true } = {}) {
-  if (times) return write(JSON.stringify(state));
-  const { times: _, ...rest } = state;
-  stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
-}
+export function writeLocal() { write(JSON.stringify(state)); }
 // A save: notes when the records changed (minute; null: the changes are not the user's) and writes the same text
 // as writeLocal(), put together from the pieces that noting already made.
 function writeNoted(minute) {

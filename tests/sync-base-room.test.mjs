@@ -24,8 +24,8 @@ function cloudflare() {
 }
 
 let clock = Date.UTC(2026, 11, 1);
-function device(cloud, more = {}) {
-  const values = new Map(), length = key => (values.has(key) ? key.length + values.get(key).length : 0);
+function device(cloud, more = {}, values = new Map()) {
+  const length = key => (values.has(key) ? key.length + values.get(key).length : 0);
   const d = { limit: Infinity, online: true, values, used: () => [...values.keys()].reduce((sum, key) => sum + length(key), 0) };
   const localStorage = {
     getItem: key => values.get(key) ?? null,
@@ -52,6 +52,7 @@ function device(cloud, more = {}) {
   d.load();
   return d;
 }
+const times = d => JSON.stringify(d.core.store.getState().times ?? {}).length + 9; // with their name
 async function synced() {
   const cloud = cloudflare(), a = device(cloud), b = device(cloud);
   a.write("");
@@ -63,9 +64,9 @@ async function synced() {
 async function limits() {
   const [a] = await synced(), before = a.values.get(BASE).length;
   a.write(LONG);
-  const times = JSON.stringify(a.core.store.getState().times).length, all = a.used();
+  const all = a.used();
   const found = [];
-  for (let limit = all - times - 60; limit <= all + LONG.length + 60; limit += 40) found.push(limit);
+  for (let limit = all - times(a) - 60; limit <= all + LONG.length + 60; limit += 40) found.push(limit);
   assert.ok(before > 3000 && found.length > 10);
   return found;
 }
@@ -106,11 +107,9 @@ for (const [name, { there, then }] of Object.entries(CASES)) {
 
 test("where a baseline does not fit, no older one is left, and one that fits again is stored as before", async () => {
   const [a] = await synced();
-  a.limit = a.used() + 100;
   const before = a.values.get(BASE);
-  a.limit -= 0;
   assert.equal(a.write("y".repeat(60)), true);
-  a.limit = a.used() + 10;
+  a.limit = a.used() - times(a) + 10;
   await a.sync();
   assert.notEqual(a.values.get(BASE), before);
   assert.ok((a.values.get(BASE) ?? "").length < 60, "a mark, not a second copy");
@@ -122,6 +121,70 @@ test("where a baseline does not fit, no older one is left, and one that fits aga
   a.values.set(BASE, "=1:1");
   a.load();
   assert.equal(a.core.cloud.readSyncBase(), undefined);
+});
+
+test("another window's change, saved while this one uploads, is not written over to make room", async () => {
+  for (const limit of await limits()) {
+    const cloud = cloudflare();
+    let during = null;
+    const one = device(async (url, options) => { const answer = await cloud(url, options); if (options?.method === "PUT") { during?.(); during = null; } return answer; });
+    one.write("");
+    one.write("x".repeat(3000), "2026-11-01");
+    await one.sync();
+    await one.sync();
+    const two = device(cloud, {}, one.values); // the same storage
+    let kept = false;
+    one.limit = limit + 200;
+    two.limit = limit + 200;
+    if (!one.write(LONG)) continue;
+    two.load();
+    during = () => { kept = two.write("From the other window.", OTHER); };
+    await one.sync();
+    if (kept) assert.equal(JSON.parse(one.values.get(RECORDS)).logs[OTHER].note, "From the other window.", `limit ${limit}`);
+  }
+});
+
+test("where not even the mark fits it is not called saved, and is stored once there is room", async () => {
+  const a = device(cloudflare());
+  a.write("first");
+  a.limit = a.used() - times(a) + 20;
+  await a.sync();
+  assert.equal(a.said, "save.localFailed");
+  assert.equal(a.values.get(BASE), undefined);
+  a.limit = Infinity;
+  await a.sync();
+  assert.equal(a.said, "save.cloudSaved");
+  assert.equal(JSON.parse(a.values.get(BASE)).logs[DAY].note, "first");
+});
+
+test("with IndexedDB and no room for a second copy, the mark is stored instead, and the older baseline is gone", async () => {
+  const cloud = cloudflare(), disk = new Map();
+  let room = true, waiting = new Map();
+  const store = { getItem: key => waiting.get(key) ?? disk.get(key) ?? null, setItem: (key, value) => { waiting.set(key, value); }, removeItem: key => { waiting.set(key, null); },
+    async flush() {
+      for (const [key, value] of waiting) {
+        if (!room && key === BASE && value?.length > 100) return new Error("QuotaExceededError");
+        if (value === null) disk.delete(key); else disk.set(key, value);
+        waiting.delete(key);
+      }
+      return null;
+    } };
+  const a = device(cloud, { LifeLedgerStateStore: store }), b = device(cloud);
+  a.write("");
+  for (const d of [a, a, b]) await d.sync();
+  room = false;
+  a.write(LONG);
+  await a.sync();
+  assert.equal(a.said, "save.cloudSaved");
+  assert.match(disk.get(BASE), /^=/);
+  await b.sync();
+  b.write("");
+  await b.sync();
+  waiting = new Map();
+  a.load();
+  a.write("Also on A.", OTHER);
+  for (const d of [a, a, b]) await d.sync();
+  assert.deepEqual([a.note(), b.note(), b.note(OTHER)], ["", "", "Also on A."]);
 });
 
 test("with IndexedDB, a baseline that did not reach the disk is not called saved, and is tried again", async () => {

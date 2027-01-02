@@ -5220,13 +5220,12 @@ var LifeLedgerCore = (() => {
       stateStorage.setItem(STORAGE_KEY, text2);
     } catch (error) {
       if (state.times === void 0) throw error;
-      writeLocal({ times: false });
+      const { times, ...rest } = state;
+      stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
     }
   }
-  function writeLocal({ times = true } = {}) {
-    if (times) return write(JSON.stringify(state));
-    const { times: _, ...rest } = state;
-    stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+  function writeLocal() {
+    write(JSON.stringify(state));
   }
   function writeNoted(minute) {
     let text2;
@@ -6860,10 +6859,11 @@ ${b}`;
   connectSyncGate(runtime);
   var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
   var markOf = (text2) => `=${text2.length}:${crc32(new TextEncoder().encode(text2))}`;
+  var storedRecords = () => textOf(JSON.parse(stateStorage.getItem(STORAGE_KEY)));
   function storedSyncBase() {
     try {
-      const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "", own2 = stored[0] === "=" ? textOf(getState()) : "";
-      return !own2 ? stored : markOf(own2) === stored ? own2 : "";
+      const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "";
+      return stored[0] !== "=" ? stored : markOf(storedRecords()) === stored ? storedRecords() : "";
     } catch {
       return "";
     }
@@ -6875,37 +6875,41 @@ ${b}`;
       return void 0;
     }
   }
+  var putSyncBase = (value) => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
+  function markSyncBase(text2) {
+    stateStorage.removeItem(SYNC_BASE_STORAGE_KEY);
+    return storedRecords() === text2 && putSyncBase(markOf(text2));
+  }
   function writeSyncBase(text2) {
-    if (text2 === syncBaseText) return;
+    if (text2 === syncBaseText && syncBaseStored) return;
     syncBaseText = text2;
-    const put2 = (value) => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
-    try {
-      put2(text2);
-      return;
-    } catch {
-    }
-    try {
-      writeLocal({ times: false });
-      put2(text2);
-    } catch {
+    const ways = [() => putSyncBase(text2), () => {
+      stateStorage.setItem(STORAGE_KEY, storedRecords());
+      putSyncBase(text2);
+    }, () => markSyncBase(text2)];
+    syncBaseStored = ways.some((store) => {
       try {
-        stateStorage.removeItem(SYNC_BASE_STORAGE_KEY);
-        if (textOf(getState()) === text2) put2(markOf(text2));
-      } catch (error) {
-        console.warn("Sync base was not saved", error);
+        return store() !== false;
+      } catch {
+        return false;
       }
-    }
+    });
   }
   async function onDisk() {
     const error = await stateStorage.flush?.();
     if (error) throw Object.assign(error, { status: "save.localFailed" });
   }
-  var keepSyncBase = (text2) => {
+  async function keepSyncBase(text2) {
     writeSyncBase(text2);
-    return onDisk();
-  };
+    if (await stateStorage.flush?.()) {
+      markSyncBase(text2);
+      syncBaseStored = false;
+      await onDisk();
+    } else if (!syncBaseStored && textOf(getState()) === text2) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
+  }
   var textOf = (records) => JSON.stringify(withoutTimes(records));
   var syncBaseText = storedSyncBase();
+  var syncBaseStored = true;
   var roomForTimes = true;
   function forUpload(records) {
     const tooLong = cloudBaseAdapter && JSON.stringify(records).length > cloudBaseAdapter.maxStateChars;
@@ -7256,7 +7260,7 @@ ${b}`;
       } else if (result.outcome === "failure") {
         console.warn("Cloud pull failed", pullError);
         if (!authExpired) {
-          hooks.status("", pullError?.status || "save.networkRetry");
+          if (pullError) hooks.status("", pullError.status || "save.networkRetry");
           scheduleRetry();
         }
       }

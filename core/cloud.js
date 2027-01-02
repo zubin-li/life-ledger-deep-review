@@ -3,7 +3,7 @@
 // which the app connects once (status line, toasts, re-render after a cloud copy arrived, profile/prefs adoption).
 import {
   BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, cloneData, seed,
-  cloudProvider, cloudBaseConfigured,
+  cloudProvider, cloudBaseConfigured, STORAGE_KEY,
 } from "./config.js";
 import { stateStorage, getState, replaceState, writeLocal, save, connectSyncGate } from "./store.js";
 import { encodeBackupPreferences } from "./preferences.js";
@@ -54,39 +54,45 @@ connectSyncGate(runtime);
 
 // The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
 const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
-// Where there is no room for a second copy of the records: a mark that this device's own are the base, as they are right
-// after a sync. Any change made since breaks it.
+// Where there is no room for a second copy of the records: a mark that the stored ones are the base, as they are right
+// after a sync. Any change stored since breaks it.
 const markOf = text => `=${text.length}:${crc32(new TextEncoder().encode(text))}`;
+const storedRecords = () => textOf(JSON.parse(stateStorage.getItem(STORAGE_KEY)));
 function storedSyncBase() { // read at the start, before anything changes the records
   try {
-    const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "", own = stored[0] === "=" ? textOf(getState()) : "";
-    return !own ? stored : markOf(own) === stored ? own : "";
+    const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "";
+    return stored[0] !== "=" ? stored : markOf(storedRecords()) === stored ? storedRecords() : "";
   } catch { return ""; }
 }
 export function readSyncBase() {
   try { return syncBaseText ? JSON.parse(syncBaseText) : undefined; } catch { return undefined; }
 }
+const putSyncBase = value => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
+function markSyncBase(text) {
+  stateStorage.removeItem(SYNC_BASE_STORAGE_KEY); // an older base must not stay: this device's text would later pass for a new edit
+  return storedRecords() === text && putSyncBase(markOf(text));
+}
+// Whole; else with the times, which are an extra, taken out of the stored records; else as a mark.
 export function writeSyncBase(text) {
-  if (text === syncBaseText) return;
+  if (text === syncBaseText && syncBaseStored) return;
   syncBaseText = text;
-  const put = value => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
-  try { put(text); return; } catch { /* no room */ }
-  try { writeLocal({ times: false }); put(text); } catch { // the times are an extra, the base is not
-    // An older base must not stay: this device's text would later pass for a new edit. Without one, both sides are merged.
-    try { stateStorage.removeItem(SYNC_BASE_STORAGE_KEY); if (textOf(getState()) === text) put(markOf(text)); }
-    catch (error) { console.warn("Sync base was not saved", error); }
-  }
+  const ways = [() => putSyncBase(text), () => { stateStorage.setItem(STORAGE_KEY, storedRecords()); putSyncBase(text); }, () => markSyncBase(text)];
+  syncBaseStored = ways.some(store => { try { return store() !== false; } catch { return false; } });
 }
 async function onDisk() {
   const error = await stateStorage.flush?.();
   if (error) throw Object.assign(error, { status: "save.localFailed" });
 }
-// A sync is done once its base is on disk.
-const keepSyncBase = text => { writeSyncBase(text); return onDisk(); };
+// A sync is done once its base is on disk. Records edited meanwhile are uploaded next, and bring a base of their own.
+async function keepSyncBase(text) {
+  writeSyncBase(text);
+  if (await stateStorage.flush?.()) { markSyncBase(text); syncBaseStored = false; await onDisk(); }
+  else if (!syncBaseStored && textOf(getState()) === text) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
+}
 // The times (core/times.js) are an extra and travel with the records where there is room. So they take no part in what
 // counts as uploaded, nor in the base above: a copy that had to go up without them is not uploaded again and again.
 const textOf = records => JSON.stringify(withoutTimes(records));
-let syncBaseText = storedSyncBase();
+let syncBaseText = storedSyncBase(), syncBaseStored = true;
 let roomForTimes = true; // false once the cloud refused a copy with them as too large, until the app is opened again
 function forUpload(records) {
   const tooLong = cloudBaseAdapter && JSON.stringify(records).length > cloudBaseAdapter.maxStateChars;
@@ -459,7 +465,7 @@ async function pullOnce() {
       console.warn("Cloud pull failed", pullError);
       // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
       if (!authExpired) {
-        hooks.status("", pullError?.status || "save.networkRetry");
+        if (pullError) hooks.status("", pullError.status || "save.networkRetry"); // a first upload says itself why it failed
         scheduleRetry();
       }
     }
