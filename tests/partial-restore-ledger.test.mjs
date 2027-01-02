@@ -88,12 +88,13 @@ test("an older file: entries stay what they are on the device they came from, wh
     old("confirmed", -45000, "other", repaid),
     old("automatic", -7000, "other", repaid),
     old("fee", -3000, "fees"), // a card fee under the saved rule, from before entries gave a reason
+    old("other-fee", -3300, "other", { note: "American Express Travel" }), // the same under Other, which opening Money looks at again
     old("missing", -9000, "credit-card", { categoryReason: "issuer: card statement missing" }),
     old("waiting", -2800, "other", { note: "Example Quux", categoryReason: "fallback: no matching category rule" }),
     old("by-hand", -2700, "other", { note: "Example Fahrschule", categorySource: "manual" }),
   ];
   theirs.meta.importBatches = [{ id: "batch", accountId: bank, createdAt: 1, newTxIds: theirs.transactions.map(tx => tx.id), merges: [], transferLinks: [{ txIds: ["confirmed", "card-side"], hadTransfer: {} }], createdAccountIds: [] }];
-  theirs.meta.noteCategoryHints = { "american express": slug(before, "fees") };
+  theirs.meta.noteCategoryHints = { "american express": slug(before, "fees"), "american express travel": slug(before, "other") };
   const source = settled(theirs), file = importedPayload(copy(olderFile(source))), storage = { getItem: () => null };
   const here = { habits: [], logs: {}, ledger: mine };
   const restored = restoredRecords({ picked: file, current: here, storage, lang: "en" });
@@ -102,14 +103,17 @@ test("an older file: entries stay what they are on the device they came from, wh
   const shown = ledger => Object.fromEntries(ledger.transactions.filter(tx => files.has(tx.id))
     .map(tx => [tx.id, [!!tx.transfer, tx.transferAccountId || "", tx.categoryId, tx.categoryReason || "", tx.amountMinor]]));
 
+  const added = ledger => ledger.transactions.filter(tx => tx.accountId === "card").map(tx => [tx.date, tx.amountMinor, !!tx.transfer]);
+
   // The card's statement comes later: what was paid back, a repayment of no known amount, and no purchase before them.
-  const steps = [() => {}, money => money.importStatement("card", [["12.09.2026", "Zahlung erhalten", "450,00", "EUR"], ["13.09.2026", "Zahlung erhalten", "30,00", "EUR"]]),
-    money => money.importStatement("card", [["01.09.2026", "Example Shop", "-20,00", "EUR"]])];
+  const steps = [() => {}, money => money.importStatement("card", [["12.09.2026", "Zahlung erhalten", "450,00"], ["13.09.2026", "Zahlung erhalten", "30,00"]]),
+    money => money.importStatement("card", [["01.09.2026", "Example Shop", "-20,00"]])];
   const run = state => { const money = app(state); return steps.map(step => { const preview = step(money); money.open(); return { preview, ledger: copy(money.state.ledger) }; }); };
   const there = run({ habits: [], logs: {}, ledger: source }), arrived = run(restored.records);
   for (const at of steps.keys()) {
     assert.deepEqual(shown(arrived[at].ledger), shown(there[at].ledger), `step ${at}`);
     assert.deepEqual(arrived[at].preview, there[at].preview, `preview of step ${at}`);
+    assert.deepEqual(added(arrived[at].ledger), added(there[at].ledger), `imported rows of step ${at}`);
     assert.equal(shown(arrived[at].ledger).confirmed[0], true);
     assert.deepEqual(shown(arrived[at].ledger).fee, [false, "", slug(before, "fees"), "", -3000]);
   }

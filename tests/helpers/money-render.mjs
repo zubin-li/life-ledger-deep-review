@@ -37,10 +37,11 @@ export function moneyApp(today, state, lang = "en") {
   };
   // Imports a statement the way the wizard does, with everything the preview has ticked on its own. Money is open.
   app.importStatement = (accountId, rows) => {
-    const csv = ["Date;Payee;Amount;Currency", ...rows.map(row => row.join(";"))].join("\n");
+    const csv = ["Buchungstag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck;Betrag;Waehrung", ...rows.map(([date, payee, amount]) => [date, payee, payee, amount, "EUR"].join(";"))].join("\n");
     const parsed = globalThis.LifeLedgerBankImport.parseStatement(csv);
     page.ui.import = { accountId, parsedFiles: [{ name: "statement.csv", parsed, mapping: { ...parsed.guessedMapping }, accountId, sourceId: `statement-${accountId}` }], ownerName: "", skipPending: true };
     page.rebuildImportPlan();
+    if (page.ui.import.rows.some((row, i) => row.payee !== rows[i][1])) throw new Error("the statement was not read as written");
     const preview = { new: page.ui.import.plan.new.length, transfers: page.ui.import.plan.transfers.map(item => item.txId).filter(Boolean) };
     page.importCommitClick();
     page.ui.import = null;
