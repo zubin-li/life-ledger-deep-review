@@ -69,7 +69,8 @@ test("checked-in UI bundle is byte-identical to rebuild; bundle + classic page s
   assert.deepEqual((await readdir(new URL("../public/ui/", import.meta.url))).sort(), files.map(f => basename(f.path)).sort());
   let gzipBytes = 0;
   for (const file of files) {
-    assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), `${basename(file.path)} is stale; run npm run build:ui`);
+    // Not deepEqual: on a stale bundle it works out the whole difference, which took many gigabytes.
+    assert.ok((await readFile(file.path)).equals(file.contents), `${basename(file.path)} is stale; run npm run build:ui`);
     gzipBytes += gzipSync(file.contents).length;
   }
   const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
@@ -84,7 +85,7 @@ test("checked-in UI bundle is byte-identical to rebuild; bundle + classic page s
 // Money donuts only: pie + tooltip + graphic + canvas. Full ECharts was 336 KB gz; measured 157 KB gz 2026-12-22.
 test("checked-in chart bundle is byte-identical to rebuild and within 165 KiB gzip", async () => {
   const [file] = (await buildCharts()).outputFiles;
-  assert.deepEqual(await readFile(file.path), Buffer.from(file.contents), "echarts.lite.js is stale; run npm run build:ui");
+  assert.ok((await readFile(file.path)).equals(file.contents), "echarts.lite.js is stale; run npm run build:ui");
   assert.ok(gzipSync(file.contents).length <= 165 * 1024, `chart bundle gzip ${gzipSync(file.contents).length} exceeds 165 KiB`);
 });
 

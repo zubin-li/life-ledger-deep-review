@@ -87,14 +87,14 @@ test("so does restoring a transfer that gives no reason", () => {
   assert.deepEqual(byId(undone.ledger), byId(first));
 });
 
-test("a transfer edited by hand, on the other device or on both, stays so when its file is restored here", () => {
+// An entry that is here already is never changed by a dated file; where it is missing, it comes with the edit.
+test("a transfer edited by hand on another device comes with its edit, and leaves the one here as it is", () => {
   const { bank, ledger } = source(["bank", "card"]), { id } = ledger.transactions.find(row => row.accountId === bank);
   ledger.transactions.find(row => row.id === id).updatedAt -= 1000; // imported a second before the edit
-  const edited = copy(L.updateTransaction(ledger, id, { categoryId: ledger.categories.find(c => c.defaultSlug === "fees").id, note: "my note" }).ledger);
-  for (const here of [ledger, edited]) {
-    const tx = restored(exported("day", edited), copy(here)).transactions.find(row => row.id === id);
-    assert.deepEqual([tx.transfer, tx.categorySource, tx.note], [true, "manual", "my note"]);
-  }
+  const edited = copy(L.updateTransaction(ledger, id, { categoryId: ledger.categories.find(c => c.defaultSlug === "fees").id, note: "my note" }).ledger), file = exported("day", edited);
+  for (const here of [ledger, edited]) assert.deepEqual(byId(restored(file, copy(here))), byId(here));
+  const tx = restored(file).transactions.find(row => row.id === id);
+  assert.deepEqual([tx.transfer, tx.categorySource, tx.note], [true, "manual", "my note"]);
 });
 
 test("a confirmed transfer deleted here comes back from its file, also one without a time of change", () => {

@@ -1453,13 +1453,34 @@
     return transactions.length ? { ledger: current, transactions } : null;
   }
 
-  /** Idempotent: post monthly recurring templates once their day-of-month has arrived. */
-  function autoPostDueMonthlyRecurring(ledger, options = {}) {
+  // What is due without the imports that only now got their category, less one item for each of those. Weekly items
+  // choose first, as only an entry of their week fits; then the item due first, then by id.
+  function dueBesidesMoved(before, ledger, options) {
+    const was = new Map(before.transactions.map(tx => [tx.id, tx.categoryId]));
+    const inOrder = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+    const moved = ledger.transactions.filter(tx => was.has(tx.id) && was.get(tx.id) !== tx.categoryId).sort(inOrder);
+    return (autoPostDueMonthlyRecurring(before, options)?.transactions || [])
+      .map(tx => ({ tx, rec: ledger.recurring.find(rec => rec.id === tx.recurringId) }))
+      .sort((a, b) => (b.rec.cadence === "weekly") - (a.rec.cadence === "weekly") || a.tx.date.localeCompare(b.tx.date) || a.rec.id.localeCompare(b.rec.id))
+      .filter(({ tx, rec }) => {
+        const at = moved.findIndex(paid => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid, rec, tx.date) : transactionFulfillsRecurring(paid, rec, tx.date.slice(0, 7)));
+        // The import keeps the item's id, like a bank row that replaces a posted entry: it settles no other one later.
+        // One step newer: a merge prefers it to the same entry without the id, but never to one changed by hand.
+        const [paid] = at < 0 ? [] : moved.splice(at, 1);
+        if (paid) Object.assign(paid, { recurringId: rec.id, updatedAt: (Number(paid.updatedAt) || 0) + 1 });
+        return at < 0;
+      }).map(({ tx }) => tx);
+  }
+
+  /** Idempotent: post monthly recurring templates once their day-of-month has arrived.
+   *  `before`: the ledger as it was before old imports got today's categories in this opening (#114). */
+  function autoPostDueMonthlyRecurring(ledger, { before, ...options } = {}) {
     const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(new Date());
     const ym = monthKey(today);
     const dayNum = Number(today.slice(8, 10));
     let current = normalize(ledger, options);
-    const posted = [];
+    const posted = before ? dueBesidesMoved(before, current, options) : [];
+    current.transactions.push(...posted);
     const postOne = (rec, date, stableId) => {
       const accountId = rec.accountId || current.accounts.find(a => !a.archived)?.id;
       if (!accountId || !rec.categoryId) return;
@@ -1523,7 +1544,7 @@
       current = result.ledger;
       posted.push(entry || result.transaction);
     });
-    return posted.length ? { ledger: current, transactions: posted } : null;
+    return posted.length || before ? { ledger: current, transactions: posted } : null;
   }
 
   /** Compare average daily spend on great-mood vs low-mood days (mood values are canonical zh keys). */
@@ -2791,25 +2812,19 @@
     return logs;
   }
 
-  function mergeById(left, right, { newerWins = false } = {}) {
-    const map = new Map((left || []).filter(Boolean).map(item => [item.id, item]));
-    (right || []).filter(Boolean).forEach(item => {
-      // An entry changed here after the backup was made keeps the newer change (M3-24).
-      const mine = map.get(item.id);
-      if (newerWins && Number(mine?.updatedAt) > Number(item.updatedAt || 0)) return;
-      map.set(item.id, { ...item });
-    });
+  // What `theirs` has and `mine` lacks, after mine; a record on both sides stays as it is in mine.
+  function addMissing(mine, theirs) {
+    const map = new Map(mine.map(item => [item.id, item]));
+    for (const item of theirs) if (!map.has(item.id)) map.set(item.id, item);
     return [...map.values()];
   }
 
-  function mergeBudgetsByMonthCategory(left, right) {
-    const map = new Map();
-    (left || []).filter(Boolean).forEach(b => map.set(`${b.month}:${b.categoryId}`, { ...b }));
-    (right || []).filter(Boolean).forEach(b => map.set(`${b.month}:${b.categoryId}`, { ...b }));
-    return [...map.values()];
+  // That a person had confirmed a transfer stood in the file's import history, which stays out of this ledger. Decided
+  // by hand says the same for a transfer: neither opening Money nor a later import looks at it again.
+  function keepsConfirmation(meta) {
+    const confirmed = new Set((meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
+    return tx => tx.transfer && confirmed.has(tx.id) ? { ...tx, categorySource: "manual" } : tx;
   }
-
-  const confirmedTransfers = ledger => new Set((ledger.meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
 
   function mergeLedgerForBackup(current, incoming, options = {}) {
     if (!incoming && !current) return undefined;
@@ -2833,42 +2848,27 @@
       });
     };
     const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length
-      && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
-    if (!current || pristine) return add;
-    // A dated file marks confirmed transfers. Where the import that confirmed one is here too, the mark would only make
-    // that import impossible to undo. An edit by hand has a later time and is taken with its mark.
-    const here = confirmedTransfers(base), mine = new Map(base.transactions.map(tx => [tx.id, tx]));
-    for (const tx of add.transactions) if (here.has(tx.id) && mine.has(tx.id) && mine.get(tx.id).updatedAt === tx.updatedAt) tx.categorySource = mine.get(tx.id).categorySource;
-    // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
-    const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
-    for (const account of add.accounts) {
-      if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
-    }
+      && !(base.meta.importBatches || []).length
+      // Money starts from emptyLedger(), without fixed categories. Twice: normalize settles on the second pass.
+      && [null, emptyLedger()].some(raw => shape(base) === shape(normalize(normalize(raw, options), options)));
+    // A part of the ledger never brings fixed items: they post money by themselves.
+    if (!current || pristine) return { ...add, recurring: [] };
+    // Restoring a day, week or month only adds: the missing entries, and what they need of accounts and categories.
+    const known = new Set(base.transactions.map(tx => tx.id));
+    const added = add.transactions.filter(tx => !known.has(tx.id)).map(keepsConfirmation(add.meta));
+    const accountIds = new Set(added.flatMap(tx => [tx.accountId, tx.transferAccountId]));
+    const categoryIds = new Set(added.map(tx => tx.categoryId));
+    // A group comes along only with a category that is missing here. Groups have no parent, so one step is enough.
+    const mine = new Set(base.categories.map(c => c.id));
+    for (const c of add.categories) if (categoryIds.has(c.id) && !mine.has(c.id)) categoryIds.add(c.parentId);
     return {
       ...base,
-      settings: { ...base.settings, ...add.settings,
-        ownerNames: [...new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
-        fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map(s => [`${s.currency}:${s.merchantKey}`, s])).values()],
-        subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map(s => [subscriptionKey(s), s])).values()],
-      },
-      meta: { ...base.meta,
-        noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
-        merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
-        merchantIcons: { ...base.meta.merchantIcons, ...add.meta.merchantIcons },
-        recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
-        aiTried: [...new Set([...(base.meta.aiTried || []), ...(add.meta.aiTried || [])])].slice(-5000),
-        dismissedRecurringKeys: [...new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
-        // Earlier imports stay undoable after the merge (M3-23).
-        importBatches: mergeById(base.meta.importBatches || [], add.meta.importBatches || []),
-      },
-      accounts: mergeById(base.accounts, add.accounts),
-      categories: mergeById(base.categories, add.categories),
-      transactions: mergeById(base.transactions, add.transactions, { newerWins: true }).sort((a, b) => {
+      accounts: addMissing(base.accounts, add.accounts.filter(a => accountIds.has(a.id))),
+      categories: addMissing(base.categories, add.categories.filter(c => categoryIds.has(c.id))),
+      transactions: addMissing(base.transactions, added).sort((a, b) => {
         const byDate = String(a.date).localeCompare(String(b.date));
         return byDate || String(a.id).localeCompare(String(b.id));
       }),
-      budgets: mergeBudgetsByMonthCategory(base.budgets, add.budgets),
-      recurring: mergeById(base.recurring, add.recurring),
     };
   }
 
@@ -2889,7 +2889,7 @@
     if (options.partial) {
       // Import undo snapshots contain whole transactions, even outside the requested range. A confirmed transfer is
       // noted there only, so the entry says it itself: decided by hand, which the card rule and the pairing leave alone.
-      const confirmed = confirmedTransfers(base);
+      const confirmed = new Set((base.meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
       copy.meta = {};
       copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
       for (const account of copy.accounts) delete account.iban;
