@@ -4008,7 +4008,7 @@
     const s = String(text ?? "").trim();
     if (!s) return null;
     const v = /^\d*[.,]?\d+$/.test(s) ? Number(s.replace(",", ".")) : NaN;
-    return v > 0 ? v : NaN;
+    return v > 0 && Number.isFinite(v) ? v : NaN;
   }
 
   function categoryUsed(ledger, id) {

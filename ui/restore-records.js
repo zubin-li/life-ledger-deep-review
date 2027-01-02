@@ -26,6 +26,7 @@ export const restorePendingImport = () => askedOnce(async () => {
   const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
   if (!picked) return;
   if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
+  if (olderFiles()) { void window.appAlert(olderFilesText()); return; }
   // A complete file without plans or a ledger takes the sample's too, the user's own entries in them included (#140).
   const dropped = core().restore.droppedWithSample({ picked, current: readData(), sampleShown: isDemoWorkspaceActive() });
   const drops = dropped.length ? `\n\n${tr(dropped.length > 1 ? "backup.sampleDropsBoth" : dropped[0] === "ledger" ? "backup.sampleDropsLedger" : "backup.sampleDropsPlanning")}` : "";

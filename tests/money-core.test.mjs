@@ -178,7 +178,7 @@ test("parseRateInput: an empty field uses the stored rate, a typed rate must be 
   assert.equal(raw.parseRateInput(" 1.08 "), 1.08);
   assert.equal(raw.parseRateInput("0.0065"), 0.0065);
   assert.equal(raw.parseRateInput("162"), 162);
-  for (const bad of ["0,9.", "1,0,2", "0", "0,00", "-1", "-0,9", "1e3", "0x1", "Infinity", "abc", "1.", ",", "1 2"]) {
+  for (const bad of ["0,9.", "1,0,2", "0", "0,00", "-1", "-0,9", "1e3", "0x1", "Infinity", "abc", "1.", ",", "1 2", "9".repeat(400)]) {
     assert.ok(Number.isNaN(raw.parseRateInput(bad)), bad);
   }
 });

@@ -205,3 +205,30 @@ test("CloudBase: a cloud copy that cannot be read is never replaced by an upload
   assert.deepEqual(await cloud.stored(), unreadable);
   assert.equal(a.read().logs["2026-03-03"].note, "local");
 });
+
+// The merge lends this device's ledger to a cloud copy without one, so the two must not count as equal.
+test("CloudBase: a ledger the cloud copy does not have is uploaded, also when that copy is newer", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(a.core.ledger?.emptyLedger?.() || {}), transactions: [{ id: "t1", amountMinor: -500 }] }; });
+  await a.sync();
+  const { ledger, ...older } = plain(await cloud.stored());
+  assert.ok(ledger, "the ledger was in the cloud");
+  await a.core.cloud.cloudBaseAdapter.putState({ ...older, meta: { ...older.meta, updatedAt: clock + 1000 } });
+  assert.equal(await a.core.cloud.push({ force: true }), true);
+  assert.deepEqual((await cloud.stored()).ledger?.transactions?.map(t => t.id), ["t1"]);
+});
+
+test("CloudBase: an upload hands the page the merged profile, not the cloud's older one", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => { data.profile = { name: "Alice", avatar: "", updatedAt: 2000 }; });
+  await a.sync();
+  await b.sync();
+  const seen = [];
+  b.core.cloud.connect({ adoptRemote: payload => { seen.push(payload?.profile?.name); } });
+  b.edit(data => { data.profile = { name: "Bob", avatar: "", updatedAt: 1000 }; }); // B's clock is behind A's
+  assert.equal(await b.core.cloud.push(), true);
+  assert.deepEqual(seen, ["Bob"]);
+  assert.equal((await cloud.stored()).profile.name, "Bob");
+});

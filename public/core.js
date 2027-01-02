@@ -3630,7 +3630,7 @@ var LifeLedgerCore = (() => {
       const s = String(text ?? "").trim();
       if (!s) return null;
       const v = /^\d*[.,]?\d+$/.test(s) ? Number(s.replace(",", ".")) : NaN;
-      return v > 0 ? v : NaN;
+      return v > 0 && Number.isFinite(v) ? v : NaN;
     }
     function categoryUsed(ledger, id) {
       return ledger.transactions.some((tx) => tx.categoryId === id) || ledger.budgets.some((b) => b.categoryId === id) || ledger.recurring.some((r) => r.categoryId === id);
@@ -6145,18 +6145,19 @@ var LifeLedgerCore = (() => {
     try {
       if (cloudProvider === "cloudbase") {
         const remote = await cloudBaseAdapter.getState();
-        let remoteText = "";
+        let remoteText = "", lacksLedger = false;
         if (remote) {
           const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
           if (!remoteState) throw new Error("Unreadable cloud copy");
           remoteText = JSON.stringify(remoteState);
+          lacksLedger = remote.payload.ledger === void 0;
           const before = getState();
           if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
-          hooks.adoptRemote(remote.payload, { full: true });
+          hooks.adoptRemote(getState(), { full: true });
         }
         const state2 = getState();
         const sentText2 = JSON.stringify(state2);
-        if (sentText2 !== remoteText) await cloudBaseAdapter.putState(state2);
+        if (sentText2 !== remoteText || lacksLedger && state2.ledger !== void 0) await cloudBaseAdapter.putState(JSON.parse(sentText2));
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);

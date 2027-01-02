@@ -59,7 +59,7 @@ test("clearing this device names every record key, not only those this window ha
     // This window started before the sample was opened in another one: it only knows its own records.
     stateStorage: { backend: "indexeddb", keys: () => ["life-ledger-v1"], recordKeys, replaceAll: async build => { written = build(); return false; } },
   });
-  Object.assign(globalThis.LifeLedgerCore, { restore: {} });
+  Object.assign(globalThis.LifeLedgerCore, { restore: { droppedWithSample() {} } });
   globalThis.document = { querySelectorAll: () => [], body: {}, createElement: () => ({ setAttribute() {}, remove() {} }), documentElement: { append() {} } };
   globalThis.addEventListener = globalThis.removeEventListener = () => {};
   const { clearDevice } = await import("../ui/replace-records.js");

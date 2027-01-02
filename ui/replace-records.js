@@ -61,7 +61,7 @@ export function showNoticeAfterReload() {
 }
 
 // Right after an update a cache may still serve an older core.js or state-store.js next to this file.
-export const olderFiles = () => !pageState.stateStorage.replaceAll || !globalThis.LifeLedgerCore.restore || !pageState.coreCloud.pause;
+export const olderFiles = () => !pageState.stateStorage.replaceAll || !globalThis.LifeLedgerCore.restore?.droppedWithSample || !pageState.coreCloud.pause;
 export const olderFilesText = () => languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.");
 
 // Everything that can refuse comes first, so that a refusal has changed nothing. prepare(): whatever has to be waited
