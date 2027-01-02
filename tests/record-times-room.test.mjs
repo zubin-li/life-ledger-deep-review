@@ -9,13 +9,24 @@ globalThis.sessionStorage = globalThis.localStorage;
 globalThis.location = { search: "" };
 globalThis._tcbEnv = { LIFE_LEDGER_SYNC_PROVIDER: "cloudbase", TCB_ENV_ID: "example-env", TCB_ACCESS_KEY: "public-key" };
 let held = null, uploads = 0;
+// As the SDK does it: update() writes field by field, command.set() replaces a field as one, command.remove() drops it.
+class Command { constructor(value) { this.value = value; } }
+const command = { set: value => new Command(clone(value)), remove: () => new Command() };
+const isBox = value => value !== null && typeof value === "object" && !Array.isArray(value);
+function write(box, next) {
+  for (const [key, value] of Object.entries(next)) {
+    if (value instanceof Command) { if (value.value === undefined) delete box[key]; else box[key] = value.value; }
+    else if (isBox(value)) write(isBox(box[key]) ? box[key] : box[key] = {}, value);
+    else if (value !== undefined) box[key] = clone(value);
+  }
+}
 const collection = {
   where: () => ({ limit: () => ({ get: async () => ({ data: held ? [clone(held)] : [] }) }) }),
-  doc: () => ({ update: async next => { uploads += 1; held = { ...held, ...clone(next) }; } }),
+  doc: () => ({ update: async next => { uploads += 1; write(held, next); } }),
   add: async next => { uploads += 1; held = { _id: "1", ...clone(next) }; return { id: "1" }; },
 };
 const session = { user: { id: "user" }, session: { access_token: "example" } };
-globalThis.cloudbase = { init: () => ({ auth: { getSession: async () => ({ data: session, error: null }) }, database: () => ({ collection: () => collection }) }) };
+globalThis.cloudbase = { init: () => ({ auth: { getSession: async () => ({ data: session, error: null }) }, database: () => ({ command, collection: () => collection }) }) };
 let minute = 1;
 Date.now = () => minute * 60_000;
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -34,10 +45,10 @@ const pull = async () => { assert.equal((await cloud.pull()).outcome, "loaded");
 const length = records => JSON.stringify(records).length;
 // A device whose records, with their times, are `over` characters longer than CloudBase takes.
 async function device(over) {
-  held = null;
   cloud.writeSyncBase("");
   store.replaceState({ ...clone(seed), logs: { [D]: { completed: [], note: "first" } }, meta: { updatedAt: 1 } });
-  await cloud.pull(); // nothing there yet: the first upload
+  if (held) held.payload = clone(store.getState());
+  await cloud.pull(); // the first time nothing is there yet, and it uploads
   cloud.runtime.clearPendingPushTimer();
   edit(600, s => { s.logs[D] = { ...s.logs[D], note: "n" }; s.reviews[2026] = "r"; });
   edit(610, s => { s.reviews[2026] = "r".repeat(MAX + over - length(s) - 50); });
@@ -90,6 +101,26 @@ test("records that just fit take their times along; too long without them as wel
   assert.equal(said.at(-1), "save.networkRetry");
   assert.equal(uploads, 0);
   cloud.runtime.clearPendingPushTimer();
+});
+
+test("a time that had to stay out leaves no older one behind in the cloud", async () => {
+  await device(-1000);
+  const ticked = on => s => { s.logs[D] = { ...s.logs[D], completed: on ? ["walk"] : [] }; };
+  edit(620, ticked(true));
+  assert.equal(await cloud.push(), true);
+  const TICK = ["done", "walk", "2026-12", "-31"];
+  assert.equal(timeOf(held.payload, TICK), 620);
+  store.getState().meta.filler += "x".repeat(1000);
+  for (const [when, on] of [[700, false], [800, true]]) {
+    edit(when, ticked(on));
+    assert.equal(await cloud.push(), true);
+    assert.equal(held.payload.times, undefined);
+  }
+  assert.deepEqual(held.payload.logs[D].completed, ["walk"]);
+  cloud.writeSyncBase("");
+  store.replaceState({ ...clone(seed), meta: { updatedAt: 1 } });
+  await pull();
+  assert.deepEqual([store.getState().logs[D].completed, timeOf(store.getState(), TICK)], [["walk"], undefined]);
 });
 
 test.after(() => setImmediate(() => process.exit()));

@@ -143,7 +143,11 @@
 
       const collection = database.collection(COLLECTION);
       if (documentId) {
-        await collection.doc(documentId).update({ payload, updatedAt });
+        // update() writes field by field and leaves what the payload lacks. The times of each record's last change
+        // (core/times.js) are replaced as one, or an old one would stay and could fit again later.
+        const { set, remove } = database.command;
+        const times = payload.times === undefined ? remove() : set(payload.times);
+        await collection.doc(documentId).update({ payload: { ...payload, times }, updatedAt });
       } else {
         const result = await collection.add({ ownerId, payload, updatedAt });
         documentId = result?.id || result?._id || "";
