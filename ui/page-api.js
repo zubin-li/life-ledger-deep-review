@@ -1,6 +1,7 @@
 // The page's one explicit API for the classic page scripts (public/*.js) and the browser tests, replacing the
 // hundreds of bare global names the old public/app.js published. New code imports the modules instead.
 import { pageState } from "./page.js";
+import { chooseWeek } from "./week-follow.js";
 import { tr } from "./i18n.js";
 import { isoDate, parseDate, monthKey, versionFor, periodTargetFor, isoWeekKey } from "../core/model.js";
 import { getLog, activeHabits, dailyHabits, focusTodayStats } from "./habit-model.js";
@@ -36,7 +37,7 @@ export function publishPageApi() {
 // Mac menu "Today": each page goes back to its own today, not only the Today page's day (M7-25).
 function goToTodayIn(view) {
   const now = new Date();
-  if (view === "week") { pageState.selectedWorkspaceWeek = isoWeekKey(now); renderWeeklyWorkspace(); return; }
+  if (view === "week") { chooseWeek(isoWeekKey(now)); return; }
   if (view === "timeline") { pageState.timelineCursor = new Date(now.getFullYear(), now.getMonth(), 1, 12); renderAll(); return; }
   if (view === "ledger") { openLedgerDay(isoDate(now)); return; }
   goToToday();
