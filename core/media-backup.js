@@ -42,14 +42,17 @@
     }
   }
 
-  function photoManifestEntry(photo, blob) {
-    if (blob.size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+  const isPicture = type => !type || /^(image\/|application\/octet-stream)/i.test(type);
+
+  function photoManifestEntry(photo, size, type) {
+    // Nothing the reader would refuse: it would refuse the whole file.
+    if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES || !isPicture(photo.contentType)) throw new Error("Invalid media record");
     return {
       id: photo.id,
       backupId: photo.backupId || photo.id,
       date: photo.date,
-      contentType: photo.contentType || blob.type || "application/octet-stream",
-      size: blob.size,
+      contentType: photo.contentType || type || "application/octet-stream",
+      size,
       width: photo.width || 0,
       height: photo.height || 0,
       createdAt: photo.createdAt || 0,
@@ -60,21 +63,24 @@
   // be packed as a "photo" that never opens again (M2-19).
   async function readPhoto(photo, fetcher) {
     const response = await fetcher(photo.url, { credentials: "same-origin" });
+    // The cloud still lists the photo, but its file is gone for good: no content. Nothing else may pass for that.
+    if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
     if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
     const blob = await response.blob();
-    const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
-    if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+    if (!isPicture(response.headers?.get?.("content-type") || blob.type)) throw new Error(`Unable to read photo ${photo.id}`);
     return blob;
   }
 
-  async function inspectPhoto(photo, fetcher = fetch) {
-    return photoManifestEntry(photo, await readPhoto(photo, fetcher));
-  }
-
-  async function writeBundle(sink, backup, photos, fetcher = fetch) {
-    const photoMeta = [];
-    for (const photo of photos) {
-      photoMeta.push(await inspectPhoto(photo, fetcher));
+  // A photo whose url turns out to have no content stays out and is added to `empty`, for the caller to ask about. A
+  // caller without `empty` cannot ask (an older page from a cache): it gets an error and no file.
+  async function writeBundle(sink, backup, listed, fetcher = fetch, empty) {
+    const photoMeta = [], photos = [];
+    // An entry brings either `read()` (a Blob) with its `size` known beforehand, or a `url`.
+    for (const photo of listed) {
+      const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
+      if (!size && !photo.read && empty) { empty.push(photo); continue; }
+      photoMeta.push(photoManifestEntry(photo, size, type));
+      photos.push(photo);
     }
     const manifest = {
       format: FORMAT,
@@ -90,9 +96,9 @@
     await sink.write(manifestBytes);
     for (let index = 0; index < photos.length; index += 1) {
       const photo = photos[index];
-      const blob = await readPhoto(photo, fetcher);
+      const blob = photo.read ? await photo.read() : await readPhoto(photo, fetcher);
       try {
-        if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
+        if (blob?.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
         await copyBlobInChunks(blob, sink);
       } finally {
         // Each photo blob is scoped to one loop iteration so export stays bounded.
@@ -110,9 +116,9 @@
     }
   }
 
-  async function createBundle(backup, photos, fetcher = fetch) {
+  async function createBundle(backup, photos, fetcher = fetch, empty) {
     const chunks = [];
-    await writeBundle({ write: async chunk => chunks.push(chunk) }, backup, photos, fetcher);
+    await writeBundle({ write: async chunk => chunks.push(chunk) }, backup, photos, fetcher, empty);
     return new Blob(chunks, { type: "application/x-life-ledger-media" });
   }
 
@@ -186,6 +192,7 @@
   }
 
   root.LifeLedgerMediaBackup = {
+    NAMES_MISSING: true, // takes `empty`; ui/backup.js exports only with a core that does
     FORMAT,
     MAGIC_TEXT,
     STREAM_CHUNK_BYTES,

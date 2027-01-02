@@ -4199,14 +4199,15 @@ var LifeLedgerCore = (() => {
         throw new Error("Unsupported media backup");
       }
     }
-    function photoManifestEntry(photo, blob) {
-      if (blob.size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+    const isPicture = (type) => !type || /^(image\/|application\/octet-stream)/i.test(type);
+    function photoManifestEntry(photo, size, type) {
+      if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES || !isPicture(photo.contentType)) throw new Error("Invalid media record");
       return {
         id: photo.id,
         backupId: photo.backupId || photo.id,
         date: photo.date,
-        contentType: photo.contentType || blob.type || "application/octet-stream",
-        size: blob.size,
+        contentType: photo.contentType || type || "application/octet-stream",
+        size,
         width: photo.width || 0,
         height: photo.height || 0,
         createdAt: photo.createdAt || 0
@@ -4214,19 +4215,22 @@ var LifeLedgerCore = (() => {
     }
     async function readPhoto(photo, fetcher) {
       const response = await fetcher(photo.url, { credentials: "same-origin" });
+      if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
       if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
       const blob = await response.blob();
-      const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();
-      if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
+      if (!isPicture(response.headers?.get?.("content-type") || blob.type)) throw new Error(`Unable to read photo ${photo.id}`);
       return blob;
     }
-    async function inspectPhoto(photo, fetcher = fetch) {
-      return photoManifestEntry(photo, await readPhoto(photo, fetcher));
-    }
-    async function writeBundle(sink, backup, photos, fetcher = fetch) {
-      const photoMeta = [];
-      for (const photo of photos) {
-        photoMeta.push(await inspectPhoto(photo, fetcher));
+    async function writeBundle(sink, backup, listed, fetcher = fetch, empty2) {
+      const photoMeta = [], photos = [];
+      for (const photo of listed) {
+        const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
+        if (!size && !photo.read && empty2) {
+          empty2.push(photo);
+          continue;
+        }
+        photoMeta.push(photoManifestEntry(photo, size, type));
+        photos.push(photo);
       }
       const manifest = {
         format: FORMAT,
@@ -4242,9 +4246,9 @@ var LifeLedgerCore = (() => {
       await sink.write(manifestBytes);
       for (let index = 0; index < photos.length; index += 1) {
         const photo = photos[index];
-        const blob = await readPhoto(photo, fetcher);
+        const blob = photo.read ? await photo.read() : await readPhoto(photo, fetcher);
         try {
-          if (blob.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
+          if (blob?.size !== photoMeta[index].size) throw new Error(`Invalid media record for photo ${photo.id}`);
           await copyBlobInChunks(blob, sink);
         } finally {
         }
@@ -4259,9 +4263,9 @@ var LifeLedgerCore = (() => {
         offset += bytes.byteLength;
       }
     }
-    async function createBundle(backup, photos, fetcher = fetch) {
+    async function createBundle(backup, photos, fetcher = fetch, empty2) {
       const chunks = [];
-      await writeBundle({ write: async (chunk) => chunks.push(chunk) }, backup, photos, fetcher);
+      await writeBundle({ write: async (chunk) => chunks.push(chunk) }, backup, photos, fetcher, empty2);
       return new Blob(chunks, { type: "application/x-life-ledger-media" });
     }
     async function isBundle(file) {
@@ -4328,6 +4332,8 @@ var LifeLedgerCore = (() => {
       return manifest;
     }
     root.LifeLedgerMediaBackup = {
+      NAMES_MISSING: true,
+      // takes `empty`; ui/backup.js exports only with a core that does
       FORMAT,
       MAGIC_TEXT,
       STREAM_CHUNK_BYTES,
@@ -7037,6 +7043,11 @@ var LifeLedgerCore = (() => {
         mediaRestoring: "\u6B63\u5728\u6062\u590D\u7167\u7247\u2026\u2026",
         mediaDayFull: "\u5176\u4F59\u5185\u5BB9\u5DF2\u6062\u590D\uFF1B\u6709 {n} \u5F20\u7167\u7247\u6CA1\u6709\u6062\u590D\uFF0C\u56E0\u4E3A\u90A3\u4E00\u5929\u5DF2\u7ECF\u6709 3 \u5F20\u7167\u7247\u3002",
         mediaInvalid: "\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u7167\u7247\u5907\u4EFD\u3002\u8BF7\u9009\u62E9 Life Ledger \u5BFC\u51FA\u7684 .llmedia \u6587\u4EF6\u3002",
+        diskFull: "\u78C1\u76D8\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u6CA1\u6709\u4FDD\u5B58\u3002",
+        deviceFull: "\u672C\u673A\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u8BB0\u5F55\u6CA1\u6709\u6539\u52A8\u3002",
+        mediaBroken: "\u8FD9\u4E2A\u7167\u7247\u5907\u4EFD\u8BFB\u4E0D\u51FA\u6765\uFF0C\u6216\u5728\u4F60\u786E\u8BA4\u4E4B\u540E\u53D8\u8FC7\u3002\u8BB0\u5F55\u6CA1\u6709\u6539\u52A8\u3002\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002",
+        mediaKept: "\u5DF2\u7ECF\u5B58\u8FDB\u53BB\u7684\u56FE\u7247\u4F1A\u4FDD\u7559\uFF0C\u518D\u8BD5\u4E00\u6B21\u4E0D\u4F1A\u91CD\u590D\u3002",
+        photosEmpty: "\u6709 {n} \u5F20\u7167\u7247\u5728\u8FD9\u53F0\u8BBE\u5907\u4E0A\u5DF2\u7ECF\u6CA1\u6709\u5185\u5BB9\uFF0C\u5E26\u4E0D\u4E0A\u3002\u65E5\u671F\uFF1A{days}\u3002\u5982\u679C\u8981\u66FF\u6362\u65E7\u5907\u4EFD\uFF0C\u91CC\u9762\u53EF\u80FD\u8FD8\u6709\u5B83\u4EEC\u3002\u4ECD\u8981\u5BFC\u51FA\u5176\u4F59\u5185\u5BB9\u5417\uFF1F",
         summary: "{scope} \xB7 {habits} \u4E2A\u4E60\u60EF \xB7 {days} \u5929\u8BB0\u5F55 \xB7 \u5BFC\u51FA\u4E8E {date}",
         scopeAll: "\u5B8C\u6574\u5907\u4EFD",
         scopePartial: "\u90E8\u5206\u5907\u4EFD",
@@ -7844,6 +7855,11 @@ var LifeLedgerCore = (() => {
         mediaRestoring: "Restoring photos\u2026",
         mediaDayFull: "Everything else was restored; {n} photo(s) were left out because that day already has three photos.",
         mediaInvalid: "This photo backup could not be read. Choose a .llmedia file exported by Life Ledger.",
+        diskFull: "The disk is full. Nothing was saved.",
+        deviceFull: "This device is out of space. Your records were not changed.",
+        mediaBroken: "This photo backup could not be read, or it changed after you confirmed. Your records are unchanged. Choose the file again.",
+        mediaKept: "Pictures already stored stay; trying again adds none twice.",
+        photosEmpty: "{n} photo(s) no longer have any content on this device and cannot be included. Date: {days}. An older backup that you replace may still hold them. Export everything else?",
         summary: "{scope} \xB7 {habits} habits \xB7 {days} recorded days \xB7 exported {date}",
         scopeAll: "Complete backup",
         scopePartial: "Partial backup",
@@ -8651,6 +8667,11 @@ var LifeLedgerCore = (() => {
         mediaRestoring: "Fotos werden wiederhergestellt \u2026",
         mediaDayFull: "Alles andere wurde wiederhergestellt; {n} Foto(s) fehlen, weil dieser Tag schon drei Fotos hat.",
         mediaInvalid: "Diese Fotosicherung konnte nicht gelesen werden. W\xE4hle eine von Life Ledger exportierte .llmedia-Datei.",
+        diskFull: "Nicht genug Speicherplatz auf dem Datentr\xE4ger. Es wurde nichts gespeichert.",
+        deviceFull: "Nicht genug Speicherplatz auf diesem Ger\xE4t. Deine Eintr\xE4ge wurden nicht ge\xE4ndert.",
+        mediaBroken: "Diese Fotosicherung ist nicht lesbar oder wurde nach deiner Best\xE4tigung ge\xE4ndert. Deine Eintr\xE4ge sind unver\xE4ndert. Bitte die Datei erneut w\xE4hlen.",
+        mediaKept: "Bereits gespeicherte Bilder bleiben; ein neuer Versuch f\xFCgt keines doppelt hinzu.",
+        photosEmpty: "{n} Foto(s) haben auf diesem Ger\xE4t keinen Inhalt mehr und k\xF6nnen nicht mit. Datum: {days}. Eine \xE4ltere Sicherung, die du ersetzt, enth\xE4lt sie vielleicht noch. Alles andere exportieren?",
         summary: "{scope} \xB7 {habits} Gewohnheiten \xB7 {days} Tage mit Eintr\xE4gen \xB7 exportiert {date}",
         scopeAll: "Vollst\xE4ndige Sicherung",
         scopePartial: "Teilsicherung",
@@ -8979,7 +9000,6 @@ var LifeLedgerCore = (() => {
     bytesToBase64: () => bytesToBase64,
     crc32: () => crc32,
     createBackup: () => createBackup,
-    decodeNativeOpenBackupPayload: () => decodeNativeOpenBackupPayload,
     exportRange: () => exportRange,
     importDayCount: () => importDayCount,
     importedPayload: () => importedPayload,
@@ -9407,18 +9427,6 @@ ${b}`;
     for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
     return out;
   }
-  function decodeNativeOpenBackupPayload(buffer) {
-    const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
-    if (bytes.length < 3 || bytes[0] !== 1) throw new Error("invalid-bridge-frame");
-    const nameLength = bytes[1] | bytes[2] << 8;
-    const nameStart = 3;
-    const nameEnd = nameStart + nameLength;
-    if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
-    const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
-    const data2 = bytes.subarray(nameEnd);
-    const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
-    return { name, file: new File([data2], name, { type }) };
-  }
   var CRC_TABLE = (() => {
     const table = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -9447,7 +9455,7 @@ ${b}`;
         let offset = 0;
         while (offset < chunk.byteLength) {
           const slice = chunk.subarray(offset, offset + chunkSize);
-          await bridge.writeChunk(handle, bytesToBase64(slice));
+          await bridge.writeChunk(handle, bridge.rawBytes ? slice : bytesToBase64(slice));
           crc = crc32(slice, crc);
           offset += slice.byteLength;
         }
@@ -9455,8 +9463,22 @@ ${b}`;
       async close() {
         if (closed) return;
         closed = true;
-        verifyNativeChecksum(await bridge.closeWrite(handle), crc);
-      }
+        try {
+          verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc);
+        } catch (error) {
+          try {
+            await bridge.abortWrite?.(handle);
+          } catch {
+          }
+          throw error;
+        }
+      },
+      // Only the Mac has one. There close() replaces the old file, so a failed export must not call it.
+      abort: bridge.abortWrite && (async () => {
+        if (closed) return;
+        closed = true;
+        await bridge.abortWrite(handle);
+      })
     };
   }
   async function androidReadSource(bridge, uri) {
@@ -9468,16 +9490,16 @@ ${b}`;
     return {
       length,
       async read(maxLength) {
-        while (pending.byteLength < maxLength) {
+        if (pending.byteLength < maxLength) {
           const chunk = await bridge.readChunk(handle, maxLength);
-          if (chunk.done) break;
-          const bytes = base64ToBytes(chunk.data);
-          if (!bytes.byteLength) break;
-          crc = crc32(bytes, crc);
-          const next = new Uint8Array(pending.byteLength + bytes.byteLength);
-          next.set(pending);
-          next.set(bytes, pending.byteLength);
-          pending = next;
+          if (!chunk.done) {
+            const bytes = bridge.rawBytes ? chunk.data : base64ToBytes(chunk.data);
+            crc = crc32(bytes, crc);
+            const next = new Uint8Array(pending.byteLength + bytes.byteLength);
+            next.set(pending);
+            next.set(bytes, pending.byteLength);
+            pending = next;
+          }
         }
         const take = pending.subarray(0, Math.min(maxLength, pending.byteLength));
         pending = pending.subarray(take.byteLength);

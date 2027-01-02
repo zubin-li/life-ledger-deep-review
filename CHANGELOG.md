@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Mac app, local workspace: photo backups (`.llmedia`) no longer have the 160 MB limit. They are saved and opened in small pieces, a failed or interrupted save leaves the file it was replacing as it was, a full disk or full device is reported as such, and a damaged file is reported as a bad photo backup. A month of photos is no longer held in memory at once, and a photo or record that was changed in the file after the preview is not restored (both also on Android). Stored photos that have lost their content are named before a photo backup is written; it then goes without them or not at all, and never makes an unreadable file (on every platform). The file format is unchanged; JSON imports stay limited to 50 MB.
+- Backup: when a second file is chosen while the first is still being read, the one chosen last is shown and restored. The first could take its place when it was ready. Clearing the choice or closing the dialog stops it too, and the question before a restore names the file.
 - Backup: day, week and month files now say which transfers you had confirmed. After a restore, a confirmed card repayment stays a transfer instead of counting as an expense when the card's statement is missing. Files exported before stay as they are.
 
 ## [2.3.11] - 2027-01-02 (Mac 3.3.11)

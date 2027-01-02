@@ -2,6 +2,7 @@
 // records". What the records become is decided in core/restore.js; replaceAndReload() writes it in one step.
 import { readData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
+import { atEnd, chunkBridge, holdImport, photoSeal, readSeals } from "./backup.js";
 import { pageState } from "./page.js";
 import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
 import { noticeAfterReload, olderFiles, olderFilesText, orSayWhy, replaceAndReload } from "./replace-records.js";
@@ -17,7 +18,7 @@ let asking = false;
 async function askedOnce(work) {
   if (asking) return;
   asking = true;
-  try { await work(); } finally { asking = false; }
+  try { await work(); } finally { asking = false; holdImport(); }
 }
 
 // Kept after a failed try: the photos that try added are the file's, not the user's additions to the sample.
@@ -30,7 +31,8 @@ export const restorePendingImport = () => askedOnce(async () => {
   // A complete file without plans or a ledger takes the sample's too, the user's own entries in them included (#140).
   const dropped = core().restore.droppedWithSample({ picked, current: readData(), sampleShown: isDemoWorkspaceActive() });
   const drops = dropped.length ? `\n\n${tr(dropped.length > 1 ? "backup.sampleDropsBoth" : dropped[0] === "ledger" ? "backup.sampleDropsLedger" : "backup.sampleDropsPlanning")}` : "";
-  if (!await window.appConfirm(`${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${drops}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
+  holdImport(media?.androidUri);
+  if (!await window.appConfirm(`${pageState.backupImportView.name}\n\n${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${drops}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
   let settings, left = 0;
   await orSayWhy(replaceAndReload({
     // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are
@@ -55,30 +57,46 @@ export const restorePendingImport = () => askedOnce(async () => {
 
 // Returns how many photos were left out: a day that already holds three must not stop the rest (M2-18).
 async function restorePhotos(media) {
-  let skipped = 0, source;
+  let skipped = 0, stored = 0, source;
   const restoreOne = async (photo, blob) => {
-    try { await pageState.photoMemories.restorePhoto(photo, blob); } catch (error) {
+    try { await pageState.photoMemories.restorePhoto(photo, blob); return 1; } catch (error) {
       if (error?.code !== "PHOTO_DAY_LIMIT") throw error;
       skipped += 1;
+      return 0;
     }
   };
+  const broken = cause => { throw Object.assign(new Error("media backup unreadable or changed", { cause }), { broken: true }); };
+  const fromFile = work => work.catch(broken);
   try {
     if (media?.androidImport && media?.androidUri) {
-      const { parseBundlePreview, parseBundleStream } = window.LifeLedgerMediaBackup;
-      const read = () => core().backup.androidReadSource(window.LifeLedgerAndroidBackup, media.androidUri);
+      const { parseBundleStream } = window.LifeLedgerMediaBackup;
+      const open = () => fromFile(core().backup.androidReadSource(chunkBridge(), media.androidUri));
+      // The picked file can be rewritten in place: it must still be what was read for the preview.
+      const confirmed = (now, before) => { if (JSON.stringify(now) !== JSON.stringify(before)) broken(); };
       // The whole file is checked before the first photo is written.
-      source = await read();
-      await parseBundlePreview(source, source.length);
-      await source.close();
-      source = await read();
-      const parsed = await parseBundleStream(source, source.length);
-      for (const entry of parsed.entries) await restoreOne(entry.photo, await entry.readBlob());
-      await source.close(); // surfaces a native checksum mismatch; the finally below only cleans up
+      source = await open();
+      const checked = await fromFile(readSeals(source));
+      await fromFile(source.close()); // a native checksum mismatch shows here
+      confirmed([checked.manifest, checked.seals], [media.manifest, media.seals]);
+      source = await open();
+      const parsed = await fromFile(parseBundleStream(source, source.length));
+      confirmed(parsed.manifest, media.manifest);
+      for (const [index, entry] of parsed.entries.entries()) {
+        const blob = await fromFile(entry.readBlob());
+        // Compared before it is stored: a restore only adds photos, so a wrong one would stay.
+        confirmed(await fromFile(photoSeal(blob)), media.seals[index]);
+        stored += await restoreOne(entry.photo, blob);
+      }
+      await fromFile(atEnd(source));
+      await fromFile(source.close());
     } else {
       for (const entry of media?.entries || []) await restoreOne(entry.photo, entry.blob);
     }
   } catch (error) {
-    throw Object.assign(error, { notice: tr("backup.mediaInvalid") });
+    // Mac: the file is fine when it is this device's photo library that is full; no record has been written yet.
+    const full = pageState.desktopBridge && error?.code === "PHOTO_LOCAL_FULL";
+    const why = tr(error?.broken ? "backup.mediaBroken" : full ? "backup.deviceFull" : "backup.mediaInvalid");
+    throw Object.assign(error, { notice: stored ? `${why}\n${tr("backup.mediaKept")}` : why });
   } finally { await source?.close().catch(() => {}); }
   return skipped;
 }

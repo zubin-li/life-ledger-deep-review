@@ -34,6 +34,8 @@ In the Tauri local window, JSON backup export/import uses native macOS file dial
 - Export writes the same JSON backup data you already get in browser mode.
 - Import reads selected JSON and runs the existing validation/preview/restore flow.
 - Canceling a file dialog is treated as cancellation, not an error.
+- Media backups (`.llmedia`) cross between the page and the app in small pieces and have no size limit; JSON imports stay limited to 50 MB. The page never passes a path: only the file dialogs name a file.
+- An export is written to a temporary file in the same folder and replaces the chosen file only when it is complete and its checksum matches.
 
 Choosing an iCloud Drive folder in the save/open dialog is supported as **file backup**. This is not real-time sync, conflict resolution, or automatic two-way merge.
 

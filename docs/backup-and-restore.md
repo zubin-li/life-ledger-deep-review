@@ -33,7 +33,9 @@ In a synced edition a restore waits for a running sync and is not carried out wh
 
 The importer validates the structure before changing anything and accepts both the current versioned backup format and JSON files exported by earlier beta releases. Files larger than 50 MB are rejected in the browser as a safety limit.
 
-For a `.llmedia` restore, use the same Import tab. Life Ledger restores the month's records and then puts the compressed photos back: into your own private R2 bucket in a Cloudflare deployment, or onto the device in the local editions. Re-importing the same media backup is idempotent and does not duplicate photos. Media bundles larger than 160 MB are rejected.
+For a `.llmedia` restore, use the same Import tab. Life Ledger restores the month's records and then puts the compressed photos back: into your own private R2 bucket in a Cloudflare deployment, or onto the device in the local editions. Re-importing the same media backup is idempotent and does not duplicate photos. A `.llmedia` file has no size limit. The Mac app's local workspace writes and reads it in small pieces; the browser editions and the Mac app's cloud window assemble an export in memory, so a very large one needs that much free memory. Mac app 3.3.10 and earlier reject media bundles larger than 160 MB.
+
+When the disk is full, the Mac app says so and leaves the file you were replacing as it was (replacing a backup needs free space for the new file next to the old one). If the app is force-quit or the power fails during a save, a hidden `.life-ledger-backup-*.tmp` file can stay beside it; it is safe to delete.
 
 ## What local-only means
 

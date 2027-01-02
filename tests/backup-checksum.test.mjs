@@ -58,3 +58,22 @@ test("export fails when native wrote different bytes than JS sent", async () => 
   await sink.write(payload);
   await sink.close();
 });
+
+test("one read returns one native chunk, and the whole file still arrives with its checksum", async () => {
+  const payload = bytes('{"habits":[],"logs":{}}');
+  const bridge = () => {
+    let offset = 0;
+    return {
+      documentLength: async () => ({ length: payload.length }),
+      openRead: async () => ({ handle: 1 }),
+      readChunk: async () => {
+        const part = payload.subarray(offset, offset + 4);
+        offset += part.length;
+        return { done: !part.length, data: bytesToBase64(part) };
+      },
+      closeRead: async () => ({ checksum: String(crc32(payload)) }),
+    };
+  };
+  assert.equal((await (await androidReadSource(bridge(), "content://x")).read(100)).byteLength, 4);
+  assert.equal(await readTextSource(await androidReadSource(bridge(), "content://x")), '{"habits":[],"logs":{}}');
+});

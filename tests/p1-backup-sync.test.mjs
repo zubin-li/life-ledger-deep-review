@@ -23,7 +23,7 @@ test("M2-17: a partial restore adds to the same day instead of replacing it, and
 });
 
 test("M7-4: the Mac bridge sends the backup under the payload argument the native command expects", () => {
-  assert.match(read("src-tauri/src/lib.rs"), /invoke\("save_backup_json", \{ payload \}\)/);
+  assert.match(read("desktop/mac/backup-bridge.js"), /invoke\("save_backup_json", \{ payload \}\)/);
 });
 
 test("ARCH-7: every JSON backup the app writes can be imported again (same 50 MB ceiling)", () => {
