@@ -251,3 +251,52 @@ for (const way of ["upload", "download"]) test(`CloudBase: a payment the cloud h
   assert.deepEqual(a.read().ledger.transactions, [payment("t1")]);
   assert.deepEqual((await cloud.stored()).ledger.transactions, [payment("t1")], "the cloud copy is complete again");
 });
+
+// The reader also retires the early "Cash" account once it holds only copies of a real account's import. Those
+// payments are complete: left out on purpose, so they must not come back beside the real ones and count twice.
+for (const way of ["upload", "download"]) test(`CloudBase: retired duplicate payments do not come back by an ${way}`, async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  const account = (id, name, icon) => ({ id, name, kind: "checking", currency: "EUR", icon, openingBalanceMinor: 0, archived: false });
+  const imported = (id, accountId) => ({ ...payment(id), accountId, source: "import", bankId: "B-1" });
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}),
+    accounts: [account("cash", "Cash", "wallet"), account("a1", "Bank", "bank")],
+    transactions: [imported("copy", "cash"), imported("real", "a1")] }; });
+  await a.sync(); // uploaded before any page cleaned the ledger up
+  const stored = plain(await cloud.stored());
+  assert.equal(stored.ledger.transactions.length, 2, "the cloud holds the list before the clean-up");
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1000 } });
+  if (way === "upload") assert.equal(await a.core.cloud.push({ force: true }), true);
+  else { await a.core.cloud.pull(); await a.core.cloud.push({ force: true }); }
+  assert.deepEqual(a.read().ledger.transactions.map(t => t.id), ["real"]);
+  assert.deepEqual((await cloud.stored()).ledger.transactions.map(t => t.id), ["real"]);
+});
+
+test("CloudBase: a payment deleted here does not return from a device that still has it, when the cloud's copy is incomplete", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1"), payment("t2")] }; });
+  await a.sync();
+  await b.sync();
+  const stored = plain(await cloud.stored());
+  delete stored.ledger.transactions[0].note;
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1e9 } }); // A's clock is behind
+  a.edit(data => { data.ledger.transactions = data.ledger.transactions.filter(t => t.id !== "t1"); });
+  await a.sync();
+  assert.deepEqual((await cloud.stored()).ledger.transactions.map(t => t.id), ["t2"]);
+  await b.sync();
+  for (const d of [a, b]) assert.deepEqual(d.read().ledger.transactions.map(t => t.id), ["t2"]);
+});
+
+test("CloudBase: an upload with nothing new writes nothing", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1")] }; });
+  await a.sync();
+  let writes = 0;
+  const adapter = a.core.cloud.cloudBaseAdapter, put = adapter.putState;
+  adapter.putState = (...args) => { writes += 1; return put.apply(adapter, args); };
+  await a.core.cloud.push({ force: true });
+  await a.core.cloud.push({ force: true });
+  assert.equal(writes, 0);
+});

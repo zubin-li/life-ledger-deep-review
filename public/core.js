@@ -3697,6 +3697,7 @@ var LifeLedgerCore = (() => {
     root.LifeLedgerLedger = {
       parseMoneyInput,
       parseRateInput,
+      validTransaction,
       merchantKey,
       guessCategory,
       learnCategoryRule,
@@ -5504,10 +5505,10 @@ var LifeLedgerCore = (() => {
     };
     if (remotePayload.ledger !== void 0) {
       merged.ledger = cloneDataFn(globalThis.LifeLedgerLedger?.normalize(remotePayload.ledger) || remotePayload.ledger);
-      const listed = remotePayload.ledger?.transactions;
-      if (Array.isArray(listed) && merged.ledger.transactions?.length < listed.length) {
+      const listed = remotePayload.ledger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction;
+      if (Array.isArray(listed) && valid && merged.ledger.transactions?.length < listed.length) {
         const read = new Set(merged.ledger.transactions.map((tx) => tx.id));
-        const unread = new Set(listed.map((tx) => tx?.id).filter((id) => id && !read.has(id)));
+        const unread = new Set(listed.filter((tx) => tx?.id && !valid(tx) && !read.has(tx.id)).map((tx) => tx.id));
         merged.ledger.transactions.push(...cloneDataFn((localLedger?.transactions || []).filter((tx) => unread.has(tx.id))));
       }
     } else if (localLedger !== void 0) {
@@ -6163,20 +6164,21 @@ var LifeLedgerCore = (() => {
     try {
       if (cloudProvider === "cloudbase") {
         const remote = await cloudBaseAdapter.getState();
-        let remoteText = "", incomplete = false;
+        let remoteText = "", remoteLedger;
         if (remote) {
           const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
           if (!remoteState) throw new Error("Unreadable cloud copy");
           remoteText = JSON.stringify(remoteState);
-          const readable = globalThis.LifeLedgerLedger?.normalize(remote.payload.ledger)?.transactions?.length || 0;
-          incomplete = remote.payload.ledger === void 0 || readable < (remoteState.ledger?.transactions?.length || 0);
+          remoteLedger = remote.payload.ledger;
           const before = getState();
           if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
           hooks.adoptRemote(getState(), { full: true });
         }
         const state2 = getState();
         const sentText2 = JSON.stringify(state2);
-        if (sentText2 !== remoteText || incomplete && state2.ledger !== void 0) await cloudBaseAdapter.putState(JSON.parse(sentText2));
+        const listed = remoteLedger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction || (() => true);
+        const outdated = state2.ledger !== void 0 && !(Array.isArray(listed) && listed.every(valid) && listed.length === (state2.ledger.transactions?.length || 0));
+        if (sentText2 !== remoteText || outdated) await cloudBaseAdapter.putState(JSON.parse(sentText2));
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);

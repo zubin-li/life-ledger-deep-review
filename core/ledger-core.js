@@ -4086,6 +4086,7 @@
   root.LifeLedgerLedger = {
     parseMoneyInput,
     parseRateInput,
+    validTransaction,
     merchantKey,
     guessCategory,
     learnCategoryRule,
