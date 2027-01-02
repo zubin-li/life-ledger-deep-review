@@ -160,7 +160,8 @@ impl Files {
 static FILES: Mutex<Files> = Mutex::new(Files::new());
 
 fn files() -> MutexGuard<'static, Files> {
-    FILES.lock().unwrap()
+    // one panic must not stop every later backup
+    FILES.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The local window went or loaded again, or the app is quitting: unfinished exports are deleted.
