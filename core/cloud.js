@@ -7,6 +7,7 @@ import {
 } from "./config.js";
 import { stateStorage, getState, replaceState, writeLocal, save, connectSyncGate } from "./store.js";
 import { encodeBackupPreferences } from "./preferences.js";
+import { crc32 } from "./backup.js";
 import { createPartCodec } from "./parts.js";
 import {
   createCloudSyncRuntime, createCloudRevisionTracker, mergeCloudStates, mergeSyncObject, mergeRemoteCloudPayload,
@@ -53,21 +54,39 @@ connectSyncGate(runtime);
 
 // The server copy this device last agreed with: the base for merging both sides' edits (see mergeCloudStates).
 const SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
-let syncBaseText;
+// Where there is no room for a second copy of the records: a mark that this device's own are the base, as they are right
+// after a sync. Any change made since breaks it.
+const markOf = text => `=${text.length}:${crc32(new TextEncoder().encode(text))}`;
+function storedSyncBase() { // read at the start, before anything changes the records
+  try {
+    const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "", own = stored[0] === "=" ? textOf(getState()) : "";
+    return !own ? stored : markOf(own) === stored ? own : "";
+  } catch { return ""; }
+}
 export function readSyncBase() {
-  if (syncBaseText === undefined) {
-    try { syncBaseText = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || ""; } catch { syncBaseText = ""; }
-  }
   try { return syncBaseText ? JSON.parse(syncBaseText) : undefined; } catch { return undefined; }
 }
 export function writeSyncBase(text) {
   if (text === syncBaseText) return;
   syncBaseText = text;
-  try { stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text); } catch (error) { console.warn("Sync base was not saved", error); }
+  const put = value => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
+  try { put(text); return; } catch { /* no room */ }
+  try { writeLocal({ times: false }); put(text); } catch { // the times are an extra, the base is not
+    // An older base must not stay: this device's text would later pass for a new edit. Without one, both sides are merged.
+    try { stateStorage.removeItem(SYNC_BASE_STORAGE_KEY); if (textOf(getState()) === text) put(markOf(text)); }
+    catch (error) { console.warn("Sync base was not saved", error); }
+  }
 }
+async function onDisk() {
+  const error = await stateStorage.flush?.();
+  if (error) throw Object.assign(error, { status: "save.localFailed" });
+}
+// A sync is done once its base is on disk.
+const keepSyncBase = text => { writeSyncBase(text); return onDisk(); };
 // The times (core/times.js) are an extra and travel with the records where there is room. So they take no part in what
 // counts as uploaded, nor in the base above: a copy that had to go up without them is not uploaded again and again.
 const textOf = records => JSON.stringify(withoutTimes(records));
+let syncBaseText = storedSyncBase();
 let roomForTimes = true; // false once the cloud refused a copy with them as too large, until the app is opened again
 function forUpload(records) {
   const tooLong = cloudBaseAdapter && JSON.stringify(records).length > cloudBaseAdapter.maxStateChars;
@@ -88,9 +107,8 @@ export function mergeRemoteIntoLocal(remoteState) {
   }
   // Persist the records before their baseline: a crash may cause a redundant merge, never a false deletion.
   // The caller awaits this before reporting a successful pull.
-  return Promise.resolve(stateStorage.flush?.()).then(error => {
-    if (error) throw error;
-    writeSyncBase(remoteText);
+  return onDisk().then(async () => {
+    await keepSyncBase(remoteText);
     // Anything only this device has still has to reach the cloud.
     if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
     return merged;
@@ -214,7 +232,7 @@ export async function push(options = {}) {
       const state = getState();
       const sentText = textOf(state);
       await cloudBaseAdapter.putState(forUpload(state));
-      writeSyncBase(sentText);
+      await keepSyncBase(sentText);
       authExpired = false;
       afterPushSuccess(sentText);
       return true;
@@ -277,9 +295,8 @@ export async function push(options = {}) {
         const remoteText = textOf(adoptedPlan.remoteState);
         replaceState(withTimes(records, [latest, adoptedPlan.adoptedState]));
         writeLocal();
-        const persistenceError = await stateStorage.flush?.();
-        if (persistenceError) throw persistenceError;
-        writeSyncBase(remoteText);
+        await onDisk();
+        await keepSyncBase(remoteText);
         revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
         hooks.adoptRemote(conflictBody?.payload, { full: true });
         hooks.remoteApplied();
@@ -305,7 +322,7 @@ export async function push(options = {}) {
     const body = await response.json();
     parts.remember(body);
     revisionTracker.notePutSuccess(body);
-    writeSyncBase(sentText);
+    await keepSyncBase(sentText);
     authExpired = false;
     afterPushSuccess(sentText);
     return true;
@@ -318,7 +335,7 @@ export async function push(options = {}) {
     runtime.afterPushFailure();
     // 413: the cloud copy hit its size cap; retrying cannot help, so say so instead of "network" (still
     // retried slowly in case it was trimmed elsewhere). The hourly health check also alerts on unsent edits.
-    hooks.status("", String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry");
+    hooks.status("", error?.status || (String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry"));
     scheduleRetry();
     return false;
   }
@@ -382,9 +399,8 @@ async function fetchRemoteOutcome() {
     parts.noteUnchanged(pendingResolved.remoteState, pendingResolved.adoptedState); // as in mergeRemoteIntoLocal
     replaceState(pendingResolved.adoptedState);
     writeLocal();
-    const persistenceError = await stateStorage.flush?.();
-    if (persistenceError) throw persistenceError;
-    writeSyncBase(remoteText);
+    await onDisk();
+    await keepSyncBase(remoteText);
     if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
     revisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
     hooks.adoptRemote(remote?.payload, { full: true });
@@ -443,7 +459,7 @@ async function pullOnce() {
       console.warn("Cloud pull failed", pullError);
       // Still signed out: keep the sign-in notice; focus/online try again (the retry timer skips while signed out).
       if (!authExpired) {
-        hooks.status("", "save.networkRetry");
+        hooks.status("", pullError?.status || "save.networkRetry");
         scheduleRetry();
       }
     }

@@ -437,7 +437,7 @@ test("pull, push and pending resolution all merge through the sync base", () => 
   assert.match(pull, /\{ base: readSyncBase\(\), localState: getState\(\) \}/);
   const push = app.slice(app.indexOf("async function push("), app.indexOf("async function pull("));
   assert.match(push, /base: readSyncBase\(\)/);
-  assert.equal(push.match(/writeSyncBase\(sentText\)/g)?.length, 2);
+  assert.equal(push.match(/keepSyncBase\(sentText\)/g)?.length, 2);
   assert.match(app, /"life-ledger-sync-base-v1"/);
   assert.match(readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8"), /"life-ledger-sync-base-v1"/);
 });

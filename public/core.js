@@ -5220,12 +5220,13 @@ var LifeLedgerCore = (() => {
       stateStorage.setItem(STORAGE_KEY, text2);
     } catch (error) {
       if (state.times === void 0) throw error;
-      const { times, ...rest } = state;
-      stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+      writeLocal({ times: false });
     }
   }
-  function writeLocal() {
-    write(JSON.stringify(state));
+  function writeLocal({ times = true } = {}) {
+    if (times) return write(JSON.stringify(state));
+    const { times: _, ...rest } = state;
+    stateStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
   }
   function writeNoted(minute) {
     let text2;
@@ -6271,6 +6272,548 @@ var LifeLedgerCore = (() => {
     syncReady: () => syncReady,
     writeSyncBase: () => writeSyncBase
   });
+
+  // core/backup.js
+  var backup_exports = {};
+  __export(backup_exports, {
+    androidReadSource: () => androidReadSource,
+    androidWriteSink: () => androidWriteSink,
+    base64ToBytes: () => base64ToBytes,
+    bytesToBase64: () => bytesToBase64,
+    crc32: () => crc32,
+    createBackup: () => createBackup,
+    decodeNativeOpenBackupPayload: () => decodeNativeOpenBackupPayload,
+    exportRange: () => exportRange,
+    importDayCount: () => importDayCount,
+    importedPayload: () => importedPayload,
+    isRecord: () => isRecord,
+    mergeBackupData: () => mergeBackupData,
+    readTextSource: () => readTextSource,
+    scopedState: () => scopedState,
+    verifyNativeChecksum: () => verifyNativeChecksum,
+    weekBounds: () => weekBounds,
+    withinRange: () => withinRange
+  });
+
+  // core/planning.js
+  var isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && (/* @__PURE__ */ new Date(`${s}T12:00:00Z`)).toISOString().slice(0, 10) === s;
+  function validPlanning(data2) {
+    if (!data2 || typeof data2 !== "object" || Array.isArray(data2) || !Array.isArray(data2.phases)) return false;
+    if (typeof data2.note !== "string" || data2.note.length > 3e4 || typeof data2.currentPhaseId !== "string") return false;
+    const ids = /* @__PURE__ */ new Set();
+    return data2.phases.every((p) => {
+      if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id) || typeof p.name !== "string" || !p.name.trim() || p.name.length > 160) return false;
+      ids.add(p.id);
+      return isDay(p.startDate) && isDay(p.endDate) && p.endDate >= p.startDate && ["active", "closed"].includes(p.status) && typeof p.focus === "string" && p.focus.length <= 1e4 && Array.isArray(p.events) && p.events.every((event) => event && typeof event === "object" && typeof event.type === "string" && typeof event.date === "string" && (event.detail === void 0 || typeof event.detail === "string"));
+    }) && (!data2.currentPhaseId || data2.phases.some((p) => p.id === data2.currentPhaseId && p.status !== "closed"));
+  }
+
+  // core/insights.js
+  var insights_exports = {};
+  __export(insights_exports, {
+    cleanItem: () => cleanItem,
+    data: () => data,
+    empty: () => empty,
+    importInto: () => importInto,
+    keep: () => keep,
+    live: () => live,
+    merge: () => merge,
+    parse: () => parse,
+    remove: () => remove,
+    restore: () => restore,
+    safeUrl: () => safeUrl,
+    top: () => top,
+    weekRange: () => weekRange,
+    weeksBetween: () => weeksBetween
+  });
+  var empty = () => ({ weeks: {}, marks: {}, deleted: {} });
+  var str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+  var MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function cleanImages(list) {
+    return (Array.isArray(list) ? list : []).filter((x) => x && MEDIA_ID.test(x.id)).slice(0, 12).map((x) => ({ id: x.id.toLowerCase(), type: str(x.type, 20) || "image/jpeg", size: Number(x.size) || 0, w: Number(x.w) || 0, h: Number(x.h) || 0, thumb: MEDIA_ID.test(x.thumb || "") ? x.thumb.toLowerCase() : "", shrunk: x.shrunk === true, original: Number(x.original) || 0 }));
+  }
+  var safeUrl = (u) => typeof u === "string" && /^https?:\/\//.test(u) ? u : "";
+  function cleanItem(raw, week, images) {
+    if (!raw || typeof raw !== "object" || !str(raw.id, 80) || !str(raw.title, 300)) return null;
+    const r = raw.review && typeof raw.review === "object" ? raw.review : null, f = raw.fact_check && typeof raw.fact_check === "object" ? raw.fact_check : null;
+    const url = str(f?.url, 500), id = `${week}:${str(raw.id, 80)}`, cap = str(raw.capturedAt, 10);
+    return {
+      id,
+      title: str(raw.title, 300),
+      core: str(raw.core, 2e3),
+      category: str(raw.category, 40),
+      credibility: str(raw.credibility, 40),
+      top: raw.top === true,
+      quote: str(raw.quote, 400),
+      relevance: str(raw.relevance, 1e3),
+      capturedAt: /^\d{4}-\d{2}-\d{2}$/.test(cap) ? cap : "",
+      review: r ? {
+        verdict: str(r.verdict, 20),
+        flaws: Array.isArray(r.flaws) ? r.flaws.filter((x) => typeof x === "string").slice(0, 5).map((x) => x.slice(0, 20)) : [],
+        generalisation: str(r.generalisation, 1e3),
+        boundary: str(r.boundary, 1e3),
+        meaning: str(r.meaning, 1500)
+      } : null,
+      fact: f ? { status: str(f.status, 20), note: str(f.note, 1e3), url: safeUrl(url) } : null,
+      images: cleanImages(images?.[id])
+    };
+  }
+  function parse(json, images) {
+    const week = str(json?.week, 10);
+    if (json?.format !== "life-ledger-insights" || !/^\d{4}-W\d{2}$/.test(week) || !Array.isArray(json.items)) throw new Error("invalid-insights");
+    const items = json.items.map((i) => cleanItem(i, week, images)).filter(Boolean);
+    const taken = new Set(items.map((i) => i.id)), kept = /* @__PURE__ */ new Set();
+    for (const it of items) {
+      if (!kept.has(it.id)) {
+        kept.add(it.id);
+        continue;
+      }
+      let n = 2, id;
+      do
+        id = `${it.id}~${n++}`;
+      while (taken.has(id));
+      taken.add(id);
+      kept.add(id);
+      it.id = id;
+      it.images = [];
+    }
+    if (!items.length) throw new Error("invalid-insights");
+    return { week, items };
+  }
+  function data(state2) {
+    const d = state2.insights;
+    if (!(d && typeof d === "object" && d.weeks && d.marks)) return empty();
+    if (!d.deleted || typeof d.deleted !== "object") d.deleted = {};
+    return d;
+  }
+  var live = (d, w) => (d.weeks[w]?.items || []).filter((i) => !d.deleted[i.id]);
+  function merge(a, b) {
+    a = a && a.weeks ? a : empty();
+    b = b && b.weeks ? b : empty();
+    const weeks = { ...a.weeks };
+    Object.entries(b.weeks).forEach(([k, w]) => {
+      if (!weeks[k] || Number(w.importedAt || 0) >= Number(weeks[k].importedAt || 0)) weeks[k] = w;
+    });
+    const marks = { ...a.marks };
+    Object.entries(b.marks).forEach(([k, m]) => {
+      if (!marks[k] || Number(m.updatedAt || 0) >= Number(marks[k].updatedAt || 0)) marks[k] = m;
+    });
+    const deleted = { ...a.deleted || {}, ...b.deleted || {} };
+    return { weeks, marks, deleted };
+  }
+  function importInto(state2, json, now = Date.now(), images) {
+    const { week, items } = parse(json, images), d = data(state2);
+    const before = new Map((d.weeks[week]?.items || []).map((i) => [i.id, i]));
+    items.forEach((i) => {
+      const old = before.get(i.id);
+      if (!(i.images || []).length && old?.images?.length) i.images = old.images;
+    });
+    const generatedAt = Number(json?.generatedAt) || void 0;
+    state2.insights = { weeks: { ...d.weeks, [week]: { importedAt: now, ...generatedAt ? { generatedAt } : {}, items } }, marks: { ...d.marks }, deleted: { ...d.deleted } };
+    return { week, count: items.length };
+  }
+  var top = (state2, week) => live(data(state2), week).filter((i) => i.top).slice(0, 3);
+  function remove(state2, id, now = Date.now()) {
+    const d = data(state2);
+    state2.insights = { weeks: d.weeks, marks: d.marks, deleted: { ...d.deleted, [id]: now } };
+  }
+  function restore(state2, id) {
+    const d = data(state2), deleted = { ...d.deleted };
+    delete deleted[id];
+    state2.insights = { weeks: d.weeks, marks: d.marks, deleted };
+  }
+  function weekRange(key) {
+    const [y, w] = key.split("-W").map(Number), jan4 = new Date(y, 0, 4, 12), mon = new Date(jan4);
+    mon.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (w - 1) * 7);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    return [mon, sun];
+  }
+  var weeksBetween = (a, b) => Math.round((weekRange(a)[0] - weekRange(b)[0]) / (7 * 864e5));
+  function keep(state2, id, now = Date.now()) {
+    const d = data(state2);
+    state2.insights = { weeks: d.weeks, marks: { ...d.marks, [id]: { ...d.marks[id] || { mark: "" }, kept: true, updatedAt: now } }, deleted: d.deleted };
+  }
+
+  // core/reviews.js
+  var reviews_exports = {};
+  __export(reviews_exports, {
+    writtenReview: () => writtenReview
+  });
+  var GENERATED_REVIEW_TAILS = [
+    "## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?",
+    "## \u6211\u7684\u7406\u89E3\n\u8FD9\u4E2A\u6708\u54EA\u4E9B\u505A\u6CD5\u503C\u5F97\u4FDD\u7559\uFF1F\u54EA\u4E9B\u76EE\u6807\u9700\u8981\u8C03\u6574\uFF1F\n\n## \u4E0B\u4E2A\u6708\u7684\u4E00\u4E2A\u5173\u952E\u6539\u53D8",
+    "## My Understanding\nWhat should I keep? Which goals need to evolve?\n\n## One key change for next month",
+    "## Meine Einordnung\nWas sollte bleiben? Welche Ziele d\xFCrfen wachsen?\n\n## Eine zentrale Ver\xE4nderung f\xFCr den n\xE4chsten Monat"
+  ];
+  function writtenReview(text2) {
+    const value = String(text2 || "");
+    const trimmed = value.trim();
+    return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
+  }
+
+  // core/backup.js
+  var pad = (value) => String(value).padStart(2, "0");
+  var dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  var noon = (key) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d, 12);
+  };
+  function weekBounds(key) {
+    const [yearText, weekText] = key.split("-W");
+    const jan4 = new Date(+yearText, 0, 4, 12);
+    const monday = new Date(jan4);
+    monday.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (+weekText - 1) * 7);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return { monday, sunday };
+  }
+  function mondayOf(date) {
+    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+    return monday;
+  }
+  function exportRange(scope, { month, date } = {}) {
+    const now = /* @__PURE__ */ new Date();
+    const selected = date || dayKey(now);
+    let start = null, end = null;
+    if (scope === "month") {
+      const typed = String(month || "").trim().match(/^(\d{4})-(\d{1,2})$/);
+      if (month && (!typed || Number(typed[2]) < 1 || Number(typed[2]) > 12)) throw new Error("invalid-month");
+      const value = typed ? `${typed[1]}-${pad(Number(typed[2]))}` : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      const [year, m] = value.split("-").map(Number);
+      start = `${value}-01`;
+      end = dayKey(new Date(year, m, 0, 12));
+    } else if (scope === "week") {
+      const monday = mondayOf(noon(selected));
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      start = dayKey(monday);
+      end = dayKey(sunday);
+    } else if (scope === "day") {
+      start = end = selected;
+    }
+    return { scope, start, end };
+  }
+  function withinRange(date, range) {
+    return range.scope === "all" || date >= range.start && date <= range.end;
+  }
+  function scopedState(state2, range, lang) {
+    const result = { habits: cloneData(state2.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state2.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state2.focusSettings || seed.focusSettings), quoteSettings: cloneData(state2.quoteSettings || { mode: "auto", items: [] }), ...range.scope === "all" && state2.insights ? { insights: cloneData(state2.insights) } : {}, ...range.scope === "all" && state2.health ? { health: cloneData(state2.health) } : {}, exportMeta: { ...range, exportedAt: (/* @__PURE__ */ new Date()).toISOString() } };
+    if (range.scope === "all" && state2.planning !== void 0) result.planning = cloneData(state2.planning);
+    const weekOverlaps = (key) => {
+      if (range.scope === "all") return true;
+      const { monday, sunday } = weekBounds(key);
+      return dayKey(sunday) >= range.start && dayKey(monday) <= range.end;
+    };
+    Object.entries(state2.logs || {}).forEach(([key, value]) => {
+      if (withinRange(key, range)) result.logs[key] = value;
+    });
+    Object.entries(state2.dailyGoals || {}).forEach(([key, value]) => {
+      if (withinRange(key, range)) result.dailyGoals[key] = value;
+    });
+    Object.entries(state2.reviews || {}).forEach(([key, value]) => {
+      const n = /^\d{4}$/.test(key) ? 4 : 7;
+      if (range.scope === "all" || range.start.slice(0, n) <= key && key <= range.end.slice(0, n)) result.reviews[key] = value;
+    });
+    for (const part of ["weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
+      Object.entries(state2[part] || {}).forEach(([key, value]) => {
+        if (weekOverlaps(key)) result[part][key] = value;
+      });
+    }
+    result.focusSessions = (state2.focusSessions || []).filter((session) => withinRange(session.date, range)).map(cloneData);
+    if (range.scope !== "all") {
+      result.longTermGoals = [];
+      delete result.focusSettings;
+      delete result.quoteSettings;
+    }
+    const ledger = globalThis.LifeLedgerLedger;
+    if (state2.ledger && ledger?.scopeLedgerForBackup) {
+      result.ledger = ledger.scopeLedgerForBackup(
+        state2.ledger,
+        (date) => withinRange(date, range),
+        { lang, partial: range.scope !== "all" }
+      );
+    } else if (state2.ledger) {
+      if (range.scope !== "all") throw new Error("ledger-unavailable");
+      result.ledger = cloneData(state2.ledger);
+    }
+    return result;
+  }
+  function createBackup(scope, options = {}) {
+    const range = exportRange(scope, options);
+    const storage2 = options.storage || globalThis.localStorage;
+    const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
+    const preferences = backupPreferencesForScope(scope, storage2, { suffix });
+    const sample = suffix === "-preview-demo-showcase-v1" || Boolean(options.state?.meta?.demo?.active);
+    if (sample) delete preferences?.values.deviceProfile;
+    const syncedProfile = backupPrefProfile(options.state?.profile);
+    if (!sample && preferences?.values && !preferences.values.deviceProfile && syncedProfile) preferences.values.deviceProfile = syncedProfile;
+    return {
+      format: BACKUP_FORMAT,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      app: "Life Ledger \xB7 Deep Review",
+      exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      scope,
+      range,
+      data: scopedState(options.state, range, options.lang),
+      ...preferences ? { preferences } : {}
+    };
+  }
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function cleanedInsights(value) {
+    const insights = cloneData(value);
+    for (const week of Object.values(insights.weeks)) {
+      for (const item of Array.isArray(week?.items) ? week.items : []) if (isRecord(item?.fact)) item.fact.url = safeUrl(item.fact.url);
+    }
+    return insights;
+  }
+  function importedPayload(raw) {
+    const modern = raw?.format === BACKUP_FORMAT && isRecord(raw.data);
+    if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
+    const payload = modern ? raw.data : raw;
+    if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
+    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every((v) => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
+    for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
+      if (payload[key] !== void 0 && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
+    }
+    if (!Object.values(payload.logs).every((log) => isRecord(log) && (log.completed === void 0 || Array.isArray(log.completed)))) throw new Error("invalid-logs");
+    if (!Object.values(payload.weeklyGoals || {}).every((goals) => Array.isArray(goals) && goals.every((goal) => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
+    if (payload.planning !== void 0 && !validPlanning(payload.planning)) throw new Error("invalid-planning");
+    if (payload.focusSessions !== void 0 && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
+    if (payload.longTermGoals !== void 0 && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
+    if (payload.focusSettings !== void 0 && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
+    const scope = modern ? raw.scope : payload.exportMeta === void 0 ? "all" : payload.exportMeta?.scope;
+    if (!["all", "month", "week", "day"].includes(scope) || modern && payload.exportMeta?.scope !== void 0 && payload.exportMeta.scope !== scope) throw new Error("invalid-backup-scope");
+    return {
+      modern,
+      scope,
+      exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
+      preferences: modern ? importedBackupPreferences(raw) : null,
+      data: {
+        ...cloneData(seed),
+        ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
+        habits: cloneData(payload.habits),
+        logs: cloneData(payload.logs),
+        reviews: cloneData(payload.reviews || {}),
+        dailyGoals: cloneData(payload.dailyGoals || {}),
+        weeklyGoals: cloneData(payload.weeklyGoals || {}),
+        longTermGoals: cloneData(payload.longTermGoals || []),
+        weeklyOutputs: cloneData(payload.weeklyOutputs || {}),
+        weeklyReviews: cloneData(payload.weeklyReviews || {}),
+        focusSessions: cloneData(payload.focusSessions || []),
+        focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
+        ...isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {},
+        ...isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {},
+        ...isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cleanedInsights(payload.insights) } : {},
+        ...isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}
+      }
+    };
+  }
+  function importDayCount(candidate) {
+    return (/* @__PURE__ */ new Set([...Object.keys(candidate.data.logs || {}), ...Object.keys(candidate.data.dailyGoals || {})])).size;
+  }
+  function mergeBackupData(current, incoming, lang) {
+    function mergeText(here, backup) {
+      const a = String(here || ""), b = String(backup || "");
+      if (!b.trim() || a.includes(b)) return a;
+      if (!a.trim() || b.includes(a)) return b;
+      return `${a}
+
+${b}`;
+    }
+    const blank = (v) => v === void 0 || v === null || v === "" || Array.isArray(v) && !v.length;
+    function mergeDayLog(here, backup) {
+      if (!here || typeof here !== "object") return cloneData(backup);
+      if (!backup || typeof backup !== "object") return cloneData(here);
+      const out = cloneData(here);
+      for (const [key, value] of Object.entries(backup)) if (blank(out[key]) && !blank(value)) out[key] = cloneData(value);
+      out.completed = [.../* @__PURE__ */ new Set([...here.completed || [], ...backup.completed || []])];
+      out.moodReason = mergeText(here.moodReason, backup.moodReason);
+      out.note = mergeText(here.note, backup.note);
+      return out;
+    }
+    function mergeDayLogs(here = {}, backup = {}) {
+      const out = { ...here };
+      for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
+      return out;
+    }
+    function mergeTexts(here = {}, backup = {}) {
+      const out = cloneData(here);
+      for (const [key, value] of Object.entries(backup)) {
+        const mine = out[key], own2 = (text2) => /^\d{4}-\d{2}$/.test(key) ? writtenReview(text2) : text2;
+        if (typeof mine === "string" && typeof value === "string") {
+          if (own2(value).trim()) out[key] = mergeText(own2(mine), value);
+        } else if (!String(own2(mine) ?? "").trim()) out[key] = cloneData(value);
+      }
+      return out;
+    }
+    const goalId = (goal) => {
+      const text2 = canonicalJson(goal);
+      return String(goal?.id || `restored-${text2.length}-${crc32(new TextEncoder().encode(text2))}`);
+    };
+    const shownGoal = (goal) => goal?.id ? goal : { ...typeof goal === "string" ? { text: goal, done: false } : goal, id: goalId(goal) };
+    function addGoals(here, backup, added = shownGoal) {
+      if (!Array.isArray(backup) || here !== void 0 && !Array.isArray(here)) return cloneData(here ?? backup);
+      const out = cloneData(here || []), seen2 = new Set(out.map(goalId));
+      for (const goal of backup) if (!seen2.has(goalId(goal))) {
+        seen2.add(goalId(goal));
+        out.push(cloneData(added(goal)));
+      }
+      return out;
+    }
+    function addGoalLists(here = {}, backup = {}, added) {
+      const out = cloneData(here);
+      for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
+      return out;
+    }
+    const habits = new Map((current.habits || []).map((habit) => [habit.id, cloneData(habit)]));
+    (incoming.habits || []).forEach((habit) => {
+      const existing = habits.get(habit.id);
+      if (!existing) {
+        habits.set(habit.id, cloneData(habit));
+        return;
+      }
+      const versions = new Map((habit.versions || []).map((version) => [version.effectiveDate || JSON.stringify(version), cloneData(version)]));
+      (existing.versions || []).forEach((version) => versions.set(version.effectiveDate || JSON.stringify(version), cloneData(version)));
+      habits.set(habit.id, { ...cloneData(habit), ...cloneData(existing), versions: [...versions.values()].sort((a, b) => String(a.effectiveDate).localeCompare(String(b.effectiveDate))) });
+    });
+    const focusSessions = new Map((current.focusSessions || []).map((session) => [session.id, cloneData(session)]));
+    (incoming.focusSessions || []).forEach((session) => focusSessions.set(session.id, cloneData(session)));
+    const ledger = globalThis.LifeLedgerLedger?.mergeLedgerForBackup ? globalThis.LifeLedgerLedger.mergeLedgerForBackup(current.ledger, incoming.ledger, { lang }) : incoming.ledger ? cloneData(incoming.ledger) : current.ledger ? cloneData(current.ledger) : void 0;
+    return {
+      ...cloneData(current),
+      habits: [...habits.values()],
+      logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
+      reviews: mergeTexts(current.reviews, incoming.reviews),
+      dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, (goal) => goal),
+      weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
+      longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
+      weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),
+      weeklyReviews: mergeTexts(current.weeklyReviews, incoming.weeklyReviews),
+      focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
+      focusSettings: { ...current.focusSettings || seed.focusSettings },
+      ...ledger ? { ledger } : {},
+      ...current.insights || incoming.insights ? { insights: merge(current.insights, incoming.insights) } : {}
+    };
+  }
+  function bytesToBase64(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  function base64ToBytes(base64) {
+    const binary = atob(base64);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+  function decodeNativeOpenBackupPayload(buffer) {
+    const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
+    if (bytes.length < 3 || bytes[0] !== 1) throw new Error("invalid-bridge-frame");
+    const nameLength = bytes[1] | bytes[2] << 8;
+    const nameStart = 3;
+    const nameEnd = nameStart + nameLength;
+    if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
+    const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
+    const data2 = bytes.subarray(nameEnd);
+    const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
+    return { name, file: new File([data2], name, { type }) };
+  }
+  var CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+  function crc32(bytes, previous = 0) {
+    let c = (previous ^ 4294967295) >>> 0;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function verifyNativeChecksum(result, expected) {
+    const reported = result?.checksum;
+    if (reported === void 0 || reported === null || String(reported).trim() === "") return;
+    if (String(reported).trim() !== String(expected >>> 0)) throw new Error("backup-checksum-mismatch");
+  }
+  async function androidWriteSink(bridge, uri, chunkSize) {
+    const { handle } = await bridge.openWrite(uri);
+    let closed = false;
+    let crc = 0;
+    return {
+      async write(chunk) {
+        let offset = 0;
+        while (offset < chunk.byteLength) {
+          const slice = chunk.subarray(offset, offset + chunkSize);
+          await bridge.writeChunk(handle, bytesToBase64(slice));
+          crc = crc32(slice, crc);
+          offset += slice.byteLength;
+        }
+      },
+      async close() {
+        if (closed) return;
+        closed = true;
+        verifyNativeChecksum(await bridge.closeWrite(handle), crc);
+      }
+    };
+  }
+  async function androidReadSource(bridge, uri) {
+    const { length } = await bridge.documentLength(uri);
+    const { handle } = await bridge.openRead(uri);
+    let pending = new Uint8Array(0);
+    let closed = false;
+    let crc = 0;
+    return {
+      length,
+      async read(maxLength) {
+        while (pending.byteLength < maxLength) {
+          const chunk = await bridge.readChunk(handle, maxLength);
+          if (chunk.done) break;
+          const bytes = base64ToBytes(chunk.data);
+          if (!bytes.byteLength) break;
+          crc = crc32(bytes, crc);
+          const next = new Uint8Array(pending.byteLength + bytes.byteLength);
+          next.set(pending);
+          next.set(bytes, pending.byteLength);
+          pending = next;
+        }
+        const take = pending.subarray(0, Math.min(maxLength, pending.byteLength));
+        pending = pending.subarray(take.byteLength);
+        return take;
+      },
+      async close() {
+        if (closed) return;
+        closed = true;
+        verifyNativeChecksum(await bridge.closeRead(handle), crc);
+      }
+    };
+  }
+  async function readTextSource(source) {
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const part = await source.read(65536);
+      if (!part.byteLength) break;
+      chunks.push(part);
+      total += part.byteLength;
+      if (total > MAX_IMPORT_BYTES) throw new Error("too-large");
+    }
+    await source.close?.();
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(merged);
+  }
+
+  // core/cloud.js
   var cloudMode = cloudProvider !== "local";
   var cloudBaseAdapter = cloudProvider === "cloudbase" ? globalThis.LifeLedgerCloudBase.createAdapter() : null;
   var hooks = {
@@ -6316,15 +6859,16 @@ var LifeLedgerCore = (() => {
   var syncReady = () => runtime.state.syncReady;
   connectSyncGate(runtime);
   var SYNC_BASE_STORAGE_KEY = "life-ledger-sync-base-v1" + (cloudMode ? "" : "-local");
-  var syncBaseText;
-  function readSyncBase() {
-    if (syncBaseText === void 0) {
-      try {
-        syncBaseText = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "";
-      } catch {
-        syncBaseText = "";
-      }
+  var markOf = (text2) => `=${text2.length}:${crc32(new TextEncoder().encode(text2))}`;
+  function storedSyncBase() {
+    try {
+      const stored = stateStorage.getItem(SYNC_BASE_STORAGE_KEY) || "", own2 = stored[0] === "=" ? textOf(getState()) : "";
+      return !own2 ? stored : markOf(own2) === stored ? own2 : "";
+    } catch {
+      return "";
     }
+  }
+  function readSyncBase() {
     try {
       return syncBaseText ? JSON.parse(syncBaseText) : void 0;
     } catch {
@@ -6334,13 +6878,34 @@ var LifeLedgerCore = (() => {
   function writeSyncBase(text2) {
     if (text2 === syncBaseText) return;
     syncBaseText = text2;
+    const put2 = (value) => stateStorage.setItem(SYNC_BASE_STORAGE_KEY, value);
     try {
-      stateStorage.setItem(SYNC_BASE_STORAGE_KEY, text2);
-    } catch (error) {
-      console.warn("Sync base was not saved", error);
+      put2(text2);
+      return;
+    } catch {
+    }
+    try {
+      writeLocal({ times: false });
+      put2(text2);
+    } catch {
+      try {
+        stateStorage.removeItem(SYNC_BASE_STORAGE_KEY);
+        if (textOf(getState()) === text2) put2(markOf(text2));
+      } catch (error) {
+        console.warn("Sync base was not saved", error);
+      }
     }
   }
+  async function onDisk() {
+    const error = await stateStorage.flush?.();
+    if (error) throw Object.assign(error, { status: "save.localFailed" });
+  }
+  var keepSyncBase = (text2) => {
+    writeSyncBase(text2);
+    return onDisk();
+  };
   var textOf = (records) => JSON.stringify(withoutTimes(records));
+  var syncBaseText = storedSyncBase();
   var roomForTimes = true;
   function forUpload(records) {
     const tooLong = cloudBaseAdapter && JSON.stringify(records).length > cloudBaseAdapter.maxStateChars;
@@ -6356,9 +6921,8 @@ var LifeLedgerCore = (() => {
       replaceState(merged);
       writeLocal();
     }
-    return Promise.resolve(stateStorage.flush?.()).then((error) => {
-      if (error) throw error;
-      writeSyncBase(remoteText);
+    return onDisk().then(async () => {
+      await keepSyncBase(remoteText);
       if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
       return merged;
     });
@@ -6467,7 +7031,7 @@ var LifeLedgerCore = (() => {
         const state2 = getState();
         const sentText2 = textOf(state2);
         await cloudBaseAdapter.putState(forUpload(state2));
-        writeSyncBase(sentText2);
+        await keepSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);
         return true;
@@ -6533,9 +7097,8 @@ var LifeLedgerCore = (() => {
           const remoteText = textOf(adoptedPlan.remoteState);
           replaceState(withTimes(records, [latest, adoptedPlan.adoptedState]));
           writeLocal();
-          const persistenceError = await stateStorage.flush?.();
-          if (persistenceError) throw persistenceError;
-          writeSyncBase(remoteText);
+          await onDisk();
+          await keepSyncBase(remoteText);
           revisionTracker.noteRemoteBody({ revision: adoptedPlan.remoteRevision });
           hooks.adoptRemote(conflictBody?.payload, { full: true });
           hooks.remoteApplied();
@@ -6560,7 +7123,7 @@ var LifeLedgerCore = (() => {
       const body = await response.json();
       parts.remember(body);
       revisionTracker.notePutSuccess(body);
-      writeSyncBase(sentText);
+      await keepSyncBase(sentText);
       authExpired = false;
       afterPushSuccess(sentText);
       return true;
@@ -6571,7 +7134,7 @@ var LifeLedgerCore = (() => {
       }
       console.warn("Cloud sync failed", error);
       runtime.afterPushFailure();
-      hooks.status("", String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry");
+      hooks.status("", error?.status || (String(error?.message) === "HTTP 413" ? "save.cloudTooLarge" : "save.networkRetry"));
       scheduleRetry();
       return false;
     }
@@ -6637,9 +7200,8 @@ var LifeLedgerCore = (() => {
       parts.noteUnchanged(pendingResolved.remoteState, pendingResolved.adoptedState);
       replaceState(pendingResolved.adoptedState);
       writeLocal();
-      const persistenceError = await stateStorage.flush?.();
-      if (persistenceError) throw persistenceError;
-      writeSyncBase(remoteText);
+      await onDisk();
+      await keepSyncBase(remoteText);
       if (textOf(getState()) !== remoteText) runtime.state.dirty = true;
       revisionTracker.noteRemoteBody({ revision: pendingResolved.remoteRevision });
       hooks.adoptRemote(remote?.payload, { full: true });
@@ -6694,7 +7256,7 @@ var LifeLedgerCore = (() => {
       } else if (result.outcome === "failure") {
         console.warn("Cloud pull failed", pullError);
         if (!authExpired) {
-          hooks.status("", "save.networkRetry");
+          hooks.status("", pullError?.status || "save.networkRetry");
           scheduleRetry();
         }
       }
@@ -9274,546 +9836,6 @@ var LifeLedgerCore = (() => {
       }
     };
     return { sync, onPop };
-  }
-
-  // core/backup.js
-  var backup_exports = {};
-  __export(backup_exports, {
-    androidReadSource: () => androidReadSource,
-    androidWriteSink: () => androidWriteSink,
-    base64ToBytes: () => base64ToBytes,
-    bytesToBase64: () => bytesToBase64,
-    crc32: () => crc32,
-    createBackup: () => createBackup,
-    decodeNativeOpenBackupPayload: () => decodeNativeOpenBackupPayload,
-    exportRange: () => exportRange,
-    importDayCount: () => importDayCount,
-    importedPayload: () => importedPayload,
-    isRecord: () => isRecord,
-    mergeBackupData: () => mergeBackupData,
-    readTextSource: () => readTextSource,
-    scopedState: () => scopedState,
-    verifyNativeChecksum: () => verifyNativeChecksum,
-    weekBounds: () => weekBounds,
-    withinRange: () => withinRange
-  });
-
-  // core/planning.js
-  var isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && (/* @__PURE__ */ new Date(`${s}T12:00:00Z`)).toISOString().slice(0, 10) === s;
-  function validPlanning(data2) {
-    if (!data2 || typeof data2 !== "object" || Array.isArray(data2) || !Array.isArray(data2.phases)) return false;
-    if (typeof data2.note !== "string" || data2.note.length > 3e4 || typeof data2.currentPhaseId !== "string") return false;
-    const ids = /* @__PURE__ */ new Set();
-    return data2.phases.every((p) => {
-      if (!p || typeof p.id !== "string" || !p.id || ids.has(p.id) || typeof p.name !== "string" || !p.name.trim() || p.name.length > 160) return false;
-      ids.add(p.id);
-      return isDay(p.startDate) && isDay(p.endDate) && p.endDate >= p.startDate && ["active", "closed"].includes(p.status) && typeof p.focus === "string" && p.focus.length <= 1e4 && Array.isArray(p.events) && p.events.every((event) => event && typeof event === "object" && typeof event.type === "string" && typeof event.date === "string" && (event.detail === void 0 || typeof event.detail === "string"));
-    }) && (!data2.currentPhaseId || data2.phases.some((p) => p.id === data2.currentPhaseId && p.status !== "closed"));
-  }
-
-  // core/insights.js
-  var insights_exports = {};
-  __export(insights_exports, {
-    cleanItem: () => cleanItem,
-    data: () => data,
-    empty: () => empty,
-    importInto: () => importInto,
-    keep: () => keep,
-    live: () => live,
-    merge: () => merge,
-    parse: () => parse,
-    remove: () => remove,
-    restore: () => restore,
-    safeUrl: () => safeUrl,
-    top: () => top,
-    weekRange: () => weekRange,
-    weeksBetween: () => weeksBetween
-  });
-  var empty = () => ({ weeks: {}, marks: {}, deleted: {} });
-  var str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
-  var MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  function cleanImages(list) {
-    return (Array.isArray(list) ? list : []).filter((x) => x && MEDIA_ID.test(x.id)).slice(0, 12).map((x) => ({ id: x.id.toLowerCase(), type: str(x.type, 20) || "image/jpeg", size: Number(x.size) || 0, w: Number(x.w) || 0, h: Number(x.h) || 0, thumb: MEDIA_ID.test(x.thumb || "") ? x.thumb.toLowerCase() : "", shrunk: x.shrunk === true, original: Number(x.original) || 0 }));
-  }
-  var safeUrl = (u) => typeof u === "string" && /^https?:\/\//.test(u) ? u : "";
-  function cleanItem(raw, week, images) {
-    if (!raw || typeof raw !== "object" || !str(raw.id, 80) || !str(raw.title, 300)) return null;
-    const r = raw.review && typeof raw.review === "object" ? raw.review : null, f = raw.fact_check && typeof raw.fact_check === "object" ? raw.fact_check : null;
-    const url = str(f?.url, 500), id = `${week}:${str(raw.id, 80)}`, cap = str(raw.capturedAt, 10);
-    return {
-      id,
-      title: str(raw.title, 300),
-      core: str(raw.core, 2e3),
-      category: str(raw.category, 40),
-      credibility: str(raw.credibility, 40),
-      top: raw.top === true,
-      quote: str(raw.quote, 400),
-      relevance: str(raw.relevance, 1e3),
-      capturedAt: /^\d{4}-\d{2}-\d{2}$/.test(cap) ? cap : "",
-      review: r ? {
-        verdict: str(r.verdict, 20),
-        flaws: Array.isArray(r.flaws) ? r.flaws.filter((x) => typeof x === "string").slice(0, 5).map((x) => x.slice(0, 20)) : [],
-        generalisation: str(r.generalisation, 1e3),
-        boundary: str(r.boundary, 1e3),
-        meaning: str(r.meaning, 1500)
-      } : null,
-      fact: f ? { status: str(f.status, 20), note: str(f.note, 1e3), url: safeUrl(url) } : null,
-      images: cleanImages(images?.[id])
-    };
-  }
-  function parse(json, images) {
-    const week = str(json?.week, 10);
-    if (json?.format !== "life-ledger-insights" || !/^\d{4}-W\d{2}$/.test(week) || !Array.isArray(json.items)) throw new Error("invalid-insights");
-    const items = json.items.map((i) => cleanItem(i, week, images)).filter(Boolean);
-    const taken = new Set(items.map((i) => i.id)), kept = /* @__PURE__ */ new Set();
-    for (const it of items) {
-      if (!kept.has(it.id)) {
-        kept.add(it.id);
-        continue;
-      }
-      let n = 2, id;
-      do
-        id = `${it.id}~${n++}`;
-      while (taken.has(id));
-      taken.add(id);
-      kept.add(id);
-      it.id = id;
-      it.images = [];
-    }
-    if (!items.length) throw new Error("invalid-insights");
-    return { week, items };
-  }
-  function data(state2) {
-    const d = state2.insights;
-    if (!(d && typeof d === "object" && d.weeks && d.marks)) return empty();
-    if (!d.deleted || typeof d.deleted !== "object") d.deleted = {};
-    return d;
-  }
-  var live = (d, w) => (d.weeks[w]?.items || []).filter((i) => !d.deleted[i.id]);
-  function merge(a, b) {
-    a = a && a.weeks ? a : empty();
-    b = b && b.weeks ? b : empty();
-    const weeks = { ...a.weeks };
-    Object.entries(b.weeks).forEach(([k, w]) => {
-      if (!weeks[k] || Number(w.importedAt || 0) >= Number(weeks[k].importedAt || 0)) weeks[k] = w;
-    });
-    const marks = { ...a.marks };
-    Object.entries(b.marks).forEach(([k, m]) => {
-      if (!marks[k] || Number(m.updatedAt || 0) >= Number(marks[k].updatedAt || 0)) marks[k] = m;
-    });
-    const deleted = { ...a.deleted || {}, ...b.deleted || {} };
-    return { weeks, marks, deleted };
-  }
-  function importInto(state2, json, now = Date.now(), images) {
-    const { week, items } = parse(json, images), d = data(state2);
-    const before = new Map((d.weeks[week]?.items || []).map((i) => [i.id, i]));
-    items.forEach((i) => {
-      const old = before.get(i.id);
-      if (!(i.images || []).length && old?.images?.length) i.images = old.images;
-    });
-    const generatedAt = Number(json?.generatedAt) || void 0;
-    state2.insights = { weeks: { ...d.weeks, [week]: { importedAt: now, ...generatedAt ? { generatedAt } : {}, items } }, marks: { ...d.marks }, deleted: { ...d.deleted } };
-    return { week, count: items.length };
-  }
-  var top = (state2, week) => live(data(state2), week).filter((i) => i.top).slice(0, 3);
-  function remove(state2, id, now = Date.now()) {
-    const d = data(state2);
-    state2.insights = { weeks: d.weeks, marks: d.marks, deleted: { ...d.deleted, [id]: now } };
-  }
-  function restore(state2, id) {
-    const d = data(state2), deleted = { ...d.deleted };
-    delete deleted[id];
-    state2.insights = { weeks: d.weeks, marks: d.marks, deleted };
-  }
-  function weekRange(key) {
-    const [y, w] = key.split("-W").map(Number), jan4 = new Date(y, 0, 4, 12), mon = new Date(jan4);
-    mon.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (w - 1) * 7);
-    const sun = new Date(mon);
-    sun.setDate(mon.getDate() + 6);
-    return [mon, sun];
-  }
-  var weeksBetween = (a, b) => Math.round((weekRange(a)[0] - weekRange(b)[0]) / (7 * 864e5));
-  function keep(state2, id, now = Date.now()) {
-    const d = data(state2);
-    state2.insights = { weeks: d.weeks, marks: { ...d.marks, [id]: { ...d.marks[id] || { mark: "" }, kept: true, updatedAt: now } }, deleted: d.deleted };
-  }
-
-  // core/reviews.js
-  var reviews_exports = {};
-  __export(reviews_exports, {
-    writtenReview: () => writtenReview
-  });
-  var GENERATED_REVIEW_TAILS = [
-    "## My perspective\n- What deserves to continue?\n- What is draining energy?\n- What is the most important next step?",
-    "## \u6211\u7684\u7406\u89E3\n\u8FD9\u4E2A\u6708\u54EA\u4E9B\u505A\u6CD5\u503C\u5F97\u4FDD\u7559\uFF1F\u54EA\u4E9B\u76EE\u6807\u9700\u8981\u8C03\u6574\uFF1F\n\n## \u4E0B\u4E2A\u6708\u7684\u4E00\u4E2A\u5173\u952E\u6539\u53D8",
-    "## My Understanding\nWhat should I keep? Which goals need to evolve?\n\n## One key change for next month",
-    "## Meine Einordnung\nWas sollte bleiben? Welche Ziele d\xFCrfen wachsen?\n\n## Eine zentrale Ver\xE4nderung f\xFCr den n\xE4chsten Monat"
-  ];
-  function writtenReview(text2) {
-    const value = String(text2 || "");
-    const trimmed = value.trim();
-    return GENERATED_REVIEW_TAILS.some((tail) => trimmed.endsWith(tail)) && /^# .+\n\n## /.test(trimmed) ? "" : value;
-  }
-
-  // core/backup.js
-  var pad = (value) => String(value).padStart(2, "0");
-  var dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  var noon = (key) => {
-    const [y, m, d] = key.split("-").map(Number);
-    return new Date(y, m - 1, d, 12);
-  };
-  function weekBounds(key) {
-    const [yearText, weekText] = key.split("-W");
-    const jan4 = new Date(+yearText, 0, 4, 12);
-    const monday = new Date(jan4);
-    monday.setDate(jan4.getDate() - (jan4.getDay() + 6) % 7 + (+weekText - 1) * 7);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    return { monday, sunday };
-  }
-  function mondayOf(date) {
-    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
-    return monday;
-  }
-  function exportRange(scope, { month, date } = {}) {
-    const now = /* @__PURE__ */ new Date();
-    const selected = date || dayKey(now);
-    let start = null, end = null;
-    if (scope === "month") {
-      const typed = String(month || "").trim().match(/^(\d{4})-(\d{1,2})$/);
-      if (month && (!typed || Number(typed[2]) < 1 || Number(typed[2]) > 12)) throw new Error("invalid-month");
-      const value = typed ? `${typed[1]}-${pad(Number(typed[2]))}` : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-      const [year, m] = value.split("-").map(Number);
-      start = `${value}-01`;
-      end = dayKey(new Date(year, m, 0, 12));
-    } else if (scope === "week") {
-      const monday = mondayOf(noon(selected));
-      const sunday = new Date(monday);
-      sunday.setDate(monday.getDate() + 6);
-      start = dayKey(monday);
-      end = dayKey(sunday);
-    } else if (scope === "day") {
-      start = end = selected;
-    }
-    return { scope, start, end };
-  }
-  function withinRange(date, range) {
-    return range.scope === "all" || date >= range.start && date <= range.end;
-  }
-  function scopedState(state2, range, lang) {
-    const result = { habits: cloneData(state2.habits), logs: {}, reviews: {}, dailyGoals: {}, weeklyGoals: {}, longTermGoals: cloneData(state2.longTermGoals || []), weeklyOutputs: {}, weeklyReviews: {}, focusSessions: [], focusSettings: cloneData(state2.focusSettings || seed.focusSettings), quoteSettings: cloneData(state2.quoteSettings || { mode: "auto", items: [] }), ...range.scope === "all" && state2.insights ? { insights: cloneData(state2.insights) } : {}, ...range.scope === "all" && state2.health ? { health: cloneData(state2.health) } : {}, exportMeta: { ...range, exportedAt: (/* @__PURE__ */ new Date()).toISOString() } };
-    if (range.scope === "all" && state2.planning !== void 0) result.planning = cloneData(state2.planning);
-    const weekOverlaps = (key) => {
-      if (range.scope === "all") return true;
-      const { monday, sunday } = weekBounds(key);
-      return dayKey(sunday) >= range.start && dayKey(monday) <= range.end;
-    };
-    Object.entries(state2.logs || {}).forEach(([key, value]) => {
-      if (withinRange(key, range)) result.logs[key] = value;
-    });
-    Object.entries(state2.dailyGoals || {}).forEach(([key, value]) => {
-      if (withinRange(key, range)) result.dailyGoals[key] = value;
-    });
-    Object.entries(state2.reviews || {}).forEach(([key, value]) => {
-      const n = /^\d{4}$/.test(key) ? 4 : 7;
-      if (range.scope === "all" || range.start.slice(0, n) <= key && key <= range.end.slice(0, n)) result.reviews[key] = value;
-    });
-    for (const part of ["weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
-      Object.entries(state2[part] || {}).forEach(([key, value]) => {
-        if (weekOverlaps(key)) result[part][key] = value;
-      });
-    }
-    result.focusSessions = (state2.focusSessions || []).filter((session) => withinRange(session.date, range)).map(cloneData);
-    if (range.scope !== "all") {
-      result.longTermGoals = [];
-      delete result.focusSettings;
-      delete result.quoteSettings;
-    }
-    const ledger = globalThis.LifeLedgerLedger;
-    if (state2.ledger && ledger?.scopeLedgerForBackup) {
-      result.ledger = ledger.scopeLedgerForBackup(
-        state2.ledger,
-        (date) => withinRange(date, range),
-        { lang, partial: range.scope !== "all" }
-      );
-    } else if (state2.ledger) {
-      if (range.scope !== "all") throw new Error("ledger-unavailable");
-      result.ledger = cloneData(state2.ledger);
-    }
-    return result;
-  }
-  function createBackup(scope, options = {}) {
-    const range = exportRange(scope, options);
-    const storage2 = options.storage || globalThis.localStorage;
-    const suffix = options.suffix ?? (globalThis.window?.LifeLedgerStorageSuffix || "");
-    const preferences = backupPreferencesForScope(scope, storage2, { suffix });
-    const sample = suffix === "-preview-demo-showcase-v1" || Boolean(options.state?.meta?.demo?.active);
-    if (sample) delete preferences?.values.deviceProfile;
-    const syncedProfile = backupPrefProfile(options.state?.profile);
-    if (!sample && preferences?.values && !preferences.values.deviceProfile && syncedProfile) preferences.values.deviceProfile = syncedProfile;
-    return {
-      format: BACKUP_FORMAT,
-      schemaVersion: BACKUP_SCHEMA_VERSION,
-      app: "Life Ledger \xB7 Deep Review",
-      exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
-      scope,
-      range,
-      data: scopedState(options.state, range, options.lang),
-      ...preferences ? { preferences } : {}
-    };
-  }
-  function isRecord(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
-  }
-  function cleanedInsights(value) {
-    const insights = cloneData(value);
-    for (const week of Object.values(insights.weeks)) {
-      for (const item of Array.isArray(week?.items) ? week.items : []) if (isRecord(item?.fact)) item.fact.url = safeUrl(item.fact.url);
-    }
-    return insights;
-  }
-  function importedPayload(raw) {
-    const modern = raw?.format === BACKUP_FORMAT && isRecord(raw.data);
-    if (modern && Number(raw.schemaVersion) > BACKUP_SCHEMA_VERSION) throw new Error("unsupported-backup-version");
-    const payload = modern ? raw.data : raw;
-    if (!isRecord(payload) || !Array.isArray(payload.habits) || !isRecord(payload.logs)) throw new Error("invalid-backup");
-    if (payload.habits.some((habit) => !isRecord(habit) || typeof habit.id !== "string" || !Array.isArray(habit.versions) || !habit.versions.every((v) => isRecord(v) && typeof v.effectiveDate === "string"))) throw new Error("invalid-habits");
-    for (const key of ["reviews", "dailyGoals", "weeklyGoals", "weeklyOutputs", "weeklyReviews"]) {
-      if (payload[key] !== void 0 && !isRecord(payload[key])) throw new Error(`invalid-${key}`);
-    }
-    if (!Object.values(payload.logs).every((log) => isRecord(log) && (log.completed === void 0 || Array.isArray(log.completed)))) throw new Error("invalid-logs");
-    if (!Object.values(payload.weeklyGoals || {}).every((goals) => Array.isArray(goals) && goals.every((goal) => isRecord(goal) || typeof goal === "string"))) throw new Error("invalid-weeklyGoals");
-    if (payload.planning !== void 0 && !validPlanning(payload.planning)) throw new Error("invalid-planning");
-    if (payload.focusSessions !== void 0 && (!Array.isArray(payload.focusSessions) || !payload.focusSessions.every(isRecord))) throw new Error("invalid-focusSessions");
-    if (payload.longTermGoals !== void 0 && (!Array.isArray(payload.longTermGoals) || !payload.longTermGoals.every(isRecord))) throw new Error("invalid-longTermGoals");
-    if (payload.focusSettings !== void 0 && !isRecord(payload.focusSettings)) throw new Error("invalid-focusSettings");
-    const scope = modern ? raw.scope : payload.exportMeta === void 0 ? "all" : payload.exportMeta?.scope;
-    if (!["all", "month", "week", "day"].includes(scope) || modern && payload.exportMeta?.scope !== void 0 && payload.exportMeta.scope !== scope) throw new Error("invalid-backup-scope");
-    return {
-      modern,
-      scope,
-      exportedAt: modern ? raw.exportedAt : payload.exportMeta?.exportedAt,
-      preferences: modern ? importedBackupPreferences(raw) : null,
-      data: {
-        ...cloneData(seed),
-        ...scope === "all" && payload.planning !== void 0 ? { planning: cloneData(payload.planning) } : {},
-        habits: cloneData(payload.habits),
-        logs: cloneData(payload.logs),
-        reviews: cloneData(payload.reviews || {}),
-        dailyGoals: cloneData(payload.dailyGoals || {}),
-        weeklyGoals: cloneData(payload.weeklyGoals || {}),
-        longTermGoals: cloneData(payload.longTermGoals || []),
-        weeklyOutputs: cloneData(payload.weeklyOutputs || {}),
-        weeklyReviews: cloneData(payload.weeklyReviews || {}),
-        focusSessions: cloneData(payload.focusSessions || []),
-        focusSettings: { ...cloneData(seed.focusSettings), ...cloneData(payload.focusSettings || {}) },
-        ...isRecord(payload.quoteSettings) ? { quoteSettings: cloneData(payload.quoteSettings) } : {},
-        ...isRecord(payload.ledger) ? { ledger: cloneData(payload.ledger) } : {},
-        ...isRecord(payload.insights) && isRecord(payload.insights.weeks) && isRecord(payload.insights.marks) ? { insights: cleanedInsights(payload.insights) } : {},
-        ...isRecord(payload.health) && (isRecord(payload.health.sleep) || isRecord(payload.health.steps) || isRecord(payload.health.vitals)) ? { health: cloneData(payload.health) } : {}
-      }
-    };
-  }
-  function importDayCount(candidate) {
-    return (/* @__PURE__ */ new Set([...Object.keys(candidate.data.logs || {}), ...Object.keys(candidate.data.dailyGoals || {})])).size;
-  }
-  function mergeBackupData(current, incoming, lang) {
-    function mergeText(here, backup) {
-      const a = String(here || ""), b = String(backup || "");
-      if (!b.trim() || a.includes(b)) return a;
-      if (!a.trim() || b.includes(a)) return b;
-      return `${a}
-
-${b}`;
-    }
-    const blank = (v) => v === void 0 || v === null || v === "" || Array.isArray(v) && !v.length;
-    function mergeDayLog(here, backup) {
-      if (!here || typeof here !== "object") return cloneData(backup);
-      if (!backup || typeof backup !== "object") return cloneData(here);
-      const out = cloneData(here);
-      for (const [key, value] of Object.entries(backup)) if (blank(out[key]) && !blank(value)) out[key] = cloneData(value);
-      out.completed = [.../* @__PURE__ */ new Set([...here.completed || [], ...backup.completed || []])];
-      out.moodReason = mergeText(here.moodReason, backup.moodReason);
-      out.note = mergeText(here.note, backup.note);
-      return out;
-    }
-    function mergeDayLogs(here = {}, backup = {}) {
-      const out = { ...here };
-      for (const [date, log] of Object.entries(backup)) out[date] = mergeDayLog(here[date], log);
-      return out;
-    }
-    function mergeTexts(here = {}, backup = {}) {
-      const out = cloneData(here);
-      for (const [key, value] of Object.entries(backup)) {
-        const mine = out[key], own2 = (text2) => /^\d{4}-\d{2}$/.test(key) ? writtenReview(text2) : text2;
-        if (typeof mine === "string" && typeof value === "string") {
-          if (own2(value).trim()) out[key] = mergeText(own2(mine), value);
-        } else if (!String(own2(mine) ?? "").trim()) out[key] = cloneData(value);
-      }
-      return out;
-    }
-    const goalId = (goal) => {
-      const text2 = canonicalJson(goal);
-      return String(goal?.id || `restored-${text2.length}-${crc32(new TextEncoder().encode(text2))}`);
-    };
-    const shownGoal = (goal) => goal?.id ? goal : { ...typeof goal === "string" ? { text: goal, done: false } : goal, id: goalId(goal) };
-    function addGoals(here, backup, added = shownGoal) {
-      if (!Array.isArray(backup) || here !== void 0 && !Array.isArray(here)) return cloneData(here ?? backup);
-      const out = cloneData(here || []), seen2 = new Set(out.map(goalId));
-      for (const goal of backup) if (!seen2.has(goalId(goal))) {
-        seen2.add(goalId(goal));
-        out.push(cloneData(added(goal)));
-      }
-      return out;
-    }
-    function addGoalLists(here = {}, backup = {}, added) {
-      const out = cloneData(here);
-      for (const [key, goals] of Object.entries(backup)) out[key] = addGoals(out[key], goals, added);
-      return out;
-    }
-    const habits = new Map((current.habits || []).map((habit) => [habit.id, cloneData(habit)]));
-    (incoming.habits || []).forEach((habit) => {
-      const existing = habits.get(habit.id);
-      if (!existing) {
-        habits.set(habit.id, cloneData(habit));
-        return;
-      }
-      const versions = new Map((habit.versions || []).map((version) => [version.effectiveDate || JSON.stringify(version), cloneData(version)]));
-      (existing.versions || []).forEach((version) => versions.set(version.effectiveDate || JSON.stringify(version), cloneData(version)));
-      habits.set(habit.id, { ...cloneData(habit), ...cloneData(existing), versions: [...versions.values()].sort((a, b) => String(a.effectiveDate).localeCompare(String(b.effectiveDate))) });
-    });
-    const focusSessions = new Map((current.focusSessions || []).map((session) => [session.id, cloneData(session)]));
-    (incoming.focusSessions || []).forEach((session) => focusSessions.set(session.id, cloneData(session)));
-    const ledger = globalThis.LifeLedgerLedger?.mergeLedgerForBackup ? globalThis.LifeLedgerLedger.mergeLedgerForBackup(current.ledger, incoming.ledger, { lang }) : incoming.ledger ? cloneData(incoming.ledger) : current.ledger ? cloneData(current.ledger) : void 0;
-    return {
-      ...cloneData(current),
-      habits: [...habits.values()],
-      logs: mergeDayLogs(current.logs || {}, incoming.logs || {}),
-      reviews: mergeTexts(current.reviews, incoming.reviews),
-      dailyGoals: addGoalLists(current.dailyGoals, incoming.dailyGoals, (goal) => goal),
-      weeklyGoals: addGoalLists(current.weeklyGoals, incoming.weeklyGoals),
-      longTermGoals: addGoals(current.longTermGoals || [], incoming.longTermGoals || []),
-      weeklyOutputs: mergeTexts(current.weeklyOutputs, incoming.weeklyOutputs),
-      weeklyReviews: mergeTexts(current.weeklyReviews, incoming.weeklyReviews),
-      focusSessions: [...focusSessions.values()].sort((a, b) => Number(a.startedAt || 0) - Number(b.startedAt || 0)),
-      focusSettings: { ...current.focusSettings || seed.focusSettings },
-      ...ledger ? { ledger } : {},
-      ...current.insights || incoming.insights ? { insights: merge(current.insights, incoming.insights) } : {}
-    };
-  }
-  function bytesToBase64(bytes) {
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary);
-  }
-  function base64ToBytes(base64) {
-    const binary = atob(base64);
-    const out = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-    return out;
-  }
-  function decodeNativeOpenBackupPayload(buffer) {
-    const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
-    if (bytes.length < 3 || bytes[0] !== 1) throw new Error("invalid-bridge-frame");
-    const nameLength = bytes[1] | bytes[2] << 8;
-    const nameStart = 3;
-    const nameEnd = nameStart + nameLength;
-    if (nameLength < 1 || nameEnd > bytes.length) throw new Error("invalid-bridge-frame");
-    const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd));
-    const data2 = bytes.subarray(nameEnd);
-    const type = name.endsWith(".llmedia") ? "application/x-life-ledger-media" : "application/json";
-    return { name, file: new File([data2], name, { type }) };
-  }
-  var CRC_TABLE = (() => {
-    const table = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
-      table[n] = c >>> 0;
-    }
-    return table;
-  })();
-  function crc32(bytes, previous = 0) {
-    let c = (previous ^ 4294967295) >>> 0;
-    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ c >>> 8;
-    return (c ^ 4294967295) >>> 0;
-  }
-  function verifyNativeChecksum(result, expected) {
-    const reported = result?.checksum;
-    if (reported === void 0 || reported === null || String(reported).trim() === "") return;
-    if (String(reported).trim() !== String(expected >>> 0)) throw new Error("backup-checksum-mismatch");
-  }
-  async function androidWriteSink(bridge, uri, chunkSize) {
-    const { handle } = await bridge.openWrite(uri);
-    let closed = false;
-    let crc = 0;
-    return {
-      async write(chunk) {
-        let offset = 0;
-        while (offset < chunk.byteLength) {
-          const slice = chunk.subarray(offset, offset + chunkSize);
-          await bridge.writeChunk(handle, bytesToBase64(slice));
-          crc = crc32(slice, crc);
-          offset += slice.byteLength;
-        }
-      },
-      async close() {
-        if (closed) return;
-        closed = true;
-        verifyNativeChecksum(await bridge.closeWrite(handle), crc);
-      }
-    };
-  }
-  async function androidReadSource(bridge, uri) {
-    const { length } = await bridge.documentLength(uri);
-    const { handle } = await bridge.openRead(uri);
-    let pending = new Uint8Array(0);
-    let closed = false;
-    let crc = 0;
-    return {
-      length,
-      async read(maxLength) {
-        while (pending.byteLength < maxLength) {
-          const chunk = await bridge.readChunk(handle, maxLength);
-          if (chunk.done) break;
-          const bytes = base64ToBytes(chunk.data);
-          if (!bytes.byteLength) break;
-          crc = crc32(bytes, crc);
-          const next = new Uint8Array(pending.byteLength + bytes.byteLength);
-          next.set(pending);
-          next.set(bytes, pending.byteLength);
-          pending = next;
-        }
-        const take = pending.subarray(0, Math.min(maxLength, pending.byteLength));
-        pending = pending.subarray(take.byteLength);
-        return take;
-      },
-      async close() {
-        if (closed) return;
-        closed = true;
-        verifyNativeChecksum(await bridge.closeRead(handle), crc);
-      }
-    };
-  }
-  async function readTextSource(source) {
-    const chunks = [];
-    let total = 0;
-    while (true) {
-      const part = await source.read(65536);
-      if (!part.byteLength) break;
-      chunks.push(part);
-      total += part.byteLength;
-      if (total > MAX_IMPORT_BYTES) throw new Error("too-large");
-    }
-    await source.close?.();
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return new TextDecoder().decode(merged);
   }
 
   // core/profile.js
