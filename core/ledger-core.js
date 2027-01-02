@@ -2798,18 +2798,11 @@
     return [...map.values()];
   }
 
-  // Opening Money, and a later import, look at imported entries again. Where a person had decided about one, that stood
-  // in the file's import history or rules, which stay out of this ledger; the entry says it itself instead.
-  function keepsDecision({ categories, meta }) {
+  // That a person had confirmed a transfer stood in the file's import history, which stays out of this ledger. Decided
+  // by hand says the same for a transfer: neither opening Money nor a later import looks at it again.
+  function keepsConfirmation(meta) {
     const confirmed = new Set((meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
-    const open = new Set(categories.filter(c => !c.archived && !c.isGroup).map(c => c.id));
-    const rule = note => [normalizeNoteHintKey, reviewMerchantKey, merchantKey].map(key => meta.noteCategoryHints[key(note)]).find(id => open.has(id));
-    return tx => {
-      if (tx.source !== "import" || tx.categorySource === "manual") return tx;
-      if (tx.transfer) return confirmed.has(tx.id) ? { ...tx, categorySource: "manual" } : tx;
-      // Only an old entry that gives no reason of its own; one that waits for a decision or a card statement says so.
-      return !tx.categoryReason && tx.categoryId && rule(tx.note) === tx.categoryId ? { ...tx, categoryReason: "saved category rule" } : tx;
-    };
+    return tx => tx.transfer && confirmed.has(tx.id) ? { ...tx, categorySource: "manual" } : tx;
   }
 
   function mergeLedgerForBackup(current, incoming, options = {}) {
@@ -2841,7 +2834,7 @@
     if (!current || pristine) return { ...add, recurring: [] };
     // Restoring a day, week or month only adds: the missing entries, and what they need of accounts and categories.
     const known = new Set(base.transactions.map(tx => tx.id));
-    const added = add.transactions.filter(tx => !known.has(tx.id)).map(keepsDecision(add));
+    const added = add.transactions.filter(tx => !known.has(tx.id)).map(keepsConfirmation(add.meta));
     const accountIds = new Set(added.flatMap(tx => [tx.accountId, tx.transferAccountId]));
     const categoryIds = new Set(added.map(tx => tx.categoryId));
     // A group comes along only with a category that is missing here. Groups have no parent, so one step is enough.
