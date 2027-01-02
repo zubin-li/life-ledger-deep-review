@@ -5,6 +5,7 @@ All notable changes are documented here.
 ## [Unreleased]
 
 - Records: the app now remembers the minute each entry was last changed, such as a day's note, a single check-in or a habit. Nothing looks or syncs differently, and backup files do not carry these times yet.
+- Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week; another week picked by hand stays open, and a goals card that stays on last week names that week in its heading. A word still being composed with an input method stays in its week, text dictated in the middle of a word is saved, dictation stays with the week or day it was started for, and closing the voice dialog from the Mac menu stops its recording. A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn (#113).
 - Backup: restoring a day, week or month no longer overwrites goals, plans or reviews on this device. Goals already here stay as they are and only missing ones are added, each with an id of its own so that ticking or deleting one leaves the others alone; where two review or weekly texts differ, both are kept (#134).
 - Habits: original starter habits with check-ins are no longer replaced by the current starter set at a start. This could still happen at the first start after an update, when a backup had been restored with an earlier version (#112).
 - Sample data: "Clear demo" and "Reset preview demo" are offered only while the sample is unchanged, and check again after the question. They used to replace every record, including your own. Once anything was changed or a photo added, and for samples stored by earlier versions, the notice points to a backup and Settings instead. The adjustments at start, the update to a newer sample, a language switch and restoring a part of a backup use the same check, and automatic tidying leaves the sample alone.
@@ -14,6 +15,7 @@ All notable changes are documented here.
 - Backup: "Undo last restore" asks first and keeps a name or photo that was changed after the restore. A restored name counts as the newest on all devices. A complete backup without a name or photo keeps the current one. In a synced edition a restore waits for a running sync, so that a late upload cannot delete again what the file brought back.
 - Settings: "Restore earlier records" can be undone including the settings, does not replace a waiting undo copy, and says so.
 - Sync (hosted edition): a money entry added in the moment a download was being written is uploaded. It used to stay on this device only, and a later download removed it here as well, without a message.
+- Backup: a file exported from the sample workspace no longer contains your own name and profile photo. Restoring such a file leaves the ones on the device alone.
 
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 

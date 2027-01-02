@@ -58,6 +58,8 @@ export function useReflection({ scope, saved, lang, read, write, show }) {
       if (!focused.current) show(event.currentTarget.value);
     },
     onInput(event) {
+      // Text set from code, as dictation does it, ends a word that is being composed; Chromium sends no event for that.
+      if (!event.nativeEvent.isTrusted && !event.nativeEvent.isComposing) composing.current = false;
       setDraft(event.currentTarget.value);
       if (!composing.current && !event.nativeEvent.isComposing) {
         const latest = read();
