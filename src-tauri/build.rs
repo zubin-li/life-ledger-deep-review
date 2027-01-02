@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "backup_write_chunk",
     "backup_close_write",
     "backup_abort_write",
+    "backup_drop_import",
     "backup_open_read",
     "backup_read_chunk",
     "backup_close_read",

@@ -65,10 +65,17 @@ function fakeNative(dir, { failWrite, pick, asArray } = {}) {
       return null;
     }
     if (command === "backup_pick_import") {
-      const path = pick?.() || target;
+      const path = pick?.() ?? target;
+      if (!path) return { cancelled: true }; // pick() says false
       handles.set(++last, { fd: openSync(path, "r"), name: path.split(/[\\/]/).pop() });
       return { cancelled: false, uri: last, displayName: handles.get(last).name, length: statSync(path).size };
     }
+    if (command === "backup_drop_import") {
+      closeSync(handles.get(args.uri).fd);
+      handles.delete(args.uri);
+      return null;
+    }
+    if (["backup_open_read", "backup_read_chunk", "backup_close_read"].includes(command) && !handles.has(args.uri ?? args.handle)) throw "invalid-handle";
     if (command === "backup_open_read") {
       Object.assign(handles.get(args.uri), { position: 0, crc: 0 });
       return { handle: args.uri };
@@ -86,7 +93,8 @@ function fakeNative(dir, { failWrite, pick, asArray } = {}) {
     throw new Error(`unexpected ${command}`);
   };
   const close = () => { for (const file of handles.values()) try { closeSync(file.fd); } catch { /* already closed */ } };
-  return { invoke, calls, sizes, target, close };
+  const openImports = () => [...handles.values()].filter(file => file.name).map(file => file.name);
+  return { invoke, calls, sizes, target, close, openImports };
 }
 
 function macBridge(invoke) {
@@ -251,32 +259,58 @@ test("an Android export that fails still closes the handle, once", async t => {
   assert.deepEqual(seen.alerts, ["backup.mediaInvalid"]);
 });
 
-// The reader refuses a photo without content, and with it the whole file.
-for (const platform of ["mac", "android", "web"]) test(`a stored photo without content is left out of the export and named, and the file can be restored (${platform})`, t => withDir(async dir => {
+// The old backup can hold the only good copy of a photo that is damaged here, so the question comes before anything is
+// written. The reader would refuse an empty photo, and with it the whole file.
+for (const platform of ["mac", "android", "web"]) for (const yes of [false, true]) test(`photos without content are named before a backup is replaced: ${yes ? "without them it can be restored" : "no keeps the old one"} (${platform})`, t => withDir(async dir => {
   quiet(t);
-  const { memories, rows } = library();
-  for (const [i, size] of [1000, 0, 1000, 1000].entries()) await memories.restorePhoto({ date: `2026-03-0${i + 1}`, backupId: `p${i}` }, new Blob([photoBytes(size)], { type: "image/jpeg" }));
-  delete rows()[3].bytes; // lost altogether, which a Blob would spell out as "undefined"
-  const native = fakeNative(dir), bridge = macBridge(native.invoke);
-  let file;
-  const app = page({ memories, ...(platform === "mac" ? { mac: bridge } : platform === "android" ? { android: { ...bridge.chunks, abortWrite: undefined } } : {}) });
+  const { memories, rows } = library(), native = fakeNative(dir), bridge = macBridge(native.invoke), asked = [];
+  let answer = true, file;
+  const app = page({ memories, confirm: async text => { asked.push(text); return answer; },
+    ...(platform === "mac" ? { mac: bridge } : platform === "android" ? { android: { ...bridge.chunks, abortWrite: undefined } } : {}) });
   if (platform === "web") {
     const wait = setTimeout; // the download's address is given up after a minute, which must not hold the test run
     t.mock.method(globalThis, "setTimeout", (...args) => { const timer = wait(...args); if (args[1] >= 60_000) timer.unref(); return timer; });
     const { createBundle } = app.window.LifeLedgerMediaBackup;
-    app.window.LifeLedgerMediaBackup.createBundle = async (...args) => { file = await createBundle(...args); return file; };
+    let made;
+    app.window.LifeLedgerMediaBackup.createBundle = async (...args) => { made = await createBundle(...args); return made; };
     const { document } = globalThis;
-    globalThis.document = { createElement: () => ({ style: {}, click() {}, remove() {} }), body: { append() {} } };
+    globalThis.document = { createElement: () => ({ style: {}, click() { file = made; }, remove() {} }), body: { append() {} } };
     t.after(() => { globalThis.document = document; });
   }
-  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
-  assert.deepEqual([app.seen.toasts, app.seen.alerts], [["toast.exported"], ["backup.photosEmpty 2 2026-03-02, 2026-03-04"]]);
-  if (platform === "web") await app.backup.previewImportFile(new File([file], "march.llmedia"));
-  else await (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport());
-  assert.equal(app.pageState.backupImportView.badge, "MEDIA");
-  assert.deepEqual(app.pageState.pendingMediaImport.manifest.photos.map(photo => photo.backupId), ["p0", "p2"]);
-  assert.equal(rows().length, 4, "nothing in the library changes");
+  const exportMonth = () => app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  const saved = async () => (platform === "web" ? file && Buffer.from(await file.arrayBuffer()) : readFileSync(native.target));
+  for (let i = 0; i < 4; i++) await memories.restorePhoto({ date: `2026-03-0${i + 1}`, backupId: `p${i}` }, new Blob([photoBytes(1000)], { type: "image/jpeg" }));
+  await exportMonth();
+  assert.deepEqual([asked, app.seen.toasts], [[], ["toast.exported"]], "nothing is asked when every photo is there");
+  const old = await saved();
+  rows()[1].bytes = new ArrayBuffer(0);
+  delete rows()[3].bytes; // lost altogether, which a Blob would spell out as "undefined"
+  app.pageState.photoMemories = createPhotoMemories({ enabled: true, storage: "local", language: "en" }); // the page loaded again
+  answer = yes;
+  native.calls.length = 0;
+  await exportMonth();
+  assert.deepEqual(asked, ["backup.photosEmpty 2 2026-03-02, 2026-03-04"]);
+  assert.deepEqual(app.seen.alerts, []);
+  if (!yes) {
+    assert.ok((await saved()).equals(old), "the old backup is as it was");
+    assert.deepEqual([native.calls, app.seen.toasts.length, readdirSync(dir)], [[], 1, platform === "web" ? [] : ["backup.llmedia"]]);
+  } else {
+    if (platform === "web") await app.backup.previewImportFile(new File([file], "march.llmedia"));
+    else await (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport());
+    assert.deepEqual(app.pageState.pendingMediaImport.manifest.photos.map(photo => photo.backupId), ["p0", "p2"]);
+    assert.equal(app.seen.toasts.length, 2);
+  }
   native.close();
+}));
+
+test("an export with photos never goes on without the photo library", t => withDir(async dir => {
+  quiet(t);
+  const target = await exported(dir, t), old = readFileSync(target), native = fakeNative(dir);
+  const app = page({ mac: macBridge(native.invoke) });
+  app.pageState.photoMemories = undefined;
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([native.calls, app.seen.toasts, app.seen.alerts], [[], [], ["backup.mediaInvalid"]]);
+  assert.ok(readFileSync(target).equals(old));
 }));
 
 test("a Mac export whose last step fails removes its temporary file at once and keeps the old backup", t => withDir(async dir => {
@@ -601,6 +635,84 @@ test("on the web, too, opening the picker again drops the file that is still bei
   release();
   await first;
   assert.deepEqual([opened, app.pageState.pendingImport, app.pageState.backupImportView], [1, null, null]);
+  native.close();
+}));
+
+// The Mac keeps a picked file open, so that the restore reads the one that was previewed. An open file holds its disk.
+test("the Mac lets go of a picked file as soon as nothing needs it", t => withDir(async dir => {
+  quiet(t);
+  const [a, b, bad, json] = ["a.llmedia", "b.llmedia", "bad.llmedia", "c.json"].map(name => join(dir, name));
+  for (const [path, note] of [[a, "A"], [b, "B"]]) writeFileSync(path, readFileSync(await exported(dir, t, { note })));
+  writeFileSync(bad, readFileSync(a).subarray(0, -1));
+  writeFileSync(json, JSON.stringify(backupFile()));
+  let next;
+  const native = fakeNative(dir, { pick: () => next });
+  const app = page({ mac: macBridge(native.invoke) });
+  const choose = path => { next = path; return app.backup.chooseBackupFile(null); };
+  const open = [];
+  for (const [what, step] of [
+    ["picked", () => choose(a)], ["another", () => choose(b)], ["the picker cancelled", () => choose(false)],
+    ["damaged", () => choose(bad)], ["json", () => choose(json)], ["again", () => choose(a)], ["cleared or closed", () => app.backup.clearImportSelection()],
+  ]) { await step(); open.push([what, ...native.openImports()]); }
+  assert.deepEqual(open, [["picked", "a.llmedia"], ["another", "b.llmedia"], ["the picker cancelled"], ["damaged"], ["json"], ["again", "a.llmedia"], ["cleared or closed"]]);
+  await choose(json);
+  await app.restore.restorePendingImport();
+  assert.ok(app.seen.written, "a .json needs its file no more");
+  native.close();
+}));
+
+test("a preview nobody waits for stops reading, and its file is let go", t => withDir(async dir => {
+  const { app, native, release, choose } = await slowFirst(dir, t, "mac");
+  quiet(t);
+  const first = choose();
+  await new Promise(done => setTimeout(done, 20));
+  app.backup.clearImportSelection();
+  const reads = native.sizes.read.length;
+  release();
+  await first;
+  assert.deepEqual([native.sizes.read.length - reads, native.openImports()], [0, []]);
+  native.close();
+}));
+
+test("the file being asked about or restored stays open until that is over", t => withDir(async dir => {
+  quiet(t);
+  const [a, b] = ["a.llmedia", "b.llmedia"].map(name => join(dir, name));
+  for (const [path, note] of [[a, "A"], [b, "B"]]) writeFileSync(path, readFileSync(await exported(dir, t, { note })));
+  for (const [moment, full] of [["asking", false], ["restoring", false], ["restoring", true]]) {
+    let next = a;
+    const native = fakeNative(dir, { pick: () => next }), during = [], stored = [];
+    const other = async () => { next = b; await app.backup.chooseBackupFile(null); during.push(...native.openImports()); };
+    const app = page({
+      mac: macBridge(native.invoke),
+      confirm: async () => { if (moment === "asking") await other(); return true; },
+      restorePhoto: async item => {
+        if (moment === "restoring" && !stored.length) await other();
+        stored.push(item.id);
+        if (full) throw Object.assign(new Error("full"), { code: "PHOTO_LOCAL_FULL" });
+      },
+    });
+    await app.backup.chooseBackupFile(null);
+    await app.restore.restorePendingImport();
+    assert.deepEqual([during, native.openImports()], [["a.llmedia", "b.llmedia"], ["b.llmedia"]], moment);
+    assert.deepEqual(app.seen.notices, full ? ["backup.deviceFull"] : []);
+    if (!full) assert.equal(noteWritten(app), "A");
+    native.close();
+  }
+}));
+
+test("after a refused question or a failed restore the same file can still be restored", t => withDir(async dir => {
+  quiet(t);
+  await exported(dir, t);
+  const native = fakeNative(dir), answers = [false, true, true];
+  let full = true;
+  const app = page({ mac: macBridge(native.invoke), confirm: async () => answers.shift(), restorePhoto: async () => { if (full) throw Object.assign(new Error("full"), { code: "PHOTO_LOCAL_FULL" }); } });
+  await app.backup.chooseBackupFile(null);
+  await app.restore.restorePendingImport();
+  await app.restore.restorePendingImport();
+  assert.deepEqual([app.seen.notices, native.openImports()], [["backup.deviceFull"], ["backup.llmedia"]]);
+  full = false;
+  await app.restore.restorePendingImport();
+  assert.equal(noteWritten(app), "A");
   native.close();
 }));
 

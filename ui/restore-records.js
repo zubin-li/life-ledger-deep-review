@@ -2,7 +2,7 @@
 // records". What the records become is decided in core/restore.js; replaceAndReload() writes it in one step.
 import { readData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
-import { atEnd, chunkBridge, photoSeal, readSeals } from "./backup.js";
+import { atEnd, chunkBridge, holdImport, photoSeal, readSeals } from "./backup.js";
 import { pageState } from "./page.js";
 import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
 import { noticeAfterReload, olderFiles, olderFilesText, orSayWhy, replaceAndReload } from "./replace-records.js";
@@ -18,7 +18,7 @@ let asking = false;
 async function askedOnce(work) {
   if (asking) return;
   asking = true;
-  try { await work(); } finally { asking = false; }
+  try { await work(); } finally { asking = false; holdImport(); }
 }
 
 // Kept after a failed try: the photos that try added are the file's, not the user's additions to the sample.
@@ -27,6 +27,7 @@ export const restorePendingImport = () => askedOnce(async () => {
   const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
   if (!picked) return;
   if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
+  holdImport(media?.androidUri);
   if (!await window.appConfirm(`${pageState.backupImportView.name}\n\n${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
   let settings, left = 0;
   await orSayWhy(replaceAndReload({

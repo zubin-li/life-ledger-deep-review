@@ -106,13 +106,13 @@ export async function exportAndroidJsonBackup(backup, filename) {
     await sink.close().catch(() => {});
   }
 }
-export async function exportAndroidMediaBackup(backup, photos, empty) {
+export async function exportAndroidMediaBackup(backup, photos) {
   const filename = `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`;
   const picked = await chunkBridge().pickExport(filename, "application/octet-stream");
   if (picked?.cancelled || !picked?.uri) return;
   const sink = await androidWriteSink(picked.uri);
   try {
-    await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos, undefined, empty);
+    await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos);
     await sink.close();
     showToast(tr("toast.exported"));
   } finally {
@@ -134,6 +134,8 @@ export async function saveBackupBlob(blob, filename) {
   const result = await pageState.desktopBridge.saveBackupJson({ filename, contents });
   if (!result?.cancelled) showToast(tr("toast.exported"));
 }
+// Asked before anything is written: the backup that gets replaced can hold the only good copy of such a photo.
+const goesWithout = empty => !empty.length || window.appConfirm(tr("backup.photosEmpty", { n: empty.length, days: [...new Set(empty.map(photo => photo.date))].join(", ") }));
 // Export from the dialog: { scope, month, date, includePhotos }.
 export async function exportBackup({ scope, month, date, includePhotos }) {
   let backup;
@@ -144,14 +146,15 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
       const { start, end } = backup.range, empty = [];
       if (pageState.androidNativeBackup || pageState.desktopNativeBackup) {
         // Listed without their bytes, then read one at a time: a month does not have to fit in memory.
-        const entries = await pageState.photoMemories?.listEntries(start, end) || [];
-        await exportAndroidMediaBackup(backup, entries.map(entry => ({ ...entry, read: () => pageState.photoMemories.readPhoto(entry.id) })), empty);
+        const entries = await pageState.photoMemories.listEntries(start, end);
+        if (!await goesWithout(entries.filter(entry => !entry.size))) return;
+        await exportAndroidMediaBackup(backup, entries.filter(entry => entry.size).map(entry => ({ ...entry, read: () => pageState.photoMemories.readPhoto(entry.id) })));
       } else {
-        const photos = await pageState.photoMemories?.listRange(start, end) || [];
+        const photos = await pageState.photoMemories.listRange(start, end);
         const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos, undefined, empty);
+        if (!await goesWithout(empty)) return;
         await saveBackupBlob(blob, `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`);
       }
-      if (empty.length) void window.appAlert(tr("backup.photosEmpty", { n: empty.length, days: [...new Set(empty.map(photo => photo.date))].join(", ") }));
     } else {
       const filename = `life-ledger-backup-${scope}-${backup.range.start || "all"}-${isoDate(new Date())}.json`;
       if (pageState.androidNativeBackup) {
@@ -193,11 +196,24 @@ export function showImportError(message) {
   window.LifeLedgerViews.render("backupDialog");
 }
 // Counts the choices: a file that is still being read when another is chosen, or the choice is cleared, shows nothing.
-let choice = 0;
+let choice = 0, previewing, restoring;
+// The Mac keeps a picked file open. It is let go here, unless it is the chosen one or a restore is reading it.
+function letGo(uri) {
+  if (uri && uri !== restoring && uri !== pageState.pendingMediaImport?.androidUri) void chunkBridge()?.dropImport?.(uri).catch(() => {});
+}
+// The file of the restore that is asked about or running; without one, the last is over.
+export function holdImport(uri) {
+  const before = restoring;
+  restoring = uri;
+  letGo(before);
+}
 export function clearImportSelection() {
+  const unneeded = [previewing, pageState.pendingMediaImport?.androidUri];
   choice += 1;
+  previewing = null;
   pageState.pendingImport = null;
   pageState.pendingMediaImport = null;
+  unneeded.forEach(letGo);
   pageState.backupImportView = null;
   if ($("#importFile")) $("#importFile").value = "";
   window.LifeLedgerViews.render("backupDialog");
@@ -235,10 +251,14 @@ export async function chooseBackupFile(input) {
 export async function previewAndroidImport() {
   clearImportSelection();
   const mine = choice, mac = Boolean(pageState.desktopBridge);
+  let uri;
   let bundle = false; // Mac only: its picker offers two extensions; an Android document may have none
   try {
     const picked = await chunkBridge().pickImport();
     if (picked?.cancelled || !picked?.uri) return;
+    uri = picked.uri;
+    if (mine !== choice) return;
+    previewing = uri;
     const name = picked.displayName || "life-ledger-backup";
     bundle = mac && /\.llmedia$/i.test(name);
     const source = await androidReadSource(picked.uri);
@@ -273,6 +293,9 @@ export async function previewAndroidImport() {
     if (message.includes("backup-cancelled")) return;
     console.warn("Native backup import failed", error);
     showImportError(message.includes("too-large") ? tr("backup.tooLarge") : bundle ? tr("backup.mediaInvalid") : tr("backup.invalid"));
+  } finally {
+    if (previewing === uri) previewing = null;
+    letGo(uri);
   }
 }
 export async function installApp() {

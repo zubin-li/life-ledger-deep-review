@@ -17,6 +17,7 @@
     "allow-backup-write-chunk",
     "allow-backup-close-write",
     "allow-backup-abort-write",
+    "allow-backup-drop-import",
     "allow-backup-open-read",
     "allow-backup-read-chunk",
     "allow-backup-close-read",

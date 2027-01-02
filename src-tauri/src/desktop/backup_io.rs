@@ -1,6 +1,6 @@
 //! Backup files in chunks, for the Mac app. The page only holds numbers: a path comes from a system dialog and stays
-//! here. An import is opened when it is picked and read through that same open file until the window goes or loads
-//! again. An export is written beside its target and renamed over it only when it is complete and checked.
+//! here. An import is opened when it is picked and read through that same open file until the page drops it, or the window
+//! goes or loads again. An export is written beside its target and renamed over it only when it is complete and checked.
 use super::MAX_JSON_IMPORT_BYTES;
 use crc32fast::Hasher;
 use serde_json::{json, Value};
@@ -246,6 +246,13 @@ pub async fn backup_read_chunk(handle: u64, max_bytes: u64) -> Result<Response, 
     Ok(Response::new(chunk))
 }
 
+/// Nothing needs this picked file any more. Without this it stays open, and its disk cannot be ejected.
+#[tauri::command]
+pub async fn backup_drop_import(uri: u64) -> Result<(), String> {
+    files().imports.remove(&uri);
+    Ok(())
+}
+
 /// The file stays open: a restore reads it again after the preview.
 #[tauri::command]
 pub async fn backup_close_read(handle: u64) -> Result<Value, String> {
@@ -441,6 +448,10 @@ mod tests {
         assert_eq!(files.open_read(99), invalid);
         let (import, _) = files.import(&target).unwrap();
         assert_eq!(files.write(import, b"x"), invalid, "a picked import cannot be written");
+        let (dropped, _) = files.import(&target).unwrap();
+        files.imports.remove(&dropped);
+        assert_eq!(files.open_read(dropped), invalid, "a dropped import is closed");
+        assert_eq!(files.open_read(import), Ok(()), "the others stay open");
         assert_eq!(files.close_write(import, 0).map(drop), invalid);
         let export = files.export(&target).unwrap();
         assert_eq!(files.open_read(export), invalid);

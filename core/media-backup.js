@@ -43,8 +43,8 @@
   }
 
   function photoManifestEntry(photo, size, type) {
-    // A size that is not a number would only be noticed after the header is written.
-    if (!Number.isInteger(size) || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
+    // Nothing the reader would refuse: it would refuse the whole file.
+    if (!Number.isInteger(size) || size < 1 || size > MAX_PHOTO_BYTES) throw new Error("Invalid media record");
     return {
       id: photo.id,
       backupId: photo.backupId || photo.id,
@@ -68,13 +68,13 @@
     return blob;
   }
 
-  // A photo without content would make the reader refuse the whole file: it stays out and is added to `empty`.
+  // A photo whose url turns out to have no content stays out and is added to `empty`, for the caller to ask about.
   async function writeBundle(sink, backup, listed, fetcher = fetch, empty = []) {
     const photoMeta = [], photos = [];
     // An entry brings either `read()` (a Blob) with its `size` known beforehand, or a `url`.
     for (const photo of listed) {
       const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
-      if (!size) { empty.push(photo); continue; }
+      if (!size && !photo.read) { empty.push(photo); continue; }
       photoMeta.push(photoManifestEntry(photo, size, type));
       photos.push(photo);
     }

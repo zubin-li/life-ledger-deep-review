@@ -11,7 +11,7 @@ const buildRs = read("src-tauri/build.rs");
 const bridgeJs = read("desktop/mac/backup-bridge.js");
 const localCapability = JSON.parse(read("src-tauri/capabilities/local-only.json"));
 const defaultCapability = JSON.parse(read("src-tauri/capabilities/default.json"));
-const COMMANDS = ["pick_import", "pick_export", "write_chunk", "close_write", "abort_write", "open_read", "read_chunk", "close_read"]
+const COMMANDS = ["pick_import", "pick_export", "write_chunk", "close_write", "abort_write", "drop_import", "open_read", "read_chunk", "close_read"]
   .map(name => `backup_${name}`);
 
 test("desktop backup bridge is progressive enhancement", () => {

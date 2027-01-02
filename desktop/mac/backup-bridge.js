@@ -27,6 +27,7 @@
         return { done: !data.length, data };
       },
       closeRead: handle => invoke("backup_close_read", { handle }),
+      dropImport: uri => { lengths.delete(uri); return invoke("backup_drop_import", { uri }); },
     },
   };
 })();
