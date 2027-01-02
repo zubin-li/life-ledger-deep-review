@@ -2552,20 +2552,14 @@ var LifeLedgerCore = (() => {
       });
       return logs;
     }
-    function mergeById(left, right, { newerWins = false } = {}) {
-      const map = new Map((left || []).filter(Boolean).map((item) => [item.id, item]));
-      (right || []).filter(Boolean).forEach((item) => {
-        const mine = map.get(item.id);
-        if (newerWins && Number(mine?.updatedAt) > Number(item.updatedAt || 0)) return;
-        map.set(item.id, { ...item });
-      });
+    function addMissing(mine, theirs) {
+      const map = new Map(mine.map((item) => [item.id, item]));
+      for (const item of theirs) if (!map.has(item.id)) map.set(item.id, item);
       return [...map.values()];
     }
-    function mergeBudgetsByMonthCategory(left, right) {
-      const map = /* @__PURE__ */ new Map();
-      (left || []).filter(Boolean).forEach((b) => map.set(`${b.month}:${b.categoryId}`, { ...b }));
-      (right || []).filter(Boolean).forEach((b) => map.set(`${b.month}:${b.categoryId}`, { ...b }));
-      return [...map.values()];
+    function keepsConfirmation(meta) {
+      const confirmed = new Set((meta.importBatches || []).flatMap((b) => b.transferLinks.flatMap((link) => link?.txIds || [])));
+      return (tx) => tx.transfer && confirmed.has(tx.id) ? { ...tx, categorySource: "manual" } : tx;
     }
     function mergeLedgerForBackup(current, incoming, options = {}) {
       if (!incoming && !current) return void 0;
@@ -2582,40 +2576,22 @@ var LifeLedgerCore = (() => {
           return `#${seen2.get(v)}`;
         });
       };
-      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options));
-      if (!current || pristine) return add;
-      const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));
-      for (const account of add.accounts) {
-        if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
-      }
+      const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && [null, emptyLedger()].some((raw) => shape(base) === shape(normalize(normalize(raw, options), options)));
+      if (!current || pristine) return { ...add, recurring: [] };
+      const known = new Set(base.transactions.map((tx) => tx.id));
+      const added = add.transactions.filter((tx) => !known.has(tx.id)).map(keepsConfirmation(add.meta));
+      const accountIds = new Set(added.flatMap((tx) => [tx.accountId, tx.transferAccountId]));
+      const categoryIds = new Set(added.map((tx) => tx.categoryId));
+      const mine = new Set(base.categories.map((c) => c.id));
+      for (const c of add.categories) if (categoryIds.has(c.id) && !mine.has(c.id)) categoryIds.add(c.parentId);
       return {
         ...base,
-        settings: {
-          ...base.settings,
-          ...add.settings,
-          ownerNames: [.../* @__PURE__ */ new Set([...base.settings.ownerNames, ...add.settings.ownerNames])].slice(0, 8),
-          fixedIncomeSources: [...new Map([...base.settings.fixedIncomeSources, ...add.settings.fixedIncomeSources].map((s) => [`${s.currency}:${s.merchantKey}`, s])).values()],
-          subscriptionSources: [...new Map([...base.settings.subscriptionSources, ...add.settings.subscriptionSources].map((s) => [subscriptionKey(s), s])).values()]
-        },
-        meta: {
-          ...base.meta,
-          noteCategoryHints: { ...base.meta.noteCategoryHints, ...add.meta.noteCategoryHints },
-          merchantNames: { ...base.meta.merchantNames, ...add.meta.merchantNames },
-          merchantIcons: { ...base.meta.merchantIcons, ...add.meta.merchantIcons },
-          recurringGroups: { ...base.meta.recurringGroups, ...add.meta.recurringGroups },
-          aiTried: [.../* @__PURE__ */ new Set([...base.meta.aiTried || [], ...add.meta.aiTried || []])].slice(-5e3),
-          dismissedRecurringKeys: [.../* @__PURE__ */ new Set([...base.meta.dismissedRecurringKeys, ...add.meta.dismissedRecurringKeys])],
-          // Earlier imports stay undoable after the merge (M3-23).
-          importBatches: mergeById(base.meta.importBatches || [], add.meta.importBatches || [])
-        },
-        accounts: mergeById(base.accounts, add.accounts),
-        categories: mergeById(base.categories, add.categories),
-        transactions: mergeById(base.transactions, add.transactions, { newerWins: true }).sort((a, b) => {
+        accounts: addMissing(base.accounts, add.accounts.filter((a) => accountIds.has(a.id))),
+        categories: addMissing(base.categories, add.categories.filter((c) => categoryIds.has(c.id))),
+        transactions: addMissing(base.transactions, added).sort((a, b) => {
           const byDate = String(a.date).localeCompare(String(b.date));
           return byDate || String(a.id).localeCompare(String(b.id));
-        }),
-        budgets: mergeBudgetsByMonthCategory(base.budgets, add.budgets),
-        recurring: mergeById(base.recurring, add.recurring)
+        })
       };
     }
     function scopeLedgerForBackup(ledger, withinRange2, options = {}) {
@@ -6902,10 +6878,11 @@ ${b}`;
   async function keepSyncBase(text2) {
     writeSyncBase(text2);
     if (await stateStorage.flush?.()) {
-      const marked = markSyncBase(text2) !== false;
-      syncBaseStored = false;
-      await onDisk();
-      syncBaseStored = marked;
+      syncBaseStored = markSyncBase(text2) !== false;
+      await onDisk().catch((error) => {
+        syncBaseStored = false;
+        throw error;
+      });
     } else if (!syncBaseStored && textOf(getState()) === text2) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
   }
   var textOf = (records) => JSON.stringify(withoutTimes(records));

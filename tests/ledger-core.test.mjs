@@ -1062,7 +1062,7 @@ test("categoryBreakdown ignores non-default currency", () => {
   assert.equal(rows[0].amountMinor, 10000);
 });
 
-test("mergeLedgerForBackup deduplicates budgets by month and category", () => {
+test("mergeLedgerForBackup keeps the budgets of this ledger", () => {
   let ledger = L.normalize(null, { lang: "en" });
   const cat = ledger.categories.find(c => c.kind === "expense").id;
   ledger = L.upsertCategoryBudget(ledger, { categoryId: cat, month: "2026-11", amountText: "100", currency: "EUR" }, { lang: "en" }).ledger;
@@ -1079,8 +1079,8 @@ test("mergeLedgerForBackup deduplicates budgets by month and category", () => {
   });
   const merged = L.mergeLedgerForBackup(ledger, incoming, { lang: "en" });
   assert.equal(merged.budgets.length, 1);
-  assert.equal(merged.budgets[0].limitMinor, 20000);
-  assert.equal(merged.budgets[0].id, "other-budget-id");
+  assert.equal(merged.budgets[0].limitMinor, 10000);
+  assert.equal(merged.budgets[0].id, baseBudget.id);
 });
 
 test("budgetProgress ignores non-default currency spend", () => {
@@ -1121,7 +1121,7 @@ test("mergeLedgerForBackup deduplicates transactions by id", () => {
   });
   const merged = L.mergeLedgerForBackup(ledger, incoming, { lang: "en" });
   assert.equal(merged.transactions.length, 2);
-  assert.equal(merged.transactions.find(t => t.id === tx.id)?.note, "merged");
+  assert.equal(merged.transactions.find(t => t.id === tx.id)?.note, "a");
 });
 
 test("scopeLedgerForBackup filters transactions to export range", () => {

@@ -210,7 +210,7 @@ test('G1: bank subscription choices stay in settings and cannot become posting t
   assert.equal(L.autoPostDueMonthlyRecurring(oldLedger, { today: '2026-12-20' }), null);
 });
 
-test('G2: backup merge retains source choices, merges matching keys and unions rules and dismissals', () => {
+test('G2: a partial restore leaves source choices, rules and dismissals as they are', () => {
   const { ledger, cat, row } = fixture();
   ledger.transactions = [row('2026-11-01', -1500, 'Example Streaming')];
   const base = L.configureMoneySource(ledger, { kind: 'subscription', transactionId: ledger.transactions[0].id });
@@ -222,15 +222,8 @@ test('G2: backup merge retains source choices, merges matching keys and unions r
   add.meta.noteCategoryHints = { second: cat('shopping'), shared: cat('dining') };
   add.meta.dismissedRecurringKeys = ['shared', 'subscription:USD:old:100'];
   const merged = L.normalize(L.mergeLedgerForBackup(base, add));
-  assert.equal(merged.settings.fixedIncomeSources.length, 2);
-  assert.equal(merged.settings.fixedIncomeSources.find(s => s.currency === 'EUR').enabled, false);
-  assert.equal(merged.settings.subscriptionSources.length, 1);
-  assert.deepEqual(plain(merged.meta.noteCategoryHints), { first: cat('dining'), shared: cat('dining'), second: cat('shopping') });
-  assert.equal(new Set(merged.meta.dismissedRecurringKeys).size, 3);
-  const updated = plain(base);
-  updated.settings.subscriptionSources[0].enabled = false;
-  assert.equal(L.mergeLedgerForBackup(base, updated).settings.subscriptionSources.length, 1);
-  assert.equal(L.mergeLedgerForBackup(base, updated).settings.subscriptionSources[0].enabled, false);
+  assert.deepEqual(plain(merged.settings), plain(L.normalize(base).settings));
+  assert.deepEqual(plain(merged.meta), plain(L.normalize(base).meta));
 });
 
 test('G3: small reimbursements from a salary payer do not contaminate the salary amount band', () => {

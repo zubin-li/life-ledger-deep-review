@@ -10,7 +10,7 @@ const views = ["paintPage", "ImportSheet", "showImport", "dropImportRoot", "pain
   "EntrySheet", "EditSheet", "RecurringSheet", "SettingsSheet", "AiPreviewSheet", "ReviewSheet", "IconPickerDialog", "CategorySheet", "PickerBody", "renderLedger"];
 const { outputFiles: [bundle] } = await build({
   absWorkingDir: fileURLToPath(new URL("../../", import.meta.url)),
-  stdin: { contents: 'export * from "./ui/ledger-ui.jsx";', resolveDir: "." },
+  stdin: { contents: 'export * from "./ui/ledger-ui.jsx"; export { ui, rebuildImportPlan, importCommitClick } from "./ui/money-ui.js";', resolveDir: "." },
   bundle: true, format: "iife", globalName: "moneyPage", jsx: "automatic", write: false, logLevel: "silent",
   define: { "process.env.NODE_ENV": '"production"', __LL_OFFLINE__: "false" },
   plugins: [{ name: "stand-ins", setup(b) {
@@ -27,13 +27,25 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.document = { ...element, body: { dataset: {} }, getElementById: () => null, querySelector: selector => selector === "#ledgerView .ledger-page" ? element : null };
 
 // A fresh app on `today`. app.state may be changed or replaced between two openings, as an import or a restore does.
-export function moneyApp(today, state) {
+export function moneyApp(today, state, lang = "en") {
   const app = { state };
   globalThis.LifeLedgerData = { read: () => app.state, update: change => { change(app.state); } };
   const page = new Function(`${bundle.text}; return moneyPage;`)();
   app.open = () => {
-    page.renderLedgerPage({ state: () => app.state, iso: () => today, lang: () => "en", text: (zh, en) => en, locale: () => "en-GB", escape: String, toast() {} });
+    page.renderLedgerPage({ state: () => app.state, iso: () => today, lang: () => lang, text: (zh, en) => en, locale: () => "en-GB", escape: String, toast() {} });
     return app.state.ledger;
+  };
+  // Imports a statement the way the wizard does, with everything the preview has ticked on its own. Money is open.
+  app.importStatement = (accountId, rows) => {
+    const csv = ["Buchungstag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck;Betrag;Waehrung", ...rows.map(([date, payee, amount]) => [date, payee, payee, amount, "EUR"].join(";"))].join("\n");
+    const parsed = globalThis.LifeLedgerBankImport.parseStatement(csv);
+    page.ui.import = { accountId, parsedFiles: [{ name: "statement.csv", parsed, mapping: { ...parsed.guessedMapping }, accountId, sourceId: `statement-${accountId}` }], ownerName: "", skipPending: true };
+    page.rebuildImportPlan();
+    if (page.ui.import.rows.some((row, i) => row.payee !== rows[i][1])) throw new Error("the statement was not read as written");
+    const preview = { new: page.ui.import.plan.new.length, transfers: page.ui.import.plan.transfers.map(item => item.txId).filter(Boolean) };
+    page.importCommitClick();
+    page.ui.import = null;
+    return preview;
   };
   return app;
 }
