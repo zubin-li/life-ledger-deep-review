@@ -97,6 +97,13 @@ test("a transfer edited by hand, on the other device or on both, stays so when i
   }
 });
 
+test("a confirmed transfer deleted here comes back from its file, also one without a time of change", () => {
+  const { bank, ledger } = source(["bank", "card"]), paid = ledger.transactions.find(row => row.accountId === bank);
+  delete paid.updatedAt;
+  const file = exported("day", ledger), back = restored(file, copy(L.removeTransaction(ledger, paid.id).ledger)).transactions.find(row => row.id === paid.id);
+  assert.deepEqual([back.transfer, back.categorySource], [true, "manual"]);
+});
+
 test("a complete backup carries the import history and marks nothing", () => {
   const { ledger: theirs } = source(["bank", "card"]), { ledger } = exported("all", theirs).data;
   assert.deepEqual(ledger.transactions, theirs.transactions);

@@ -2838,7 +2838,7 @@
     // A dated file marks confirmed transfers. Where the import that confirmed one is here too, the mark would only make
     // that import impossible to undo. An edit by hand has a later time and is taken with its mark.
     const here = confirmedTransfers(base), mine = new Map(base.transactions.map(tx => [tx.id, tx]));
-    for (const tx of add.transactions) if (here.has(tx.id) && mine.get(tx.id)?.updatedAt === tx.updatedAt) tx.categorySource = mine.get(tx.id).categorySource;
+    for (const tx of add.transactions) if (here.has(tx.id) && mine.has(tx.id) && mine.get(tx.id).updatedAt === tx.updatedAt) tx.categorySource = mine.get(tx.id).categorySource;
     // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
     const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
     for (const account of add.accounts) {
