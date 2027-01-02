@@ -3626,6 +3626,12 @@ var LifeLedgerCore = (() => {
       const v = unsignedAmountMinor(String(text || "").replace(/\s/g, "").replace(/[€$¥]|^eur|eur$/gi, ""));
       return v > 0 ? v : null;
     }
+    function parseRateInput(text) {
+      const s = String(text ?? "").trim();
+      if (!s) return null;
+      const v = /^\d*[.,]?\d+$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+      return v > 0 ? v : NaN;
+    }
     function categoryUsed(ledger, id) {
       return ledger.transactions.some((tx) => tx.categoryId === id) || ledger.budgets.some((b) => b.categoryId === id) || ledger.recurring.some((r) => r.categoryId === id);
     }
@@ -3678,6 +3684,7 @@ var LifeLedgerCore = (() => {
     }
     root.LifeLedgerLedger = {
       parseMoneyInput,
+      parseRateInput,
       merchantKey,
       guessCategory,
       learnCategoryRule,

@@ -76,6 +76,7 @@ export function EntrySheet({ ledger, day, today }) {
   const lookup = (cur, iso) => {
     asked.current = `${cur}:${iso}`;
     setRate("");
+    setError("");
     if (cur === ledgerState().settings.defaultCurrency) { setFx({ loading: false, value: null, hidden: true, text: true }); return; }
     const key = asked.current = `${cur}:${iso}`;
     setFx({ value: null, loading: true, hidden: false, text: true });
@@ -96,9 +97,12 @@ export function EntrySheet({ ledger, day, today }) {
     setCategory(g.categoryId || "");
     setGuess(g.source === "none" ? null : g);
   };
-  const manual = (v => (v > 0 ? v : 0))(Number(String(rate || "").replace(",", ".")));
+  // Only an empty field falls back to the stored rate; a typed one that cannot be used stops the save (#141).
+  const typedRate = core().parseRateInput(rate), manual = typedRate || 0;
+  const badRate = Number.isNaN(typedRate) && t("汇率无法识别：请填写大于 0 的数字，例如 0,92。", "This rate can't be read: enter a number above 0, such as 0.92.", "Dieser Kurs ist ungültig: bitte eine Zahl über 0 eingeben, z. B. 0,92.");
   let fxText = "";
-  if (fx.text) {
+  if (fx.text && badRate) fxText = badRate;
+  else if (fx.text) {
     const r = manual ? { rate: manual, source: "manual", rateDate: date } : fx.loading ? null : fx.value;
     if (fx.loading && !manual) fxText = t("正在获取汇率…", "Fetching rate…", "Kurs wird geladen …");
     else if (!r) fxText = t("没有可用汇率，请手动填写。", "No rate available — enter one manually.", "Kein Kurs verfügbar – bitte manuell eintragen.");
@@ -131,6 +135,7 @@ export function EntrySheet({ ledger, day, today }) {
       categoryReason: ui.catTouched ? "" : (core().guessCategory(led, text, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
     };
     if (draft.currency !== led.settings.defaultCurrency) {
+      if (badRate) { setError(badRate); f.elements.rate.focus(); return; }
       const r = manual ? { rate: manual, source: "manual", rateDate: draft.date }
         : !fx.loading && asked.current === `${draft.currency}:${draft.date}` ? fx.value : null;
       if (!r) { setError(t("没有汇率：请联网或手动填写汇率。", "No rate: go online or enter one.", "Kein Kurs: online gehen oder manuell eintragen.")); f.elements.rate.focus(); return; }
@@ -177,7 +182,7 @@ export function EntrySheet({ ledger, day, today }) {
           </div>
           <div className="money-fxline" data-fx="" hidden={fx.hidden}>
             <span data-fx-text="">{fxText}</span>
-            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
+            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => { setRate(e.target.value); setError(""); }} /></label>
           </div>
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">

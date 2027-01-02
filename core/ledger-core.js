@@ -4002,6 +4002,15 @@
     return v > 0 ? v : null;
   }
 
+  /** A typed exchange rate: "0,9" / "0.0065" → the number; null when empty (the stored rate applies); NaN when it
+   *  cannot be used (0, negative, several or trailing separators, exponents, hex), so it is never replaced silently. */
+  function parseRateInput(text) {
+    const s = String(text ?? "").trim();
+    if (!s) return null;
+    const v = /^\d*[.,]?\d+$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+    return v > 0 ? v : NaN;
+  }
+
   function categoryUsed(ledger, id) {
     return ledger.transactions.some(tx => tx.categoryId === id)
       || ledger.budgets.some(b => b.categoryId === id)
@@ -4055,6 +4064,7 @@
 
   root.LifeLedgerLedger = {
     parseMoneyInput,
+    parseRateInput,
     merchantKey,
     guessCategory,
     learnCategoryRule,
