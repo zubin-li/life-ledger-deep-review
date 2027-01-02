@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { importedPayload } from "../core/backup.js";
-import { draftStorage, earlierRecords, readUndoCopy, restoredRecords, undoneRecords } from "../core/restore.js";
+import { draftStorage, droppedWithSample, earlierRecords, readUndoCopy, restoredRecords, undoneRecords } from "../core/restore.js";
+import { i18n, supportedLanguages } from "../core/i18n.js";
 import { devices } from "./helpers/partial-ledger.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -106,6 +107,31 @@ test("plans and ledger: from the file, else the current ones, never those of the
   assert.deepEqual([sample.records.planning, sample.records.ledger], [undefined, undefined]);
   sample.undoRestore();
   assert.deepEqual([sample.records.planning, sample.records.ledger], [planning, ledger]);
+});
+
+test("#140: what a complete file without plans or ledger takes from the sample is named before, and only that", () => {
+  const planning = { phases: [], currentPhaseId: "", note: "here", updatedAt: 12 }, ledger = { transactions: [{ id: "mine" }] };
+  const current = { ...OLD, planning, ledger, meta: { ...OLD.meta, demo: { active: true } } };
+  const lost = (raw, sampleShown, records = current) => droppedWithSample({ picked: importedPayload(raw), current: records, sampleShown });
+  assert.deepEqual(lost(file(), true), ["planning", "ledger"]);
+  assert.deepEqual(lost(file(), true, { ...current, planning: undefined }), ["ledger"]);
+  assert.deepEqual(lost(file(null, { data: { ...NEW, ledger: { transactions: [] } } }), true), ["planning"]);
+  assert.deepEqual(lost(file(null, { data: { ...NEW, planning, ledger } }), true), []);
+  assert.deepEqual(lost(file(), false), [], "ordinary records keep their plans and ledger");
+  assert.deepEqual(lost(file(null, { scope: "month" }), true), [], "a part of the time merges");
+  // The same parts the restore removes.
+  const sample = device(current);
+  sample.restore(file(), { sampleShown: true, sampleEnds: true });
+  assert.deepEqual(["planning", "ledger"].filter(part => sample.records[part] === undefined), lost(file(), true));
+});
+
+test("#140: the warning reads in every language", () => {
+  for (const lang of supportedLanguages) for (const key of ["sampleDropsLedger", "sampleDropsPlanning", "sampleDropsBoth"]) {
+    const text = i18n[lang].backup[key];
+    assert.ok(typeof text === "string" && text.length > 20, `${lang} ${key}`);
+    if (lang !== "zh") assert.notEqual(text, i18n.zh.backup[key], `${lang} ${key} is translated`);
+  }
+  assert.match(i18n.en.backup.sampleDropsLedger, /no Money records.*removed.*export/i);
 });
 
 test("the mark that says the records are fictional", () => {

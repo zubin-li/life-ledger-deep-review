@@ -244,6 +244,8 @@
       queue(key, null);
     },
     keys() { return db ? [...memory.keys()] : []; },
+    // Every key that can hold whole records, also those another window wrote after this one started (#139).
+    recordKeys: [...BIG_KEYS],
     // Resolves with the last write error (null when everything reached disk).
     flush() {
       // Waiting for a save retries what an earlier failure left queued, instead of answering with the old error (M2-24).

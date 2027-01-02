@@ -45,6 +45,13 @@ function finished(records, current, { cloud, now, demo, meta = current.meta }) {
   return out;
 }
 
+// The plans and ledger a complete file without them takes away: those of the sample are not kept (see below), and the
+// user's own entries in them go too. Named in the question before the restore, so it can be cancelled (#140).
+export function droppedWithSample({ picked, current, sampleShown }) {
+  if (picked.scope !== "all" || !sampleShown) return [];
+  return ["planning", "ledger"].filter(part => picked.data[part] === undefined && current[part] !== undefined);
+}
+
 // picked: importedPayload() of the file. sampleShown: the fictional sample is open. sampleEnds: it is replaced and not
 // merged into. blank: an empty workspace. Returns { records, undoCopy, settings }.
 export function restoredRecords({ picked, current, storage, suffix = "", cloud = false, now = Date.now(), lang, sampleShown = false, sampleEnds = false, blank }) {
