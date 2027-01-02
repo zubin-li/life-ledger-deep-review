@@ -285,7 +285,9 @@ export function cloudStore() {
       const photos = [];
       for (let page = 0; page < 50; page++) {
         const data = await responseJson(await fetch(`/api/photos?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&offset=${photos.length}`, { credentials: "same-origin" }));
-        photos.push(...(data.photos || []));
+        // A sign-in page can answer with 200: that is no month without photos.
+        if (!Array.isArray(data.photos)) throw new Error("Not a photo list");
+        photos.push(...data.photos);
         if (!data.more) break; // the library has more than one page: keep reading (M1-13)
       }
       return photos;

@@ -61,6 +61,8 @@
   // be packed as a "photo" that never opens again (M2-19).
   async function readPhoto(photo, fetcher) {
     const response = await fetcher(photo.url, { credentials: "same-origin" });
+    // The cloud still lists the photo, but its file is gone for good: no content. Nothing else may pass for that.
+    if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
     if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
     const blob = await response.blob();
     const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();

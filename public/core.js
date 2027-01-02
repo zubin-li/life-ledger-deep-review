@@ -4228,6 +4228,7 @@ var LifeLedgerCore = (() => {
     }
     async function readPhoto(photo, fetcher) {
       const response = await fetcher(photo.url, { credentials: "same-origin" });
+      if (response.status === 404 && !response.redirected && (await response.json().catch(() => null))?.code === "PHOTO_OBJECT_MISSING") return new Blob();
       if (!response.ok || response.redirected) throw new Error(`Unable to read photo ${photo.id}`);
       const blob = await response.blob();
       const type = String(response.headers?.get?.("content-type") || blob.type || "").toLowerCase();

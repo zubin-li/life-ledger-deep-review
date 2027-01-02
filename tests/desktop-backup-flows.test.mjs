@@ -303,6 +303,61 @@ for (const platform of ["mac", "android", "web"]) for (const yes of [false, true
   native.close();
 }));
 
+// The hosted edition, in the browser and in the Mac app's cloud window. `second` answers for the second of three photos,
+// `list` for the list.
+function cloudPage(t, { second, list, confirm }) {
+  quiet(t);
+  globalThis.document ||= { addEventListener() {}, getElementById: () => null };
+  const json = (status, data) => Response.json(data, { status }), files = [], asked = [];
+  const rows = [1, 2, 3].map(day => ({ id: `p${day}`, backupId: `p${day}`, date: `2026-03-0${day}`, url: `/api/photos/p${day}`, contentType: "image/jpeg", createdAt: day }));
+  globalThis.fetch.mock?.restore();
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url.startsWith("/api/photos?")) return list ? list(json) : json(200, { photos: rows });
+    return url.endsWith("p2") ? second(json) : new Response(photoBytes(1000), { headers: { "content-type": "image/jpeg" } });
+  });
+  const app = page({ memories: createPhotoMemories({ enabled: true, storage: "cloud", language: "en" }), confirm: async text => { asked.push(text); return confirm; } });
+  const { createBundle } = app.window.LifeLedgerMediaBackup;
+  let made;
+  app.window.LifeLedgerMediaBackup.createBundle = async (...args) => { made = await createBundle(...args); return made; };
+  const { document } = globalThis, wait = setTimeout;
+  t.mock.method(globalThis, "setTimeout", (...args) => { const timer = wait(...args); if (args[1] >= 60_000) timer.unref(); return timer; });
+  globalThis.document = { createElement: () => ({ style: {}, click() { files.push(made); }, remove() {} }), body: { append() {} } };
+  t.after(() => { globalThis.document = document; });
+  return { app, files, asked };
+}
+
+for (const yes of [true, false]) test(`a cloud photo whose file is gone is named, and the others are exported on ${yes ? "yes" : "no: nothing"}`, async t => {
+  const { app, files, asked } = cloudPage(t, { confirm: yes, second: json => json(404, { error: "Photo file is unavailable", code: "PHOTO_OBJECT_MISSING" }) });
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([asked, app.seen.alerts, files.length], [["backup.photosEmpty 1 2026-03-02"], [], yes ? 1 : 0]);
+  if (!yes) return;
+  await app.backup.previewImportFile(new File(files, "march.llmedia"));
+  assert.deepEqual(app.pageState.pendingMediaImport.manifest.photos.map(photo => photo.backupId), ["p1", "p3"]);
+});
+
+test("no other failure in the cloud counts as a photo that is gone, nor a sign-in page as a month without photos", async t => {
+  const html = (status, more) => Object.defineProperties(new Response("<html>Sign in</html>", { status, headers: { "content-type": "text/html" } }), more || {});
+  const fine = () => new Response(photoBytes(1000), { headers: { "content-type": "image/jpeg" } });
+  for (const [what, answers] of Object.entries({
+    "offline": { second: () => { throw new TypeError("fetch failed"); } },
+    "signed out": { second: json => json(401, { error: "Cloudflare Access login required" }) },
+    "signed out, with the other code in it": { second: json => json(401, { code: "PHOTO_OBJECT_MISSING" }) },
+    "a sign-in page": { second: () => html(200) },
+    "sent to a sign-in page": { second: () => html(404, { redirected: { value: true } }) },
+    "a page that is not found": { second: () => html(404) },
+    "deleted meanwhile": { second: json => json(404, { code: "PHOTO_NOT_FOUND" }) },
+    "the allowance is used up": { second: json => json(429, { code: "PHOTO_MONTHLY_LIMIT" }) },
+    "the server failed": { second: json => json(502, { code: "PHOTO_FAILED" }) },
+    "a sign-in page instead of the list": { second: fine, list: () => html(200) },
+    "an answer without a list": { second: fine, list: json => json(200, {}) },
+  })) {
+    const { app, files, asked } = cloudPage(t, { confirm: true, ...answers });
+    await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+    assert.deepEqual([asked, files.length, app.seen.toasts, app.seen.alerts], [[], 0, [], ["backup.mediaInvalid"]], what);
+    globalThis.setTimeout.mock.restore();
+  }
+});
+
 test("an export with photos never goes on without the photo library", t => withDir(async dir => {
   quiet(t);
   const target = await exported(dir, t), old = readFileSync(target), native = fakeNative(dir);
