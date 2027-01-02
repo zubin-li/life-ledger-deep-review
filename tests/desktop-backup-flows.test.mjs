@@ -121,6 +121,13 @@ function library() {
 }
 const hashes = rows => rows.map(row => [row.backupId, sha(new Uint8Array(row.bytes))]).sort();
 
+// Writes into the picked file where it is: the handle the app holds open reads the new bytes.
+function rewrite(target, position, text) {
+  const fd = openSync(target, "r+");
+  writeSync(fd, Buffer.from(text), 0, Buffer.byteLength(text), position);
+  closeSync(fd);
+}
+
 // One page: the flows, a Mac (or Android) bridge, and what the user would see.
 function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackupJson, note, confirm = async () => true } = {}) {
   const seen = { alerts: [], toasts: [], notices: [], written: null };
@@ -311,7 +318,7 @@ test("a file damaged after the preview is found before the first photo is writte
   await app.backup.chooseBackupFile(null);
   writeFileSync(target, readFileSync(target).subarray(0, -1)); // in place: the open file is cut off too
   await app.restore.restorePendingImport();
-  assert.deepEqual([restored, app.seen.notices, app.seen.written], [[], ["backup.mediaInvalid"], null]);
+  assert.deepEqual([restored, app.seen.notices, app.seen.written], [[], ["backup.mediaBroken"], null]);
   native.close();
 }));
 
@@ -399,6 +406,53 @@ test("choosing another file while a restore reads the confirmed one changes neit
     assert.deepEqual([restored, noteWritten(app), app.seen.notices], [[1000, 1000, 1000], "A", []], moment);
     assert.equal(app.pageState.pendingImport.data.logs["2026-03-01"].note, "B");
   }
+  native.close();
+}));
+
+// Both are still whole bundles of the same length, which the format checks and the native checksum accept.
+test("a file changed in place after the preview restores nothing", t => withDir(async dir => {
+  quiet(t);
+  const target = await exported(dir, t), right = readFileSync(target);
+  const photo = [right.length - 1, "!"], manifest = [right.indexOf('"note":"A"') + 8, "B"];
+  // The file is opened for the preview, for the check of the whole file and for writing its photos.
+  for (const [what, pass, change] of [["a photo", 2, photo], ["the manifest", 2, manifest], ["the manifest, after the check", 3, manifest]]) {
+    writeFileSync(target, right);
+    const native = fakeNative(dir), restored = [];
+    let opened = 0;
+    const app = page({
+      mac: macBridge(async (command, ...rest) => {
+        if (command === "backup_open_read" && ++opened === pass) rewrite(target, ...change);
+        return native.invoke(command, ...rest);
+      }),
+      restorePhoto: async item => restored.push(item.id),
+    });
+    await app.backup.chooseBackupFile(null);
+    await app.restore.restorePendingImport();
+    assert.equal(statSync(target).size, right.length);
+    assert.deepEqual([opened, restored, app.seen.notices, app.seen.written], [pass, [], ["backup.mediaBroken"], null], what);
+    native.close();
+  }
+}));
+
+test("a file changed while its photos are written stops before the changed one, and can be tried again", t => withDir(async dir => {
+  quiet(t);
+  const target = await exported(dir, t), right = readFileSync(target), photo = sha(photoBytes(1000));
+  const { memories, rows } = library();
+  const native = fakeNative(dir);
+  let change = true;
+  const app = page({ mac: macBridge(native.invoke), memories: { ...memories, restorePhoto: async (...args) => {
+    await memories.restorePhoto(...args);
+    if (change) rewrite(target, right.length - 1500, "!"); // in the second photo
+    change = false;
+  } } });
+  await app.backup.chooseBackupFile(null);
+  await app.restore.restorePendingImport();
+  assert.deepEqual([hashes(rows()), app.seen.notices, app.seen.written], [[["p0", photo]], ["backup.mediaBroken\nbackup.mediaKept"], null]);
+  writeFileSync(target, right);
+  await app.backup.chooseBackupFile(null);
+  await app.restore.restorePendingImport();
+  assert.deepEqual(hashes(rows()), [["p0", photo], ["p1", photo], ["p2", photo]]);
+  assert.equal(noteWritten(app), "A");
   native.close();
 }));
 

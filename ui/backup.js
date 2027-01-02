@@ -68,6 +68,15 @@ const androidReadSource = uri => backupCore.androidReadSource(chunkBridge(), uri
 
 const androidWriteSink = uri => backupCore.androidWriteSink(chunkBridge(), uri, window.LifeLedgerMediaBackup.STREAM_CHUNK_BYTES);
 
+export const photoSeal = async blob => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join("");
+// Reads a whole native bundle, one photo at a time: its manifest and the SHA-256 of every photo, in order.
+export async function readSeals(source) {
+  const { manifest, entries } = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
+  const seals = [];
+  for (const entry of entries) seals.push(await photoSeal(await entry.readBlob()));
+  return { manifest, seals };
+}
+
 export function triggerFileDownload(blob, filename) {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
@@ -220,18 +229,18 @@ export async function previewAndroidImport() {
     const name = picked.displayName || "life-ledger-backup";
     bundle = mac && /\.llmedia$/i.test(name);
     const source = await androidReadSource(picked.uri);
-    let manifest = null;
+    let sealed = null;
     try {
-      manifest = await window.LifeLedgerMediaBackup.parseBundlePreview(source, source.length);
+      sealed = await readSeals(source);
     } catch (error) {
       if (bundle) throw error; // a bad bundle is a bad bundle, not a JSON file
-      manifest = null;
+      sealed = null;
     } finally {
       await source?.close().catch(() => {});
     }
-    if (manifest) {
+    if (sealed) {
       if (!pageState.photosEnabled) throw new Error("media-cloud-only");
-      showImportPreview(importedPayload(manifest.backup), { manifest, androidUri: picked.uri, androidImport: true }, name, "MEDIA");
+      showImportPreview(importedPayload(sealed.manifest.backup), { ...sealed, androidUri: picked.uri, androidImport: true }, name, "MEDIA");
       return;
     }
     const jsonSource = await androidReadSource(picked.uri);
