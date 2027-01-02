@@ -177,14 +177,23 @@ for (const [kind, [path, write, record]] of Object.entries(KINDS)) {
   });
 }
 
+test("a time of its own that is none counts as missing, and the rest is noted", () => {
+  for (const updatedAt of [{ toString: 1 }, [], null, undefined, true, "soon", NaN, -5, 1e300]) {
+    const state = { ...fresh(), longTermGoals: [{ id: "g", title: "x", updatedAt }] };
+    edit(state, 100, s => { s.longTermGoals = []; s.logs[DAY].note = "n"; });
+    assert.deepEqual([timeOf(state, ["longTermGoals", "g"]), timeOf(state, note)], [100, 100]);
+  }
+});
+
 test("a check-in and the plan as a whole: their time never goes back either", () => {
   for (const [name, clock] of Object.entries(CLOCKS)) {
-    const state = { ...fresh(), planning: { phases: [], note: "", updatedAt: 0 } };
+    let state = { ...fresh(), planning: { phases: [], note: "", updatedAt: 0 } };
     clock.forEach((minute, step) => {
       edit(state, minute, s => {
         s.logs[DAY].completed = step % 2 ? [] : ["walk"];
         s.planning = { ...s.planning, note: `n${step}`, updatedAt: minute * 60_000 };
       });
+      state = clone(withOwnTimes(clone(state))); // saved and loaded
       const expected = Math.max(...clock.slice(0, step + 1));
       assert.equal(timeOf(state, tick), expected, `check-in, clock ${name}`);
       assert.equal(Math.max(timeOf(state, ["planning", ""]) ?? 0, state.planning.updatedAt / 60_000), expected, `plan, clock ${name}`);

@@ -5003,7 +5003,8 @@ var LifeLedgerCore = (() => {
   var at = (object, path) => path.reduce(own, object);
   var text = (value) => value === void 0 || value === null || value === "" ? void 0 : typeof value === "string" ? value : canonicalJson(value);
   function ownMinute(record) {
-    const minute = Math.floor(new Date(record?.updatedAt ?? NaN).getTime() / 6e4);
+    const at2 = record?.updatedAt;
+    const minute = typeof at2 === "number" || typeof at2 === "string" ? Math.floor(new Date(at2).getTime() / 6e4) : 0;
     return minute > 0 && minute < 2 ** 31 ? minute : 0;
   }
   var each = (object, item) => Object.fromEntries(keysOf(object).map((key) => [key, item(object[key])]));

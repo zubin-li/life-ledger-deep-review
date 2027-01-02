@@ -19,7 +19,8 @@ const text = value => (value === undefined || value === null || value === "" ? u
 // In place of the text of a record that carries its own time: that time's minute, 0 when it has none. `times` only adds
 // what the record cannot say: that it is gone, or a later time than its own.
 function ownMinute(record) {
-  const minute = Math.floor(new Date(record?.updatedAt ?? NaN).getTime() / 60_000);
+  const at = record?.updatedAt; // a file may hold anything
+  const minute = typeof at === "number" || typeof at === "string" ? Math.floor(new Date(at).getTime() / 60_000) : 0;
   return minute > 0 && minute < 2 ** 31 ? minute : 0;
 }
 
