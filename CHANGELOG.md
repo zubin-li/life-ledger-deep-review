@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [2.3.11] - 2027-01-02 (Mac 3.3.11)
+
 - Sync (CloudBase edition): a device that was left open no longer replaces text another device saved in the meantime. Before each upload it takes in the cloud copy first, and a cloud copy it cannot read is left untouched (#144).
 - Voice reflection: a slow save that finishes after the dialog was closed and opened again no longer closes or clears the new recording. It still says whether the earlier reflection was saved (#146).
 - Money: a typed exchange rate that cannot be read, such as "0,9." or "0", is no longer replaced by the stored rate. The entry is not saved and the form says why; an empty rate field still uses the stored rate (#141).
