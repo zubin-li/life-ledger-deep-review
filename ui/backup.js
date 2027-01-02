@@ -6,6 +6,7 @@ import { $$, $ } from "./runtime.js";
 import { pageState } from "./page.js";
 import { showToast } from "./toast-store.js";
 import { pulseModalDialog } from "./page-render.js";
+import { olderFilesText } from "./replace-records.js";
 import { isoDate } from "../core/model.js";
 import { setSaveMode, pullCloudState, syncConflictRecordOptions } from "./data-bridge.js";
 let backupCore, importedPayload;
@@ -143,6 +144,8 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
     backup = createBackupFile(scope, { month, date });
     if (includePhotos) {
       if (scope !== "month") throw new Error("photo-backup-month-only");
+      // Right after an update a cache may still serve an older core: it would put an empty photo into the file.
+      if (!window.LifeLedgerMediaBackup.NAMES_MISSING) throw new Error("older-files");
       const { start, end } = backup.range, empty = [];
       if (pageState.androidNativeBackup || pageState.desktopNativeBackup) {
         // Listed without their bytes, then read one at a time: a month does not have to fit in memory.
@@ -167,6 +170,7 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
   } catch (error) {
     console.warn("Backup export failed", error);
     void window.appAlert(error?.message === "photo-backup-month-only" ? tr("backup.mediaOnlyMonth")
+      : error?.message === "older-files" ? olderFilesText()
       : error?.message === "invalid-month" ? tr("backup.monthInvalid")
       // The Mac bridge rejects with a plain string, not an Error.
       : String(error?.message || error).includes("disk-full") ? tr("backup.diskFull") : tr("backup.mediaInvalid"));

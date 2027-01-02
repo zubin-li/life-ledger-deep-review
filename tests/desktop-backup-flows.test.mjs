@@ -160,7 +160,7 @@ function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackup
     appAlert: async message => seen.alerts.push(message), appConfirm: confirm,
   };
   const stubs = {
-    pageState, tr: (key, values) => (key === "backup.photosEmpty" ? [key, values.n, values.days].join(" ") : key), languageText: zh => zh, $: () => null, $$: () => [], readData: () => ({}),
+    pageState, tr: (key, values) => (key === "backup.photosEmpty" ? [key, values.n, values.days].join(" ") : key), languageText: zh => zh, olderFilesText: () => "reload first", $: () => null, $$: () => [], readData: () => ({}),
     showToast: message => seen.toasts.push(message), isoDate: () => "2026-04-01",
     checkSampleUnchanged: async () => true, sampleRecordsUnchanged: () => true, isDemoWorkspaceActive: () => false, cleanStarterWorkspaceBase: () => ({}),
     orSayWhy: work => work.catch(error => seen.notices.push(error.notice)),
@@ -373,6 +373,25 @@ test("a caller that does not ask about missing photos gets no file without them"
     assert.deepEqual([entries.map(({ photo }) => photo.id), missing.map(photo => photo.id)], [["good"], [lost]], "one that asks is told");
   }
 });
+
+// The other way round: this page with an older core, which takes an empty photo into a file that cannot be restored.
+for (const [lost, break_] of [["missing", row => { delete row.bytes; }], ["zero bytes", row => { row.bytes = new ArrayBuffer(0); }]]) {
+  test(`this page with an older cached core exports no photos and asks for a reload (${lost})`, async t => {
+    quiet(t);
+    const { memories, rows } = library(), old = {}, files = [];
+    new Function("window", source(process.env.OLD_CORE || "tests/fixtures/media-backup-old-core.js"))(old);
+    for (const i of [1, 2]) await memories.restorePhoto({ date: `2026-03-0${i}`, backupId: `p${i}` }, new Blob([photoBytes(1000)], { type: "image/jpeg" }));
+    break_(rows()[1]);
+    const app = page({ memories: createPhotoMemories({ enabled: true, storage: "local", language: "en" }) });
+    app.window.LifeLedgerMediaBackup = old.LifeLedgerMediaBackup;
+    const { document } = globalThis, wait = setTimeout;
+    t.mock.method(globalThis, "setTimeout", (...args) => { const timer = wait(...args); if (args[1] >= 60_000) timer.unref(); return timer; });
+    globalThis.document = { createElement: () => ({ style: {}, click() { files.push(this.download); }, remove() {} }), body: { append() {} } };
+    t.after(() => { globalThis.document = document; });
+    await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+    assert.deepEqual([files, app.seen.toasts, app.seen.alerts], [[], [], ["reload first"]]);
+  });
+}
 
 // The app stores pictures only; a backup made or changed by other means can bring such a record.
 test("a stored photo that is not a picture never replaces a backup", t => withDir(async dir => {

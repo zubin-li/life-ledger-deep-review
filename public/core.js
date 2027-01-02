@@ -4322,6 +4322,8 @@ var LifeLedgerCore = (() => {
       return manifest;
     }
     root.LifeLedgerMediaBackup = {
+      NAMES_MISSING: true,
+      // takes `empty`; ui/backup.js exports only with a core that does
       FORMAT,
       MAGIC_TEXT,
       STREAM_CHUNK_BYTES,
