@@ -1465,7 +1465,9 @@
       .filter(({ tx, rec }) => {
         const at = moved.findIndex(paid => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid, rec, tx.date) : transactionFulfillsRecurring(paid, rec, tx.date.slice(0, 7)));
         // The import keeps the item's id, like a bank row that replaces a posted entry: it settles no other one later.
-        if (at >= 0) moved.splice(at, 1)[0].recurringId = rec.id;
+        // One step newer: a merge prefers it to the same entry without the id, but never to one changed by hand.
+        const [paid] = at < 0 ? [] : moved.splice(at, 1);
+        if (paid) Object.assign(paid, { recurringId: rec.id, updatedAt: (Number(paid.updatedAt) || 0) + 1 });
         return at < 0;
       }).map(({ tx }) => tx);
   }
