@@ -81,7 +81,7 @@ test(
         const ledgerText = await mac.page.evaluate(marker => {
           const transactions = Array.from({ length: 3000 }, (_, i) => ({
             id: `${marker}-${i}`, accountId: "a1", categoryId: "c1", amountMinor: -(i + 1), currency: "EUR",
-            date: "2026-11-02", note: `REWE Markt Kontoauszug Zeile ${i}`,
+            date: "2026-11-02", note: `REWE Markt Kontoauszug Zeile ${i}`, createdAt: Date.now(), updatedAt: Date.now(),
           }));
           LifeLedgerData.read().ledger = window.LifeLedgerLedger.normalize({ ...(LifeLedgerData.read().ledger || {}), transactions });
           LifeLedgerData.save();
