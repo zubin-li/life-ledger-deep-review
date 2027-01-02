@@ -332,7 +332,7 @@ export async function androidWriteSink(bridge, uri, chunkSize) {
       closed = true;
       try { verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc); } catch (error) {
         // The Mac may not have got the call: its unfinished file goes now. After a finished one this does nothing.
-        await bridge.abortWrite?.(handle).catch(() => {});
+        try { await bridge.abortWrite?.(handle); } catch { /* the first error is the one to tell */ }
         throw error;
       }
     },

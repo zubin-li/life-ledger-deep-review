@@ -216,7 +216,7 @@ export function localStore() {
   const row = ({ id, backupId, date, bytes, width, height, type, createdAt }) => ({
     id, backupId, date, width, height, contentType: type, createdAt,
     get url() {
-      if (!objectUrls.has(id)) objectUrls.set(id, URL.createObjectURL(new Blob([bytes], { type })));
+      if (!objectUrls.has(id)) objectUrls.set(id, URL.createObjectURL(new Blob(bytes ? [bytes] : [], { type })));
       bytes = null; // the URL holds them now
       return objectUrls.get(id);
     },

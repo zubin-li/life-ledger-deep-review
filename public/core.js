@@ -9437,8 +9437,10 @@ ${b}`;
         try {
           verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc);
         } catch (error) {
-          await bridge.abortWrite?.(handle).catch(() => {
-          });
+          try {
+            await bridge.abortWrite?.(handle);
+          } catch {
+          }
           throw error;
         }
       },

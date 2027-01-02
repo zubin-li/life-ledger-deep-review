@@ -255,7 +255,8 @@ test("an Android export that fails still closes the handle, once", async t => {
 for (const platform of ["mac", "android", "web"]) test(`a stored photo without content is left out of the export and named, and the file can be restored (${platform})`, t => withDir(async dir => {
   quiet(t);
   const { memories, rows } = library();
-  for (const [i, size] of [1000, 0, 1000].entries()) await memories.restorePhoto({ date: `2026-03-0${i + 1}`, backupId: `p${i}` }, new Blob([photoBytes(size)], { type: "image/jpeg" }));
+  for (const [i, size] of [1000, 0, 1000, 1000].entries()) await memories.restorePhoto({ date: `2026-03-0${i + 1}`, backupId: `p${i}` }, new Blob([photoBytes(size)], { type: "image/jpeg" }));
+  delete rows()[3].bytes; // lost altogether, which a Blob would spell out as "undefined"
   const native = fakeNative(dir), bridge = macBridge(native.invoke);
   let file;
   const app = page({ memories, ...(platform === "mac" ? { mac: bridge } : platform === "android" ? { android: { ...bridge.chunks, abortWrite: undefined } } : {}) });
@@ -269,12 +270,12 @@ for (const platform of ["mac", "android", "web"]) test(`a stored photo without c
     t.after(() => { globalThis.document = document; });
   }
   await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
-  assert.deepEqual([app.seen.toasts, app.seen.alerts], [["toast.exported"], ["backup.photosEmpty 1 2026-03-02"]]);
+  assert.deepEqual([app.seen.toasts, app.seen.alerts], [["toast.exported"], ["backup.photosEmpty 2 2026-03-02, 2026-03-04"]]);
   if (platform === "web") await app.backup.previewImportFile(new File([file], "march.llmedia"));
   else await (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport());
   assert.equal(app.pageState.backupImportView.badge, "MEDIA");
   assert.deepEqual(app.pageState.pendingMediaImport.manifest.photos.map(photo => photo.backupId), ["p0", "p2"]);
-  assert.equal(rows().length, 3, "nothing in the library changes");
+  assert.equal(rows().length, 4, "nothing in the library changes");
   native.close();
 }));
 
