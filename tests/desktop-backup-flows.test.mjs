@@ -152,7 +152,7 @@ function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackup
     appAlert: async message => seen.alerts.push(message), appConfirm: confirm,
   };
   const stubs = {
-    pageState, tr: key => key, languageText: zh => zh, $: () => null, $$: () => [], readData: () => ({}),
+    pageState, tr: (key, values) => (key === "backup.photosEmpty" ? [key, values.n, values.days].join(" ") : key), languageText: zh => zh, $: () => null, $$: () => [], readData: () => ({}),
     showToast: message => seen.toasts.push(message), isoDate: () => "2026-04-01",
     checkSampleUnchanged: async () => true, sampleRecordsUnchanged: () => true, isDemoWorkspaceActive: () => false, cleanStarterWorkspaceBase: () => ({}),
     orSayWhy: work => work.catch(error => seen.notices.push(error.notice)),
@@ -161,7 +161,7 @@ function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackup
   globalThis.LifeLedgerCore = window.LifeLedgerCore;
   const loaded = new Function("window", "__stubs", "localStorage", `${flows}\nreturn flows;`)(window, stubs, {});
   loaded.backup.init();
-  return { ...loaded, pageState, seen };
+  return { ...loaded, pageState, seen, window };
 }
 
 async function withDir(work) {
@@ -249,6 +249,68 @@ test("an Android export that fails still closes the handle, once", async t => {
   await backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
   assert.deepEqual(calls, ["write", "close"]);
   assert.deepEqual(seen.alerts, ["backup.mediaInvalid"]);
+});
+
+// The reader refuses a photo without content, and with it the whole file.
+for (const platform of ["mac", "android", "web"]) test(`a stored photo without content is left out of the export and named, and the file can be restored (${platform})`, t => withDir(async dir => {
+  quiet(t);
+  const { memories, rows } = library();
+  for (const [i, size] of [1000, 0, 1000].entries()) await memories.restorePhoto({ date: `2026-03-0${i + 1}`, backupId: `p${i}` }, new Blob([photoBytes(size)], { type: "image/jpeg" }));
+  const native = fakeNative(dir), bridge = macBridge(native.invoke);
+  let file;
+  const app = page({ memories, ...(platform === "mac" ? { mac: bridge } : platform === "android" ? { android: { ...bridge.chunks, abortWrite: undefined } } : {}) });
+  if (platform === "web") {
+    const wait = setTimeout; // the download's address is given up after a minute, which must not hold the test run
+    t.mock.method(globalThis, "setTimeout", (...args) => { const timer = wait(...args); if (args[1] >= 60_000) timer.unref(); return timer; });
+    const { createBundle } = app.window.LifeLedgerMediaBackup;
+    app.window.LifeLedgerMediaBackup.createBundle = async (...args) => { file = await createBundle(...args); return file; };
+    const { document } = globalThis;
+    globalThis.document = { createElement: () => ({ style: {}, click() {}, remove() {} }), body: { append() {} } };
+    t.after(() => { globalThis.document = document; });
+  }
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([app.seen.toasts, app.seen.alerts], [["toast.exported"], ["backup.photosEmpty 1 2026-03-02"]]);
+  if (platform === "web") await app.backup.previewImportFile(new File([file], "march.llmedia"));
+  else await (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport());
+  assert.equal(app.pageState.backupImportView.badge, "MEDIA");
+  assert.deepEqual(app.pageState.pendingMediaImport.manifest.photos.map(photo => photo.backupId), ["p0", "p2"]);
+  assert.equal(rows().length, 3, "nothing in the library changes");
+  native.close();
+}));
+
+test("a Mac export whose last step fails removes its temporary file at once and keeps the old backup", t => withDir(async dir => {
+  quiet(t);
+  const target = await exported(dir, t), old = readFileSync(target);
+  const native = fakeNative(dir);
+  const app = page({ mac: macBridge(async (command, ...rest) => { if (command === "backup_close_write") throw "the call never arrived"; return native.invoke(command, ...rest); }) });
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([native.calls.at(-1), readdirSync(dir), app.seen.toasts, app.seen.alerts], ["backup_abort_write", ["backup.llmedia"], [], ["backup.mediaInvalid"]]);
+  assert.ok(readFileSync(target).equals(old));
+}));
+
+test("an Android export whose last step fails is closed once", async t => {
+  quiet(t);
+  withPhotos(t, photoBytes(1000));
+  const calls = [];
+  const android = {
+    pickExport: async () => ({ uri: "content://x" }), openWrite: async () => ({ handle: 1 }),
+    writeChunk: async () => {}, closeWrite: async () => { calls.push("close"); throw "provider failed"; },
+  };
+  const { backup, seen } = page({ android });
+  await backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: true });
+  assert.deepEqual([calls, seen.toasts, seen.alerts], [["close"], [], ["backup.mediaInvalid"]]);
+});
+
+// Where photos are off, listing them for an export is an error, so the export must never ask for them.
+test("without photos the option is hidden and never passed on", async () => {
+  const dialog = source("ui/shell/BackupDialog.jsx");
+  assert.match(dialog, /includePhotos: pageState\.photosEnabled && photos \}/);
+  assert.match(dialog, /id="mediaBackupOption" hidden=\{!live \|\| !pageState\.photosEnabled\}/);
+  assert.match(source("ui/today-actions.js"), /enabled: pageState\.photosEnabled,/);
+  const android = { pickExport: async () => ({ cancelled: true }) };
+  const app = page({ android, memories: { listEntries: async () => { throw new Error("unavailable"); } } });
+  await app.backup.exportBackup({ scope: "month", month: "2026-03", includePhotos: false });
+  assert.deepEqual(app.seen.alerts, []);
 });
 
 async function exported(dir, t, { size = 1000, note } = {}) {

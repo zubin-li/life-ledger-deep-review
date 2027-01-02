@@ -330,7 +330,11 @@ export async function androidWriteSink(bridge, uri, chunkSize) {
     async close() {
       if (closed) return;
       closed = true;
-      verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc);
+      try { verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc); } catch (error) {
+        // The Mac may not have got the call: its unfinished file goes now. After a finished one this does nothing.
+        await bridge.abortWrite?.(handle).catch(() => {});
+        throw error;
+      }
     },
     // Only the Mac has one. There close() replaces the old file, so a failed export must not call it.
     abort: bridge.abortWrite && (async () => {

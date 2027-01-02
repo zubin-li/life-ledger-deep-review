@@ -68,15 +68,15 @@
     return blob;
   }
 
-  async function writeBundle(sink, backup, photos, fetcher = fetch) {
-    const photoMeta = [];
+  // A photo without content would make the reader refuse the whole file: it stays out and is added to `empty`.
+  async function writeBundle(sink, backup, listed, fetcher = fetch, empty = []) {
+    const photoMeta = [], photos = [];
     // An entry brings either `read()` (a Blob) with its `size` known beforehand, or a `url`.
-    for (const photo of photos) {
-      if (photo.read) photoMeta.push(photoManifestEntry(photo, photo.size));
-      else {
-        const blob = await readPhoto(photo, fetcher);
-        photoMeta.push(photoManifestEntry(photo, blob.size, blob.type));
-      }
+    for (const photo of listed) {
+      const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
+      if (!size) { empty.push(photo); continue; }
+      photoMeta.push(photoManifestEntry(photo, size, type));
+      photos.push(photo);
     }
     const manifest = {
       format: FORMAT,
@@ -112,9 +112,9 @@
     }
   }
 
-  async function createBundle(backup, photos, fetcher = fetch) {
+  async function createBundle(backup, photos, fetcher = fetch, empty = []) {
     const chunks = [];
-    await writeBundle({ write: async chunk => chunks.push(chunk) }, backup, photos, fetcher);
+    await writeBundle({ write: async chunk => chunks.push(chunk) }, backup, photos, fetcher, empty);
     return new Blob(chunks, { type: "application/x-life-ledger-media" });
   }
 

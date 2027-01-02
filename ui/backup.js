@@ -106,13 +106,13 @@ export async function exportAndroidJsonBackup(backup, filename) {
     await sink.close().catch(() => {});
   }
 }
-export async function exportAndroidMediaBackup(backup, photos) {
+export async function exportAndroidMediaBackup(backup, photos, empty) {
   const filename = `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`;
   const picked = await chunkBridge().pickExport(filename, "application/octet-stream");
   if (picked?.cancelled || !picked?.uri) return;
   const sink = await androidWriteSink(picked.uri);
   try {
-    await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos);
+    await window.LifeLedgerMediaBackup.writeBundle(sink, backup, photos, undefined, empty);
     await sink.close();
     showToast(tr("toast.exported"));
   } finally {
@@ -141,16 +141,17 @@ export async function exportBackup({ scope, month, date, includePhotos }) {
     backup = createBackupFile(scope, { month, date });
     if (includePhotos) {
       if (scope !== "month") throw new Error("photo-backup-month-only");
-      const { start, end } = backup.range;
+      const { start, end } = backup.range, empty = [];
       if (pageState.androidNativeBackup || pageState.desktopNativeBackup) {
         // Listed without their bytes, then read one at a time: a month does not have to fit in memory.
         const entries = await pageState.photoMemories?.listEntries(start, end) || [];
-        await exportAndroidMediaBackup(backup, entries.map(entry => ({ ...entry, read: () => pageState.photoMemories.readPhoto(entry.id) })));
+        await exportAndroidMediaBackup(backup, entries.map(entry => ({ ...entry, read: () => pageState.photoMemories.readPhoto(entry.id) })), empty);
       } else {
         const photos = await pageState.photoMemories?.listRange(start, end) || [];
-        const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos);
+        const blob = await window.LifeLedgerMediaBackup.createBundle(backup, photos, undefined, empty);
         await saveBackupBlob(blob, `life-ledger-media-${backup.range.start.slice(0, 7)}-${isoDate(new Date())}.llmedia`);
       }
+      if (empty.length) void window.appAlert(tr("backup.photosEmpty", { n: empty.length, days: [...new Set(empty.map(photo => photo.date))].join(", ") }));
     } else {
       const filename = `life-ledger-backup-${scope}-${backup.range.start || "all"}-${isoDate(new Date())}.json`;
       if (pageState.androidNativeBackup) {

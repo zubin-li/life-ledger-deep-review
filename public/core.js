@@ -4222,14 +4222,16 @@ var LifeLedgerCore = (() => {
       if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) throw new Error(`Unable to read photo ${photo.id}`);
       return blob;
     }
-    async function writeBundle(sink, backup, photos, fetcher = fetch) {
-      const photoMeta = [];
-      for (const photo of photos) {
-        if (photo.read) photoMeta.push(photoManifestEntry(photo, photo.size));
-        else {
-          const blob = await readPhoto(photo, fetcher);
-          photoMeta.push(photoManifestEntry(photo, blob.size, blob.type));
+    async function writeBundle(sink, backup, listed, fetcher = fetch, empty2 = []) {
+      const photoMeta = [], photos = [];
+      for (const photo of listed) {
+        const { size, type } = photo.read ? photo : await readPhoto(photo, fetcher);
+        if (!size) {
+          empty2.push(photo);
+          continue;
         }
+        photoMeta.push(photoManifestEntry(photo, size, type));
+        photos.push(photo);
       }
       const manifest = {
         format: FORMAT,
@@ -4262,9 +4264,9 @@ var LifeLedgerCore = (() => {
         offset += bytes.byteLength;
       }
     }
-    async function createBundle(backup, photos, fetcher = fetch) {
+    async function createBundle(backup, photos, fetcher = fetch, empty2 = []) {
       const chunks = [];
-      await writeBundle({ write: async (chunk) => chunks.push(chunk) }, backup, photos, fetcher);
+      await writeBundle({ write: async (chunk) => chunks.push(chunk) }, backup, photos, fetcher, empty2);
       return new Blob(chunks, { type: "application/x-life-ledger-media" });
     }
     async function isBundle(file) {
@@ -7022,6 +7024,7 @@ var LifeLedgerCore = (() => {
         deviceFull: "\u672C\u673A\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u8BB0\u5F55\u6CA1\u6709\u6539\u52A8\u3002",
         mediaBroken: "\u8FD9\u4E2A\u7167\u7247\u5907\u4EFD\u8BFB\u4E0D\u51FA\u6765\uFF0C\u6216\u5728\u4F60\u786E\u8BA4\u4E4B\u540E\u53D8\u8FC7\u3002\u8BB0\u5F55\u6CA1\u6709\u6539\u52A8\u3002\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\u3002",
         mediaKept: "\u5DF2\u7ECF\u5B58\u8FDB\u53BB\u7684\u56FE\u7247\u4F1A\u4FDD\u7559\uFF0C\u518D\u8BD5\u4E00\u6B21\u4E0D\u4F1A\u91CD\u590D\u3002",
+        photosEmpty: "\u5907\u4EFD\u5DF2\u5BFC\u51FA\uFF0C\u4F46\u6709 {n} \u5F20\u7167\u7247\u6CA1\u6709\u5E26\u4E0A\uFF1A\u5B83\u4EEC\u5728\u8FD9\u53F0\u8BBE\u5907\u4E0A\u5DF2\u7ECF\u6CA1\u6709\u5185\u5BB9\u3002\u65E5\u671F\uFF1A{days}\u3002",
         summary: "{scope} \xB7 {habits} \u4E2A\u4E60\u60EF \xB7 {days} \u5929\u8BB0\u5F55 \xB7 \u5BFC\u51FA\u4E8E {date}",
         scopeAll: "\u5B8C\u6574\u5907\u4EFD",
         scopePartial: "\u90E8\u5206\u5907\u4EFD",
@@ -7830,6 +7833,7 @@ var LifeLedgerCore = (() => {
         deviceFull: "This device is out of space. Your records were not changed.",
         mediaBroken: "This photo backup could not be read, or it changed after you confirmed. Your records are unchanged. Choose the file again.",
         mediaKept: "Pictures already stored stay; trying again adds none twice.",
+        photosEmpty: "The backup was exported without {n} photo(s) that no longer have any content on this device. Date: {days}.",
         summary: "{scope} \xB7 {habits} habits \xB7 {days} recorded days \xB7 exported {date}",
         scopeAll: "Complete backup",
         scopePartial: "Partial backup",
@@ -8638,6 +8642,7 @@ var LifeLedgerCore = (() => {
         deviceFull: "Nicht genug Speicherplatz auf diesem Ger\xE4t. Deine Eintr\xE4ge wurden nicht ge\xE4ndert.",
         mediaBroken: "Diese Fotosicherung ist nicht lesbar oder wurde nach deiner Best\xE4tigung ge\xE4ndert. Deine Eintr\xE4ge sind unver\xE4ndert. Bitte die Datei erneut w\xE4hlen.",
         mediaKept: "Bereits gespeicherte Bilder bleiben; ein neuer Versuch f\xFCgt keines doppelt hinzu.",
+        photosEmpty: "Die Sicherung wurde ohne {n} Foto(s) exportiert, die auf diesem Ger\xE4t keinen Inhalt mehr haben. Datum: {days}.",
         summary: "{scope} \xB7 {habits} Gewohnheiten \xB7 {days} Tage mit Eintr\xE4gen \xB7 exportiert {date}",
         scopeAll: "Vollst\xE4ndige Sicherung",
         scopePartial: "Teilsicherung",
@@ -9429,7 +9434,13 @@ ${b}`;
       async close() {
         if (closed) return;
         closed = true;
-        verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc);
+        try {
+          verifyNativeChecksum(await bridge.closeWrite(handle, crc), crc);
+        } catch (error) {
+          await bridge.abortWrite?.(handle).catch(() => {
+          });
+          throw error;
+        }
       },
       // Only the Mac has one. There close() replaces the old file, so a failed export must not call it.
       abort: bridge.abortWrite && (async () => {
