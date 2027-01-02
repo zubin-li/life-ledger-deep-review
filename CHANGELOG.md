@@ -13,6 +13,7 @@ All notable changes are documented here.
 - Backup: "Undo last restore" asks first and keeps a name or photo that was changed after the restore. A restored name counts as the newest on all devices. A complete backup without a name or photo keeps the current one. In a synced edition a restore waits for a running sync, so that a late upload cannot delete again what the file brought back.
 - Settings: "Restore earlier records" can be undone including the settings, does not replace a waiting undo copy, and says so.
 - Sync (hosted edition): a money entry added in the moment a download was being written is uploaded. It used to stay on this device only, and a later download removed it here as well, without a message.
+- Backup: a file exported from the sample workspace no longer contains your own name and profile photo. Restoring such a file leaves the ones on the device alone.
 
 ## [2.3.10] - 2026-12-31 (Mac 3.3.10)
 
