@@ -2617,10 +2617,12 @@ var LifeLedgerCore = (() => {
         copy.transactions = copy.transactions.filter((tx) => withinRange2(tx.date));
       }
       if (options.partial) {
+        const confirmed = new Set((base.meta.importBatches || []).flatMap((b) => b.transferLinks.flatMap((link) => link?.txIds || [])));
         copy.meta = {};
         copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };
         for (const account of copy.accounts) delete account.iban;
         for (const tx of copy.transactions) {
+          if (tx.transfer && confirmed.has(tx.id)) tx.categorySource = "manual";
           delete tx.iban;
           delete tx.counterpartyIban;
           delete tx.ownerName;

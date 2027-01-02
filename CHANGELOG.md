@@ -4,6 +4,7 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Backup: day, week and month files now say which transfers you had confirmed. After a restore, a confirmed card repayment stays a transfer instead of counting as an expense when the card's statement is missing. Files exported before stay as they are.
 - Backup: restoring a day, week or month no longer overwrites goals, plans or reviews on this device. Goals already here stay as they are and only missing ones are added, each with an id of its own so that ticking or deleting one leaves the others alone; where two review or weekly texts differ, both are kept (#134).
 - Habits: original starter habits with check-ins are no longer replaced by the current starter set at a start. This could still happen at the first start after an update, when a backup had been restored with an earlier version (#112).
 - Sample data: "Clear demo" and "Reset preview demo" are offered only while the sample is unchanged, and check again after the question. They used to replace every record, including your own. Once anything was changed or a photo added, and for samples stored by earlier versions, the notice points to a backup and Settings instead. The adjustments at start, the update to a newer sample, a language switch and restoring a part of a backup use the same check, and automatic tidying leaves the sample alone.
