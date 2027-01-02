@@ -13,6 +13,8 @@ function setup() {
   const context = { state, readData: () => state, selectedWorkspaceWeek: "one", emptyWeekGoals: [], weekRevision: 0,
     currentLang: "en", tr: key => key, languageText() {}, formatWeekRange() {}, attachVoiceInput() {},
     createId: () => "goal", showToast() {}, saveState() { saved = structuredClone(state); saves++; },
+    cardWeek: () => context.selectedWorkspaceWeek,
+    chooseWeek: key => { context.selectedWorkspaceWeek = key; context.renderWeeklyWorkspace(); },
     isoWeekKey: () => "one", shiftWeekKey: (_, delta) => delta > 0 ? "two" : "one",
     renderWeeklyWorkspace() { context.weekRevision++; context.LifeLedgerUI.notify(); },
     currentWeekRevision: () => context.weekRevision,
