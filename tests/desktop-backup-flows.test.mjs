@@ -137,7 +137,7 @@ function rewrite(target, position, text) {
 }
 
 // One page: the flows, a Mac (or Android) bridge, and what the user would see.
-function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackupJson, note, confirm = async () => true } = {}) {
+function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackupJson, note, dropped = [], confirm = async () => true } = {}) {
   const seen = { alerts: [], toasts: [], notices: [], written: null };
   if (mac && saveBackupJson) mac.saveBackupJson = saveBackupJson;
   const pageState = {
@@ -156,11 +156,11 @@ function page({ mac, android, restorePhoto, memories, photoCount = 3, saveBackup
   };
   const window = {
     LifeLedgerViews: { render() {} }, LifeLedgerMediaBackup: mediaBackup(), LifeLedgerAndroidBackup: android,
-    LifeLedgerCore: { backup: { ...core, createBackup: () => backupFile(note) }, restore: { restoredRecords: ({ picked }) => ({ settings: {}, undoCopy: {}, records: picked.data }) } },
+    LifeLedgerCore: { backup: { ...core, createBackup: () => backupFile(note) }, restore: { droppedWithSample: () => dropped, restoredRecords: ({ picked }) => ({ settings: {}, undoCopy: {}, records: picked.data }) } },
     appAlert: async message => seen.alerts.push(message), appConfirm: confirm,
   };
   const stubs = {
-    pageState, tr: (key, values) => (key === "backup.photosEmpty" ? [key, values.n, values.days].join(" ") : key), languageText: zh => zh, olderFilesText: () => "reload first", $: () => null, $$: () => [], readData: () => ({}),
+    pageState, tr: (key, values) => (key === "backup.photosEmpty" ? [key, values.n, values.days].join(" ") : key), languageText: zh => zh, olderFiles: () => false, olderFilesText: () => "reload first", $: () => null, $$: () => [], readData: () => ({}),
     showToast: message => seen.toasts.push(message), isoDate: () => "2026-04-01",
     checkSampleUnchanged: async () => true, sampleRecordsUnchanged: () => true, isDemoWorkspaceActive: () => false, cleanStarterWorkspaceBase: () => ({}),
     orSayWhy: work => work.catch(error => seen.notices.push(error.notice)),
@@ -823,13 +823,16 @@ test("after a refused question or a failed restore the same file can still be re
   native.close();
 }));
 
-test("the question names the file", t => withDir(async dir => {
+test("the question names the file, and what it takes away", t => withDir(async dir => {
   await exported(dir, t);
   const native = fakeNative(dir), asked = [];
-  const app = page({ mac: macBridge(native.invoke), confirm: async text => { asked.push(text); return false; } });
+  const dropped = [];
+  const app = page({ mac: macBridge(native.invoke), dropped, confirm: async text => { asked.push(text); return false; } });
   await app.backup.chooseBackupFile(null);
   await app.restore.restorePendingImport();
-  assert.deepEqual(asked, ["backup.llmedia\n\nbackup.confirmPartial"]);
+  dropped.push("ledger");
+  await app.restore.restorePendingImport();
+  assert.deepEqual(asked, ["backup.llmedia\n\nbackup.confirmPartial", "backup.llmedia\n\nbackup.confirmPartial\n\nbackup.sampleDropsLedger"]);
   native.close();
 }));
 

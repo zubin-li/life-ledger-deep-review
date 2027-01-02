@@ -20,7 +20,7 @@
     return scriptLoads.get(src);
   };
   root.LifeLedgerLoadMoney = () => Promise.all([
-    "./vendor/echarts.lite.js?v=2.3.10", "./brand-logos.js?v=2.3.10", "./bank-import.js?v=2.3.10",
+    "./vendor/echarts.lite.js?v=2.3.11", "./brand-logos.js?v=2.3.11", "./bank-import.js?v=2.3.11",
   ].map(root.LifeLedgerLoadScript));
   // Startup stays light; Money's scripts are parsed once the app is idle, so the first visit is not slow either.
   if (typeof root.addEventListener === "function") {
@@ -244,6 +244,8 @@
       queue(key, null);
     },
     keys() { return db ? [...memory.keys()] : []; },
+    // Every key that can hold whole records, also those another window wrote after this one started (#139).
+    recordKeys: [...BIG_KEYS],
     // Resolves with the last write error (null when everything reached disk).
     flush() {
       // Waiting for a save retries what an earlier failure left queued, instead of answering with the old error (M2-24).

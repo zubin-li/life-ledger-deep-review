@@ -76,6 +76,7 @@ export function EntrySheet({ ledger, day, today }) {
   const lookup = (cur, iso) => {
     asked.current = `${cur}:${iso}`;
     setRate("");
+    setError("");
     if (cur === ledgerState().settings.defaultCurrency) { setFx({ loading: false, value: null, hidden: true, text: true }); return; }
     const key = asked.current = `${cur}:${iso}`;
     setFx({ value: null, loading: true, hidden: false, text: true });
@@ -86,19 +87,24 @@ export function EntrySheet({ ledger, day, today }) {
     setCategory(id || "");
     ui.catTouched = true;
     setGuess(null);
-    setLearn(!!(core().merchantKey(note) && id));
+    // The tick belongs to one merchant and one category: another one asks again (#143).
+    if ((id || "") !== category) setLearn(false);
   };
   const onNote = e => {
     const v = e.target.value;
     setNote(v);
-    if (ui.catTouched) { if (learn && !core().merchantKey(v)) setLearn(false); return; }
+    if (ui.catTouched) { if (core().merchantKey(v) !== core().merchantKey(note)) setLearn(false); return; }
     const g = core().guessCategory(ledgerState(), v);
     setCategory(g.categoryId || "");
     setGuess(g.source === "none" ? null : g);
   };
-  const manual = (v => (v > 0 ? v : 0))(Number(String(rate || "").replace(",", ".")));
+  // Only an empty field falls back to the stored rate; a typed one that cannot be used stops the save (#141).
+  // An older cached core.js has no parseRateInput: then no typed rate is accepted until the page is reloaded.
+  const typedRate = core().parseRateInput ? core().parseRateInput(rate) : rate.trim() ? NaN : null, manual = typedRate || 0;
+  const badRate = Number.isNaN(typedRate) && t("汇率无法识别：请填写大于 0 的数字，例如 0,92。", "This rate can't be read: enter a number above 0, such as 0.92.", "Dieser Kurs ist ungültig: bitte eine Zahl über 0 eingeben, z. B. 0,92.");
   let fxText = "";
-  if (fx.text) {
+  if (fx.text && badRate) fxText = badRate;
+  else if (fx.text) {
     const r = manual ? { rate: manual, source: "manual", rateDate: date } : fx.loading ? null : fx.value;
     if (fx.loading && !manual) fxText = t("正在获取汇率…", "Fetching rate…", "Kurs wird geladen …");
     else if (!r) fxText = t("没有可用汇率，请手动填写。", "No rate available — enter one manually.", "Kein Kurs verfügbar – bitte manuell eintragen.");
@@ -131,6 +137,7 @@ export function EntrySheet({ ledger, day, today }) {
       categoryReason: ui.catTouched ? "" : (core().guessCategory(led, text, cat.kind === "income" ? amt : -amt).categoryReason || "fallback: no matching category rule"),
     };
     if (draft.currency !== led.settings.defaultCurrency) {
+      if (badRate) { setError(badRate); f.elements.rate.focus(); return; }
       const r = manual ? { rate: manual, source: "manual", rateDate: draft.date }
         : !fx.loading && asked.current === `${draft.currency}:${draft.date}` ? fx.value : null;
       if (!r) { setError(t("没有汇率：请联网或手动填写汇率。", "No rate: go online or enter one.", "Kein Kurs: online gehen oder manuell eintragen.")); f.elements.rate.focus(); return; }
@@ -142,7 +149,8 @@ export function EntrySheet({ ledger, day, today }) {
       setError(t("保存失败，请检查输入", "Could not save — check the fields", "Speichern fehlgeschlagen"));
       return;
     }
-    const learnOn = f.querySelector("[data-learn] input")?.checked;
+    // Only a tick that is on screen, for this note and this category, counts.
+    const learnOn = learn && ui.catTouched && !!core().merchantKey(note);
     // Only a category someone chose or the guess found becomes a merchant rule; the "Other" stand-in never does (M4-32).
     if (text && category && (!ui.catTouched || learnOn)) led = core().learnCategoryRule(led, text, categoryId);
     // Storage full: the entry is in the open app (and goes to the cloud when signed in) but not on this device yet.
@@ -169,7 +177,7 @@ export function EntrySheet({ ledger, day, today }) {
             <label><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={pick} /></label>
           </div>
           <p className="money-guess" data-guess="">{guess ? <>{`${guess.source === "rule" ? t("按你以前的选择", "From your earlier choice", "Aus deiner früheren Wahl") : t("按关键词猜测", "Guessed from keyword", "Aus Stichwort geraten")}${t("：", ": ", ": ")}`}<b>{catName(ledgerState(), guess.categoryId)}</b></> : null}</p>
-          <label className="money-learn" data-learn="" hidden={!(learn && key)}><input type="checkbox" /><span>{learn && key ? learnText(key, category) : null}</span></label>
+          <label className="money-learn" data-learn="" hidden={!(ui.catTouched && category && key)}><input type="checkbox" checked={learn} onChange={e => setLearn(e.target.checked)} /><span>{ui.catTouched && category && key ? learnText(key, category) : null}</span></label>
           <label className="money-field"><span>{t("备注", "Note", "Notiz")}</span><input name="note" autoComplete="off" placeholder={t("例如 Rewe、房租、咖啡", "e.g. Rewe, rent, coffee", "z. B. Rewe, Miete, Kaffee")} onChange={onNote} /></label>
           <div className="money-entry-row">
             <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={day} max={today} onChange={e => { setDate(e.target.value); lookup(currency, e.target.value); }} /></label>
@@ -177,7 +185,7 @@ export function EntrySheet({ ledger, day, today }) {
           </div>
           <div className="money-fxline" data-fx="" hidden={fx.hidden}>
             <span data-fx-text="">{fxText}</span>
-            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => setRate(e.target.value)} /></label>
+            <label><span>{t("手动汇率", "Manual rate", "Kurs manuell")}</span><input name="rate" value={rate} inputMode="decimal" autoComplete="off" placeholder="—" onChange={e => { setRate(e.target.value); setError(""); }} /></label>
           </div>
           <p className="money-error" data-error="" role="alert">{error}</p>
           <div className="money-sheet-actions">

@@ -348,7 +348,7 @@ export function create(options) {
     releaseMedia();
     discardAudio();
     recordedMs = 0;
-    setView({ draft: "", transcript: "", transcriptOpen: false, allowance: "" });
+    setView({ draft: "", transcript: "", transcriptOpen: false, allowance: "", saving: false });
     setPhase("ready");
   }
 
@@ -359,16 +359,19 @@ export function create(options) {
 
   async function save() {
     const draft = view.draft.trim();
-    if (!draft) return;
+    if (!draft || view.saving) return;
+    // A save that ends after the dialog was closed or opened again leaves that new session alone (#146).
+    const request = recordingRequest;
     setView({ saving: true });
     try {
       await options.onSave?.({ date: currentContext.date, text: draft });
       options.onToast?.(t("saved"));
-      close();
+      if (request === recordingRequest) close();
     } catch (error) {
-      showError(error);
+      if (request === recordingRequest) showError(error);
+      else options.onToast?.(t("genericError"));
     } finally {
-      setView({ saving: false });
+      if (request === recordingRequest) setView({ saving: false });
     }
   }
 

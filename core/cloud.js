@@ -203,9 +203,29 @@ export async function push(options = {}) {
   hooks.status("syncing", "save.syncing");
   try {
     if (cloudProvider === "cloudbase") {
+      // No compare-and-swap here: take in what another device uploaded since, or this upload replaces it (#144).
+      const remote = await cloudBaseAdapter.getState();
+      let remoteText = "", remoteLedger;
+      if (remote) {
+        const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
+        // A cloud copy this version cannot read is never overwritten.
+        if (!remoteState) throw new Error("Unreadable cloud copy");
+        remoteText = JSON.stringify(remoteState);
+        remoteLedger = remote.payload.ledger;
+        const before = getState();
+        if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+        // The merged records: by its time alone the cloud's older profile could replace a newer one saved here.
+        hooks.adoptRemote(getState(), { full: true });
+      }
       const state = getState();
       const sentText = JSON.stringify(state);
-      await cloudBaseAdapter.putState(state);
+      // remoteState is the cloud copy as read: incomplete payments filled in, duplicates and deleted ones left out. Both
+      // can look equal while the cloud still holds the old list, and another device would bring a deleted one back.
+      const listed = remoteLedger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction || (() => true);
+      const outdated = state.ledger !== undefined
+        && !(Array.isArray(listed) && listed.every(valid) && listed.length === (state.ledger.transactions?.length || 0));
+      // A copy: an edit made while the sign-in is checked must not go out unnoticed.
+      if (sentText !== remoteText || outdated) await cloudBaseAdapter.putState(JSON.parse(sentText));
       writeSyncBase(sentText);
       authExpired = false;
       afterPushSuccess(sentText);

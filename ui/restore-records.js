@@ -27,8 +27,12 @@ export const restorePendingImport = () => askedOnce(async () => {
   const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
   if (!picked) return;
   if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
+  if (olderFiles()) { void window.appAlert(olderFilesText()); return; }
+  // A complete file without plans or a ledger takes the sample's too, the user's own entries in them included (#140).
+  const dropped = core().restore.droppedWithSample({ picked, current: readData(), sampleShown: isDemoWorkspaceActive() });
+  const drops = dropped.length ? `\n\n${tr(dropped.length > 1 ? "backup.sampleDropsBoth" : dropped[0] === "ledger" ? "backup.sampleDropsLedger" : "backup.sampleDropsPlanning")}` : "";
   holdImport(media?.androidUri);
-  if (!await window.appConfirm(`${pageState.backupImportView.name}\n\n${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
+  if (!await window.appConfirm(`${pageState.backupImportView.name}\n\n${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${drops}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
   let settings, left = 0;
   await orSayWhy(replaceAndReload({
     // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are

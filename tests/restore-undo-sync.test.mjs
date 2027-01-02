@@ -175,3 +175,128 @@ for (const [edition, open] of [["Cloudflare", cloudflare], ["CloudBase", cloudba
     await everywhere(cloud, a, b, expected);
   });
 }
+
+// #144: CloudBase has no compare-and-swap, so an upload first takes in what another device uploaded since.
+test("CloudBase: an upload from a device that has not downloaded yet keeps the other device's newer text", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => Object.assign(data, { habits: plain(MINE.habits), logs: { "2026-03-02": { completed: [], note: "old note" } } }));
+  await a.sync();
+  await b.sync();
+  a.edit(data => { data.logs["2026-03-02"].note = "old note\n\nnew paragraph"; });
+  await a.sync();
+  // B was left open: its tick goes out with the queued upload, without a download first.
+  b.edit(data => { data.logs["2026-03-01"] = { completed: ["h"], note: "" }; });
+  assert.equal(await b.core.cloud.push(), true);
+  a.load();
+  await a.sync();
+  await b.sync();
+  const expected = { "2026-03-01": { completed: ["h"], note: "" }, "2026-03-02": { completed: [], note: "old note\n\nnew paragraph" } };
+  assert.deepEqual({ a: a.read().logs, b: b.read().logs, cloud: (await cloud.stored()).logs }, { a: expected, b: expected, cloud: expected });
+});
+
+test("CloudBase: a cloud copy that cannot be read is never replaced by an upload", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  const unreadable = { habits: "not a list", logs: { "2026-03-02": { note: "kept" } } };
+  await a.core.cloud.cloudBaseAdapter.putState(unreadable);
+  a.edit(data => { data.logs["2026-03-03"] = { completed: [], note: "local" }; });
+  assert.equal(await a.core.cloud.push(), false);
+  assert.deepEqual(await cloud.stored(), unreadable);
+  assert.equal(a.read().logs["2026-03-03"].note, "local");
+});
+
+// The merge lends this device's ledger to a cloud copy without one, so the two must not count as equal.
+test("CloudBase: a ledger the cloud copy does not have is uploaded, also when that copy is newer", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(a.core.ledger?.emptyLedger?.() || {}), transactions: [payment("t1")] }; });
+  await a.sync();
+  const { ledger, ...older } = plain(await cloud.stored());
+  assert.ok(ledger, "the ledger was in the cloud");
+  await a.core.cloud.cloudBaseAdapter.putState({ ...older, meta: { ...older.meta, updatedAt: clock + 1000 } });
+  assert.equal(await a.core.cloud.push({ force: true }), true);
+  assert.deepEqual((await cloud.stored()).ledger?.transactions?.map(t => t.id), ["t1"]);
+  await a.sync();
+  assert.deepEqual(a.read().ledger.transactions.map(t => t.id), ["t1"]);
+});
+
+test("CloudBase: an upload hands the page the merged profile, not the cloud's older one", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => { data.profile = { name: "Alice", avatar: "", updatedAt: 2000 }; });
+  await a.sync();
+  await b.sync();
+  const seen = [];
+  b.core.cloud.connect({ adoptRemote: payload => { seen.push(payload?.profile?.name); } });
+  b.edit(data => { data.profile = { name: "Bob", avatar: "", updatedAt: 1000 }; }); // B's clock is behind A's
+  assert.equal(await b.core.cloud.push(), true);
+  assert.deepEqual(seen, ["Bob"]);
+  assert.equal((await cloud.stored()).profile.name, "Bob");
+});
+
+const payment = id => ({ id, accountId: "a1", categoryId: "c1", amountMinor: -500, currency: "EUR", date: "2026-07-01", note: "Lunch" });
+// The ledger reader leaves out a payment with a missing field. That is not the other device deleting it.
+for (const way of ["upload", "download"]) test(`CloudBase: a payment the cloud holds incompletely is not deleted by an ${way}`, async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1"), payment("t2")] }; });
+  await a.sync();
+  const stored = plain(await cloud.stored());
+  delete stored.ledger.transactions[0].note;
+  stored.ledger.transactions.splice(1, 1); // t2 really was deleted elsewhere
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1000 } });
+  if (way === "upload") assert.equal(await a.core.cloud.push({ force: true }), true);
+  else { await a.core.cloud.pull(); await a.core.cloud.push({ force: true }); }
+  assert.deepEqual(a.read().ledger.transactions, [payment("t1")]);
+  assert.deepEqual((await cloud.stored()).ledger.transactions, [payment("t1")], "the cloud copy is complete again");
+});
+
+// The reader also retires the early "Cash" account once it holds only copies of a real account's import. Those
+// payments are complete: left out on purpose, so they must not come back beside the real ones and count twice.
+for (const way of ["upload", "download"]) test(`CloudBase: retired duplicate payments do not come back by an ${way}`, async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  const account = (id, name, icon) => ({ id, name, kind: "checking", currency: "EUR", icon, openingBalanceMinor: 0, archived: false });
+  const imported = (id, accountId) => ({ ...payment(id), accountId, source: "import", bankId: "B-1" });
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}),
+    accounts: [account("cash", "Cash", "wallet"), account("a1", "Bank", "bank")],
+    transactions: [imported("copy", "cash"), imported("real", "a1")] }; });
+  await a.sync(); // uploaded before any page cleaned the ledger up
+  const stored = plain(await cloud.stored());
+  assert.equal(stored.ledger.transactions.length, 2, "the cloud holds the list before the clean-up");
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1000 } });
+  if (way === "upload") assert.equal(await a.core.cloud.push({ force: true }), true);
+  else { await a.core.cloud.pull(); await a.core.cloud.push({ force: true }); }
+  assert.deepEqual(a.read().ledger.transactions.map(t => t.id), ["real"]);
+  assert.deepEqual((await cloud.stored()).ledger.transactions.map(t => t.id), ["real"]);
+});
+
+test("CloudBase: a payment deleted here does not return from a device that still has it, when the cloud's copy is incomplete", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1"), payment("t2")] }; });
+  await a.sync();
+  await b.sync();
+  const stored = plain(await cloud.stored());
+  delete stored.ledger.transactions[0].note;
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1e9 } }); // A's clock is behind
+  a.edit(data => { data.ledger.transactions = data.ledger.transactions.filter(t => t.id !== "t1"); });
+  await a.sync();
+  assert.deepEqual((await cloud.stored()).ledger.transactions.map(t => t.id), ["t2"]);
+  await b.sync();
+  for (const d of [a, b]) assert.deepEqual(d.read().ledger.transactions.map(t => t.id), ["t2"]);
+});
+
+test("CloudBase: an upload with nothing new writes nothing", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1")] }; });
+  await a.sync();
+  let writes = 0;
+  const adapter = a.core.cloud.cloudBaseAdapter, put = adapter.putState;
+  adapter.putState = (...args) => { writes += 1; return put.apply(adapter, args); };
+  await a.core.cloud.push({ force: true });
+  await a.core.cloud.push({ force: true });
+  assert.equal(writes, 0);
+});

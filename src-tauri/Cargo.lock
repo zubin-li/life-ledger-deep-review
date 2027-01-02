@@ -2085,7 +2085,7 @@ dependencies = [
 
 [[package]]
 name = "life-ledger-deep-review-desktop"
-version = "3.3.10"
+version = "3.3.11"
 dependencies = [
  "crc32fast",
  "objc2",
