@@ -228,6 +228,7 @@ export async function chooseBackupFile(input) {
     await previewAndroidImport();
     return;
   }
+  clearImportSelection(); // as the native pickers do: what is still being read must not show up behind the picker
   input.click();
 }
 export async function previewAndroidImport() {

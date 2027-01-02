@@ -131,7 +131,11 @@ test("a month of photos goes to a file and back, and a file rewritten after the 
     await pickBackup(second);
     await second.keyboard.press("Escape");
     await second.waitForFunction(() => !document.querySelector("#exportDialog").open && !LifeLedgerPage.page.pendingImport && !LifeLedgerPage.page.backupImportView);
+    // Closed and opened again at once, as the Mac menu does: the late close event leaves the new choice alone.
+    await second.evaluate(() => { LifeLedgerPage.openBackupDialog("import"); document.querySelector("#exportDialog").close(); });
     await pickBackup(second);
+    await second.waitForTimeout(200);
+    assert.ok(await second.locator("#importPreview").isVisible());
     const reloaded = second.waitForEvent("load");
     await second.click("#restoreImport");
     await reloaded;

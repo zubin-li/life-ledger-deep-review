@@ -529,6 +529,18 @@ for (const platform of ["mac", "android", "web"]) test(`nothing appears after th
   }
 }));
 
+test("on the web, too, opening the picker again drops the file that is still being read", t => withDir(async dir => {
+  quiet(t);
+  const { app, native, release, choose } = await slowFirst(dir, t, "web");
+  const first = choose();
+  let opened = 0;
+  await app.backup.chooseBackupFile({ click: () => { opened += 1; } }); // and it is cancelled
+  release();
+  await first;
+  assert.deepEqual([opened, app.pageState.pendingImport, app.pageState.backupImportView], [1, null, null]);
+  native.close();
+}));
+
 test("the question names the file", t => withDir(async dir => {
   await exported(dir, t);
   const native = fakeNative(dir), asked = [];
