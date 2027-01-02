@@ -5052,7 +5052,7 @@ var LifeLedgerCore = (() => {
     return typeof entry === "string" && entry.slice(entry.indexOf(".") + 1) === fingerprint(content);
   }
   function onlyFilledIn(was, is) {
-    const within = (a, b) => a === b || a !== null && b !== null && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length) && Object.keys(a).every((key) => Object.hasOwn(b, key) && within(a[key], b[key]));
+    const within = (a, b) => a === b || a !== null && b !== null && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length) && Object.keys(a).every((key) => Object.hasOwn(b, key) ? within(a[key], b[key]) : Array.isArray(a[key]) && !a[key].length);
     try {
       return within(JSON.parse(was), JSON.parse(is));
     } catch {

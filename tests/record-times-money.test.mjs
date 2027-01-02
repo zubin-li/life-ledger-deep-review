@@ -56,3 +56,26 @@ test("an entry the app posts for a fixed item has the minute it was posted, and 
   assert.equal(time("transactions", posted.id), 800);
   assert.equal(store.getState().times, undefined);
 });
+
+for (const cadence of ["monthly", "weekly"]) {
+  test(`a ${cadence} fixed item keeps the time at which the entry posted for it was brought back`, () => {
+    const app = opened({ paid: false, cadence }), item = () => time("recurring", "rec-lessons");
+    minute = 600;
+    app.open();
+    const before = clone(store.getState().ledger.recurring), [{ id }] = store.getState().ledger.transactions;
+    const { ledger, removed, index } = L.removeTransaction(store.getState().ledger, id);
+    at(700, s => { s.ledger = ledger; });
+    app.open();
+    assert.deepEqual([store.getState().ledger.transactions.some(tx => tx.id === id), item(), time("transactions", id)], [false, 700, 700], "deleted, and not posted again");
+    at(720, s => { s.ledger = L.restoreTransaction(s.ledger, removed, index); });
+    assert.deepEqual([item(), time("transactions", id)], [720, 720], "brought back");
+    minute = 730;
+    app.open();
+    assert.deepEqual([item(), time("transactions", id)], [720, 720], "drawn again");
+    at(740, s => { s.logs[TODAY] = { completed: [], note: "n" }; });
+    store.replaceState(store.loadState());
+    app.open();
+    assert.deepEqual([item(), time("transactions", id)], [720, 720], "the app opened again");
+    assert.deepEqual(clone(store.getState().ledger.recurring), before, "the fixed item itself is as it was");
+  });
+}

@@ -164,11 +164,12 @@ function fits(entry, content, tick) {
   return typeof entry === "string" && entry.slice(entry.indexOf(".") + 1) === fingerprint(content);
 }
 
-// Whether `is` is the record `was` with nothing but fields added to it.
+// Whether `is` is the record `was` with nothing but fields added to it. An empty list says as much as none: the undo of a
+// deletion leaves a fixed item with an empty list of skipped months, which tidying then drops.
 function onlyFilledIn(was, is) {
   const within = (a, b) => a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object"
     && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length)
-    && Object.keys(a).every(key => Object.hasOwn(b, key) && within(a[key], b[key])));
+    && Object.keys(a).every(key => (Object.hasOwn(b, key) ? within(a[key], b[key]) : Array.isArray(a[key]) && !a[key].length)));
   try { return within(JSON.parse(was), JSON.parse(is)); } catch { return false; } // gone, new, or a plain text
 }
 
