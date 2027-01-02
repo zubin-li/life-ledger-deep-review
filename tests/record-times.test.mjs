@@ -129,11 +129,18 @@ test("names from a file: a habit called note or __proto__", () => {
   assert.equal(timeOf(clone(state), ["done", "__proto__", "2026-12", "-31"]), 77);
 });
 
-test("a clock that runs behind never moves a time back", () => {
-  const state = fresh();
-  edit(state, 110, s => { s.logs["2026-12-31"].note = "a"; });
-  edit(state, 105, s => { s.logs["2026-12-31"].note = "a2"; });
-  assert.equal(timeOf(state, note), 110);
+test("on a clock that runs behind, a change, a deletion and a cancelled check-in are not older than what they replaced", () => {
+  const first = fresh(), habit = ["habits", "walk"];
+  edit(first, 110, s => { s.logs["2026-12-31"] = { completed: ["walk"], note: "a" }; s.habits = [{ id: "walk", name: "Run" }]; });
+  for (const [path, change] of [
+    [note, s => { s.logs["2026-12-31"].note = "a2"; }],
+    [habit, s => { s.habits = []; }],
+    [tick, s => { s.logs["2026-12-31"].completed = []; }],
+  ]) {
+    const state = clone(first);
+    edit(state, 105, change);
+    assert.equal(timeOf(state, path), 110, path.join());
+  }
 });
 
 test("a made-up future time does not come back with the next edit", () => {

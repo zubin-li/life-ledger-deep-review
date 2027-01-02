@@ -159,8 +159,10 @@ function onlyFilledIn(was, is) {
 }
 
 // The times after the records changed from `before` to `after`. minute: when the user changed them. null: they did not.
-// The one rule: an entry says that a save wrote this content in this minute. Only a save makes one. Nothing else may
-// hand a time on to other content, such as to the removal of a record; filling in fields leaves the content the same.
+// The one rule: an entry belongs to content that a save wrote. It has the minute of that save, but never an earlier one
+// than the content it replaced: on a device whose clock is behind, a change would otherwise look older than what it
+// changed, and lose to it once times decide. Only a save makes an entry. Nothing else may hand a time on to other
+// content, such as to the removal of a record; filling in fields leaves the content the same.
 function newTimes(before, after, times, minute) {
   const copies = new WeakSet(); // each box on the way is copied once, however many of its records changed
   const copy = box => {
