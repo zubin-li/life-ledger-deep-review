@@ -2836,9 +2836,9 @@
       && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options)); // twice: normalize settles on the second pass
     if (!current || pristine) return add;
     // A dated file marks confirmed transfers. Where the import that confirmed one is here too, the mark would only make
-    // that import impossible to undo.
-    const here = confirmedTransfers(base), byHand = new Set(base.transactions.filter(tx => tx.categorySource === "manual").map(tx => tx.id));
-    for (const tx of add.transactions) if (tx.transfer && here.has(tx.id) && !byHand.has(tx.id)) delete tx.categorySource;
+    // that import impossible to undo. One that was edited by hand gives no reason and keeps its mark.
+    const here = confirmedTransfers(base);
+    for (const tx of add.transactions) if (tx.transfer && tx.categoryReason && here.has(tx.id)) delete tx.categorySource;
     // Dated exports omit identity. Preserve only missing fields, not the entire stale account.
     const localIbans = new Map(base.accounts.map(a => [a.id, a.iban]));
     for (const account of add.accounts) {

@@ -72,10 +72,13 @@ test("restoring a file on the device it comes from leaves the import that confir
   }
 });
 
-test("a transfer decided by hand here stays so when a file of it is restored", () => {
-  const { bank, ledger } = source(["bank", "card"]), file = exported("day", ledger), tx = ledger.transactions.find(row => row.accountId === bank && row.amountMinor === -45000);
-  tx.categorySource = "manual";
-  assert.equal(restored(file, ledger).transactions.find(row => row.id === tx.id).categorySource, "manual");
+test("a transfer edited by hand, on the other device or on both, stays so when its file is restored here", () => {
+  const { bank, ledger } = source(["bank", "card"]), { id } = ledger.transactions.find(row => row.accountId === bank);
+  const edited = copy(L.updateTransaction(ledger, id, { categoryId: ledger.categories.find(c => c.defaultSlug === "fees").id, note: "my note" }).ledger);
+  for (const here of [ledger, edited]) {
+    const tx = restored(exported("day", edited), copy(here)).transactions.find(row => row.id === id);
+    assert.deepEqual([tx.transfer, tx.categorySource, tx.note], [true, "manual", "my note"]);
+  }
 });
 
 test("a complete backup carries the import history and marks nothing", () => {
