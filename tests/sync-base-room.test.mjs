@@ -159,11 +159,11 @@ test("where not even the mark fits it is not called saved, and is stored once th
 
 test("with IndexedDB and no room for a second copy, the mark is stored instead, and the older baseline is gone", async () => {
   const cloud = cloudflare(), disk = new Map();
-  let room = true, waiting = new Map();
+  let room = true, refused = 0, waiting = new Map();
   const store = { getItem: key => waiting.get(key) ?? disk.get(key) ?? null, setItem: (key, value) => { waiting.set(key, value); }, removeItem: key => { waiting.set(key, null); },
     async flush() {
       for (const [key, value] of waiting) {
-        if (!room && key === BASE && value?.length > 100) return new Error("QuotaExceededError");
+        if (!room && key === BASE && value?.length > 100) { refused += 1; return new Error("QuotaExceededError"); }
         if (value === null) disk.delete(key); else disk.set(key, value);
         waiting.delete(key);
       }
@@ -177,6 +177,9 @@ test("with IndexedDB and no room for a second copy, the mark is stored instead, 
   await a.sync();
   assert.equal(a.said, "save.cloudSaved");
   assert.match(disk.get(BASE), /^=/);
+  const before = refused;
+  for (let round = 0; round < 3; round++) await a.sync();
+  assert.deepEqual([refused, a.said], [before, "save.cloudSaved"], "not tried, and said to fail, again and again");
   await b.sync();
   b.write("");
   await b.sync();

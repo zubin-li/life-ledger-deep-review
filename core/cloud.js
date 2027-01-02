@@ -86,7 +86,12 @@ async function onDisk() {
 // A sync is done once its base is on disk. Records edited meanwhile are uploaded next, and bring a base of their own.
 async function keepSyncBase(text) {
   writeSyncBase(text);
-  if (await stateStorage.flush?.()) { markSyncBase(text); syncBaseStored = false; await onDisk(); }
+  if (await stateStorage.flush?.()) {
+    const marked = markSyncBase(text) !== false;
+    syncBaseStored = false;
+    await onDisk();
+    syncBaseStored = marked; // or the whole one would be tried, and its failure shown, at every sync
+  }
   else if (!syncBaseStored && textOf(getState()) === text) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
 }
 // The times (core/times.js) are an extra and travel with the records where there is room. So they take no part in what

@@ -6902,9 +6902,10 @@ ${b}`;
   async function keepSyncBase(text2) {
     writeSyncBase(text2);
     if (await stateStorage.flush?.()) {
-      markSyncBase(text2);
+      const marked = markSyncBase(text2) !== false;
       syncBaseStored = false;
       await onDisk();
+      syncBaseStored = marked;
     } else if (!syncBaseStored && textOf(getState()) === text2) throw Object.assign(new Error("Sync base was not saved"), { status: "save.localFailed" });
   }
   var textOf = (records) => JSON.stringify(withoutTimes(records));
