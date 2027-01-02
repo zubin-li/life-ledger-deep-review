@@ -5,6 +5,8 @@ import { shell } from "./shell-store.js";
 import { readData, renderView, updateData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
 import { countsTowardDaily, monthKey, isoDate, parseDate, isoWeekKey } from "../core/model.js";
+import { dictationWriter, endWeekDictation, cardWeek } from "./week-follow.js";
+import { syncWeekReviewEmptyHint } from "./week-journal.js";
 import { openMoodReasonDialog, setDailyToolPage, shownDay } from "./views/DailyToolCard.jsx";
 import { showToast } from "./toast-store.js";
 import { renderDrawer, drawerIsOpen } from "./views/DayDrawer.jsx";
@@ -114,6 +116,9 @@ const voiceContext = () => ({
 // The Reflection / Focus card is ui/views/DailyToolCard.jsx; the voice dialog gets the selected day here.
 export function renderHomeJournal() {
   renderView("homeJournal");
+  // An open dialog keeps what it was opened with: another field's request must not get the day's habits and goals,
+  // and a recording of the day itself stays with that day when midnight passes.
+  if ($("#voiceReflectionDialog")?.open) return;
   pageState.voiceReflection?.setContext(voiceContext());
 }
 
@@ -160,6 +165,7 @@ export function jumpToMonth(year, month) {
   void loadGoogleCalendarMonth(pageState.cursor);
 }
 
+// The weekly reflection's Dictate button.
 export function attachVoiceInput(field, existingButton) {
   if (!field || field.dataset.voice) return;
   field.dataset.voice = "1";
@@ -173,17 +179,29 @@ export function attachVoiceInput(field, existingButton) {
   shell.subscribe(label); // language change (the button lives as long as the page)
   let recognition = null;
   button.addEventListener("click", () => {
-    if (pageState.voiceReflection) { pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] }); pageState.voiceReflection.open(); voiceTarget = text => appendToField(field, text); return; }
+    if (pageState.voiceReflection) {
+      const write = dictationWriter(field, text => appendToField(field, text));
+      // After the page may have moved to a new week, which gives the dialog the day's context again.
+      pageState.voiceReflection.setContext({ date: isoDate(new Date()), isToday: true, disabled: false, terms: [] });
+      pageState.voiceReflection.open();
+      voiceTarget = write;
+      return;
+    }
     if (!Speech) { showToast(languageText("这个浏览器不支持语音输入，可用 Safari 或 Chrome", "This browser has no dictation — try Safari or Chrome", "Dieser Browser kann nicht diktieren — Safari oder Chrome versuchen")); return; }
     if (recognition) { recognition.stop(); return; }
     recognition = new Speech();
     recognition.lang = { zh: "zh-CN", de: "de-DE" }[pageState.currentLang] || "en-US";
     recognition.interimResults = false;
     recognition.continuous = true;
-    recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) appendToField(field, text); };
+    recognition.onresult = event => { const text = [...event.results].slice(event.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript).join(""); if (text.trim()) write(text); };
     recognition.onerror = event => { if (event.error !== "aborted") showToast(languageText("没有听清，请再试一次", "Didn't catch that — try again", "Nicht verstanden — bitte noch einmal")); };
-    recognition.onend = () => { recognition = null; button.classList.remove("is-listening"); label(); };
+    recognition.onend = () => {
+      recognition = null; button.classList.remove("is-listening"); label();
+      endWeekDictation();
+      syncWeekReviewEmptyHint(readData().weeklyOutputs[cardWeek("reflection")] || "");
+    };
     recognition.start();
+    const write = dictationWriter(field, text => appendToField(field, text), true);
     button.classList.add("is-listening"); label();
   });
   if (!existingButton) field.after(button);
@@ -191,7 +209,7 @@ export function attachVoiceInput(field, existingButton) {
 
 let pendingVoiceSave = null;
 async function saveVoiceReflection({ date, text }) {
-  if (voiceTarget) { const target = voiceTarget; voiceTarget = null; target(text); return; }
+  if (voiceTarget) { voiceTarget(text); voiceTarget = null; return; }
   if (isFutureDate(date)) throw new Error("Voice reflection cannot be saved to a future date");
   let pullResult = null;
   if (pageState.cloudMode && !pageState.coreCloud.authExpired) pullResult = await pullCloudState();

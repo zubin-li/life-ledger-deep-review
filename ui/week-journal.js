@@ -1,4 +1,5 @@
 import { pageState } from "./page.js";
+import { chooseWeek, cardWeek, weekDictating } from "./week-follow.js";
 import { readData } from "./data-store.js";
 import { isoDate, weekDatesFromKey, parseDate } from "../core/model.js";
 import { calendarPhotosByDate, $, googleCalendarLoadingMonths } from "./runtime.js";
@@ -104,7 +105,7 @@ export function habitStreak(habitId, date) {
 }
 
 export function renderWeekPromotedReview() {
-  const key = pageState.selectedWorkspaceWeek;
+  const key = cardWeek("reflection");
   const output = readData().weeklyOutputs[key] || "";
   const art = $("#weekReviewHairline");
   const artSrc = output.trim() ? "./assets/hairline/week-review-done.svg" : "./assets/hairline/week-review-empty.svg";
@@ -187,13 +188,14 @@ export function startWeekReview() {
 
 export function syncWeekReviewEmptyHint(output, reset = false) {
   if (!$("#module-body-review")) return;
-  if (reset) weekReviewWriting = false;
-  weekReviewEmpty = !(output.trim() || weekReviewWriting || document.activeElement?.id === "weeklyOutputText");
+  // An editor with the cursor in it stays open for the new week as well: closing it on blur would swallow a click on Dictate.
+  if (reset) weekReviewWriting = document.activeElement?.id === "weeklyOutputText";
+  weekReviewEmpty = !(output.trim() || weekReviewWriting || weekDictating() || document.activeElement?.id === "weeklyOutputText");
   window.LifeLedgerViews.render("weekReviewEmpty");
 }
 
 export function openWeekFromTimeline(key) {
-  pageState.selectedWorkspaceWeek = key;
+  chooseWeek(key);
   switchToView('week');
   $('#weeklyOutputText')?.focus({preventScroll:true});
 }
