@@ -5492,6 +5492,12 @@ var LifeLedgerCore = (() => {
     };
     if (remotePayload.ledger !== void 0) {
       merged.ledger = cloneDataFn(globalThis.LifeLedgerLedger?.normalize(remotePayload.ledger) || remotePayload.ledger);
+      const listed = remotePayload.ledger?.transactions;
+      if (Array.isArray(listed) && merged.ledger.transactions?.length < listed.length) {
+        const read = new Set(merged.ledger.transactions.map((tx) => tx.id));
+        const unread = new Set(listed.map((tx) => tx?.id).filter((id) => id && !read.has(id)));
+        merged.ledger.transactions.push(...cloneDataFn((localLedger?.transactions || []).filter((tx) => unread.has(tx.id))));
+      }
     } else if (localLedger !== void 0) {
       merged.ledger = cloneDataFn(localLedger);
     }
@@ -6145,19 +6151,20 @@ var LifeLedgerCore = (() => {
     try {
       if (cloudProvider === "cloudbase") {
         const remote = await cloudBaseAdapter.getState();
-        let remoteText = "", lacksLedger = false;
+        let remoteText = "", incomplete = false;
         if (remote) {
           const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
           if (!remoteState) throw new Error("Unreadable cloud copy");
           remoteText = JSON.stringify(remoteState);
-          lacksLedger = remote.payload.ledger === void 0;
+          const readable = globalThis.LifeLedgerLedger?.normalize(remote.payload.ledger)?.transactions?.length || 0;
+          incomplete = remote.payload.ledger === void 0 || readable < (remoteState.ledger?.transactions?.length || 0);
           const before = getState();
           if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
           hooks.adoptRemote(getState(), { full: true });
         }
         const state2 = getState();
         const sentText2 = JSON.stringify(state2);
-        if (sentText2 !== remoteText || lacksLedger && state2.ledger !== void 0) await cloudBaseAdapter.putState(JSON.parse(sentText2));
+        if (sentText2 !== remoteText || incomplete && state2.ledger !== void 0) await cloudBaseAdapter.putState(JSON.parse(sentText2));
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);

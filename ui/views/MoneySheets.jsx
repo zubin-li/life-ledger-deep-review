@@ -99,7 +99,8 @@ export function EntrySheet({ ledger, day, today }) {
     setGuess(g.source === "none" ? null : g);
   };
   // Only an empty field falls back to the stored rate; a typed one that cannot be used stops the save (#141).
-  const typedRate = core().parseRateInput(rate), manual = typedRate || 0;
+  // An older cached core.js has no parseRateInput: then no typed rate is accepted until the page is reloaded.
+  const typedRate = core().parseRateInput ? core().parseRateInput(rate) : rate.trim() ? NaN : null, manual = typedRate || 0;
   const badRate = Number.isNaN(typedRate) && t("汇率无法识别：请填写大于 0 的数字，例如 0,92。", "This rate can't be read: enter a number above 0, such as 0.92.", "Dieser Kurs ist ungültig: bitte eine Zahl über 0 eingeben, z. B. 0,92.");
   let fxText = "";
   if (fx.text && badRate) fxText = badRate;

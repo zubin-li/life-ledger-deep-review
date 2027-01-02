@@ -210,13 +210,15 @@ test("CloudBase: a cloud copy that cannot be read is never replaced by an upload
 test("CloudBase: a ledger the cloud copy does not have is uploaded, also when that copy is newer", async () => {
   const cloud = cloudbase(), a = device(cloud);
   await a.sync();
-  a.edit(data => { data.ledger = { ...plain(a.core.ledger?.emptyLedger?.() || {}), transactions: [{ id: "t1", amountMinor: -500 }] }; });
+  a.edit(data => { data.ledger = { ...plain(a.core.ledger?.emptyLedger?.() || {}), transactions: [payment("t1")] }; });
   await a.sync();
   const { ledger, ...older } = plain(await cloud.stored());
   assert.ok(ledger, "the ledger was in the cloud");
   await a.core.cloud.cloudBaseAdapter.putState({ ...older, meta: { ...older.meta, updatedAt: clock + 1000 } });
   assert.equal(await a.core.cloud.push({ force: true }), true);
   assert.deepEqual((await cloud.stored()).ledger?.transactions?.map(t => t.id), ["t1"]);
+  await a.sync();
+  assert.deepEqual(a.read().ledger.transactions.map(t => t.id), ["t1"]);
 });
 
 test("CloudBase: an upload hands the page the merged profile, not the cloud's older one", async () => {
@@ -231,4 +233,21 @@ test("CloudBase: an upload hands the page the merged profile, not the cloud's ol
   assert.equal(await b.core.cloud.push(), true);
   assert.deepEqual(seen, ["Bob"]);
   assert.equal((await cloud.stored()).profile.name, "Bob");
+});
+
+const payment = id => ({ id, accountId: "a1", categoryId: "c1", amountMinor: -500, currency: "EUR", date: "2026-07-01", note: "Lunch" });
+// The ledger reader leaves out a payment with a missing field. That is not the other device deleting it.
+for (const way of ["upload", "download"]) test(`CloudBase: a payment the cloud holds incompletely is not deleted by an ${way}`, async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  a.edit(data => { data.ledger = { ...plain(data.ledger || {}), transactions: [payment("t1"), payment("t2")] }; });
+  await a.sync();
+  const stored = plain(await cloud.stored());
+  delete stored.ledger.transactions[0].note;
+  stored.ledger.transactions.splice(1, 1); // t2 really was deleted elsewhere
+  await a.core.cloud.cloudBaseAdapter.putState({ ...stored, meta: { ...stored.meta, updatedAt: clock + 1000 } });
+  if (way === "upload") assert.equal(await a.core.cloud.push({ force: true }), true);
+  else { await a.core.cloud.pull(); await a.core.cloud.push({ force: true }); }
+  assert.deepEqual(a.read().ledger.transactions, [payment("t1")]);
+  assert.deepEqual((await cloud.stored()).ledger.transactions, [payment("t1")], "the cloud copy is complete again");
 });
