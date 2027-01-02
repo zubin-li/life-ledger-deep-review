@@ -87,12 +87,13 @@ export function EntrySheet({ ledger, day, today }) {
     setCategory(id || "");
     ui.catTouched = true;
     setGuess(null);
-    setLearn(!!(core().merchantKey(note) && id));
+    // The tick belongs to one merchant and one category: another one asks again (#143).
+    if ((id || "") !== category) setLearn(false);
   };
   const onNote = e => {
     const v = e.target.value;
     setNote(v);
-    if (ui.catTouched) { if (learn && !core().merchantKey(v)) setLearn(false); return; }
+    if (ui.catTouched) { if (core().merchantKey(v) !== core().merchantKey(note)) setLearn(false); return; }
     const g = core().guessCategory(ledgerState(), v);
     setCategory(g.categoryId || "");
     setGuess(g.source === "none" ? null : g);
@@ -147,7 +148,8 @@ export function EntrySheet({ ledger, day, today }) {
       setError(t("保存失败，请检查输入", "Could not save — check the fields", "Speichern fehlgeschlagen"));
       return;
     }
-    const learnOn = f.querySelector("[data-learn] input")?.checked;
+    // Only a tick that is on screen, for this note and this category, counts.
+    const learnOn = learn && ui.catTouched && !!core().merchantKey(note);
     // Only a category someone chose or the guess found becomes a merchant rule; the "Other" stand-in never does (M4-32).
     if (text && category && (!ui.catTouched || learnOn)) led = core().learnCategoryRule(led, text, categoryId);
     // Storage full: the entry is in the open app (and goes to the cloud when signed in) but not on this device yet.
@@ -174,7 +176,7 @@ export function EntrySheet({ ledger, day, today }) {
             <label><span>{t("类别", "Category", "Kategorie")}</span><input type="hidden" name="category" value={category} /><CategoryPicker value={category} ledger={ledger} onPick={pick} /></label>
           </div>
           <p className="money-guess" data-guess="">{guess ? <>{`${guess.source === "rule" ? t("按你以前的选择", "From your earlier choice", "Aus deiner früheren Wahl") : t("按关键词猜测", "Guessed from keyword", "Aus Stichwort geraten")}${t("：", ": ", ": ")}`}<b>{catName(ledgerState(), guess.categoryId)}</b></> : null}</p>
-          <label className="money-learn" data-learn="" hidden={!(learn && key)}><input type="checkbox" /><span>{learn && key ? learnText(key, category) : null}</span></label>
+          <label className="money-learn" data-learn="" hidden={!(ui.catTouched && category && key)}><input type="checkbox" checked={learn} onChange={e => setLearn(e.target.checked)} /><span>{ui.catTouched && category && key ? learnText(key, category) : null}</span></label>
           <label className="money-field"><span>{t("备注", "Note", "Notiz")}</span><input name="note" autoComplete="off" placeholder={t("例如 Rewe、房租、咖啡", "e.g. Rewe, rent, coffee", "z. B. Rewe, Miete, Kaffee")} onChange={onNote} /></label>
           <div className="money-entry-row">
             <label className="money-field"><span>{t("日期", "Date", "Datum")}</span><input name="date" type="date" defaultValue={day} max={today} onChange={e => { setDate(e.target.value); lookup(currency, e.target.value); }} /></label>
