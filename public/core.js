@@ -5060,12 +5060,8 @@ var LifeLedgerCore = (() => {
       const tick = isTick(path), old = at(times, path);
       const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, ownMinute(was));
       let entry;
-      if (minute === null) {
-        if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
-      } else {
-        const time2 = Math.max(minute, known);
-        if (time2 > ownMinute(is)) entry = entryFor(time2, is, tick);
-      }
+      const time2 = Math.max(minute ?? 0, known), edit = minute !== null;
+      if ((edit || known && !tick && is !== void 0 && (ownMinute(is) || onlyFilledIn(was, is))) && time2 > ownMinute(is)) entry = entryFor(time2, is, tick);
       if (entry === old) continue;
       let box = out = copy(out);
       for (const key of path.slice(0, -1)) {

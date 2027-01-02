@@ -176,7 +176,8 @@ function onlyFilledIn(was, is) {
 // The one rule: an entry belongs to content that a save wrote. It has the minute of that save, but never an earlier one
 // than the content it replaced: on a device whose clock is behind, a change would otherwise look older than what it
 // changed, and lose to it once times decide. Only a save makes an entry. Nothing else may hand a time on to other
-// content, such as to the removal of a record; filling in fields leaves the content the same.
+// content, such as to the removal of a record. Two things are no edit and leave the time as it is: filling in fields, and
+// the app sorting a record with a time of its own, which would else fall back to that one.
 function newTimes(before, after, times, minute) {
   const copies = new WeakSet(); // each box on the way is copied once, however many of its records changed
   const copy = box => {
@@ -191,12 +192,8 @@ function newTimes(before, after, times, minute) {
     // A time that does not fit what was there has no say, so one made up in a file does not come back.
     const known = Math.max(fits(old, was, tick) ? minuteOf(old) : 0, ownMinute(was));
     let entry; // stays undefined when nothing is known or the record itself says it
-    if (minute === null) {
-      if (known && !tick && onlyFilledIn(was, is)) entry = entryFor(known, is);
-    } else {
-      const time = Math.max(minute, known);
-      if (time > ownMinute(is)) entry = entryFor(time, is, tick);
-    }
+    const time = Math.max(minute ?? 0, known), edit = minute !== null;
+    if ((edit || (known && !tick && is !== undefined && (ownMinute(is) || onlyFilledIn(was, is)))) && time > ownMinute(is)) entry = entryFor(time, is, tick);
     if (entry === old) continue;
     let box = out = copy(out);
     for (const key of path.slice(0, -1)) {

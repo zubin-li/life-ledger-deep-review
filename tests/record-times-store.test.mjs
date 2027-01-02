@@ -257,6 +257,16 @@ test("Money sorting old imports again by its own rules is no edit", () => {
   assert.equal(state().ledger.categories.find(c => c.id === state().ledger.transactions[0].categoryId).defaultSlug, "groceries");
   assert.equal(time("ledger", "transactions", "shop"), 500);
   assert.equal(state().times, undefined);
+
+  // Deleted and brought back before: that later time stays too.
+  start({ ledger: ledger.normalize(book, { lang: "en" }) });
+  const { ledger: without, removed, index } = ledger.removeTransaction(state().ledger, "shop");
+  at(700, s => { s.ledger = without; });
+  at(720, s => { s.ledger = ledger.restoreTransaction(s.ledger, removed, index); });
+  minute = 800;
+  openMoney({ LifeLedgerBankImport: quickEntry().bank })();
+  assert.equal(state().ledger.categories.find(c => c.id === state().ledger.transactions[0].categoryId).defaultSlug, "groceries");
+  assert.equal(time("ledger", "transactions", "shop"), 720);
 });
 
 test("health and insights carry their own times", () => {
