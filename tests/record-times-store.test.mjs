@@ -89,8 +89,8 @@ test("records put in place, as a sample is, are noted only once the user changes
 });
 
 // The real Money page's ledgerState(), which fills in what an older ledger lacks in memory on every opening.
-function openMoney(more) {
-  const page = { ...more, LifeLedgerData: { tidy: store.tidy, update: store.update, read: state }, LifeLedgerLedger: ledger, localStorage, console };
+function openMoney() {
+  const page = { LifeLedgerData: { tidy: store.tidy, update: store.update, read: state }, LifeLedgerLedger: ledger, localStorage, console };
   page.globalThis = page;
   vm.runInNewContext(moneySource(), page);
   page.LifeLedgerMoneyModule.setContext({ state, lang: () => "en" });
@@ -244,29 +244,6 @@ test("a transfer confirmed during an import, and the import undone, are noted al
   at(720, s => { s.ledger = clone(bank.undoImport(s.ledger, linked.batchId).ledger); });
   reload();
   assert.deepEqual([own(), both()], [[[false, 500], [false, 500]], [720, 720]]);
-});
-
-test("Money sorting old imports again by its own rules is no edit", () => {
-  const book = clone(ledger.normalize(ledger.normalize(null, { lang: "en" }), { lang: "en" }));
-  book.transactions = [{ id: "shop", accountId: book.accounts[0].id, categoryId: book.categories.find(c => c.defaultSlug === "other").id, categoryReason: "fallback: no matching category rule", amountMinor: -900, currency: "EUR",
-    date: "2026-12-01", note: "REWE SAGT DANKE", source: "import", createdAt: 1, updatedAt: 500 * 60_000 }];
-  start({ ledger: ledger.normalize(book, { lang: "en" }) });
-  minute = 800;
-  openMoney({ LifeLedgerBankImport: quickEntry().bank })();
-  written();
-  assert.equal(state().ledger.categories.find(c => c.id === state().ledger.transactions[0].categoryId).defaultSlug, "groceries");
-  assert.equal(time("ledger", "transactions", "shop"), 500);
-  assert.equal(state().times, undefined);
-
-  // Deleted and brought back before: that later time stays too.
-  start({ ledger: ledger.normalize(book, { lang: "en" }) });
-  const { ledger: without, removed, index } = ledger.removeTransaction(state().ledger, "shop");
-  at(700, s => { s.ledger = without; });
-  at(720, s => { s.ledger = ledger.restoreTransaction(s.ledger, removed, index); });
-  minute = 800;
-  openMoney({ LifeLedgerBankImport: quickEntry().bank })();
-  assert.equal(state().ledger.categories.find(c => c.id === state().ledger.transactions[0].categoryId).defaultSlug, "groceries");
-  assert.equal(time("ledger", "transactions", "shop"), 720);
 });
 
 test("health and insights carry their own times", () => {

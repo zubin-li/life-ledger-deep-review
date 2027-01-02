@@ -1318,12 +1318,24 @@ var LifeLedgerCore = (() => {
       });
       return transactions.length ? { ledger: current, transactions } : null;
     }
-    function autoPostDueMonthlyRecurring(ledger, options = {}) {
+    function dueBesidesMoved(before, ledger, options) {
+      const was = new Map(before.transactions.map((tx) => [tx.id, tx.categoryId]));
+      const inOrder = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+      const moved = ledger.transactions.filter((tx) => was.has(tx.id) && was.get(tx.id) !== tx.categoryId).sort(inOrder);
+      return (autoPostDueMonthlyRecurring(before, options)?.transactions || []).map((tx) => ({ tx, rec: ledger.recurring.find((rec) => rec.id === tx.recurringId) })).sort((a, b) => (b.rec.cadence === "weekly") - (a.rec.cadence === "weekly") || a.tx.date.localeCompare(b.tx.date) || a.rec.id.localeCompare(b.rec.id)).filter(({ tx, rec }) => {
+        const at2 = moved.findIndex((paid2) => rec.cadence === "weekly" ? transactionFulfillsRecurringOccurrence(paid2, rec, tx.date) : transactionFulfillsRecurring(paid2, rec, tx.date.slice(0, 7)));
+        const [paid] = at2 < 0 ? [] : moved.splice(at2, 1);
+        if (paid) Object.assign(paid, { recurringId: rec.id, updatedAt: (Number(paid.updatedAt) || 0) + 1 });
+        return at2 < 0;
+      }).map(({ tx }) => tx);
+    }
+    function autoPostDueMonthlyRecurring(ledger, { before, ...options } = {}) {
       const today = options.today && ISO_DATE.test(options.today) ? options.today : isoDateFromDate(/* @__PURE__ */ new Date());
       const ym = monthKey2(today);
       const dayNum = Number(today.slice(8, 10));
       let current = normalize(ledger, options);
-      const posted = [];
+      const posted = before ? dueBesidesMoved(before, current, options) : [];
+      current.transactions.push(...posted);
       const postOne = (rec, date, stableId) => {
         const accountId = rec.accountId || current.accounts.find((a) => !a.archived)?.id;
         if (!accountId || !rec.categoryId) return;
@@ -1380,7 +1392,7 @@ var LifeLedgerCore = (() => {
         current = result.ledger;
         posted.push(entry || result.transaction);
       });
-      return posted.length ? { ledger: current, transactions: posted } : null;
+      return posted.length || before ? { ledger: current, transactions: posted } : null;
     }
     function moodSpendComparison(dailyRows, options = {}) {
       const greatMood = options.greatMood || "\u5F88\u597D";

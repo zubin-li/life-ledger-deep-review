@@ -237,15 +237,10 @@ const setPref = (key, value) => root.LifeLedgerCore.devicePrefs.setPref(key, val
     return `${FX_API}${core().fxRequestDate(iso)}?base=${currency}&symbols=${target}`;
   }
 
-  let repaired = false, autoTidyQueued = false;
+  let autoTidyQueued = false;
   function ledgerState() {
     const st = ctx.state();
     tidyData("ledger", () => { st.ledger = core().normalize(st.ledger || core().emptyLedger(), { lang: ctx.lang?.() || "en" }); });
-    if (!repaired && root.LifeLedgerBankImport?.refreshImportedRows) {
-      repaired = true; // once per session: old imports get today's category and card-repayment rules
-      const fix = root.LifeLedgerBankImport.refreshImportedRows(st.ledger);
-      if (fix.changed) { tidyData("ledger", () => { st.ledger = fix.ledger; }); updateData(() => {}); } // the app's own doing, no edit
-    }
     if (!autoTidyQueued && st.ledger.transactions.length) { autoTidyQueued = true; Promise.resolve().then(autoTidy); }
     return st.ledger;
   }

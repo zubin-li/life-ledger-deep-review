@@ -102,7 +102,9 @@ function ledgerState() {
   return data.ledger;
 }
 
-function commit(ledger) {
+// byApp: sorting old imports or posting what is due is the app's own doing and no edit, but is stored all the same.
+function commit(ledger, { byApp = false } = {}) {
+  if (byApp) tidyData("ledger", () => { ctx.state().ledger = ledger; });
   updateData(data => { data.ledger = ledger; });
   ctx.changed?.();
 }
@@ -337,6 +339,7 @@ export function focusQuickEntry() {
   input.select?.();
 }
 
+let refreshedState = null;
 let moneyLoading = null;
 function render() {
   if (globalThis.LifeLedgerLoadMoney && (!globalThis.echarts || !globalThis.BRAND_LOGOS || !globalThis.LifeLedgerBankImport)) {
@@ -354,11 +357,23 @@ function render() {
   const today = ctx.iso(new Date());
   if (!viewDay) viewDay = today;
   viewMonth = viewDay.slice(0, 7);
-  const autoPosted = ctx.state()?.meta?.demo?.active
-    ? null
-    : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today });
+  // Old imports get today's category and card-repayment rules first: one still in its old category does not count as
+  // paid (#114). Once per state object, as a restore or sync puts another one in place, and again whenever something is
+  // about to be posted: imports and category rules change without a new object.
+  const due = before => ctx.state()?.meta?.demo?.active ? null : core().autoPostDueMonthlyRecurring(ledger, { lang: ctx.lang?.(), today, before });
+  let autoPosted = due();
+  if (refreshedState !== ctx.state() || autoPosted) {
+    refreshedState = ctx.state();
+    const fix = globalThis.LifeLedgerBankImport?.refreshImportedRows?.(ledger);
+    if (fix?.changed) {
+      const before = ledger;
+      commit(fix.ledger, { byApp: true });
+      ledger = ledgerState();
+      autoPosted = due(before);
+    }
+  }
   if (autoPosted) {
-    commit(autoPosted.ledger);
+    commit(autoPosted.ledger, { byApp: true });
     ledger = ledgerState();
   }
   if (listDayFilter && !listDayFilter.startsWith(`${viewMonth}-`)) {
