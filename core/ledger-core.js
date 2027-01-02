@@ -2882,7 +2882,7 @@
     }
     if (options.partial) {
       // Import undo snapshots contain whole transactions, even outside the requested range. A confirmed transfer is
-      // noted there only, so the entry says it itself: decided by hand, which no later check changes.
+      // noted there only, so the entry says it itself: decided by hand, which the card rule and the pairing leave alone.
       const confirmed = new Set((base.meta.importBatches || []).flatMap(b => b.transferLinks.flatMap(link => link?.txIds || [])));
       copy.meta = {};
       copy.settings = { ...base.settings, ownerNames: [], fixedIncomeSources: [], subscriptionSources: [] };

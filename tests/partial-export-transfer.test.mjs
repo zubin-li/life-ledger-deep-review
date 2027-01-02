@@ -15,7 +15,7 @@ const repaid = { transfer: true, transferAccountId: "card", categoryId: "", cate
 function source() {
   const ledger = L.normalize(null, { lang: "en" }), bank = ledger.accounts[0].id;
   const entry = (id, date, amountMinor, more) => ({ id, accountId: bank, date, amountMinor, currency: "EUR", note: "American Express", source: "import", importBatchId: "batch", bankFingerprint: id, ...more });
-  ledger.accounts.push({ ...ledger.accounts[0], id: "card", name: "American Express", kind: "credit" });
+  ledger.accounts.push({ ...ledger.accounts[0], id: "card", name: "American Express", kind: "credit" }, { ...ledger.accounts[0], id: "third", name: "Example Savings" });
   ledger.transactions = [entry("confirmed", "2026-09-10", -45000, repaid), entry("automatic", "2026-09-10", -7000, repaid)];
   ledger.meta.importBatches = [{ id: "batch", accountId: bank, createdAt: 1, newTxIds: ["confirmed", "automatic"], merges: [], transferLinks: [{ txIds: ["confirmed"], hadTransfer: {} }], createdAccountIds: [] }];
   return copy(L.normalize(ledger));
@@ -50,7 +50,12 @@ for (const scope of ["day", "week", "month"]) for (const fresh of [false, true])
   assert.deepEqual(transfers(here), transfers(there));
   assert.equal(here.transactions.find(tx => tx.amountMinor === 45000).transfer, true);
   assert.deepEqual(transfers(imported(here, earlier)), transfers(imported(there, earlier)));
-  for (const month of ["expenseMinor", "incomeMinor"]) assert.equal(L.monthSummary(here, "2026-09")[month], L.monthSummary(there, "2026-09")[month], month);
+  // Also with only the bank and the card selected: there the card's side counts as money from another own account, as on
+  // any device that confirmed the repayment before it had the card's side.
+  const bank = theirs.accounts[0].id, accounts = [undefined, [bank, "card"]];
+  const totals = ledger => accounts.map(ids => { const { expenseMinor, incomeMinor } = L.monthSummary(L.scopeMoneyAccounts(ledger, ids), "2026-09"); return [expenseMinor, incomeMinor]; });
+  assert.deepEqual(totals(here), totals(there));
+  assert.deepEqual(totals(here), [[-7000, 0], [-7000, 45000]]);
 });
 
 test("a complete backup carries the import history and marks nothing", () => {
