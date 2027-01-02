@@ -72,8 +72,24 @@ test("restoring a file on the device it comes from leaves the import that confir
   }
 });
 
+// Imports made before entries gave a reason for their category can be paired later, too.
+test("so does restoring a transfer that gives no reason", () => {
+  const ledger = L.normalize(null, { lang: "en" }), bank = ledger.accounts[0].id;
+  ledger.accounts.push({ ...ledger.accounts[0], id: "third", name: "Example Savings" });
+  const first = imported(ledger, bank, [["2026-09-10", "Example Savings plan", -10000]]), [old] = first.transactions;
+  delete old.categoryReason;
+  old.categoryId = ledger.categories.find(c => c.defaultSlug === "travel").id;
+  const theirs = imported(first, "third", [["2026-09-11", "Example deposit", 10000]]), paired = theirs.transactions.find(tx => tx.id === old.id);
+  assert.deepEqual([paired.transfer, paired.categoryReason], [true, undefined]);
+  const back = restored(exported("day", theirs), copy(theirs)), undone = B.undoImport(back, back.meta.importBatches.at(-1).id);
+  assert.deepEqual(byId(back), byId(theirs));
+  assert.equal(undone.undone, true);
+  assert.deepEqual(byId(undone.ledger), byId(first));
+});
+
 test("a transfer edited by hand, on the other device or on both, stays so when its file is restored here", () => {
   const { bank, ledger } = source(["bank", "card"]), { id } = ledger.transactions.find(row => row.accountId === bank);
+  ledger.transactions.find(row => row.id === id).updatedAt -= 1000; // imported a second before the edit
   const edited = copy(L.updateTransaction(ledger, id, { categoryId: ledger.categories.find(c => c.defaultSlug === "fees").id, note: "my note" }).ledger);
   for (const here of [ledger, edited]) {
     const tx = restored(exported("day", edited), copy(here)).transactions.find(row => row.id === id);

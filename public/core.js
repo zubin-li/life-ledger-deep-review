@@ -2569,8 +2569,8 @@ var LifeLedgerCore = (() => {
       };
       const pristine = !base.transactions.length && !base.recurring.length && !base.budgets.length && !(base.meta.importBatches || []).length && shape(base) === shape(normalize(normalize(null, options), options));
       if (!current || pristine) return add;
-      const here = confirmedTransfers(base);
-      for (const tx of add.transactions) if (tx.transfer && tx.categoryReason && here.has(tx.id)) delete tx.categorySource;
+      const here = confirmedTransfers(base), mine = new Map(base.transactions.map((tx) => [tx.id, tx]));
+      for (const tx of add.transactions) if (here.has(tx.id) && mine.get(tx.id)?.updatedAt === tx.updatedAt) tx.categorySource = mine.get(tx.id).categorySource;
       const localIbans = new Map(base.accounts.map((a) => [a.id, a.iban]));
       for (const account of add.accounts) {
         if (!account.iban && localIbans.get(account.id)) account.iban = localIbans.get(account.id);
