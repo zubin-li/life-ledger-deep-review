@@ -16,7 +16,7 @@ const COMMANDS = ["pick_import", "pick_export", "write_chunk", "close_write", "a
 
 test("desktop backup bridge is progressive enhancement", () => {
   assert.match(appJs, /desktopNativeBackup = Boolean\([\s\S]*desktopBridge\?\.chunks/);
-  assert.match(appJs, /if \(pageState\.androidNativeBackup \|\| pageState\.desktopNativeBackup\) \{\s*await previewAndroidImport\(\);\s*return;\s*\}\s*input\.click\(\);/);
+  assert.match(appJs, /if \(pageState\.androidNativeBackup \|\| pageState\.desktopNativeBackup\) \{\s*await previewAndroidImport\(\);\s*return;\s*\}\s*clearImportSelection\(\);[^\n]*\s*input\.click\(\);/);
 });
 
 test("only the local window gets the bridge and may call its commands", () => {
