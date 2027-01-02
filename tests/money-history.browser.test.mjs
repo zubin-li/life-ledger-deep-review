@@ -29,6 +29,8 @@ async function openEmpty(page, lang) {
     localStorage.setItem("life-ledger-language", lang);
     localStorage.setItem("life-ledger-ledger-onboarding-dismissed", "1");
     localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
+    // No sample wall photos: a reload would cut their downloads off, which WebKit logs as errors.
+    localStorage.setItem("life-ledger-wall-demo-seeded-preview-demo-showcase-v1", "1");
   }, lang);
   await page.goto(url, { waitUntil: "networkidle" });
   await page.evaluate(() => {
