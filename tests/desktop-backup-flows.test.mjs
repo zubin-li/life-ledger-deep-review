@@ -349,6 +349,7 @@ test("no other failure in the cloud counts as a photo that is gone, nor a sign-i
     "the allowance is used up": { second: json => json(429, { code: "PHOTO_MONTHLY_LIMIT" }) },
     "the server failed": { second: json => json(502, { code: "PHOTO_FAILED" }) },
     "a sign-in page instead of the list": { second: fine, list: () => html(200) },
+    "sent somewhere else for the list": { second: fine, list: json => Object.defineProperty(json(200, { photos: [] }), "redirected", { value: true }) },
     "an answer without a list": { second: fine, list: json => json(200, {}) },
   })) {
     const { app, files, asked } = cloudPage(t, { confirm: true, ...answers });
