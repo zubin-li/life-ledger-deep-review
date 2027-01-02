@@ -1,11 +1,12 @@
 // Moved from ui/legacy/13-foundation-bridge.js, ui/legacy/14-today.js (the old public/app.js).
 import { readData, updateData } from "./data-store.js";
-import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, renderWeeklyWorkspace, motionAllowed, currentWeekRevision } from "./page-render.js";
+import { decorateMotionSurfaces, pulseWeekWorkspaceMotion, motionAllowed, currentWeekRevision } from "./page-render.js";
 import { $, colors } from "./runtime.js";
 import { toggleHabit, attachVoiceInput, isFutureDate } from "./today-actions.js";
 import { tr, languageText } from "./i18n.js";
 import { weekDaysWithCompletion, hydrateHairlineMounts, syncWeekReviewEmptyHint, renderWeekPromotedReview } from "./week-journal.js";
 import { pageState } from "./page.js";
+import { chooseWeek, cardWeek } from "./week-follow.js";
 import { weekDatesFromKey, isoDate, shiftWeekKey, isoWeekKey, weekDistance, countsTowardDaily, versionFor, monthKey } from "../core/model.js";
 import { loadGoogleCalendarMonth } from "./google-calendar.js";
 import { switchToView, fitReviewText } from "./boot.js";
@@ -49,8 +50,9 @@ export function init() {
     },
     week: {
       read() {
-        const key = pageState.selectedWorkspaceWeek, goals = readData().weeklyGoals[key] || emptyWeekGoals;
-        return { key, goals, output: readData().weeklyOutputs[key] || "", lang: pageState.currentLang, revision: currentWeekRevision() };
+        // Each card has its own week while something is being typed in it (ui/week-follow.js).
+        const goalWeek = cardWeek("goal"), reflectionWeek = cardWeek("reflection"), goals = readData().weeklyGoals[goalWeek] || emptyWeekGoals;
+        return { key: pageState.selectedWorkspaceWeek, goalWeek, reflectionWeek, goals, output: readData().weeklyOutputs[reflectionWeek] || "", lang: pageState.currentLang, revision: currentWeekRevision() };
       },
       tr, languageText, range: formatWeekRange,
       relative(key) {
@@ -81,15 +83,16 @@ export function init() {
           }),
         });
       },
+      output: key => readData().weeklyOutputs[key] || "",
       write(key, text) {
         updateData(data => { data.weeklyOutputs[key] = text; });
       },
       navigate(delta) {
         const next = delta === 0 ? isoWeekKey(new Date()) : shiftWeekKey(pageState.selectedWorkspaceWeek, delta);
-        if (next === pageState.selectedWorkspaceWeek) return;
-        pageState.selectedWorkspaceWeek = next; pageState.weekNavPulse = true; renderWeeklyWorkspace();
+        if (next !== pageState.selectedWorkspaceWeek) pageState.weekNavPulse = true;
+        chooseWeek(next);
       },
-      archive() { pageState.selectedArchiveWeek=pageState.selectedWorkspaceWeek; $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedWorkspaceWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
+      archive() { pageState.selectedArchiveWeek=cardWeek("reflection"); $("#journalMonthFilter").value=isoDate(weekDatesFromKey(pageState.selectedArchiveWeek).monday).slice(0,7); setJournalMode("weeks"); switchToView("timeline"); },
       afterCommit() {
         if (document.body.dataset.activeView !== "week") return;
         window.LifeLedgerViews.render("weekCalendar");
