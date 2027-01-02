@@ -2,6 +2,8 @@ import { appSource } from "./helpers/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 
 const voice = await import("../ui/voice-checkin.js");
 
@@ -61,3 +63,40 @@ test("P0 M6-1: cancel during microphone permission stops late stream and blocks 
     for (const key of names) { const descriptor = descriptors.get(key); if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
 });
+
+// #146: a save that ends after the dialog was closed and opened again belongs to the old session.
+const voiceView = () => { let seen; renderToString(createElement(() => { seen = voice.useVoiceView(); return null; })); return seen; };
+for (const outcome of ["succeeds", "fails"]) {
+  test(`voice save that ${outcome} after close and reopen leaves the new session alone`, async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+    let closed = 0, finish, saves = 0;
+    const toasts = [];
+    try {
+      Object.defineProperty(globalThis, "document", { configurable: true, value: { getElementById: () => ({ close() { closed++; }, showModal() {} }), addEventListener() {} } });
+      voice.create({
+        context: { date: "2026-03-02", disabled: false },
+        onSave: () => { saves++; return new Promise((resolve, reject) => { finish = () => outcome === "succeeds" ? resolve() : reject(new Error("offline")); }); },
+        onToast: message => toasts.push(message),
+      });
+      const actions = voice.voiceActions();
+      actions.open();
+      actions.setDraft("first reflection");
+      const first = actions.save();
+      actions.save();
+      assert.equal(saves, 1, "a second press while saving does not save twice");
+      actions.close();
+      actions.open();
+      assert.equal(voiceView().saving, false, "the new session can be saved");
+      actions.setDraft("second reflection");
+      closed = 0;
+      finish();
+      await first;
+      const view = voiceView();
+      assert.deepEqual({ closed, draft: view.draft, phase: view.phase, saving: view.saving, error: view.error },
+        { closed: 0, draft: "second reflection", phase: "ready", saving: false, error: "" });
+      assert.equal(toasts.length, 1, "the old save still reports how it ended");
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "document", descriptor); else delete globalThis.document;
+    }
+  });
+}

@@ -136,3 +136,63 @@ test("P0 M2-4: a stale tab cannot overwrite another tab's committed records", { 
     }), key), "newer-copy");
   });
 });
+
+// #139: the sample opened in a second window after this one started. Clearing here is refused with a message, not
+// done halfway; after a reload nothing of either window's records is left, and the photo walls stay.
+test("clearing local records leaves none behind that another window wrote", { skip: !hasPlaywright }, async () => {
+  await withPage(async context => {
+    await context.addInitScript(() => {
+      localStorage.setItem("life-ledger-language", "en");
+      localStorage.setItem("life-ledger-demo-dismissed-v1", "1");
+      localStorage.setItem("life-ledger-today-cards-onboarding-dismissed", "1");
+    });
+    const kv = page => page.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("life-ledger-store", 1);
+      open.onsuccess = () => { const db = open.result, all = db.transaction("kv").objectStore("kv").getAllKeys();
+        all.onsuccess = () => { resolve(all.result); db.close(); }; all.onerror = () => reject(all.error); };
+    }));
+    const started = page => page.waitForFunction(() => window.LifeLedgerData?.read() && document.querySelector("#settingsClearLocal"));
+    const mine = await context.newPage(), sample = await context.newPage();
+    await mine.goto(`${origin}?mode=local`, { waitUntil: "load" });
+    await ready(mine); await started(mine);
+    await sample.goto(`${origin}?local-preview=demo-showcase-v1`, { waitUntil: "load" });
+    await ready(sample); await started(sample);
+    await sample.evaluate(async () => {
+      LifeLedgerData.update(data => { data.logs["2020-01-01"] = { completed: [], note: "Personal" }; });
+      await LifeLedgerStateStore.flush();
+    });
+    assert.ok((await kv(mine)).includes("life-ledger-preview-demo-showcase-v1"));
+    // A photo wall of the user's own: its own database, never part of the records.
+    await mine.evaluate(() => new Promise(done => {
+      const open = indexedDB.open("life-ledger-wall", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("photos", { keyPath: "id" });
+      open.onsuccess = () => { const tx = open.result.transaction("photos", "readwrite"); tx.objectStore("photos").put({ id: "mine", date: "2020-01-01" }); tx.oncomplete = () => { open.result.close(); done(); }; };
+    }));
+
+    const said = await mine.evaluate(() => new Promise(done => {
+      window.appConfirm = async () => true;
+      window.appAlert = async text => done(text);
+      document.querySelector("#settingsClearLocal").click();
+    }));
+    assert.match(said, /changed in another window.*Reload the page/);
+    assert.ok((await kv(mine)).includes("life-ledger-preview-demo-showcase-v1"), "refused: nothing was changed");
+
+    await mine.reload({ waitUntil: "load" });
+    await ready(mine); await started(mine);
+    // Two reloads: the records go first, the small settings at the start after that.
+    let loads = 0;
+    const twice = new Promise(done => mine.on("framenavigated", () => { if (++loads === 2) done(); }));
+    await mine.evaluate(() => { window.appConfirm = async () => true; document.querySelector("#settingsClearLocal").click(); });
+    await twice;
+    await mine.waitForLoadState("load");
+    await ready(mine); await started(mine);
+    await mine.waitForFunction(() => !localStorage.getItem("life-ledger-clearing") && !LifeLedgerStateStore.getItem("life-ledger-clearing"));
+    const left = await kv(mine);
+    assert.ok(!left.includes("life-ledger-preview-demo-showcase-v1"), `left: ${left}`);
+    assert.ok(!left.some(key => key.includes("restore-safety") || key.includes("sync-base")), `left: ${left}`);
+    assert.equal(await mine.evaluate(() => new Promise(done => {
+      const open = indexedDB.open("life-ledger-wall", 1);
+      open.onsuccess = () => { const get = open.result.transaction("photos").objectStore("photos").get("mine"); get.onsuccess = () => { done(get.result?.id); open.result.close(); }; };
+    })), "mine", "the photo wall stays");
+  });
+});

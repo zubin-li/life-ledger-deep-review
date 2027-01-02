@@ -3614,6 +3614,12 @@ var LifeLedgerCore = (() => {
       const v = unsignedAmountMinor(String(text || "").replace(/\s/g, "").replace(/[€$¥]|^eur|eur$/gi, ""));
       return v > 0 ? v : null;
     }
+    function parseRateInput(text) {
+      const s = String(text ?? "").trim();
+      if (!s) return null;
+      const v = /^\d*[.,]?\d+$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+      return v > 0 && Number.isFinite(v) ? v : NaN;
+    }
     function categoryUsed(ledger, id) {
       return ledger.transactions.some((tx) => tx.categoryId === id) || ledger.budgets.some((b) => b.categoryId === id) || ledger.recurring.some((r) => r.categoryId === id);
     }
@@ -3666,6 +3672,8 @@ var LifeLedgerCore = (() => {
     }
     root.LifeLedgerLedger = {
       parseMoneyInput,
+      parseRateInput,
+      validTransaction,
       merchantKey,
       guessCategory,
       learnCategoryRule,
@@ -5473,6 +5481,12 @@ var LifeLedgerCore = (() => {
     };
     if (remotePayload.ledger !== void 0) {
       merged.ledger = cloneDataFn(globalThis.LifeLedgerLedger?.normalize(remotePayload.ledger) || remotePayload.ledger);
+      const listed = remotePayload.ledger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction;
+      if (Array.isArray(listed) && valid && merged.ledger.transactions?.length < listed.length) {
+        const read = new Set(merged.ledger.transactions.map((tx) => tx.id));
+        const unread = new Set(listed.filter((tx) => tx?.id && !valid(tx) && !read.has(tx.id)).map((tx) => tx.id));
+        merged.ledger.transactions.push(...cloneDataFn((localLedger?.transactions || []).filter((tx) => unread.has(tx.id))));
+      }
     } else if (localLedger !== void 0) {
       merged.ledger = cloneDataFn(localLedger);
     }
@@ -6125,9 +6139,22 @@ var LifeLedgerCore = (() => {
     hooks.status("syncing", "save.syncing");
     try {
       if (cloudProvider === "cloudbase") {
+        const remote = await cloudBaseAdapter.getState();
+        let remoteText = "", remoteLedger;
+        if (remote) {
+          const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
+          if (!remoteState) throw new Error("Unreadable cloud copy");
+          remoteText = JSON.stringify(remoteState);
+          remoteLedger = remote.payload.ledger;
+          const before = getState();
+          if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+          hooks.adoptRemote(getState(), { full: true });
+        }
         const state2 = getState();
         const sentText2 = JSON.stringify(state2);
-        await cloudBaseAdapter.putState(state2);
+        const listed = remoteLedger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction || (() => true);
+        const outdated = state2.ledger !== void 0 && !(Array.isArray(listed) && listed.every(valid) && listed.length === (state2.ledger.transactions?.length || 0));
+        if (sentText2 !== remoteText || outdated) await cloudBaseAdapter.putState(JSON.parse(sentText2));
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);
@@ -6997,6 +7024,9 @@ var LifeLedgerCore = (() => {
         confirmFull: "\u8FD9\u4F1A\u7528\u5907\u4EFD\u66FF\u6362\u5F53\u524D\u8BB0\u5F55\u3002\u662F\u5426\u7EE7\u7EED\uFF1F",
         confirmPartial: "\u8FD9\u4F1A\u628A\u5907\u4EFD\u5185\u5BB9\u5408\u5E76\u5230\u5F53\u524D\u8BB0\u5F55\u3002\u662F\u5426\u7EE7\u7EED\uFF1F",
         cloudWarning: "\u6062\u590D\u540E\u7684\u5185\u5BB9\u4E5F\u4F1A\u540C\u6B65\u5230\u4F60\u7684\u4E91\u7AEF\u7A7A\u95F4\u3002",
+        sampleDropsLedger: "\u8FD9\u4E2A\u5907\u4EFD\u91CC\u6CA1\u6709\u8BB0\u8D26\u8BB0\u5F55\uFF1A\u672C\u8BBE\u5907\u4E0A\u7684\u8BB0\u8D26\u4F1A\u88AB\u5220\u9664\uFF0C\u5305\u62EC\u4F60\u81EA\u5DF1\u6DFB\u52A0\u7684\u6761\u76EE\u3002\u5982\u8981\u4FDD\u7559\uFF0C\u8BF7\u53D6\u6D88\u5E76\u5148\u5BFC\u51FA\u5907\u4EFD\u3002",
+        sampleDropsPlanning: "\u8FD9\u4E2A\u5907\u4EFD\u91CC\u6CA1\u6709\u957F\u671F\u8BA1\u5212\uFF1A\u672C\u8BBE\u5907\u4E0A\u7684\u957F\u671F\u8BA1\u5212\u4F1A\u88AB\u5220\u9664\uFF0C\u5305\u62EC\u4F60\u81EA\u5DF1\u6DFB\u52A0\u7684\u5185\u5BB9\u3002\u5982\u8981\u4FDD\u7559\uFF0C\u8BF7\u53D6\u6D88\u5E76\u5148\u5BFC\u51FA\u5907\u4EFD\u3002",
+        sampleDropsBoth: "\u8FD9\u4E2A\u5907\u4EFD\u91CC\u6CA1\u6709\u8BB0\u8D26\u8BB0\u5F55\u548C\u957F\u671F\u8BA1\u5212\uFF1A\u672C\u8BBE\u5907\u4E0A\u7684\u8FD9\u4E24\u90E8\u5206\u4F1A\u88AB\u5220\u9664\uFF0C\u5305\u62EC\u4F60\u81EA\u5DF1\u6DFB\u52A0\u7684\u5185\u5BB9\u3002\u5982\u8981\u4FDD\u7559\uFF0C\u8BF7\u53D6\u6D88\u5E76\u5148\u5BFC\u51FA\u5907\u4EFD\u3002",
         mediaTitle: "\u5305\u542B\u7167\u7247",
         mediaHelp: "\u6309\u6708\u4EFD\u751F\u6210\u4E00\u4E2A\u53EF\u8FC1\u79FB\u7684\u7167\u7247\u5907\u4EFD\u6587\u4EF6\u3002",
         mediaOnlyMonth: "\u7167\u7247\u5907\u4EFD\u4EC5\u652F\u6301\u6307\u5B9A\u6708\u4EFD\u3002",
@@ -7801,6 +7831,9 @@ var LifeLedgerCore = (() => {
         confirmFull: "This will replace the records currently on this device. Continue?",
         confirmPartial: "This will merge the backup into the records on this device. Continue?",
         cloudWarning: "The restored records will also sync to your cloud space.",
+        sampleDropsLedger: "This file has no Money records. The ones on this device will be removed, including entries you added yourself. To keep them, cancel and export a backup first.",
+        sampleDropsPlanning: "This file has no Horizon plans. The ones on this device will be removed, including what you added yourself. To keep them, cancel and export a backup first.",
+        sampleDropsBoth: "This file has no Money records and no Horizon plans. Both will be removed from this device, including what you added yourself. To keep them, cancel and export a backup first.",
         mediaTitle: "Include photos",
         mediaHelp: "Create one portable photo backup for the selected month.",
         mediaOnlyMonth: "Photo backups are available for one selected month at a time.",
@@ -8605,6 +8638,9 @@ var LifeLedgerCore = (() => {
         confirmFull: "Die aktuellen Eintr\xE4ge auf diesem Ger\xE4t werden ersetzt. Fortfahren?",
         confirmPartial: "Die Sicherung wird mit den Eintr\xE4gen auf diesem Ger\xE4t zusammengef\xFChrt. Fortfahren?",
         cloudWarning: "Die wiederhergestellten Eintr\xE4ge werden auch mit deinem Cloud-Speicher synchronisiert.",
+        sampleDropsLedger: "Diese Datei enth\xE4lt keine Finanzen. Die auf diesem Ger\xE4t werden entfernt, auch selbst hinzugef\xFCgte Eintr\xE4ge. Um sie zu behalten, abbrechen und zuerst eine Sicherung exportieren.",
+        sampleDropsPlanning: "Diese Datei enth\xE4lt keine Horizont-Pl\xE4ne. Die auf diesem Ger\xE4t werden entfernt, auch selbst Hinzugef\xFCgtes. Um sie zu behalten, abbrechen und zuerst eine Sicherung exportieren.",
+        sampleDropsBoth: "Diese Datei enth\xE4lt weder Finanzen noch Horizont-Pl\xE4ne. Beides wird von diesem Ger\xE4t entfernt, auch selbst Hinzugef\xFCgtes. Um es zu behalten, abbrechen und zuerst eine Sicherung exportieren.",
         mediaTitle: "Fotos einschlie\xDFen",
         mediaHelp: "Erstellt eine \xFCbertragbare Fotosicherung f\xFCr den gew\xE4hlten Monat.",
         mediaOnlyMonth: "Fotosicherungen sind jeweils f\xFCr einen ausgew\xE4hlten Monat verf\xFCgbar.",
@@ -9537,6 +9573,7 @@ ${b}`;
   var restore_exports = {};
   __export(restore_exports, {
     draftStorage: () => draftStorage,
+    droppedWithSample: () => droppedWithSample,
     earlierRecords: () => earlierRecords,
     readUndoCopy: () => readUndoCopy,
     restoredRecords: () => restoredRecords,
@@ -9583,6 +9620,10 @@ ${b}`;
     if (cloud && isRecord(current.wallMedia) && !isRecord(records.wallMedia)) out.wallMedia = cloneData(current.wallMedia);
     for (const part of ["profile", "prefs"]) if (out[part] === void 0) delete out[part];
     return out;
+  }
+  function droppedWithSample({ picked, current, sampleShown }) {
+    if (picked.scope !== "all" || !sampleShown) return [];
+    return ["planning", "ledger"].filter((part) => picked.data[part] === void 0 && current[part] !== void 0);
   }
   function restoredRecords({ picked, current, storage: storage2, suffix = "", cloud = false, now = Date.now(), lang, sampleShown = false, sampleEnds = false, blank }) {
     const complete = picked.scope === "all", settings = draftStorage(storage2);

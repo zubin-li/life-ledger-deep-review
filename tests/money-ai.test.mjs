@@ -168,7 +168,7 @@ test('device key stays outside actual Cloudflare and CloudBase sync payloads and
       storageBlockPaused: () => false, runtime: { canPush: () => true, clearPendingPushTimer() {}, afterPushSuccess() {} },
       hooks: { status() {} }, writeSyncBase() {}, afterPushSuccess() {}, revisionTracker: { baseRevisionForPut: () => 1, notePutSuccess() {} }, isAuthFailure: () => false,
       fetch: async (_url, init) => { payload = JSON.parse(init.body).payload; return { ok: true, status: 200, json: async () => ({ revision: 2 }) }; },
-      cloudBaseAdapter: { putState: async data => { payload = data; } },
+      cloudBaseAdapter: { getState: async () => null, putState: async data => { payload = data; } },
       parts: createPartCodec(),
     };
     vm.createContext(context); vm.runInContext(app.slice(start, end), context);

@@ -183,6 +183,15 @@ export function mergeRemoteCloudPayload(remotePayload, seed, cloneDataFn, localL
   };
   if (remotePayload.ledger !== undefined) {
     merged.ledger = cloneDataFn(globalThis.LifeLedgerLedger?.normalize(remotePayload.ledger) || remotePayload.ledger);
+    // The reader leaves out a payment with a missing field. To the merge that looked like a deletion on the other
+    // device, so this device's copy of that payment stands in for it.
+    // Only for those: complete payments it leaves out are retired duplicates and stay out.
+    const listed = remotePayload.ledger?.transactions, valid = globalThis.LifeLedgerLedger?.validTransaction;
+    if (Array.isArray(listed) && valid && merged.ledger.transactions?.length < listed.length) {
+      const read = new Set(merged.ledger.transactions.map(tx => tx.id));
+      const unread = new Set(listed.filter(tx => tx?.id && !valid(tx) && !read.has(tx.id)).map(tx => tx.id));
+      merged.ledger.transactions.push(...cloneDataFn((localLedger?.transactions || []).filter(tx => unread.has(tx.id))));
+    }
   } else if (localLedger !== undefined) {
     merged.ledger = cloneDataFn(localLedger);
   }

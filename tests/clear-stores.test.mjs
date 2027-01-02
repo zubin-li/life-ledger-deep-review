@@ -1,6 +1,8 @@
 // onClear() in ui/replace-records.js: how a feature with a store of its own is emptied after "Clear this device".
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 const values = new Map();
 // Like the browser's: its keys are its own properties.
@@ -39,4 +41,30 @@ test("clearing the sample does not touch the stores of the real workspace", asyn
   values.set(SAMPLE_MARK, "1");
   await finishClear();
   assert.deepEqual([calls.length, values.size], [2, 0]);
+});
+
+// #139: "Clear this device" names every key that can hold records, also those another window wrote after this one
+// started; the store then refuses the write instead of leaving them behind. Keys from the real public/state-store.js.
+test("clearing this device names every record key, not only those this window has seen", async () => {
+  const realm = { localStorage: settings, document: { readyState: "complete", getElementById: () => null }, console: { warn() {} } };
+  realm.window = realm;
+  vm.runInNewContext(readFileSync(new URL("../public/state-store.js", import.meta.url), "utf8"), realm);
+  const recordKeys = realm.LifeLedgerStateStore.recordKeys;
+  assert.ok(recordKeys?.includes("life-ledger-preview-demo-showcase-v1"), "the store names its record keys");
+  let written = null;
+  const { pageState } = await import("../ui/page.js");
+  Object.assign(pageState, {
+    STORAGE_KEY: "life-ledger-v1", RESTORE_SAFETY_KEY: "life-ledger-restore-safety-v1", LOCAL_BACKUP_KEY: "life-ledger-earlier-records",
+    previewName: "", cloudMode: false, coreCloud: { pause: async () => true, resume() {} },
+    // This window started before the sample was opened in another one: it only knows its own records.
+    stateStorage: { backend: "indexeddb", keys: () => ["life-ledger-v1"], recordKeys, replaceAll: async build => { written = build(); return false; } },
+  });
+  Object.assign(globalThis.LifeLedgerCore, { restore: { droppedWithSample() {} } });
+  globalThis.document = { querySelectorAll: () => [], body: {}, createElement: () => ({ setAttribute() {}, remove() {} }), documentElement: { append() {} } };
+  globalThis.addEventListener = globalThis.removeEventListener = () => {};
+  const { clearDevice } = await import("../ui/replace-records.js");
+  await clearDevice();
+  for (const key of recordKeys.filter(key => key !== MARK)) assert.equal(written[key], null, key);
+  assert.equal(written[MARK], "1");
+  assert.ok(!Object.keys(written).some(key => key.startsWith("life-ledger-wall") || key.startsWith("life-ledger-photos")), "photos are not records");
 });

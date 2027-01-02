@@ -61,7 +61,7 @@ export function showNoticeAfterReload() {
 }
 
 // Right after an update a cache may still serve an older core.js or state-store.js next to this file.
-export const olderFiles = () => !pageState.stateStorage.replaceAll || !globalThis.LifeLedgerCore.restore || !pageState.coreCloud.pause;
+export const olderFiles = () => !pageState.stateStorage.replaceAll || !pageState.stateStorage.recordKeys || !globalThis.LifeLedgerCore.restore?.droppedWithSample || !pageState.coreCloud.pause;
 export const olderFilesText = () => languageText("应用刚更新过，请先刷新页面。没有改动。", "The app was just updated: reload the page first. Nothing was changed.", "Die App wurde gerade aktualisiert: bitte zuerst neu laden. Nichts wurde geändert.");
 
 // Everything that can refuse comes first, so that a refusal has changed nothing. prepare(): whatever has to be waited
@@ -121,7 +121,8 @@ export function clearDevice() {
       // The record keys also when this window has never seen them: another window may have written them since, and then
       // the write is refused instead of leaving them behind.
       const { STORAGE_KEY, RESTORE_SAFETY_KEY, LOCAL_BACKUP_KEY } = pageState;
-      const records = [STORAGE_KEY, RESTORE_SAFETY_KEY, `${RESTORE_SAFETY_KEY}-history`, ...(scope === "own" ? [LOCAL_BACKUP_KEY, "life-ledger-sync-base-v1", "life-ledger-sync-base-v1-local"] : [])];
+      const records = [STORAGE_KEY, RESTORE_SAFETY_KEY, `${RESTORE_SAFETY_KEY}-history`, ...(scope === "own" ? [LOCAL_BACKUP_KEY, "life-ledger-sync-base-v1", "life-ledger-sync-base-v1-local"] : []),
+        ...(stateStorage.recordKeys || []).filter(key => goes(scope, key))]; // e.g. the sample opened in another window (#139)
       return { ...Object.fromEntries([...records, ...keys.filter(key => goes(scope, key))].map(key => [key, null])), [marks[scope]]: "1" };
     },
   });
