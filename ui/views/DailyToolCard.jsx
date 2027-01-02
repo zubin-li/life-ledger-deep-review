@@ -105,8 +105,9 @@ function JournalPage({ page, live }) {
     observer.observe(field);
     const start = () => { field.dataset.composing = "1"; field.dataset.composeDate = shownDay(field); };
     const end = () => {
+      const dropped = field.dataset.composing === "dropped"; // another day came, even if this one is back
       field.dataset.composing = "";
-      if (field.dataset.composeDate === shownDay(field)) input();
+      if (!dropped && field.dataset.composeDate === shownDay(field)) input();
       else field.value = field.dataset.baseline = getLog(shownDay(field)).note || ""; // the end of a word from another day
     };
     field.addEventListener("compositionstart", start);
