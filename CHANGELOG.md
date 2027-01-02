@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Backup: day, week and month files now say which transfers you had confirmed. After a restore, a confirmed card repayment stays a transfer instead of counting as an expense when the card's statement is missing. Files exported before stay as they are.
+
 ## [2.3.11] - 2027-01-02 (Mac 3.3.11)
 
 - Sync (CloudBase edition): a device that was left open no longer replaces text another device saved in the meantime. Before each upload it takes in the cloud copy first, and a cloud copy it cannot read is left untouched (#144).
