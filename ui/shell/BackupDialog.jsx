@@ -82,7 +82,7 @@ export function BackupDialog() {
   const view = live ? pageState.backupImportView : null;
   const preview = view && !view.error ? view : null;
   return (
-    <dialog id="exportDialog" className="export-dialog">
+    <dialog id="exportDialog" className="export-dialog" onClose={clearImportSelection}>
       <form method="dialog" id="exportForm" onSubmit={async event => {
         event.preventDefault();
         setExporting(photos ? "media" : "plain");

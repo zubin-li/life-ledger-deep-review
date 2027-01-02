@@ -74,7 +74,12 @@ export async function readSeals(source) {
   const { manifest, entries } = await window.LifeLedgerMediaBackup.parseBundleStream(source, source.length);
   const seals = [];
   for (const entry of entries) seals.push(await photoSeal(await entry.readBlob()));
+  await atEnd(source);
   return { manifest, seals };
+}
+// A file that was appended to while it was open still begins with what was confirmed.
+export async function atEnd(source) {
+  if ((await source.read(1)).byteLength) throw new Error("media backup is longer than when it was picked");
 }
 
 export function triggerFileDownload(blob, filename) {
@@ -186,7 +191,10 @@ export function showImportError(message) {
   pageState.backupImportView = { error: message };
   window.LifeLedgerViews.render("backupDialog");
 }
+// Counts the choices: a file that is still being read when another is chosen, or the choice is cleared, shows nothing.
+let choice = 0;
 export function clearImportSelection() {
+  choice += 1;
   pageState.pendingImport = null;
   pageState.pendingMediaImport = null;
   pageState.backupImportView = null;
@@ -196,7 +204,9 @@ export function clearImportSelection() {
 export async function previewImportFile(file) {
   clearImportSelection();
   if (!file) return;
+  const mine = choice;
   const mediaBundle = await window.LifeLedgerMediaBackup?.isBundle(file).catch(() => false);
+  if (mine !== choice) return;
   if (!mediaBundle && file.size > pageState.MAX_IMPORT_BYTES) {
     showImportError(tr("backup.tooLarge"));
     return;
@@ -205,8 +215,9 @@ export async function previewImportFile(file) {
     const media = mediaBundle ? await window.LifeLedgerMediaBackup.parseBundle(file) : null;
     if (media && !pageState.photosEnabled) throw new Error("media-cloud-only");
     const candidate = importedPayload(media ? media.manifest.backup : JSON.parse(await file.text()));
-    showImportPreview(candidate, media, file.name, media ? "MEDIA" : "JSON");
+    if (mine === choice) showImportPreview(candidate, media, file.name, media ? "MEDIA" : "JSON");
   } catch (error) {
+    if (mine !== choice) return;
     console.warn("Backup validation failed", error);
     showImportError(mediaBundle ? tr("backup.mediaInvalid") : tr("backup.invalid"));
   }
@@ -221,7 +232,7 @@ export async function chooseBackupFile(input) {
 }
 export async function previewAndroidImport() {
   clearImportSelection();
-  const mac = Boolean(pageState.desktopBridge);
+  const mine = choice, mac = Boolean(pageState.desktopBridge);
   let bundle = false; // Mac only: its picker offers two extensions; an Android document may have none
   try {
     const picked = await chunkBridge().pickImport();
@@ -232,12 +243,14 @@ export async function previewAndroidImport() {
     let sealed = null;
     try {
       sealed = await readSeals(source);
+      await source.close(); // a native checksum mismatch shows here
     } catch (error) {
       if (bundle) throw error; // a bad bundle is a bad bundle, not a JSON file
       sealed = null;
     } finally {
       await source?.close().catch(() => {});
     }
+    if (mine !== choice) return;
     if (sealed) {
       if (!pageState.photosEnabled) throw new Error("media-cloud-only");
       showImportPreview(importedPayload(sealed.manifest.backup), { ...sealed, androidUri: picked.uri, androidImport: true }, name, "MEDIA");
@@ -250,8 +263,9 @@ export async function previewAndroidImport() {
     } finally {
       await jsonSource.close().catch(() => {});
     }
-    showImportPreview(importedPayload(JSON.parse(contents)), null, name, "JSON");
+    if (mine === choice) showImportPreview(importedPayload(JSON.parse(contents)), null, name, "JSON");
   } catch (error) {
+    if (mine !== choice) return;
     // The Mac bridge rejects with a plain string, not an Error (M7-18).
     const message = String(error?.message || (mac && error) || "");
     if (message.includes("backup-cancelled")) return;

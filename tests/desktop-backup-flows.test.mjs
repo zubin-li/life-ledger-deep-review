@@ -456,6 +456,89 @@ test("a file changed while its photos are written stops before the changed one, 
   native.close();
 }));
 
+test("a file that grows after the preview, or while its photos are written, is not the confirmed one any more", t => withDir(async dir => {
+  quiet(t);
+  const target = await exported(dir, t), right = readFileSync(target);
+  for (const [pass, photosStored, notice] of [[2, 0, "backup.mediaBroken"], [3, 3, "backup.mediaBroken\nbackup.mediaKept"]]) {
+    writeFileSync(target, right);
+    const native = fakeNative(dir), restored = [];
+    let opened = 0;
+    const app = page({
+      mac: macBridge(async (command, ...rest) => {
+        if (command === "backup_open_read" && ++opened === pass) writeFileSync(target, "more", { flag: "a" });
+        return native.invoke(command, ...rest);
+      }),
+      restorePhoto: async item => restored.push(item.id),
+    });
+    await app.backup.chooseBackupFile(null);
+    await app.restore.restorePendingImport();
+    assert.deepEqual([restored.length, app.seen.notices, app.seen.written], [photosStored, [notice], null]);
+    native.close();
+  }
+}));
+
+// Two files picked one after the other; reading the first one takes until release(). What each platform picks from.
+async function slowFirst(dir, t, platform, { broken } = {}) {
+  const [a, b] = [join(dir, "a.llmedia"), join(dir, "b.llmedia")];
+  for (const [path, note] of [[a, "A"], [b, "B"]]) writeFileSync(path, readFileSync(await exported(dir, t, { note })));
+  if (broken) writeFileSync(a, readFileSync(a).subarray(0, -1));
+  let release, picked = 0;
+  const gate = new Promise(done => { release = done; }), native = fakeNative(dir, { pick: () => [a, b][picked++] });
+  if (platform === "web") {
+    const app = page(), files = [a, b].map(path => new File([readFileSync(path)], path.split(/[\\/]/).pop()));
+    const { slice } = files[0];
+    files[0].slice = (...args) => { const part = slice.apply(files[0], args), read = part.arrayBuffer.bind(part); part.arrayBuffer = () => gate.then(read); return part; };
+    return { app, native, release, choose: () => app.backup.previewImportFile(files[picked++]) };
+  }
+  const bridge = macBridge(async (command, args, ...rest) => {
+    if (command === "backup_read_chunk" && args.handle === 1) await gate;
+    return native.invoke(command, args, ...rest);
+  });
+  const app = page(platform === "mac" ? { mac: bridge } : { android: bridge.chunks });
+  return { app, native, release, choose: () => (platform === "mac" ? app.backup.chooseBackupFile(null) : app.backup.previewAndroidImport()) };
+}
+
+for (const platform of ["mac", "android", "web"]) test(`the file chosen last is the one shown and restored, however long the first takes (${platform})`, t => withDir(async dir => {
+  quiet(t);
+  for (const broken of [false, true]) {
+    const { app, native, release, choose } = await slowFirst(dir, t, platform, { broken });
+    const first = choose();
+    await new Promise(done => setTimeout(done, 20));
+    await choose();
+    assert.equal(app.pageState.backupImportView.name, "b.llmedia");
+    release();
+    await first;
+    assert.deepEqual([app.pageState.backupImportView.name, app.pageState.backupImportView.error], ["b.llmedia", undefined], broken ? "a late error" : "a late preview");
+    await app.restore.restorePendingImport();
+    assert.equal(noteWritten(app), "B");
+    native.close();
+  }
+}));
+
+for (const platform of ["mac", "android", "web"]) test(`nothing appears after the choice was cleared or the dialog closed (${platform})`, t => withDir(async dir => {
+  quiet(t);
+  for (const broken of [false, true]) {
+    const { app, native, release, choose } = await slowFirst(dir, t, platform, { broken });
+    const first = choose();
+    await new Promise(done => setTimeout(done, 20));
+    app.backup.clearImportSelection(); // what closing the dialog and choosing again do
+    release();
+    await first;
+    assert.deepEqual([app.pageState.pendingImport, app.pageState.backupImportView], [null, null]);
+    native.close();
+  }
+}));
+
+test("the question names the file", t => withDir(async dir => {
+  await exported(dir, t);
+  const native = fakeNative(dir), asked = [];
+  const app = page({ mac: macBridge(native.invoke), confirm: async text => { asked.push(text); return false; } });
+  await app.backup.chooseBackupFile(null);
+  await app.restore.restorePendingImport();
+  assert.deepEqual(asked, ["backup.llmedia\n\nbackup.confirmPartial"]);
+  native.close();
+}));
+
 // A media backup holds one month and a day three photos of at most 1.2 MB: 93 of them, about 106 MiB, is the most.
 test("the largest month goes out of the photo library and back one photo at a time", t => withDir(async dir => {
   const SIZE = 1_200_000, { idb, memories, rows } = library(), bytes = photoBytes(SIZE);

@@ -129,6 +129,9 @@ test("a month of photos goes to a file and back, and a file rewritten after the 
     const second = await macApp(browser, native);
     assert.deepEqual(await photoLibrary(second), []);
     await pickBackup(second);
+    await second.keyboard.press("Escape");
+    await second.waitForFunction(() => !document.querySelector("#exportDialog").open && !LifeLedgerPage.page.pendingImport && !LifeLedgerPage.page.backupImportView);
+    await pickBackup(second);
     const reloaded = second.waitForEvent("load");
     await second.click("#restoreImport");
     await reloaded;

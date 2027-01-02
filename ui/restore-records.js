@@ -2,7 +2,7 @@
 // records". What the records become is decided in core/restore.js; replaceAndReload() writes it in one step.
 import { readData } from "./data-store.js";
 import { tr, languageText } from "./i18n.js";
-import { chunkBridge, photoSeal, readSeals } from "./backup.js";
+import { atEnd, chunkBridge, photoSeal, readSeals } from "./backup.js";
 import { pageState } from "./page.js";
 import { cleanStarterWorkspaceBase, isDemoWorkspaceActive, checkSampleUnchanged, sampleRecordsUnchanged } from "./demo.js";
 import { noticeAfterReload, olderFiles, olderFilesText, orSayWhy, replaceAndReload } from "./replace-records.js";
@@ -27,7 +27,7 @@ export const restorePendingImport = () => askedOnce(async () => {
   const picked = pageState.pendingImport, media = pageState.pendingMediaImport;
   if (!picked) return;
   if (undoCopyWaits()) { void window.appAlert(undoFirst()); return; }
-  if (!await window.appConfirm(`${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
+  if (!await window.appConfirm(`${pageState.backupImportView.name}\n\n${tr(picked.scope === "all" ? "backup.confirmFull" : "backup.confirmPartial")}${pageState.cloudMode ? `\n\n${tr("backup.cloudWarning")}` : ""}`)) return;
   let settings, left = 0;
   await orSayWhy(replaceAndReload({
     // The sample is looked at before the file's photos are there: they are not the user's own additions to it. Photos are
@@ -82,6 +82,7 @@ async function restorePhotos(media) {
         confirmed(await fromFile(photoSeal(blob)), media.seals[index]);
         stored += await restoreOne(entry.photo, blob);
       }
+      await fromFile(atEnd(source));
       await fromFile(source.close());
     } else {
       for (const entry of media?.entries || []) await restoreOne(entry.photo, entry.blob);
