@@ -175,3 +175,33 @@ for (const [edition, open] of [["Cloudflare", cloudflare], ["CloudBase", cloudba
     await everywhere(cloud, a, b, expected);
   });
 }
+
+// #144: CloudBase has no compare-and-swap, so an upload first takes in what another device uploaded since.
+test("CloudBase: an upload from a device that has not downloaded yet keeps the other device's newer text", async () => {
+  const cloud = cloudbase(), a = device(cloud), b = device(cloud);
+  await a.sync();
+  a.edit(data => Object.assign(data, { habits: plain(MINE.habits), logs: { "2026-03-02": { completed: [], note: "old note" } } }));
+  await a.sync();
+  await b.sync();
+  a.edit(data => { data.logs["2026-03-02"].note = "old note\n\nnew paragraph"; });
+  await a.sync();
+  // B was left open: its tick goes out with the queued upload, without a download first.
+  b.edit(data => { data.logs["2026-03-01"] = { completed: ["h"], note: "" }; });
+  assert.equal(await b.core.cloud.push(), true);
+  a.load();
+  await a.sync();
+  await b.sync();
+  const expected = { "2026-03-01": { completed: ["h"], note: "" }, "2026-03-02": { completed: [], note: "old note\n\nnew paragraph" } };
+  assert.deepEqual({ a: a.read().logs, b: b.read().logs, cloud: (await cloud.stored()).logs }, { a: expected, b: expected, cloud: expected });
+});
+
+test("CloudBase: a cloud copy that cannot be read is never replaced by an upload", async () => {
+  const cloud = cloudbase(), a = device(cloud);
+  await a.sync();
+  const unreadable = { habits: "not a list", logs: { "2026-03-02": { note: "kept" } } };
+  await a.core.cloud.cloudBaseAdapter.putState(unreadable);
+  a.edit(data => { data.logs["2026-03-03"] = { completed: [], note: "local" }; });
+  assert.equal(await a.core.cloud.push(), false);
+  assert.deepEqual(await cloud.stored(), unreadable);
+  assert.equal(a.read().logs["2026-03-03"].note, "local");
+});

@@ -4,6 +4,7 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+- Sync (CloudBase edition): a device that was left open no longer replaces text another device saved in the meantime. Before each upload it takes in the cloud copy first, and a cloud copy it cannot read is left untouched (#144).
 - Week: a window left open from Sunday to Monday moves to the new week, so a reflection or goal written on Monday is no longer saved under last week; another week picked by hand stays open, and a goals card that stays on last week names that week in its heading. A word still being composed with an input method stays in its week, text dictated in the middle of a word is saved, dictation stays with the week or day it was started for, and closing the voice dialog from the Mac menu stops its recording. A weekly voice recording no longer sends habit names, focus topics or goals along when midnight passes or the page is redrawn (#113).
 - Backup: restoring a day, week or month no longer overwrites goals, plans or reviews on this device. Goals already here stay as they are and only missing ones are added, each with an id of its own so that ticking or deleting one leaves the others alone; where two review or weekly texts differ, both are kept (#134).
 - Habits: original starter habits with check-ins are no longer replaced by the current starter set at a start. This could still happen at the first start after an update, when a backup had been restored with an earlier version (#112).

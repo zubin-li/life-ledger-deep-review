@@ -203,9 +203,21 @@ export async function push(options = {}) {
   hooks.status("syncing", "save.syncing");
   try {
     if (cloudProvider === "cloudbase") {
+      // No compare-and-swap here: take in what another device uploaded since, or this upload replaces it (#144).
+      const remote = await cloudBaseAdapter.getState();
+      let remoteText = "";
+      if (remote) {
+        const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
+        // A cloud copy this version cannot read is never overwritten.
+        if (!remoteState) throw new Error("Unreadable cloud copy");
+        remoteText = JSON.stringify(remoteState);
+        const before = getState();
+        if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+        hooks.adoptRemote(remote.payload, { full: true });
+      }
       const state = getState();
       const sentText = JSON.stringify(state);
-      await cloudBaseAdapter.putState(state);
+      if (sentText !== remoteText) await cloudBaseAdapter.putState(state);
       writeSyncBase(sentText);
       authExpired = false;
       afterPushSuccess(sentText);

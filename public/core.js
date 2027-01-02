@@ -6137,9 +6137,19 @@ var LifeLedgerCore = (() => {
     hooks.status("syncing", "save.syncing");
     try {
       if (cloudProvider === "cloudbase") {
+        const remote = await cloudBaseAdapter.getState();
+        let remoteText = "";
+        if (remote) {
+          const remoteState = mergeRemoteCloudPayload(remote.payload, seed, cloneData, getState().ledger);
+          if (!remoteState) throw new Error("Unreadable cloud copy");
+          remoteText = JSON.stringify(remoteState);
+          const before = getState();
+          if (await mergeRemoteIntoLocal(remoteState) !== before) hooks.remoteApplied();
+          hooks.adoptRemote(remote.payload, { full: true });
+        }
         const state2 = getState();
         const sentText2 = JSON.stringify(state2);
-        await cloudBaseAdapter.putState(state2);
+        if (sentText2 !== remoteText) await cloudBaseAdapter.putState(state2);
         writeSyncBase(sentText2);
         authExpired = false;
         afterPushSuccess(sentText2);
